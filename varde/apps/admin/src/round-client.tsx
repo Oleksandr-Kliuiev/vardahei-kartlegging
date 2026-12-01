@@ -185,11 +185,6 @@ export function RoundClientCard({
       <div className="kundekort-topp">
         <div>
           <h3>{rc.client.name}</h3>
-          <small>
-            {rc.population_snapshot === null
-              ? 'Tal tilsette er ikkje sett'
-              : `${rc.population_snapshot} tilsette i denne runden`}
-          </small>
         </div>
         <span className={statusChip[rc.status] ?? 'chip'}>
           {statusText[rc.status] ?? rc.status}
@@ -198,16 +193,9 @@ export function RoundClientCard({
       <div className="kundekort-midt">
         <Ring
           value={progress?.responses_total ?? 0}
-          max={rc.population_snapshot}
-          label={
-            rc.population_snapshot === null
-              ? 'Oppslutning: tal tilsette er ikkje sett'
-              : `Oppslutning: ${progress?.responses_total ?? 0} av ${rc.population_snapshot}`
-          }
+          label={`${progress?.responses_total ?? 0} svar`}
         />
         <dl>
-          <dt>Svar</dt>
-          <dd>{progress?.responses_total ?? 0}</dd>
           <dt>Siste svar</dt>
           <dd>{dayText(progress?.last_response_day)}</dd>
         </dl>

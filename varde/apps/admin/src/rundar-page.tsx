@@ -22,7 +22,6 @@ function RundeRad({
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const n = round.round_clients.length;
   const svar = round.round_clients.reduce((s, rc) => s + (answers.get(rc.id) ?? 0), 0);
-  const pop = round.round_clients.reduce((s, rc) => s + (rc.population_snapshot ?? 0), 0);
   const facts = [
     version ? `${version.title ?? version.template.key} · ${version.label}` : '',
     `${n} ${n === 1 ? 'kunde' : 'kundar'}`,
@@ -35,12 +34,7 @@ function RundeRad({
         <small>{facts.join(' · ')}</small>
       </span>
       <span className="rad-tal">
-        {round.status === 'open' && (
-          <small>
-            {svar}
-            {pop > 0 && ` av ${pop}`} svar
-          </small>
-        )}
+        {round.status === 'open' && <small>{svar} svar</small>}
         {round.type === 'post_seminar' && <span className="chip accent">Etter seminar</span>}
         <span className={chip}>{status}</span>
       </span>

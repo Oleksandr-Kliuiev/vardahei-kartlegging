@@ -34,7 +34,6 @@ const step = (id: string, name: string, status: string): NonNullable<SeminarRoun
       client_id: 'c-daco',
       name: 'Daco',
       status,
-      population: 20,
       deadline: '2026-11-26',
     },
     {
@@ -42,7 +41,6 @@ const step = (id: string, name: string, status: string): NonNullable<SeminarRoun
       client_id: 'c-gasta',
       name: 'Gasta',
       status,
-      population: 21,
       deadline: '2026-11-26',
     },
   ],
@@ -80,9 +78,9 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
     return refuse ? json({ message: refuse }, 400) : json({ ok: true, changed: true });
   if (path === '/api/admin/clients')
     return json([
-      { id: 'c-daco', name: 'Daco', slug: 'daco', employee_count: 20, tags: [], archived_at: null },
-      { id: 'c-gasta', name: 'Gasta', slug: 'gasta', employee_count: 21, tags: [], archived_at: null },
-      { id: 'c-kviknes', name: 'Kviknes', slug: 'kviknes', employee_count: 30, tags: [], archived_at: null },
+      { id: 'c-daco', name: 'Daco', slug: 'daco', tags: [], archived_at: null },
+      { id: 'c-gasta', name: 'Gasta', slug: 'gasta', tags: [], archived_at: null },
+      { id: 'c-kviknes', name: 'Kviknes', slug: 'kviknes', tags: [], archived_at: null },
     ]);
   if (path === '/api/admin/rounds/launch')
     return json({ id: 'r-etter', round_client_ids: ['rc1', 'rc2'], status: 'draft' }, 201);
@@ -142,7 +140,7 @@ describe('the card «Rundar»', () => {
     await settle();
     expect(text('steg-for')).toContain('Runde 2 IT-tryggleik');
     expect(text('steg-for')).toContain('Open');
-    expect(text('svar-before')).toBe('23 svar av 41 · Daco 12 av 20 · Gasta 11 av 21');
+    expect(text('svar-before')).toBe('23 svar · Daco 12 · Gasta 11');
     expect(text('steg-for')).toContain('Open til 26. november');
     expect(text('steg-for')).toContain('Open til 26. november');
     expect(text('steg-for')).toContain('Runden har òg éin kunde som ikkje er på seminaret.');
@@ -186,10 +184,8 @@ describe('the card «Rundar»', () => {
     expect([...form.querySelectorAll('.kval-kunde label')].map((l) => l.textContent)).toEqual([
       'Daco',
       'Frist for Daco',
-      'Tilsette i runden for Daco',
       'Gasta',
       'Frist for Gasta',
-      'Tilsette i runden for Gasta',
     ]);
     expect(form.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
       'Etter seminaret: Passord og MFA',
@@ -210,8 +206,8 @@ describe('the card «Rundar»', () => {
       seminar: ID,
       template_version_id: 'v1',
       clients: [
-        { client_id: 'c-daco', deadline: '2099-12-01', population_snapshot: 20 },
-        { client_id: 'c-gasta', deadline: '2099-12-01', population_snapshot: 21 },
+        { client_id: 'c-daco', deadline: '2099-12-01' },
+        { client_id: 'c-gasta', deadline: '2099-12-01' },
       ],
     });
     expect(findBokmal(view.div.textContent ?? '')).toEqual([]);

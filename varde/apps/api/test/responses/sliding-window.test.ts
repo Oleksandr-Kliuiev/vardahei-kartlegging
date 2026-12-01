@@ -21,7 +21,7 @@ describe('sliding quota window', () => {
     expect(() => w.reserve([global], 3)).not.toThrow();
   });
   it('quota config rejects unknown fields and non-positive limits', () => {
-    expect(QuotaConfig.safeParse({ round_client_factor: 0 }).success).toBe(false);
+    expect(QuotaConfig.safeParse({ round_client_max: 0 }).success).toBe(false);
   });
   it('the committed quota config keeps every window of one link below the global window (1.4)', async () => {
     const { readQuotaConfig } = await import('../../src/config/quota-config.js');

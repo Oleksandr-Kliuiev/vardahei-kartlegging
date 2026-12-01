@@ -31,18 +31,15 @@ export function LaunchForm({
   const [selected, setSelected] = useState<string[]>(() =>
     seminar ? clients.map((c) => c.id) : [],
   );
-  // The deadline and head count of each picked client live here, not in the form: a client the
-  // search or a tag filter hides keeps what was written for it, and nothing is sent half-filled.
-  const [each, setEach] = useState<Record<string, { deadline: string; count: string }>>({});
+  // The deadline of each picked client lives here, not in the form: a client the search or a tag
+  // filter hides keeps what was written for it, and nothing is sent half-filled. No head count
+  // (01.12): the answers that come are the whole, so a round asks for none.
+  const [each, setEach] = useState<Record<string, { deadline: string }>>({});
   const [launched, setLaunched] = useState<{ id: string; name: string }[]>([]);
   const action = useAction();
   const empty = !seminar && selected.length === 0;
-  const detail = (id: string) =>
-    each[id] ?? {
-      deadline: '',
-      count: String(clients.find((c) => c.id === id)?.employee_count ?? ''),
-    };
-  const set = (id: string, part: Partial<{ deadline: string; count: string }>) =>
+  const detail = (id: string) => each[id] ?? { deadline: '' };
+  const set = (id: string, part: Partial<{ deadline: string }>) =>
     setEach((was) => ({ ...was, [id]: { ...detail(id), ...part } }));
   /** Picked, but still without a deadline — the round cannot start before they have one. */
   const missing = selected.filter((id) => detail(id).deadline === '');
@@ -68,7 +65,6 @@ export function LaunchForm({
           clients: selected.map((id) => ({
             client_id: id,
             deadline: detail(id).deadline,
-            population_snapshot: detail(id).count === '' ? null : Number(detail(id).count),
           })),
           ...(seminar ? { seminar: seminar.id } : {}),
         },
@@ -127,27 +123,15 @@ export function LaunchForm({
           onChange={setSelected}
           legend={seminar ? 'Kundar på seminaret' : 'Kundar i runden'}
           extra={(c) => (
-            <>
-              <label>
-                Frist for {c.name}
-                <input
-                  type="date"
-                  required
-                  value={detail(c.id).deadline}
-                  onChange={(e) => set(c.id, { deadline: e.target.value })}
-                />
-              </label>
-              <label>
-                Tilsette i runden for {c.name}
-                <input
-                  type="number"
-                  min={1}
-                  max={9999}
-                  value={detail(c.id).count}
-                  onChange={(e) => set(c.id, { count: e.target.value })}
-                />
-              </label>
-            </>
+            <label>
+              Frist for {c.name}
+              <input
+                type="date"
+                required
+                value={detail(c.id).deadline}
+                onChange={(e) => set(c.id, { deadline: e.target.value })}
+              />
+            </label>
           )}
         />
         {missing.length > 0 && (

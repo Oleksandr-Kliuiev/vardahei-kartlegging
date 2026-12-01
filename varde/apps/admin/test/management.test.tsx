@@ -35,19 +35,19 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
   vi.stubGlobal('fetch', fetcher);
   view = mount(
     <LaunchForm
-      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', employee_count: 12, tags: [], archived_at: null  }]}
+      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', tags: [], archived_at: null  }]}
       versions={[{ id: 'v', label: 'v1', template: { key: 'test' } }]}
     />,
     true,
   );
   expect(view.div.textContent).not.toContain('Invitasjonar til den nye runden');
   act(() => button(view!.div, 'Vel alle').click());
-  // The head count of the client is the round's starting point, and the fields belong to the pick.
+  // The fields belong to the pick; a round asks for a deadline and no head count (01.12).
   const felt = (label: string) =>
     [...view!.div.querySelectorAll<HTMLLabelElement>('.kval-meir label')].find((l) =>
       l.textContent?.startsWith(label),
     )!.querySelector('input')!;
-  expect(felt('Tilsette i runden').value).toBe('12');
+  expect(view.div.textContent).not.toContain('Tilsette');
   act(() => button(view!.div, 'Vel ingen').click());
   expect(view.div.querySelector('.kval-meir')).toBeNull();
   act(() => button(view!.div, 'Vel alle').click());
@@ -70,7 +70,7 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
         name: 'Ny runde',
         template_version_id: 'v',
         open: true,
-        clients: [{ client_id: 'c', deadline: '2099-01-01', population_snapshot: 12 }],
+        clients: [{ client_id: 'c', deadline: '2099-01-01' }],
       }),
     }),
   );
@@ -78,15 +78,15 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
     view.div.querySelector<HTMLInputElement>('[aria-label="Lenkje til kartlegginga"]')!.value,
   ).toContain('/r?c=');
 });
-it('client edits explicitly save both name and count', async () => {
+it('client edits save the name and tags, and no head count (01.12)', async () => {
   const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
   vi.stubGlobal('fetch', fetcher);
   view = mount(
-    <ClientForm client={{ id: 'c', name: 'Test', slug: 'test', employee_count: 12, tags: [], archived_at: null  }} />,
+    <ClientForm client={{ id: 'c', name: 'Test', slug: 'test', tags: [], archived_at: null  }} />,
     true,
   );
   input(view.div.querySelector('[name="name"]')!, 'Endra');
-  input(view.div.querySelector('[name="count"]')!, '24');
+  expect(view.div.querySelector('[name="count"]')).toBeNull();
   act(() => {
     view!.div
       .querySelector('form')!
@@ -97,7 +97,7 @@ it('client edits explicitly save both name and count', async () => {
     '/api/admin/clients/c',
     expect.objectContaining({
       method: 'PUT',
-      body: JSON.stringify({ name: 'Endra', employee_count: 24, tags: [] }),
+      body: JSON.stringify({ name: 'Endra', tags: [] }),
     }),
   );
 });

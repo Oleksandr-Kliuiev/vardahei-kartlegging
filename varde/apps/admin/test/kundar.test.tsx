@@ -20,7 +20,7 @@ const client = (name: string, tags: string[] = []): Client => ({
   id: name.toLowerCase(),
   name,
   slug: name.toLowerCase(),
-  employee_count: 10,
+
   tags,
   archived_at: null,
 });
@@ -107,17 +107,12 @@ describe('kundelista', () => {
 });
 
 describe('legg til fleire kundar', () => {
-  it('reads a name, a head count and tags from one line', () => {
-    expect(parseLinje('Daco')).toEqual({ name: 'Daco', employee_count: null, tags: [] });
-    expect(parseLinje('Daco;25;IT, BIO')).toEqual({
-      name: 'Daco',
-      employee_count: 25,
-      tags: ['it', 'bio'],
-    });
+  it('reads a name and tags from one line; a head count of the old form is passed over', () => {
+    expect(parseLinje('Daco')).toEqual({ name: 'Daco', tags: [] });
+    expect(parseLinje('Daco;IT, BIO')).toEqual({ name: 'Daco', tags: ['it', 'bio'] });
+    expect(parseLinje('Daco;25;IT, BIO')).toEqual({ name: 'Daco', tags: ['it', 'bio'] });
+    expect(parseLinje('Daco;25')).toEqual({ name: 'Daco', tags: [] });
     expect(parseLinje('  ')).toBeNull();
-    // A head count that is not a whole number in range is left unset, never guessed.
-    expect(parseLinje('Daco;ti')?.employee_count).toBeNull();
-    expect(parseLinje('Daco;0')?.employee_count).toBeNull();
   });
   it('tells the new ones from those that are clients already, whatever the case', () => {
     const { nye, finst } = framsyn('Daco\nNy AS;12;BIO\n\ndaco\nGASTA', CLIENTS);

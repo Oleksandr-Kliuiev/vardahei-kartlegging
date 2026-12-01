@@ -23,7 +23,8 @@ const RoundInput = z.strictObject({
 const Day = z.iso.date();
 const ClientInput = z.strictObject({
   client_id: z.uuid(),
-  population_snapshot: z.number().int().min(1).nullable().optional(),
+  /** No longer kept (01.12): read so an admin page from before goes through, never written. */
+  population_snapshot: z.unknown().optional(),
   deadline: Day,
 });
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {

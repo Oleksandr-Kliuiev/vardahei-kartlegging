@@ -60,10 +60,8 @@ export function todos(input: {
     for (const rc of r.round_clients) {
       const d = daysTo(rc.deadline, now);
       if (rc.status !== 'open' || d === null || d > DAYS_AHEAD) continue;
-      const n = input.progress.get(rc.id)?.responses_total ?? 0,
-        pop = rc.population_snapshot;
-      if (pop !== null && n >= pop) continue;
-      const answered = pop === null ? `${n} svar så langt.` : `${n} av ${pop} har svart.`;
+      const n = input.progress.get(rc.id)?.responses_total ?? 0;
+      const answered = `${n} svar så langt.`;
       const reminded = rc.reminder_sent_at
         ? ` Påminning sendt ${longDate(new Date(rc.reminder_sent_at))}.`
         : '';
@@ -171,11 +169,10 @@ function TingRad({ t }: { t: Ting }) {
   );
 }
 
-/** A short trail: one stone per employee (or per group on large clients), filled as answers come. */
-function MiniStig({ n, pop }: { n: number; pop: number | null }) {
-  const stones = Math.min(24, pop ?? 24),
-    per = pop ? pop / stones : 1,
-    on = Math.min(stones, Math.floor(n / per));
+/** A short trail: one stone per answer (up to 24), filled as answers come. No head count (01.12). */
+function MiniStig({ n }: { n: number }) {
+  const stones = 24,
+    on = Math.min(stones, n);
   return (
     <span className="mini-stig" aria-hidden="true">
       {Array.from({ length: stones }, (_, i) => (
@@ -183,8 +180,8 @@ function MiniStig({ n, pop }: { n: number; pop: number | null }) {
           key={i}
           className={i < on ? 'on' : undefined}
           style={{
-            left: `${(stones === 1 ? 50 : (100 * i) / (stones - 1)).toFixed(1)}%`,
-            top: `${(14 - (10 * i) / Math.max(1, stones - 1)).toFixed(1)}px`,
+            left: `${((100 * i) / (stones - 1)).toFixed(1)}%`,
+            top: `${(14 - (10 * i) / (stones - 1)).toFixed(1)}px`,
           }}
         />
       ))}
@@ -207,11 +204,8 @@ function OpenRound({ round, progress }: { round: Round; progress: Progress[] | u
             return (
               <li key={rc.id}>
                 <b>{rc.client.name}</b>
-                <MiniStig n={n} pop={rc.population_snapshot} />
-                <span>
-                  {n}
-                  {rc.population_snapshot !== null && ` av ${rc.population_snapshot}`}
-                </span>
+                <MiniStig n={n} />
+                <span>{n} svar</span>
               </li>
             );
           })}

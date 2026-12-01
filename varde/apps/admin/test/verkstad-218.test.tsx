@@ -388,7 +388,6 @@ describe('sent by hand', () => {
       client: { name: 'Daco' },
       status: 'open',
       deadline: null,
-      population_snapshot: 10,
       invitation_sent_at: '2026-10-12T10:00:00Z',
       reminder_sent_at: null,
     } as RoundClient;

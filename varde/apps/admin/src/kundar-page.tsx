@@ -23,9 +23,6 @@ function KundeRad({ client, rounds }: { client: Client; rounds: Round[] }) {
   const rc = newest?.round_clients.find((c) => c.client_id === client.id);
   const [status, chip] = rc ? (ROUND_STATUS[newest!.status] ?? ['Avslutta', 'chip']) : ['', ''];
   const facts = [
-    client.employee_count === null
-      ? 'Tal tilsette er ikkje sett'
-      : `${client.employee_count} tilsette`,
     rounds.length
       ? `${rounds.length} ${rounds.length === 1 ? 'runde' : 'rundar'}`
       : 'Ingen rundar enno',

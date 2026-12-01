@@ -12,21 +12,21 @@ import './kundar.css';
 
 export interface BolkLinje {
   name: string;
-  employee_count: number | null;
   tags: string[];
 }
 
-/** One line: «Daco», «Daco;25» or «Daco;25;IT,BIO». Empty lines and stray spaces are skipped. */
+/** One line: «Daco» or «Daco;IT,BIO». Empty lines and stray spaces are skipped. A head count from
+ * the old form («Daco;25;IT») is passed over: Varde keeps no head count (01.12). */
 export function parseLinje(line: string): BolkLinje | null {
-  const [name, count, tags] = line.split(';').map((p) => p.trim());
+  const [name, ...rest] = line.split(';').map((p) => p.trim());
   if (!name) return null;
-  const n = count ? Number(count) : Number.NaN;
   return {
     name: name.slice(0, 200),
-    employee_count: Number.isInteger(n) && n >= 1 && n <= 9999 ? n : null,
     tags: [
       ...new Set(
-        (tags ?? '')
+        rest
+          .filter((p) => !/^\d+$/.test(p))
+          .join(',')
           .split(',')
           .map((t) => t.trim().toLocaleLowerCase('nb').slice(0, 24))
           .filter(Boolean),
@@ -98,8 +98,8 @@ export function LeggTilFleire({
         />
       </label>
       <p className="forklaring" id="bolk-hjelp">
-        Du kan skrive tal på tilsette og merkelappar etter semikolon: <code>Daco;25;it</code>. Namn
-        som alt er kundar, blir ikkje rørte.
+        Du kan skrive merkelappar etter semikolon: <code>Daco;it,bio</code>. Namn som alt er kundar,
+        blir ikkje rørte.
       </p>
       {text.trim() !== '' && (
         <p className="bolk-framsyn" role="status">

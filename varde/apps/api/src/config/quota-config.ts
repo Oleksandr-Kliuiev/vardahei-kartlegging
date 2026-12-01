@@ -3,8 +3,8 @@ import { readConfigJson } from './config-dir.js';
 
 export const QuotaConfig = z
   .strictObject({
-    round_client_factor: z.number().int().positive(),
-    round_client_min: z.number().int().positive(),
+    /** Submissions per round client at most (01.12: one ceiling, no head count to scale it by). */
+    round_client_max: z.number().int().positive(),
     global_per_10min: z.number().int().positive(),
     /** A window of its own per round client (1.4): one leaked link cannot fill the window of all. */
     per_round_client_per_10min: z.number().int().positive(),

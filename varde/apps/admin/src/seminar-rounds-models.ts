@@ -16,7 +16,6 @@ export interface RoundStep {
     client_id: string;
     name: string;
     status: string;
-    population: number | null;
     deadline: string | null;
   }[];
   others: number;
@@ -44,19 +43,18 @@ export const ROUND_STATE: Record<string, [string, string]> = {
   archived: ['Arkivert', 'chip'],
 };
 
-/** «12 svar av 20» for the seminar's clients of one round: exact counts, as «Rundar» shows them. */
+/** «12 svar» for the seminar's clients of one round: exact counts, as «Rundar» shows them. No
+ * «av 20» (01.12): Varde keeps no head count, the answers that come are the whole. */
 export function answered(step: RoundStep, progress: Progress[] | undefined) {
   if (!progress) return null;
   const rows = step.round_clients.map((rc) => ({
     name: rc.name,
     n: progress.find((p) => p.round_client_id === rc.id)?.responses_total ?? 0,
-    of: rc.population,
   }));
   const n = rows.reduce((s, r) => s + r.n, 0);
-  const of = rows.every((r) => r.of !== null) ? rows.reduce((s, r) => s + (r.of ?? 0), 0) : null;
   return {
-    total: `${n} svar${of !== null ? ` av ${of}` : ''}`,
-    per: rows.map((r) => `${r.name} ${r.n}${r.of !== null ? ` av ${r.of}` : ''}`).join(' · '),
+    total: `${n} svar`,
+    per: rows.map((r) => `${r.name} ${r.n}`).join(' · '),
   };
 }
 

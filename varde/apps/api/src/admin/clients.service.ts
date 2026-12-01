@@ -12,7 +12,10 @@ import { EventsService } from '../modules/events/events.service.js';
 import { interviewCountForClient } from '../modules/interviews/interview-actions.js';
 import { PrivacyService } from '../modules/privacy/privacy.service.js';
 
-const Count = z.number().int().min(1).max(9999).nullable();
+/** The head count of a client is no longer kept (01.12): the clients seldom know it exactly, and the
+ * answers that come are the whole. An admin page still open from before may send it: it is read so the
+ * request goes through, and never written. The column stays (its data is not deleted). */
+const Count = z.unknown().optional();
 /** A tag as it is stored: trimmed, lower case, no control characters. «IT» and «it» are one tag. */
 const Tag = z
   .string()
@@ -32,7 +35,6 @@ const ClientInput = z.strictObject({
   /** Left out means the tags stay as they are; an empty list clears them. */
   tags: Tags.optional(),
 });
-const CountInput = z.strictObject({ employee_count: Count });
 /** «Legg til fleire»: one line per client, already split by the admin (wave A). */
 const BatchInput = z.strictObject({
   clients: z
@@ -44,7 +46,6 @@ export const clientFields = {
   id: true,
   name: true,
   slug: true,
-  employee_count: true,
   tags: true,
   archived_at: true,
 } as const;
@@ -57,33 +58,22 @@ export class ClientsService {
     private readonly privacy: PrivacyService,
   ) {}
 
-  async save(id: string | null, body: unknown, who: string, countOnly = false) {
-    const parsed = (countOnly ? CountInput : ClientInput).safeParse(body);
-    if (!parsed.success) throw new BadRequestException('Kontroller namn og talet på tilsette.');
+  async save(id: string | null, body: unknown, who: string) {
+    const parsed = ClientInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Kontroller namnet og merkelappane.');
     const client = await this.prisma.$transaction(async (tx) => {
       if (id && (await tx.client.findUnique({ where: { id } }))?.kind !== 'client')
         throw new NotFoundException('Kunden finst ikkje.');
       // Tags left out of the body mean «as they are», so an update writes only the fields it got.
-      const input = parsed.data;
-      const full = countOnly ? null : ClientInput.parse(input);
-      const tags = full?.tags === undefined ? {} : { tags: full.tags };
+      const full = parsed.data;
+      const tags = full.tags === undefined ? {} : { tags: full.tags };
       let result;
       if (id)
-        result = await tx.client.update({
-          where: { id },
-          data: {
-            ...(full === null ? {} : { name: full.name }),
-            employee_count: input.employee_count,
-            ...tags,
-          },
-        });
-      else if (full === null)
-        throw new BadRequestException('Kontroller namn og talet på tilsette.');
+        result = await tx.client.update({ where: { id }, data: { name: full.name, ...tags } });
       else
         result = await tx.client.create({
           data: {
             name: full.name,
-            employee_count: full.employee_count,
             tags: full.tags ?? [],
             slug: `kunde-${randomUUID()}`,
           },
@@ -99,7 +89,6 @@ export class ClientsService {
         id: result.id,
         name: result.name,
         slug: result.slug,
-        employee_count: result.employee_count,
         tags: result.tags,
         archived_at: result.archived_at,
       };
@@ -115,7 +104,7 @@ export class ClientsService {
    */
   async batch(body: unknown, who: string) {
     const parsed = BatchInput.safeParse(body);
-    if (!parsed.success) throw new BadRequestException('Kontroller namna og tala på tilsette.');
+    if (!parsed.success) throw new BadRequestException('Kontroller namna og merkelappane.');
     const result = await this.prisma.$transaction(async (tx) => {
       const known = new Map(
         (await tx.client.findMany({ where: { kind: 'client' }, select: { name: true } })).map(
@@ -131,7 +120,7 @@ export class ClientsService {
           continue;
         }
         const made = await tx.client.create({
-          data: { ...input, slug: `kunde-${randomUUID()}` },
+          data: { name: input.name, tags: input.tags, slug: `kunde-${randomUUID()}` },
           select: { id: true, name: true },
         });
         known.set(key, made.name);

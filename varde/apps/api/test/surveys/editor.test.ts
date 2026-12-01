@@ -384,7 +384,7 @@ describe('admin survey editor and launch (1d)', () => {
       }),
     ).toMatchObject({ details: { question: 'R', kind: 'orthographic' } });
   });
-  it('creates and updates clients through audited services and validates counts', async () => {
+  it('creates and updates clients through audited services and validates the name', async () => {
     const c = await call('POST', '/api/admin/clients', {
       name: 'Syntetisk kunde',
       employee_count: 12,
@@ -400,9 +400,7 @@ describe('admin survey editor and launch (1d)', () => {
         })
       ).statusCode,
     ).toBe(200);
-    expect(
-      (await call('PUT', `/api/admin/clients/${id}`, { name: '', employee_count: -1 })).statusCode,
-    ).toBe(400);
+    expect((await call('PUT', `/api/admin/clients/${id}`, { name: '' })).statusCode).toBe(400);
     expect(await db.auditLog.count({ where: { who, target: `client:${id}` } })).toBe(2);
   });
   it('launch rolls back round, clients, codes and audit when any selected client is invalid', async () => {
@@ -479,7 +477,8 @@ describe('admin survey editor and launch (1d)', () => {
     rounds.push(r.id);
     expect(result.body).not.toMatch(/code|hash|answers/);
     const rc = await db.roundClient.findUniqueOrThrow({ where: { id: r.round_client_ids[0] } });
-    expect(rc).toMatchObject({ status: 'open', population_snapshot: 24 });
+    // No head count is taken from the client any more (01.12).
+    expect(rc).toMatchObject({ status: 'open', population_snapshot: null });
     const invite = await call('GET', `/api/admin/round-clients/${rc.id}/invitation`);
     expect(invite.statusCode).toBe(200);
     expect(invite.json<{ link: string }>().link).toContain('/r?c=');

@@ -55,12 +55,7 @@ describe('admin lists and employee count (1.24)', () => {
       expect((await call('GET', url, undefined, false)).statusCode).toBe(401);
     expect(
       (
-        await call(
-          'PATCH',
-          `/api/admin/clients/${fixture.client.id}`,
-          { employee_count: 20 },
-          false,
-        )
+        await call('PUT', `/api/admin/clients/${fixture.client.id}`, { name: mark }, false)
       ).statusCode,
     ).toBe(401);
   });
@@ -84,7 +79,6 @@ describe('admin lists and employee count (1.24)', () => {
       id: fixture.client.id,
       name: mark,
       slug: fixture.client.slug,
-      employee_count: null,
       tags: [],
       archived_at: null,
     });
@@ -121,11 +115,19 @@ describe('admin lists and employee count (1.24)', () => {
       for (const rc of round.round_clients) expect(rc).not.toHaveProperty('_count');
     }
   });
-  it('employee edits affect future snapshots, preserve existing ones, and leave audit', async () => {
+  it('a head count from an older page is passed over: clients and new round clients keep none (01.12)', async () => {
+    // The PATCH of a head count alone is gone.
     expect(
       (await call('PATCH', `/api/admin/clients/${fixture.client.id}`, { employee_count: 20 }))
         .statusCode,
-    ).toBe(200);
+    ).toBe(404);
+    const put = await call('PUT', `/api/admin/clients/${fixture.client.id}`, {
+      name: mark,
+      employee_count: 20,
+    });
+    expect(put.statusCode).toBe(200);
+    expect(put.json()).not.toHaveProperty('employee_count');
+    expect((await prisma.client.findUnique({ where: { id: fixture.client.id } }))?.employee_count).toBeNull();
     const made = await call('POST', '/api/admin/rounds', {
       name: mark,
       template_version_id: fixture.version.id,
@@ -135,49 +137,48 @@ describe('admin lists and employee count (1.24)', () => {
     const added = await call('POST', `/api/admin/rounds/${id}/clients`, {
       client_id: fixture.client.id,
       deadline: '2099-06-01',
+      population_snapshot: 20,
     });
     expect(added.statusCode).toBe(201);
-    expect(added.json()).toMatchObject({ population_snapshot: 20 });
     expect(
-      (await call('PATCH', `/api/admin/clients/${fixture.client.id}`, { employee_count: 30 }))
-        .statusCode,
-    ).toBe(200);
+      await prisma.roundClient.findUnique({ where: { id: added.json<{ id: string }>().id } }),
+    ).toMatchObject({ population_snapshot: null });
+    // What a round client has from before is left as it is: no data is deleted.
     expect(await prisma.roundClient.findUnique({ where: { id: fixture.rc.id } })).toMatchObject({
       population_snapshot: 12,
     });
-    expect(
-      await prisma.roundClient.findUnique({ where: { id: added.json<{ id: string }>().id } }),
-    ).toMatchObject({ population_snapshot: 20 });
+    // Nor does the list of rounds show it.
+    expect((await call('GET', '/api/admin/rounds')).body).not.toContain('population_snapshot');
     expect(
       await prisma.auditLog.count({
         where: { who: mark, what: 'clients.update', target: `client:${fixture.client.id}` },
       }),
-    ).toBe(2);
+    ).toBe(1);
   });
   it('tags are kept lower case and without doubles, and are left alone when not sent', async () => {
     const made = await call('POST', '/api/admin/clients', {
       name: `${mark}-merkelapp`,
-      employee_count: 5,
       tags: ['IT', ' it ', 'BIO'],
     });
     expect(made.statusCode).toBe(201);
     const client = made.json<{ id: string; tags: string[] }>();
     expect(client.tags).toEqual(['it', 'bio']);
     kundeIds.push(client.id);
-    // A head count on its own says nothing about the tags, so they stay.
+    // A name on its own says nothing about the tags, so they stay.
     expect(
-      (await call('PATCH', `/api/admin/clients/${client.id}`, { employee_count: 6 })).statusCode,
+      (await call('PUT', `/api/admin/clients/${client.id}`, { name: `${mark}-merkelapp` }))
+        .statusCode,
     ).toBe(200);
     expect((await prisma.client.findUnique({ where: { id: client.id } }))?.tags).toEqual([
       'it',
       'bio',
     ]);
     // An empty list is a choice, and clears them.
-    const cleared = await call('POST', '/api/admin/clients', { name: '', employee_count: null });
+    const cleared = await call('POST', '/api/admin/clients', { name: '' });
     expect(cleared.statusCode).toBe(400);
     for (const tags of [['a'.repeat(25)], ['', 'it'], ['a', 'b', 'c', 'd', 'e', 'f', 'g']])
       expect(
-        (await call('POST', '/api/admin/clients', { name: `${mark}-x`, employee_count: null, tags }))
+        (await call('POST', '/api/admin/clients', { name: `${mark}-x`, tags }))
           .statusCode,
       ).toBe(400);
   });
@@ -194,9 +195,10 @@ describe('admin lists and employee count (1.24)', () => {
     const { created } = made.json<{ created: { id: string; name: string }[]; skipped: string[] }>();
     expect(created.map((c) => c.name)).toEqual([first, second]);
     for (const c of created) kundeIds.push(c.id);
-    expect((await prisma.client.findUnique({ where: { id: created[0]!.id } }))?.tags).toEqual([
-      'bio',
-    ]);
+    expect(await prisma.client.findUnique({ where: { id: created[0]!.id } })).toMatchObject({
+      tags: ['bio'],
+      employee_count: null,
+    });
     expect(
       await prisma.auditLog.count({
         where: { who: mark, what: 'clients.create', target: `client:${created[0]!.id}` },
@@ -214,17 +216,12 @@ describe('admin lists and employee count (1.24)', () => {
     expect(twice.created).toHaveLength(1);
     kundeIds.push(twice.created[0]!.id);
   });
-  it('strict validation rejects extra fields, invalid counts and audit limits', async () => {
-    for (const employee_count of [0, -1, 1.5, 10000, '12'])
-      expect(
-        (await call('PATCH', `/api/admin/clients/${fixture.client.id}`, { employee_count }))
-          .statusCode,
-      ).toBe(400);
+  it('strict validation rejects extra fields and audit limits', async () => {
     expect(
       (
-        await call('PATCH', `/api/admin/clients/${fixture.client.id}`, {
-          employee_count: 12,
+        await call('PUT', `/api/admin/clients/${fixture.client.id}`, {
           name: 'changed',
+          extra: 1,
         })
       ).statusCode,
     ).toBe(400);
@@ -273,8 +270,7 @@ describe('admin lists and employee count (1.24)', () => {
     expect(rows.map((r) => r.what).sort()).toEqual(['rounds.client.add', 'rounds.create']);
     expect((await call('GET', '/api/admin/audit?round=x')).statusCode).toBe(400);
   });
-  it('unknown population remains null in a new RoundClient', async () => {
-    await call('PATCH', `/api/admin/clients/${fixture.client.id}`, { employee_count: null });
+  it('a new RoundClient has no population', async () => {
     const made = await call('POST', '/api/admin/rounds', {
       name: mark,
       template_version_id: fixture.version.id,

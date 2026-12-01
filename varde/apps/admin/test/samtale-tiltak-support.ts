@@ -39,7 +39,7 @@ export const fetcher = vi.fn((url: string, init?: RequestInit) => {
   }
   const reads: Record<string, unknown> = {
     '/api/admin/actions': server.catalog,
-    '/api/admin/clients': [{ id: 'c1', name: 'Daco', slug: 'daco', employee_count: 25 }],
+    '/api/admin/clients': [{ id: 'c1', name: 'Daco', slug: 'daco' }],
     '/api/admin/rounds': [],
     '/api/admin/seminars': { seminars: [], contacts_to_review: 0 },
     '/api/admin/clients/c1/interview-actions': { rows: server.chosen },

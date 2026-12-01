@@ -24,7 +24,8 @@ export interface NewRound {
 }
 export interface NewRoundClient {
   client_id: string;
-  population_snapshot?: number | null | undefined;
+  /** No longer kept (01.12): a new round client has no head count; the field is passed over. */
+  population_snapshot?: unknown;
   deadline: string;
 }
 
@@ -149,10 +150,6 @@ export class RoundsService {
               round_id: round.id,
               client_id: client.id,
               deadline,
-              population_snapshot:
-                item.population_snapshot === undefined
-                  ? client.employee_count
-                  : item.population_snapshot,
             },
           });
           ids.push(rc.id);
@@ -230,11 +227,7 @@ export class RoundsService {
           throw new ConflictException('Kunden er allereie med i runden.');
         const rc = await tx.roundClient.create({
           data: {
-            ...input,
-            population_snapshot:
-              input.population_snapshot === undefined
-                ? client.employee_count
-                : input.population_snapshot,
+            client_id: input.client_id,
             round_id: id,
             deadline: new Date(input.deadline),
           },

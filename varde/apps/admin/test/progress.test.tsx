@@ -9,7 +9,7 @@ afterEach(() => {
   view.close();
   vi.unstubAllGlobals();
 });
-it('shows exact common count, unknown denominator as dash, and hides suppressed stop cells', async () => {
+it('shows the exact common count with no head count or share (01.12), and hides suppressed stop cells', async () => {
   const round: Round = {
     id: 'round',
     name: 'Syntetisk runde',
@@ -22,7 +22,6 @@ it('shows exact common count, unknown denominator as dash, and hides suppressed 
         client: { name: 'Syntetisk kunde' },
         status: 'open',
         deadline: null,
-        population_snapshot: null,
       },
     ],
   };
@@ -36,7 +35,6 @@ it('shows exact common count, unknown denominator as dash, and hides suppressed 
             clients: [
               {
                 round_client_id: 'rc',
-                population_snapshot: null,
                 responses_total: 4,
                 last_response_day: '2026-10-14',
                 in_progress: { suppressed: false, value: 3 },
@@ -54,7 +52,7 @@ it('shows exact common count, unknown denominator as dash, and hides suppressed 
   view = mount(<ProgressRound round={round} />, true);
   await settle();
   const cells = [...view.div.querySelectorAll('tbody td')].map((e) => e.textContent);
-  expect(cells).toEqual(['–', '4 svar–', '3', '–', expect.stringMatching(/^14\. oktober( 2026)?$/), '2 min.']);
+  expect(cells).toEqual(['4', '3', '–', expect.stringMatching(/^14\. oktober( 2026)?$/), '2 min.']);
   expect(view.div.querySelector('[data-question="2"]')).toBeNull();
   expect(view.div.querySelector('[data-question="4"]')?.textContent).toBe('Spørsmål 4: 3 avbrote');
   expect(view.div.querySelector('progress')).toBeNull();
@@ -63,7 +61,6 @@ it('shows exact common count, unknown denominator as dash, and hides suppressed 
       clients: [
         {
           round_client_id: 'rc',
-          population_snapshot: 20,
           responses_total: 4,
           last_response_day: null,
           in_progress: { suppressed: true },
@@ -76,5 +73,7 @@ it('shows exact common count, unknown denominator as dash, and hides suppressed 
     });
   });
   await settle();
-  expect(view.div.querySelector('.prosent')?.textContent).toBe('4 svar20 %');
+  expect(view.div.querySelector('tbody td')?.textContent).toBe('4');
+  expect(view.div.querySelector('progress')).toBeNull();
+  expect(view.div.querySelector('table')?.textContent).not.toMatch(/tilsette|%|oppslutning/i);
 });

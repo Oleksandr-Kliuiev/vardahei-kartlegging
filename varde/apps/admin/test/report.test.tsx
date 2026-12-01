@@ -151,7 +151,6 @@ describe('Rapportar page', () => {
           client: { name: 'Syntetisk kunde' },
           status: 'closed',
           deadline: null,
-          population_snapshot: 12,
           released: true,
         },
         {
@@ -160,7 +159,6 @@ describe('Rapportar page', () => {
           client: { name: 'Utan tal' },
           status: 'closed',
           deadline: null,
-          population_snapshot: 5,
           released: false,
         },
       ],
@@ -238,7 +236,6 @@ describe('round client card', () => {
     client: { name: 'Syntetisk kunde' },
     status: 'closed',
     deadline: null,
-    population_snapshot: 12,
     released: true,
   };
   it('links to the report only when the round is closed and released', () => {

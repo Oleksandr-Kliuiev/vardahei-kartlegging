@@ -1,6 +1,5 @@
 {
-  "round_client_factor": 3,
-  "round_client_min": 30,
+  "round_client_max": 300,
   "global_per_10min": 600,
   "per_round_client_per_10min": 150,
   "per_ip_per_10min": 300,

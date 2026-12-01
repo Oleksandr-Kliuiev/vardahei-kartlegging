@@ -64,7 +64,7 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
             : path === '/api/admin/contacts/review'
               ? { rows: [{ id: 'k1', name: 'ZZ Gammal', company: 'X', email: 'gammal@example.test', last_confirmed_at: '2025-01-02T10:00:00Z', registrations: 0 }] }
               : path === '/api/admin/clients'
-                ? [{ id: 'c1', name: 'Syntetisk A', slug: 'a', employee_count: 10, tags: ['it'], archived_at: null }]
+                ? [{ id: 'c1', name: 'Syntetisk A', slug: 'a', tags: ['it'], archived_at: null }]
                 : path.endsWith('/live')
                   ? { poll: null, versions: [], presenter: { valid_from: '', valid_to: '', valid_text: '', valid_now: false, active: null } }
                   : path.endsWith('/rounds')

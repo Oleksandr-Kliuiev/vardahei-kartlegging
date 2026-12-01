@@ -89,10 +89,6 @@ export function KundePage({ id, search = '' }: { id: string; search?: string }) 
                   {' · '}
                 </>
               )}
-              {client.employee_count === null
-                ? 'Tal tilsette er ikkje sett'
-                : `${client.employee_count} tilsette`}
-              {' · '}
               {mine.length} {mine.length === 1 ? 'runde' : 'rundar'}
             </p>
             {/* The tags sort the cohorts of a campaign, so the client's own page has to show which
@@ -112,14 +108,7 @@ export function KundePage({ id, search = '' }: { id: string; search?: string }) 
       </div>
       {editing && (
         <section className="del smal rom-ny" aria-label={`Endre ${client.name}`}>
-          <ClientForm
-            key={`${client.name}-${client.employee_count}`}
-            client={client}
-            onSaved={() => setEditing(false)}
-          />
-          <p className="forklaring">
-            Talet på tilsette blir brukt i nye rundar. Rundar som finst, held på sitt eige tal.
-          </p>
+          <ClientForm key={client.name} client={client} onSaved={() => setEditing(false)} />
           <button type="button" className="btn" onClick={() => setEditing(false)}>
             Avbryt
           </button>

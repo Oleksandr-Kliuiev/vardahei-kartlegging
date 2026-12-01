@@ -101,7 +101,6 @@ const rc = (client: string, id: string) => ({
   client: { name: client === A ? 'Syntetisk A' : 'Syntetisk B' },
   status: 'closed',
   deadline: null,
-  population_snapshot: 10,
 });
 const ROUNDS = [
   { id: R2, name: 'Haust 2026', closed_at: '2026-10-16T10:00:00.000Z' },
@@ -136,8 +135,8 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
           ? current
           : path === '/api/admin/clients'
             ? [
-                { id: A, name: 'Syntetisk A', slug: 'a', employee_count: 10, tags: ['it'] },
-                { id: B, name: 'Syntetisk B', slug: 'b', employee_count: 9, tags: [] },
+                { id: A, name: 'Syntetisk A', slug: 'a', tags: ['it'] },
+                { id: B, name: 'Syntetisk B', slug: 'b', tags: [] },
               ]
             : path === '/api/admin/rounds'
               ? ROUNDS

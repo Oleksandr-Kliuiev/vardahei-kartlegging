@@ -13,10 +13,10 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await page.getByRole('button', { name: 'Ny kunde', exact: true }).click();
   const form = page.getByRole('region', { name: 'Ny kunde' });
   await form.getByLabel('Kundenamn', { exact: true }).fill(name);
-  await form.getByLabel('Tal tilsette', { exact: true }).fill('12');
+  await expect(form.getByLabel('Tal tilsette')).toHaveCount(0);
   await form.getByRole('button', { name: 'Opprett kunde', exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  await expect(page.getByText('12 tilsette · 0 rundar', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 rundar', { exact: true })).toBeVisible();
   await menu(page, 'Rundar');
   await page.getByRole('button', { name: 'Start ein runde', exact: true }).click();
   const wizard = page
@@ -25,9 +25,7 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await wizard.getByLabel('Namn på den nye runden').fill(roundName);
   await wizard.getByLabel('Versjon for den nye runden').selectOption(f.version);
   await wizard.getByRole('checkbox', { name, exact: true }).check();
-  await expect(wizard.getByLabel(`Tilsette i runden for ${name}`, { exact: true })).toHaveValue(
-    '12',
-  );
+  await expect(wizard.getByLabel(`Tilsette i runden for ${name}`)).toHaveCount(0);
   await wizard.getByLabel(`Frist for ${name}`, { exact: true }).fill('2099-01-01');
   await wizard.getByLabel('Opne med ein gong', { exact: true }).check();
   await wizard.getByRole('button', { name: 'Start runden', exact: true }).click();
@@ -35,7 +33,7 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await expect(page.getByRole('heading', { name: roundName, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/utsending$/);
   const customer = page.getByRole('article', { name, exact: true });
-  await expect(customer.getByText('12 tilsette i denne runden')).toBeVisible();
+  await expect(customer).not.toContainText('tilsette i denne runden');
   await customer.getByRole('button', { name: 'Hent invitasjon' }).click();
   await expect(customer.getByLabel('Lenkje til kartlegginga')).toHaveValue(/\/r\?c=/);
   await customer.getByRole('button', { name: 'Steng for svar', exact: true }).click();
