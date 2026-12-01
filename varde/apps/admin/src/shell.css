@@ -133,8 +133,10 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .spor-felt { position: relative; height: 38px; min-width: 0; }
 .spor-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .spor-line path { fill: none; stroke: var(--line-strong); stroke-width: 1.3; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; opacity: .7; }
-.spor-prikkar .p { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--surface); border: 1.4px solid var(--line-strong); transition: background-color var(--t-base), border-color var(--t-base); }
+.spor-prikkar .p { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--surface); border: 1.4px solid var(--line-strong); transition: background-color var(--t-base), border-color var(--t-base), left calc(900ms * var(--motion-scale)) var(--ease-gang), top calc(900ms * var(--motion-scale)) var(--ease-gang); }
 .spor-prikkar .p.on { background: var(--accent); border-color: var(--accent); }
+.spor-prikkar .p.ny { animation: prikk-inn calc(300ms * var(--motion-scale)) calc(800ms * var(--motion-scale)) both; }
+@keyframes prikk-inn { from { opacity: 0; } }
 .mini-gaar { position: absolute; margin-left: -6px; pointer-events: none; transition: left calc(900ms * var(--motion-scale)) var(--ease-gang), top calc(900ms * var(--motion-scale)) var(--ease-gang); }
 .spor-tal { font-variant-numeric: tabular-nums; display: grid; }
 .spor-tal b { font-size: 15px; color: var(--ink-strong); }

@@ -55,9 +55,9 @@ function AllAnswers({ query }: { query: string }) {
           <tbody>
             {data.questions.map((q, i) => (
               <tr key={q.id}>
-                <th scope="row" title={q.text === q.label ? undefined : q.text}>
-                  {q.label}
-                </th>
+                {/* The whole question, as the person read it (01.12): the short label left
+                    Vardahei guessing what «Passord» had asked. */}
+                <th scope="row">{q.text || q.label}</th>
                 {data.rows.map((r) => {
                   const a = r.replies[i];
                   return (

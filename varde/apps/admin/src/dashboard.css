@@ -379,12 +379,21 @@ blockquote {
   left: 0;
   z-index: 1;
   background: var(--surface);
-  width: 34ch;
-  min-width: 22ch;
-  max-width: 40ch;
-  font-weight: 600;
+  width: 40ch;
+  min-width: 24ch;
+  max-width: 44ch;
+  font-weight: 560;
+  line-height: 1.4;
   color: var(--ink-strong);
   border-right: 1px solid var(--line);
+}
+/* On a phone the whole question would take the screen: a narrower column, the answers beside it. */
+@media (max-width: 640px) {
+  .alle-svar th[scope='row'] {
+    width: 22ch;
+    min-width: 18ch;
+    font-size: 13px;
+  }
 }
 .alle-svar thead th:first-child {
   left: 0;

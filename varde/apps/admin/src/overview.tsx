@@ -132,10 +132,11 @@ export function Kpis({ clients }: { clients: Progress[] }) {
   );
 }
 
-/** One dot per answer (up to MAX_DOTS), rising to the right. */
+/** Dots rising to the right: one per answer, or per a few answers when the leader has many. */
 const MAX_DOTS = 50;
 const dotPos = (i: number, n: number): [number, number] => {
-  const x = n === 1 ? 50 : 2 + (96 * i) / (n - 1);
+  // A single dot is the whole trail: the leader with one answer stands at the top.
+  const x = n === 1 ? 98 : 2 + (96 * i) / (n - 1);
   return [x, 25 - 14 * (x / 100) + Math.sin(i * 1.3) * 1.1];
 };
 function MiniHiker() {
@@ -186,12 +187,32 @@ function MiniHiker() {
   );
 }
 
-function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: string | null }) {
-  // An open-ended trail: the hiker walks by the number of answers (up to MAX_DOTS).
-  const n = MAX_DOTS,
-    on = Math.min(n, p.responses_total);
+/** The trail of the round (01.12, after the head count went): the client with the most answers
+ * stands at the top and the others as far as their answers reach beside it. Those who answer are
+ * the whole, so a round of one client has its hiker at the top from the first answer. */
+const trailScale = (top: number) => Math.min(top, MAX_DOTS);
+function TrailRow({
+  name,
+  p,
+  deadline,
+  top,
+}: {
+  name: string;
+  p: Progress;
+  deadline: string | null;
+  top: number;
+}) {
+  const n = trailScale(top),
+    on = top > 0 ? Math.round((p.responses_total * n) / top) : 0;
   const row = useRef<HTMLDivElement>(null),
-    before = useRef<number | null>(null);
+    before = useRef<number | null>(null),
+    // The length of the trail at the last render: dots added since then wait for the others to glide
+    // to their new places (the scale grew with the leader) and then come in, instead of landing on them.
+    length = useRef<number | null>(null);
+  const grown = length.current;
+  useEffect(() => {
+    length.current = n;
+  }, [n]);
   // New answers since the last update: the dots pop and the row flashes once.
   useLayoutEffect(() => {
     const was = before.current;
@@ -213,7 +234,7 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
       { duration: 1400, fill: 'none' },
     );
   }, [on]);
-  const [hx, hy] = dotPos(Math.max(0, on - 1), n);
+  const [hx, hy] = on === 0 ? dotPos(0, 2) : dotPos(on - 1, n);
   const active = visible(p.in_progress),
     left = daysTo(deadline);
   return (
@@ -229,12 +250,12 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
           <path d="M2,25 L98,11.6" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="spor-prikkar">
-          {Array.from({ length: on }, (_, i) => {
+          {Array.from({ length: n }, (_, i) => {
             const [x, y] = dotPos(i, n);
             return (
               <span
                 key={i}
-                className={i < on ? 'p on' : 'p'}
+                className={`${i < on ? 'p on' : 'p'}${grown !== null && i >= grown ? ' ny' : ''}`}
                 style={{ left: `${x.toFixed(2)}%`, top: `${y.toFixed(1)}px` }}
               />
             );
@@ -275,11 +296,16 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
 }
 
 export function ClientTrails({ round, clients }: { round: Round; clients: Progress[] }) {
+  const top = Math.max(0, ...clients.map((c) => c.responses_total));
+  const many = top > MAX_DOTS;
   return (
     <section className="kort s12 stigen">
       <div className="kort-hovud">
         <h2>Stigen per kunde</h2>
-        <p>Éin prikk per svar. Turgåaren står der svara har kome til.</p>
+        <p>
+          {many ? 'Kvar prikk står for fleire svar.' : 'Éin prikk per svar.'} Kunden med flest svar
+          står på toppen, dei andre så langt svara deira rekk.
+        </p>
       </div>
       <div className="kort-innhald">
         <div className="fjellbord-hovud" aria-hidden="true">
@@ -293,14 +319,15 @@ export function ClientTrails({ round, clients }: { round: Round; clients: Progre
           {round.round_clients.map((rc) => {
             const p = clients.find((c) => c.round_client_id === rc.id);
             return p ? (
-              <TrailRow key={rc.id} name={rc.client.name} p={p} deadline={rc.deadline} />
+              <TrailRow key={rc.id} name={rc.client.name} p={p} deadline={rc.deadline} top={top} />
             ) : null;
           })}
         </div>
         <p className="forklaring">
-          Aktive økter under 3 blir ikkje viste («–»). Svara per person ligg berre under «Resultat»
-          og blir logga når nokon opnar dei. Varde veit kor mange som har svart, ikkje kven: be
-          leiaren hos kunden minne på undersøkinga (fana «Utsending»: Påminning).
+          Aktive økter (folk som svarar akkurat no) under 3 blir ikkje viste («–»). Svara per person
+          ligg under «Resultat» og blir logga når nokon opnar dei. Varde har inga liste over kven
+          som skal svare, og veit difor ikkje kven som manglar: be leiaren hos kunden minne på
+          undersøkinga (fana «Utsending»: Påminning).
         </p>
       </div>
     </section>
