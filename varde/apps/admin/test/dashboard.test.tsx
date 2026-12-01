@@ -234,8 +234,8 @@ it('«Alle svar» opens at once and shows every answer of every person, free tex
     [...r.children].map((c) => c.textContent),
   );
   expect(rows).toEqual([
-    ['Rolle', 'Anna«<b>Lager</b>»', 'Anna'],
-    ['Passord', 'Ja', '–'],
+    ['Kva rolle har du?', 'Anna«<b>Lager</b>»', 'Anna'],
+    ['Brukar du same passord?', 'Ja', '–'],
   ]);
   expect(view.div.querySelector('td.m3')?.textContent).toBe('Ja');
   expect(view.div.querySelector('.alle-svar-tom')?.getAttribute('title')).toBe(

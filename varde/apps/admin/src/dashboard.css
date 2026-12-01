@@ -346,7 +346,10 @@ blockquote {
 }
 
 /* «Samanlikning»: a sub-heading starts a group, with room above it, not glued to the table before (19.11). */
-.samanlikning-tittel { margin: 24px 0 8px; font-size: 15px; }
+.samanlikning-tittel {
+  margin: 24px 0 8px;
+  font-size: 15px;
+}
 /* «Alle svar, person for person» (19.11): questions down, one column per person, every answer. */
 .alle-svar-wrap {
   max-height: min(78vh, 900px);
@@ -379,12 +382,21 @@ blockquote {
   left: 0;
   z-index: 1;
   background: var(--surface);
-  width: 34ch;
-  min-width: 22ch;
-  max-width: 40ch;
-  font-weight: 600;
+  width: 40ch;
+  min-width: 24ch;
+  max-width: 44ch;
+  font-weight: 560;
+  line-height: 1.4;
   color: var(--ink-strong);
   border-right: 1px solid var(--line);
+}
+/* On a phone the whole question would take the screen: a narrower column, the answers beside it. */
+@media (max-width: 640px) {
+  .alle-svar th[scope='row'] {
+    width: 22ch;
+    min-width: 18ch;
+    font-size: 13px;
+  }
 }
 .alle-svar thead th:first-child {
   left: 0;
