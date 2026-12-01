@@ -9,6 +9,7 @@ import {
   cleanupSubmissions,
 } from '../support/submissions.js';
 import { RoundsService } from '../../src/modules/rounds/rounds.service.js';
+import { QuotaService } from '../../src/modules/responses/quota.service.js';
 import { withPg } from '../support/rounds.js';
 
 let t: Awaited<ReturnType<typeof submissionApp>>;
@@ -51,6 +52,9 @@ it('anonymous answers cannot hide an identifier under an unrecognised key', asyn
   expect(await storedSubmissions(f.rc.id)).toEqual([]);
 });
 it('common and leader both consume the RoundClient quota', async () => {
+  const limits = t.app.get(QuotaService).limits,
+    was = limits.round_client_max;
+  limits.round_client_max = 30;
   const f = await fresh('initials', 1);
   for (let i = 0; i < 15; i++) {
     expect((await postSubmission(t, f.code, submissionBody())).statusCode).toBe(201);
@@ -65,6 +69,7 @@ it('common and leader both consume the RoundClient quota', async () => {
     ).toBe(201);
   }
   expect((await postSubmission(t, f.code, submissionBody())).statusCode).toBe(429);
+  limits.round_client_max = was;
   const rows = await storedSubmissions(f.rc.id);
   expect(rows.filter((r) => r.part === 'common')).toHaveLength(15);
   expect(rows.filter((r) => r.part === 'leader')).toHaveLength(15);

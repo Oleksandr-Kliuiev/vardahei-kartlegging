@@ -75,13 +75,13 @@ test('Ny lenkje requires confirmation → audit, old link replaced, new link wor
   await expect(runner.getByRole('button', { name: /Start/ }).first()).toBeVisible();
   await runner.close();
 });
-test('employee count is edited on the client page, new snapshots use it, deadline and invitation languages work', async ({
+test('the client page edits no head count, a new round client shows none, deadline and invitation languages work', async ({
   page,
   context,
 }) => {
   const { client, fixture, name } = await newRound(page);
-  // The head count of a round is a snapshot: editing the client later never changes it.
-  const existing = await client.locator('.kundekort-topp small').textContent();
+  // No head count anywhere (01.12): not on the client, not on a round client.
+  await expect(client).not.toContainText('tilsette i denne runden');
   await page.goto(`/admin/clients/${fixture.client}`);
   await page.getByRole('button', { name: 'Endre kunden' }).click();
   const edited = page.waitForResponse(
@@ -90,13 +90,12 @@ test('employee count is edited on the client page, new snapshots use it, deadlin
       r.request().method() === 'PUT' &&
       r.status() === 200,
   );
-  await page.getByLabel('Tal tilsette', { exact: true }).fill('24');
+  await expect(page.getByLabel('Tal tilsette')).toHaveCount(0);
   await page.getByRole('button', { name: 'Lagre kunde', exact: true }).click();
   await edited;
-  await expect(page.locator('.rom-topp')).toContainText('24 tilsette');
+  await expect(page.locator('.rom-topp')).not.toContainText('tilsette');
   await openRound(page, name, 'Utsending');
   const first = page.getByRole('article', { name: 'Syntetisk admin kunde' });
-  await expect(first.locator('.kundekort-topp small')).toHaveText(existing!);
   const other = `${fixture.mark}-${randomUUID()}`;
   await menu(page, 'Rundar');
   await page.getByRole('button', { name: 'Start ein runde', exact: true }).click();
@@ -108,7 +107,8 @@ test('employee count is edited on the client page, new snapshots use it, deadlin
   await next.getByLabel('Kunde', { exact: true }).selectOption(fixture.client);
   await next.getByLabel('Frist', { exact: true }).fill('2099-06-01');
   await next.getByRole('button', { name: 'Legg til kunde' }).click();
-  await expect(next).toContainText('24 tilsette i denne runden');
+  await expect(next.getByRole('article', { name: 'Syntetisk admin kunde' })).toBeVisible();
+  await expect(next).not.toContainText('tilsette i denne runden');
   await openRound(page, name, 'Utsending');
   await first.getByRole('button', { name: 'Opne', exact: true }).click();
   await first.getByLabel('Frist for Syntetisk admin kunde').fill('2099-07-01');

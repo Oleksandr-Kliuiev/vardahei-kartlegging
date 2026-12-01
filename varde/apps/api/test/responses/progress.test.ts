@@ -62,7 +62,6 @@ type View = {
   clients: {
     round_client_id: string;
     started: Cell;
-    population_snapshot: number | null;
     responses_total: number;
     last_response_day: string | null;
     in_progress: Cell;
@@ -189,17 +188,17 @@ describe('live progress aggregates (1.20)', () => {
       value: 20,
     });
   });
-  it('exact totals and last day are common only; unknown population stays null; even median is upper middle', async () => {
+  it('exact totals and last day are common only; no head count is shown (01.12); even median is upper middle', async () => {
     const f = await fresh();
     await t.prisma.roundClient.update({
       where: { id: f.rc.id },
-      data: { population_snapshot: null },
+      data: { population_snapshot: 20 },
     });
     expect((await get(f.round.id)).json<View>().clients[0]).toMatchObject({
       responses_total: 0,
       last_response_day: null,
-      population_snapshot: null,
     });
+    expect((await get(f.round.id)).body).not.toContain('population');
     for (const duration_s of [10, 20, 30, 40])
       expect(
         (await postSubmission(t, f.code, { ...submissionBody(), duration_s })).statusCode,
@@ -216,7 +215,6 @@ describe('live progress aggregates (1.20)', () => {
     ).toBe(201);
     const result = await get(f.round.id);
     expect(result.json<View>().clients[0]).toMatchObject({
-      population_snapshot: null,
       responses_total: 4,
       last_response_day: new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z',
       median_duration_s: { suppressed: false, value: 30 },

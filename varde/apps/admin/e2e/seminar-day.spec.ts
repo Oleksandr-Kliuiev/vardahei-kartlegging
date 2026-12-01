@@ -159,7 +159,7 @@ test('seminar with clients → /s → live with three phones → survey after �
   await expect(before).toContainText(s.rounds.before!.name);
   await expect(before).toContainText('Avslutta');
   await expect(page.getByTestId('svar-before')).toHaveText(
-    '7 svar av 18 · Syntetisk admin kunde 4 av 12 · Syntetisk andre kunde 3 av 6',
+    '7 svar · Syntetisk admin kunde 4 · Syntetisk andre kunde 3',
   );
 
   // «Etter»: the round wizard for the seminar's clients, opened at once, a link per client.

@@ -42,7 +42,8 @@ describe('insertion quotas (1.17)', () => {
       );
     expect(await storedSubmissions(f.rc.id)).toHaveLength(60);
   });
-  it('RoundClient minimum quota and concurrent final slots cannot be exceeded', async () => {
+  it('the RoundClient ceiling and concurrent final slots cannot be exceeded', async () => {
+    t.app.get(QuotaService).limits.round_client_max = 30;
     const f = await fresh(1);
     for (let i = 0; i < 29; i++)
       expect((await postSubmission(t, f.code, submissionBody(), '192.0.2.30')).statusCode).toBe(
@@ -55,8 +56,9 @@ describe('insertion quotas (1.17)', () => {
     expect(results.map((r) => r.statusCode).sort()).toEqual([201, 429]);
     expect(await storedSubmissions(f.rc.id)).toHaveLength(30);
   });
-  it('population × factor governs the quota above minimum; replay at exhausted quota passes', async () => {
-    const f = await fresh(11),
+  it('one ceiling for every client, whatever head count a round client has from before (01.12); replay at exhausted quota passes', async () => {
+    t.app.get(QuotaService).limits.round_client_max = 33;
+    const f = await fresh(1),
       body = submissionBody();
     expect((await postSubmission(t, f.code, body)).statusCode).toBe(201);
     for (let i = 1; i < 33; i++)

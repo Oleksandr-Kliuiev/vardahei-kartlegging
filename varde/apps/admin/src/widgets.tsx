@@ -4,24 +4,19 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { countTo } from '@varde/ui/motion';
 import { follow } from './nav.js';
 
-/** Share of employees who answered; the arc and the number roll to new values. */
-export function Ring({ value, max, label }: { value: number; max: number | null; label: string }) {
+/** The answers of a client: the number rolls to new values, and the arc is whole once anyone has
+ * answered — those who answer are the whole (01.12), Varde keeps no head count to share them by. */
+export function Ring({ value, label }: { value: number; label: string }) {
   const r = 26,
     c = 2 * Math.PI * r;
-  const share = max ? Math.min(1, value / max) : 0;
+  const share = value > 0 ? 1 : 0;
   const text = useRef<SVGTextElement>(null);
   // The number is written only here (not by React), so the rolling count and re-renders never fight over it.
   useEffect(() => {
     const el = text.current;
     if (!el) return;
-    if (!max) {
-      el.textContent = '–';
-      return;
-    }
-    void countTo(el as unknown as HTMLElement, Math.round(share * 100), {
-      format: (v) => `${Math.round(v)} %`,
-    });
-  }, [share, max]);
+    void countTo(el as unknown as HTMLElement, value, { format: (v) => `${Math.round(v)}` });
+  }, [value]);
   return (
     <svg className="ring" viewBox="0 0 64 64" role="img" aria-label={label}>
       <circle className="bak" cx="32" cy="32" r={r} />

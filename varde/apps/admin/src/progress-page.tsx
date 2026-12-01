@@ -27,9 +27,9 @@ export function ProgressRound({ round }: { round: Round }) {
       <section className="del">
         <h2>Framdrift i {round.name}</h2>
         <p className="under">
-          Kolonnane viser tal tilsette, svar og prosent, aktive økter, avbrot, siste svardag og
-          median svartid. Aktive økter: siste 15 minutt; avbrot: minst 30 minutt utan aktivitet. Små
-          grupper er ikkje viste. «–» tyder at talet ikkje er tilgjengeleg.
+          Kolonnane viser svar, aktive økter, avbrot, siste svardag og median svartid. Aktive økter:
+          siste 15 minutt; avbrot: minst 30 minutt utan aktivitet. Små grupper er ikkje viste. «–»
+          tyder at talet ikkje er tilgjengeleg.
         </p>
         <ErrorMessage error={progress.error} />
         <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Framdrift per kunde">
@@ -37,8 +37,7 @@ export function ProgressRound({ round }: { round: Round }) {
             <thead>
               <tr>
                 <th scope="col">Kunde</th>
-                <th scope="col">Tilsette i runden</th>
-                <th scope="col">Svar / oppslutning</th>
+                <th scope="col">Svar</th>
                 <th scope="col">Aktive økter</th>
                 <th scope="col">Avbrotne økter</th>
                 <th scope="col">Siste svardag</th>
@@ -49,25 +48,11 @@ export function ProgressRound({ round }: { round: Round }) {
               {round.round_clients.map((rc) => {
                 const p = clients.find((p) => p.round_client_id === rc.id);
                 if (!p) return null;
-                const percent = p.population_snapshot
-                  ? Math.round((100 * p.responses_total) / p.population_snapshot)
-                  : null;
                 return (
                   <tr key={rc.id} aria-label={rc.client.name}>
                     <th scope="row">{rc.client.name}</th>
-                    <td>{p.population_snapshot ?? '–'}</td>
-                    <td className="prosent">
-                      <div className="linje">
-                        <b>{p.responses_total} svar</b>
-                        <span>{percent === null ? '–' : `${Math.min(999, percent)} %`}</span>
-                      </div>
-                      {p.population_snapshot !== null && (
-                        <progress
-                          max={p.population_snapshot}
-                          value={p.responses_total}
-                          aria-label={`Oppslutning for ${rc.client.name}`}
-                        />
-                      )}
+                    <td>
+                      <b>{p.responses_total}</b>
                     </td>
                     <td>{value(p.in_progress)}</td>
                     <td>{value(p.abandoned)}</td>

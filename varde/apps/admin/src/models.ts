@@ -4,7 +4,6 @@ export interface Client {
   id: string;
   name: string;
   slug: string;
-  employee_count: number | null;
   /** Free tags («IT», «BIO»): the lists filter by them and a pick of clients can take one whole. */
   tags: string[];
   /** Archived (wave B): kept with everything it has, but out of the lists and the pickers. */
@@ -16,7 +15,6 @@ export interface RoundClient {
   client: { name: string };
   status: string;
   deadline: string | null;
-  population_snapshot: number | null;
   /** Released round_client snapshots exist (5.1: a client report can be made). */
   released?: boolean;
   /** Marked as sent by hand (2.18): the invitation, the last reminder, the report. */
@@ -83,7 +81,6 @@ export interface Invitation {
 export type Cell = { suppressed: true } | { suppressed: false; value: number };
 export interface Progress {
   round_client_id: string;
-  population_snapshot: number | null;
   responses_total: number;
   last_response_day: string | null;
   in_progress: Cell;

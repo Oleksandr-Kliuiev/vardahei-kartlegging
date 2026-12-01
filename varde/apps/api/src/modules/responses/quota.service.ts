@@ -18,11 +18,9 @@ export class QuotaService {
     ip: string,
   ): Promise<() => void> {
     await tx.$queryRaw`SELECT id FROM round_client WHERE id = ${roundClient.id}::uuid FOR UPDATE`;
-    const max = Math.max(
-      this.limits.round_client_min,
-      (roundClient.population_snapshot ?? 0) * this.limits.round_client_factor,
-    );
-    if ((await this.privacy.store.count(tx, roundClient.id)) >= max)
+    // One ceiling for every client (01.12): Varde keeps no head count to scale it by, so it is set
+    // above the largest client and only stops a leaked link from filling a round with junk.
+    if ((await this.privacy.store.count(tx, roundClient.id)) >= this.limits.round_client_max)
       throw new HttpException(QUOTA_MESSAGE, 429);
     return this.window.reserve([
       { key: 'global', max: this.limits.global_per_10min },

@@ -34,9 +34,7 @@ test('a deadline within a week opens the reminder for that client on the round p
   await page.reload();
   const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
   await expect(item).toContainText('Syntetisk admin kunde: fristen er om 2 dagar');
-  await expect(item).toContainText(
-    /\d+ av \d+ har svart\. Hent påminning og send ho til leiaren\./,
-  );
+  await expect(item).toContainText(/\d+ svar så langt\. Hent påminning og send ho til leiaren\./);
   await item.click();
   await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/utsending\\?kunde=${rc}$`));
   const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });

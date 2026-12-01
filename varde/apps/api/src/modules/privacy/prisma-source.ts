@@ -79,7 +79,7 @@ export function progressView(prisma: PrismaService, k: number, round: string, no
       const questionCount = content?.questions?.length ?? 0;
       const clients = await tx.roundClient.findMany({
         where: { round_id: round },
-        select: { id: true, population_snapshot: true },
+        select: { id: true },
       });
       const events = await tx.progressEvent.findMany({
         where: {
@@ -108,7 +108,6 @@ export function progressView(prisma: PrismaService, k: number, round: string, no
         class: 'aggregate' as const,
         clients: clients.map((rc) => ({
           round_client_id: rc.id,
-          population_snapshot: rc.population_snapshot,
           responses_total: totals.find((t) => t.round_client_id === rc.id)?._count._all ?? 0,
           last_response_day:
             totals.find((t) => t.round_client_id === rc.id)?._max.submitted_day ?? null,

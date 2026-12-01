@@ -6,7 +6,6 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
-  Patch,
   Post,
   Put,
   Query,
@@ -29,14 +28,6 @@ export class AdminController {
   @Get('/clients')
   clients() {
     return this.admin.clients();
-  }
-  @Patch('/clients/:id')
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: unknown,
-    @Req() request: AdminRequest,
-  ) {
-    return this.clientService.save(id, body, auditWho(request.adminSession), true);
   }
   @Post('/clients')
   createClient(@Body() body: unknown, @Req() r: AdminRequest) {

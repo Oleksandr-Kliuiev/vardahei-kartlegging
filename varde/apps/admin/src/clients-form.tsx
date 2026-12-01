@@ -4,7 +4,8 @@ import { MerkelappFelt, tagsOf } from './merkelappar.js';
 import type { Client } from './models.js';
 import { ErrorMessage, useAction, useClients } from './queries.js';
 
-/** A new client, or the name, head count and tags of one (2.17: on the client's own page). */
+/** A new client, or the name and tags of one (2.17: on the client's own page). No head count
+ * (01.12): the clients seldom know it exactly, so the answers that come are the whole. */
 export function ClientForm({
   client,
   onSaved,
@@ -26,7 +27,6 @@ export function ClientForm({
           client ? 'PUT' : 'POST',
           {
             name: data.get('name'),
-            employee_count: data.get('count') === '' ? null : Number(data.get('count')),
             tags,
           },
         ),
@@ -46,16 +46,6 @@ export function ClientForm({
       <label>
         Kundenamn
         <input name="name" required maxLength={200} defaultValue={client?.name ?? ''} />
-      </label>
-      <label>
-        Tal tilsette
-        <input
-          name="count"
-          type="number"
-          min={1}
-          max={9999}
-          defaultValue={client?.employee_count ?? ''}
-        />
       </label>
       <MerkelappFelt value={tags} known={tagsOf(clients.data ?? [])} onChange={setTags} />
       <button disabled={action.isPending}>{client ? 'Lagre kunde' : 'Opprett kunde'}</button>

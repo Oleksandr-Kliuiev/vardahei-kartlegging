@@ -16,7 +16,6 @@ beforeEach(() => {
         client: { name: 'Syntetisk kunde' },
         status: 'open',
         deadline: '2099-06-01',
-        population_snapshot: 12,
       }}
       round="r"
     />,

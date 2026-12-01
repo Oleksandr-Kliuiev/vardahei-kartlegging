@@ -25,7 +25,6 @@ const rc = {
   client: { name: 'Daco' },
   status: 'closed',
   deadline: null,
-  population_snapshot: 10,
 };
 const round = (id: string, name: string, status = 'closed') => ({
   id,
@@ -84,7 +83,7 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
   void init;
   const body =
     path === '/api/admin/clients'
-      ? [{ id: C, name: 'Daco', slug: 'daco', employee_count: 25, tags: [], archived_at: null }]
+      ? [{ id: C, name: 'Daco', slug: 'daco', tags: [], archived_at: null }]
       : path === '/api/admin/rounds'
         ? rounds
         : path === '/api/admin/seminars'

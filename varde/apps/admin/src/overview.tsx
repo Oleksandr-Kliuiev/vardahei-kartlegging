@@ -1,5 +1,7 @@
 // Oversikt (Vardestien): key numbers that roll to new values, and one trail per client with a dot per
-// employee; new answers fill dots as they arrive over SSE. Only aggregates from the progress API (ADR-021).
+// answer; new answers add dots as they arrive over SSE. Only aggregates from the progress API (ADR-021).
+// No head count and no share of it (01.12): the clients seldom know how many they are, so the answers
+// that come are the whole, and a «12 av 20» or a percentage would be a number Varde cannot stand for.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { animate, countTo, ease, reduced, stagger } from '@varde/ui/motion';
 import type { Cell, Progress, Round } from './models.js';
@@ -77,10 +79,8 @@ function Rolling({ value, format }: { value: number | null; format?: (v: number)
 }
 
 export function Kpis({ clients }: { clients: Progress[] }) {
-  const known = clients.filter((c) => c.population_snapshot !== null);
   const total = clients.reduce((s, c) => s + c.responses_total, 0);
-  const population = known.reduce((s, c) => s + (c.population_snapshot ?? 0), 0);
-  const answeredKnown = known.reduce((s, c) => s + c.responses_total, 0);
+  const withAnswers = clients.filter((c) => c.responses_total > 0).length;
   const active = clients.map((c) => visible(c.in_progress)).filter((v): v is number => v !== null);
   const last = clients
     .map((c) => c.last_response_day)
@@ -96,20 +96,19 @@ export function Kpis({ clients }: { clients: Progress[] }) {
           Svar i runden
         </span>
         <span className="stort">
-          <Rolling value={total} /> {population > 0 && <small>av {population}</small>}
+          <Rolling value={total} />
         </span>
         <span className="under">Dei felles spørsmåla, alle kundar</span>
       </div>
       <div className="kort s3 talkort">
         <span className="etikett">
           <Icon name="graf" small />
-          Oppslutning
+          Kundar med svar
         </span>
         <span className="stort">
-          <Rolling value={population > 0 ? Math.round((100 * answeredKnown) / population) : null} />{' '}
-          <small>%</small>
+          <Rolling value={withAnswers} /> <small>av {clients.length}</small>
         </span>
-        <span className="under">Av tilsette i runden</span>
+        <span className="under">Kundar i runden med minst eitt svar</span>
       </div>
       <div className="kort s3 talkort">
         <span className="etikett">
@@ -133,7 +132,7 @@ export function Kpis({ clients }: { clients: Progress[] }) {
   );
 }
 
-/** One dot per employee (or per group of employees on large clients), rising to the right. */
+/** One dot per answer (up to MAX_DOTS), rising to the right. */
 const MAX_DOTS = 50;
 const dotPos = (i: number, n: number): [number, number] => {
   const x = n === 1 ? 50 : 2 + (96 * i) / (n - 1);
@@ -188,11 +187,9 @@ function MiniHiker() {
 }
 
 function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: string | null }) {
-  const pop = p.population_snapshot;
-  const per = pop !== null && pop > MAX_DOTS ? Math.ceil(pop / MAX_DOTS) : 1;
-  // Unknown head count: an open-ended trail, the hiker walks by the number of answers (up to MAX_DOTS).
-  const n = pop === null ? MAX_DOTS : Math.ceil(pop / per),
-    on = Math.min(n, Math.floor(p.responses_total / per));
+  // An open-ended trail: the hiker walks by the number of answers (up to MAX_DOTS).
+  const n = MAX_DOTS,
+    on = Math.min(n, p.responses_total);
   const row = useRef<HTMLDivElement>(null),
     before = useRef<number | null>(null);
   // New answers since the last update: the dots pop and the row flashes once.
@@ -219,26 +216,20 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
   const [hx, hy] = dotPos(Math.max(0, on - 1), n);
   const active = visible(p.in_progress),
     left = daysTo(deadline);
-  const percent = pop ? Math.round((100 * p.responses_total) / pop) : null;
   return (
     <div
       className="spor-rad"
       ref={row}
       role="group"
-      aria-label={`${name}: ${p.responses_total} svar${pop !== null ? ` av ${pop}` : ''}`}
+      aria-label={`${name}: ${p.responses_total} svar`}
     >
-      <div className="spor-namn">
-        {name}
-        <small>
-          {pop === null ? 'Tal tilsette manglar, stien viser berre svar' : `${pop} tilsette`}
-        </small>
-      </div>
+      <div className="spor-namn">{name}</div>
       <div className="spor-felt" aria-hidden="true">
         <svg className="spor-line" viewBox="0 0 100 34" preserveAspectRatio="none">
           <path d="M2,25 L98,11.6" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="spor-prikkar">
-          {Array.from({ length: pop === null ? on : n }, (_, i) => {
+          {Array.from({ length: on }, (_, i) => {
             const [x, y] = dotPos(i, n);
             return (
               <span
@@ -257,11 +248,8 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
         </span>
       </div>
       <div className="spor-tal">
-        <b>
-          {p.responses_total}
-          {pop !== null && ` av ${pop}`}
-        </b>
-        <small>{percent === null ? '–' : `${Math.min(999, percent)} % har svart`}</small>
+        <b>{p.responses_total} svar</b>
+        <small>Siste: {dayText(p.last_response_day)}</small>
       </div>
       <div className={active === null ? 'aktive skjult' : 'aktive'}>
         {active === null ? (
@@ -287,17 +275,11 @@ function TrailRow({ name, p, deadline }: { name: string; p: Progress; deadline: 
 }
 
 export function ClientTrails({ round, clients }: { round: Round; clients: Progress[] }) {
-  const large = clients.some((c) => (c.population_snapshot ?? 0) > MAX_DOTS);
   return (
     <section className="kort s12 stigen">
       <div className="kort-hovud">
         <h2>Stigen per kunde</h2>
-        <p>
-          {large
-            ? 'Prikkane står for tilsette (store kundar: éin prikk per gruppe).'
-            : 'Éin prikk per tilsett.'}{' '}
-          Turgåaren står der svara har kome til.
-        </p>
+        <p>Éin prikk per svar. Turgåaren står der svara har kome til.</p>
       </div>
       <div className="kort-innhald">
         <div className="fjellbord-hovud" aria-hidden="true">

@@ -10,8 +10,8 @@ test('second tab refetches changed progress within two seconds', async ({ page, 
   const before = await second.request.get(`/api/admin/rounds/${fixture.id}/progress`);
   const body = (await before.json()) as { clients: { responses_total: number }[] };
   await submit(page, fixture.code);
-  await expect(second.locator('tbody')).toContainText(
-    `${body.clients[0]!.responses_total + 1} svar`,
+  await expect(second.locator('tbody td').first()).toHaveText(
+    `${body.clients[0]!.responses_total + 1}`,
     { timeout: 2000 },
   );
   await second.close();
@@ -48,8 +48,8 @@ test('API restart reconnects; one connection per tab and one refetch per event',
   const before = await second.request.get(`/api/admin/rounds/${fixture.id}/progress`);
   const body = (await before.json()) as { clients: { responses_total: number }[] };
   await submit(page, fixture.code);
-  await expect(second.locator('tbody')).toContainText(
-    `${body.clients[0]!.responses_total + 1} svar`,
+  await expect(second.locator('tbody td').first()).toHaveText(
+    `${body.clients[0]!.responses_total + 1}`,
     { timeout: 2000 },
   );
   expect(calls).toHaveLength(1);

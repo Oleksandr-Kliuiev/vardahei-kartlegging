@@ -22,7 +22,6 @@ const rc = (id: string, name: string, deadline: string | null, extra: object = {
   client: { name },
   status: 'open',
   deadline,
-  population_snapshot: 10,
   ...extra,
 });
 const cell = { suppressed: true } as const;
@@ -30,7 +29,6 @@ const answered = (id: string, n: number): [string, Progress] => [
   id,
   {
     round_client_id: id,
-    population_snapshot: 10,
     responses_total: n,
     last_response_day: null,
     in_progress: cell,
@@ -99,19 +97,21 @@ describe('«I dag»', () => {
       reminder: null,
       now: NOW,
     });
+    // Ten answers are not «all» (01.12: no head count), so Tharaso's deadline is named too.
     expect(items.map((t) => t.title)).toEqual([
       'Daco: fristen gjekk ut for 1 dag sidan',
+      'Tharaso: fristen er i morgon',
       'Gasta: fristen er om 2 dagar',
       'Rapporten til Daco er klar',
       'Utkast v3 av «IT-sikkerheit»',
       '«Vår» er ikkje opna enno',
       '2 kontaktar ventar på den årlege sjekken',
     ]);
-    expect(items[0]!.text).toBe('3 av 10 har svart. Steng for svar eller flytt fristen.');
-    expect(items[1]!.text).toBe('6 av 10 har svart. Hent påminning og send ho til leiaren.');
-    expect(items[1]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[2]!.to).toBe('/admin/rounds/closed/rapportar/r1');
-    expect(items[3]!.text).toBe('2 ting att før publisering.');
+    expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
+    expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
+    expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
+    expect(items[3]!.to).toBe('/admin/rounds/closed/rapportar/r1');
+    expect(items[4]!.text).toBe('2 ting att før publisering.');
   });
   it('a report marked as sent leaves the list; a reminder marked as sent is named (2.18)', () => {
     const sent = rounds.map((r) => ({
@@ -134,7 +134,7 @@ describe('«I dag»', () => {
     });
     expect(items.map((t) => t.title)).not.toContain('Rapporten til Daco er klar');
     expect(items.find((t) => t.key === 'frist:soon')!.text).toBe(
-      '6 av 10 har svart. Påminning sendt 16. oktober.',
+      '6 svar så langt. Påminning sendt 16. oktober.',
     );
   });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
