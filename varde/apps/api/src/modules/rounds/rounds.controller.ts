@@ -65,6 +65,13 @@ export class RoundsController {
     );
   }
 
+  /** The name of a round that exists (01.12); the version stays as it is. */
+  @Put('/rounds/:id/name')
+  rename(@Param('id', ParseUUIDPipe) id: string, @Body() input: unknown, @Req() r: AdminRequest) {
+    const { name } = parse(RoundInput.pick({ name: true }), input);
+    return this.rounds.rename(id, name, auditWho(r.adminSession));
+  }
+
   @Post('/rounds/:id/clients')
   add(@Param('id', ParseUUIDPipe) id: string, @Body() input: unknown, @Req() r: AdminRequest) {
     return this.rounds.addClient(id, parse(ClientInput, input), auditWho(r.adminSession));

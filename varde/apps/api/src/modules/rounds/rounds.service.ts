@@ -281,6 +281,32 @@ export class RoundsService {
   }
 
   /**
+   * A new name for a round (01.12): until now the name given at the start stood for good, and five
+   * rounds of the same survey all read «Tilsettundersøkelse». The name reaches the client's report, so
+   * the journal keeps the old one. Any status: a closed round's report is read under its name too.
+   */
+  rename(id: string, name: string, who: string) {
+    return this.changed(
+      this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM round WHERE id = ${id}::uuid FOR UPDATE`;
+        const before = await tx.round.findUnique({ where: { id }, select: { name: true } });
+        if (before === null) throw new NotFoundException('Runden finst ikkje.');
+        if (before.name === name) return { id, name };
+        await tx.round.update({ where: { id }, data: { name } });
+        await tx.auditLog.create({
+          data: {
+            who,
+            what: 'rounds.rename',
+            target: `round:${id}`,
+            details: { from: before.name, to: name },
+          },
+        });
+        return { id, name };
+      }),
+    );
+  }
+
+  /**
    * Deletes a round nothing hangs on (wave B): one made by mistake, before any client was added.
    * A round with clients, released numbers or a seminar that points at it stays.
    */

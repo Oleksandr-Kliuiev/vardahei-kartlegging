@@ -89,6 +89,7 @@ const WHAT: Record<string, string> = {
   'clients.archive': 'Kunde arkivert',
   'clients.unarchive': 'Kunde henta attende frå arkivet',
   'rounds.remove': 'Runde sletta',
+  'rounds.rename': 'Runde fekk nytt namn',
   'rounds.client.remove': 'Kunde teken ut av runden',
   'seminars.contact.create': 'Kontakt lagt til',
   'seminars.delete': 'Seminar sletta',
