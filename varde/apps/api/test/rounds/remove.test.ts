@@ -1,6 +1,7 @@
 // Wave B: a client can be taken back out of a round, and a round nothing hangs on can be deleted.
 // Both only while nothing is lost by it — the moment there is an answer, a started session or a
 // released number, the round keeps what it has and the admin closes it instead.
+// 01.12: a round of any status can also get a new name.
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -169,5 +170,52 @@ describe('arkivert kunde', () => {
     ).toBe(200);
     for (const what of ['clients.archive', 'clients.unarchive'])
       expect(await prisma.auditLog.count({ where: { who: mark, what } })).toBe(1);
+  });
+});
+
+describe('nytt namn på ei runde (01.12)', () => {
+  it('renames the round, keeps the old name in the journal and leaves the version alone', async () => {
+    const { round } = await roundWithClient();
+    const before = await prisma.round.findUniqueOrThrow({ where: { id: round } });
+    const res = await call('PUT', `/api/admin/rounds/${round}/name`, {
+      name: '  Tilsettundersøking – Kunde  ',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ id: round, name: 'Tilsettundersøking – Kunde' });
+    const after = await prisma.round.findUniqueOrThrow({ where: { id: round } });
+    expect(after.name).toBe('Tilsettundersøking – Kunde');
+    expect(after.template_version_id).toBe(before.template_version_id);
+    expect(after.status).toBe(before.status);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { who: mark, what: 'rounds.rename', target: `round:${round}` },
+    });
+    expect(audit.details).toEqual({ from: before.name, to: 'Tilsettundersøking – Kunde' });
+  });
+
+  it('writes nothing when the name is the same', async () => {
+    const { round } = await roundWithClient();
+    const { name } = await prisma.round.findUniqueOrThrow({ where: { id: round } });
+    expect((await call('PUT', `/api/admin/rounds/${round}/name`, { name })).statusCode).toBe(200);
+    expect(
+      await prisma.auditLog.count({ where: { what: 'rounds.rename', target: `round:${round}` } }),
+    ).toBe(0);
+  });
+
+  it('refuses an empty name, extra fields and a round that does not exist', async () => {
+    const { round } = await roundWithClient();
+    expect((await call('PUT', `/api/admin/rounds/${round}/name`, { name: '   ' })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (
+        await call('PUT', `/api/admin/rounds/${round}/name`, {
+          name: 'X',
+          template_version_id: version,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('PUT', `/api/admin/rounds/${randomUUID()}/name`, { name: 'X' })).statusCode,
+    ).toBe(404);
   });
 });

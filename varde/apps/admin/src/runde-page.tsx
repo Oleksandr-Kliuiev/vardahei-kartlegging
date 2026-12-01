@@ -11,6 +11,7 @@ import { follow, goTo, useTitle } from './nav.js';
 import { longDate } from './overview.js';
 import { progressQuery, ProgressRound } from './progress-page.js';
 import { ErrorMessage, useAction, useClients, useRounds, useVersions } from './queries.js';
+import { useToast } from './shell.js';
 import { RoundReports } from './report-page.js';
 import { RoundClientCard } from './round-client.js';
 import { Faner, HoldButton } from './widgets.js';
@@ -44,6 +45,95 @@ export function roundWhen(r: Round): string {
     : r.status === 'open'
       ? at(r.opened_at, 'Opna')
       : at(r.created_at, 'Oppretta');
+}
+
+/**
+ * The round's name with a pencil beside it (01.12): five rounds of one survey were all called
+ * «Tilsettundersøkelse» and could not be told apart. The client reads the name in the report, so the
+ * form says so; the version, the links and the answers stay as they are.
+ */
+function RundeNamn({ round, facts }: { round: Round; facts: string }) {
+  const action = useAction();
+  const toast = useToast();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState(round.name);
+  const id = `runde-namn-${round.id}`;
+  const close = () => {
+    setNaming(false);
+    action.reset();
+  };
+  if (!naming)
+    return (
+      <div>
+        <div className="runde-namn">
+          <h1>{round.name}</h1>
+          <button
+            type="button"
+            className="ikonknapp"
+            aria-label={`Endre namn på ${round.name}`}
+            title="Endre namn"
+            onClick={() => {
+              setName(round.name);
+              setNaming(true);
+            }}
+          >
+            <Icon name="blyant" small />
+          </button>
+        </div>
+        <p>{facts}</p>
+      </div>
+    );
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const next = name.trim();
+    action.mutate(() => mutate(`/api/admin/rounds/${round.id}/name`, 'PUT', { name: next }), {
+      onSuccess: () => {
+        toast(`Runden heiter no «${next}».`);
+        close();
+      },
+    });
+  };
+  return (
+    <form
+      className="runde-namnskjema"
+      aria-label={`Endre namn på ${round.name}`}
+      noValidate
+      onSubmit={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !action.isPending) {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
+      <label htmlFor={id}>Namn på runden</label>
+      <input
+        id={id}
+        className="input"
+        value={name}
+        maxLength={200}
+        autoFocus
+        aria-describedby={`${id}-hint`}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <p id={`${id}-hint`}>
+        Kunden ser namnet i rapporten. Skjema, lenkjer og svar blir ikkje rørte.
+      </p>
+      <ErrorMessage error={action.error} />
+      <div className="runde-namn-knappar">
+        <button
+          type="submit"
+          className="btn sm primary"
+          disabled={action.isPending || !name.trim() || name.trim() === round.name}
+        >
+          Lagre namnet
+        </button>
+        <button type="button" className="btn sm" disabled={action.isPending} onClick={close}>
+          Avbryt
+        </button>
+      </div>
+    </form>
+  );
 }
 
 export function RundePage({
@@ -93,10 +183,7 @@ export function RundePage({
       <div className="rom-topp">
         {back}
         <div className="sidetittel">
-          <div>
-            <h1>{round.name}</h1>
-            <p>{facts.join(' · ')}</p>
-          </div>
+          <RundeNamn round={round} facts={facts.join(' · ')} />
           <span className="handlingar">
             {round.type === 'post_seminar' && <span className="chip accent">Etter seminar</span>}
             <span className={chip}>{status}</span>
