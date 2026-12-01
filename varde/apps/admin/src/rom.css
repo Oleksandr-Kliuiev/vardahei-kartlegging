@@ -61,6 +61,10 @@
 .runde-namn .ikonknapp {
   flex: none;
 }
+/* While the name is being changed, the status chip stays up by the field, not down by the buttons. */
+.rom-topp .sidetittel:has(.runde-namnskjema) {
+  align-items: flex-start;
+}
 .runde-namnskjema {
   display: grid;
   gap: 6px;
