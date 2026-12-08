@@ -1,0 +1,208 @@
+// «Innsikt» on the client page (2.23, Kundeinnsikt): what one client's latest closed round says, read
+// exactly as the client report (5.1) reads it — released `round_client` cells of the common part
+// through privacy (class `aggregate`, k) and the saved aggregate Findings of that release. It lives in
+// the client's own channel (lint varde/round-client-exits): never the live view, never the shared
+// views next to the client's own cells, never leader cells or rules. A hidden cell leaves as a hidden
+// row without a number. The insight module shows it to admins and checks highlights against it.
+import { Injectable } from '@nestjs/common';
+import type { Round } from '@prisma/client';
+import type { TemplateContent } from '@varde/schema/template/template';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { cellAt, neverShown } from '../dashboard/aggregate-view.js';
+import {
+  findingText,
+  osloDay,
+  questionLabel,
+  respondents,
+  scoreDefs,
+  scoredQuestions,
+  scoreStats,
+} from './report-parts.js';
+import { ReportService, type Side } from './report.service.js';
+
+const CLOSED = ['closed', 'archived'];
+
+export interface InsightTheme {
+  id: string;
+  label: string;
+  /** Null together when the client's cell of the theme is hidden (n < k): no number leaves. */
+  mean: number | null;
+  zone: number | null;
+}
+export interface InsightFinding {
+  /** The saved Finding row: what a highlight of kind `finding` points at. */
+  id: string;
+  key: string;
+  level: 'high' | 'medium';
+  text: string;
+  tal: string;
+  /** Share of the answers; null for a computed rule (its number is hours, not a share). */
+  share: number | null;
+}
+export interface RoundBlock {
+  id: string;
+  name: string;
+  closed: string | null;
+  template: string;
+  respondents: number | null;
+  zone: { mean: number | null; zone: number | null };
+  /** Against the previous comparable round of the same family with this client released. */
+  change: { before: number; now: number; round: string } | null;
+  themes: InsightTheme[];
+  findings: InsightFinding[];
+  /** Role groups of the client hidden by privacy: a name, never a number. */
+  hidden_groups: { id: string; label: string }[];
+}
+export type BlockResult =
+  | { status: 'missing' }
+  | { status: 'unreleased'; name: string }
+  | { status: 'ok'; block: RoundBlock };
+
+type Client = { id: string; slug: string };
+type FullRound = Round & {
+  template_version: { content: unknown; template: { key: string } } | null;
+};
+
+@Injectable()
+export class RoundInsight {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reports: ReportService,
+  ) {}
+
+  /** The client's survey rounds, newest first; a seminar live poll is no survey. */
+  private rounds(client: string) {
+    return this.prisma.round.findMany({
+      where: { type: { not: 'live' }, round_clients: { some: { client_id: client } } },
+      include: { template_version: { include: { template: true } } },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  /**
+   * The latest closed round with a released result for the client (by closing day), and the newest
+   * round still waiting for its numbers (open, or closed without a release yet) when it is newer.
+   */
+  async latest(client: Client) {
+    const all = await this.rounds(client.id);
+    const closed = all
+      .filter((r) => CLOSED.includes(r.status) && r.template_version)
+      .sort(
+        (a, b) =>
+          (b.closed_at?.getTime() ?? 0) - (a.closed_at?.getTime() ?? 0) ||
+          b.created_at.getTime() - a.created_at.getTime(),
+      );
+    let block: RoundBlock | null = null;
+    for (const r of closed) {
+      const side = await this.reports.side(r, client.slug);
+      if (side.cells.length === 0) continue;
+      block = await this.compose(r, client, side);
+      break;
+    }
+    const shown = block ? all.find((r) => r.id === block.id) : undefined;
+    // Newest first: an open round, or a closed one whose result is not released for the client yet.
+    let pending: { name: string; open: boolean } | null = null;
+    for (const r of all) {
+      if (r.status === 'draft' || r.id === shown?.id) continue;
+      if (shown && r.created_at <= shown.created_at) break;
+      if (r.status === 'open') pending = { name: r.name, open: true };
+      else if ((await this.reports.side(r, client.slug)).cells.length === 0)
+        pending = { name: r.name, open: false };
+      if (pending) break;
+    }
+    return { block, pending };
+  }
+
+  /** One round of the client, when it is closed and released for it (a highlight's source). */
+  async block(roundId: string, client: Client): Promise<BlockResult> {
+    const r = await this.prisma.round.findFirst({
+      where: {
+        id: roundId,
+        type: { not: 'live' },
+        round_clients: { some: { client_id: client.id } },
+      },
+      include: { template_version: { include: { template: true } } },
+    });
+    if (!r?.template_version) return { status: 'missing' };
+    if (!CLOSED.includes(r.status)) return { status: 'unreleased', name: r.name };
+    const side = await this.reports.side(r, client.slug);
+    if (side.cells.length === 0) return { status: 'unreleased', name: r.name };
+    return { status: 'ok', block: await this.compose(r, client, side) };
+  }
+
+  /** The round a saved finding belongs to, when it is this client's; its numbers stay where they are. */
+  async roundOfFinding(client: string, finding: string): Promise<string | null> {
+    const row = await this.prisma.finding.findUnique({
+      where: { id: finding },
+      select: { round_id: true, client_id: true },
+    });
+    return row && row.client_id === client ? row.round_id : null;
+  }
+
+  private async compose(round: FullRound, client: Client, now: Side): Promise<RoundBlock> {
+    const content = round.template_version!.content as TemplateContent;
+    const defs = scoreDefs(now.defs);
+    const stats = defs.mean ? scoreStats(now.cells, defs) : null;
+    const before = defs.mean
+      ? await this.reports.previous(round, round.template_version!.template.key, client)
+      : undefined;
+    const cmp = this.reports.comparison(now, before, content);
+    const themes = defs.mean
+      ? scoredQuestions(content).map((q): InsightTheme => {
+          const s = scoreStats(now.cells, defs, q.id);
+          const shown = s.mean !== null && s.zone !== null;
+          return {
+            id: q.id,
+            label: questionLabel(q, 'nn'),
+            mean: shown ? s.mean : null,
+            zone: shown ? s.zone : null,
+          };
+        })
+      : [];
+    const findings = (await this.reports.savedFindings(round.id, client.id, now)).map(
+      ({ id, rule, numbers }): InsightFinding => {
+        const text = findingText(rule, numbers, 'nn', now.cells, content);
+        return {
+          id,
+          key: rule.key,
+          level: numbers.level,
+          text: text.text,
+          tal: text.tal,
+          share: rule.computed ? null : numbers.n ? numbers.count / numbers.n : null,
+        };
+      },
+    );
+    return {
+      id: round.id,
+      name: round.name,
+      closed: round.closed_at ? osloDay(round.closed_at) : null,
+      template: round.template_version!.template.key,
+      respondents: respondents(now.cells, now.defs, content),
+      zone: { mean: stats?.mean ?? null, zone: stats?.zone ?? null },
+      change:
+        cmp && cmp.before.mean !== null && cmp.now.mean !== null
+          ? { before: cmp.before.mean, now: cmp.now.mean, round: cmp.round.name }
+          : null,
+      themes,
+      findings,
+      hidden_groups: hiddenGroups(now, content),
+    };
+  }
+}
+
+/** Role groups of the client whose released cells privacy hid: by the same marker cell the dashboard
+ * uses to list roles. A role without any cell (nobody of it answered) is not listed. */
+function hiddenGroups(now: Side, content: TemplateContent): { id: string; label: string }[] {
+  const role = content.questions.find((q) => q.role && q.part === 'common');
+  if (!role || !('options' in role) || neverShown(role)) return [];
+  const def = now.defs.find((d) => d.kind === 'distribution' && d.questions[0]?.key === role.id);
+  const bucket = def ? Object.values(def.options_mapping[role.id] ?? {})[0] : undefined;
+  if (!def || bucket === undefined) return [];
+  const marker = `${def.key}.${String(bucket)}`;
+  return role.options.flatMap((o) => {
+    const cell = cellAt(now.cells, marker, `role:${o.id}`);
+    return cell?.suppressed
+      ? [{ id: o.id, label: o.texts.text.nn.split('/')[0]!.split(' eller ')[0]!.trim() }]
+      : [];
+  });
+}

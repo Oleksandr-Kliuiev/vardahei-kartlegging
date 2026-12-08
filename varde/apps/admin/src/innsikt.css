@@ -1,0 +1,366 @@
+/* «Innsikt» on the client page (2.23): rows of facts with a level and «Høgdepunkt», and the panel of
+   what is marked. Scoped under .innsikt so the dashboard's .sone and .niva keep their own look. */
+.innsikt {
+  align-items: start;
+}
+.innsikt-kol,
+.innsikt-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.innsikt > .talkort {
+  align-self: stretch;
+  align-content: start;
+}
+.innsikt .mellomtittel {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin: 18px 0 10px;
+}
+.innsikt .mellomtittel:first-child {
+  margin-top: 0;
+}
+.innsikt-merknad {
+  font-size: 13.5px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.innsikt .kort-hovud .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.innsikt .talkort .under,
+.innsikt .kort-hovud p {
+  overflow-wrap: anywhere;
+}
+.innsikt-sone {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.innsikt-sone .prikk {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  align-self: center;
+  flex: none;
+}
+.prikk.gron {
+  background: var(--sone-gron);
+}
+.prikk.gul {
+  background: var(--sone-gul);
+}
+.prikk.oransje {
+  background: var(--sone-oransje);
+}
+.prikk.raud {
+  background: var(--sone-raud);
+}
+
+/* Level and zone marks: a word beside the colour, on a tinted pill. */
+.innsikt .sone,
+.innsikt .niva {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  margin: 0;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: var(--ink-strong);
+}
+.innsikt .sone i,
+.innsikt .niva i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.innsikt .sone.gron,
+.innsikt .niva.ok {
+  background: var(--sone-gron-bg);
+}
+.innsikt .sone.gron i,
+.innsikt .niva.ok i {
+  background: var(--sone-gron);
+}
+.innsikt .sone.gul,
+.innsikt .niva.bor {
+  background: var(--sone-gul-bg);
+}
+.innsikt .sone.gul i,
+.innsikt .niva.bor i {
+  background: var(--sone-gul);
+}
+.innsikt .sone.oransje {
+  background: var(--sone-oransje-bg);
+}
+.innsikt .sone.oransje i {
+  background: var(--sone-oransje);
+}
+.innsikt .sone.raud,
+.innsikt .niva.kritisk {
+  background: var(--sone-raud-bg);
+}
+.innsikt .sone.raud i,
+.innsikt .niva.kritisk i {
+  background: var(--sone-raud);
+}
+
+/* Rows of facts: level, text, «Høgdepunkt». */
+.hp-liste,
+.valt-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hp-liste {
+  display: grid;
+}
+.hp-liste .hp {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.hp-liste .hp:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.hp-liste .hp:last-child {
+  padding-bottom: 0;
+}
+.hp-tekst {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hp-tekst b {
+  color: var(--ink-strong);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.hp-tekst small {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.hp-liste .hp > .chip {
+  justify-self: start;
+}
+.hp.skjult .hp-tekst b {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.hp .grunn {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.merk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px 6px 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-strong);
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition:
+    background-color var(--t-quick),
+    border-color var(--t-quick),
+    color var(--t-quick);
+}
+.merk:hover {
+  background: var(--surface-hover);
+}
+.merk[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.merk[aria-pressed='true']:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.merk[aria-busy='true'] {
+  cursor: progress;
+}
+.stolpe {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.stolpe span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.stolpe .gron {
+  background: var(--sone-gron);
+}
+.stolpe .gul {
+  background: var(--sone-gul);
+}
+.stolpe .oransje {
+  background: var(--sone-oransje);
+}
+.stolpe .raud {
+  background: var(--sone-raud);
+}
+.tema-linje {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.tema-linje span {
+  font-size: 13px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The conversation's distribution: the bar of «Samtalar», a little higher, and its legend. */
+.innsikt .sm-bar {
+  height: 12px;
+}
+.innsikt-forklaring {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 16px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.innsikt-forklaring span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.innsikt-forklaring i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.innsikt-forklaring .sm-iv {
+  background: var(--sm-iv);
+}
+.innsikt-forklaring .sm-fb {
+  background: var(--sm-fb);
+}
+.innsikt-forklaring .sm-mg {
+  background: var(--sm-mg);
+}
+.innsikt-forklaring .sm-na {
+  background: var(--sm-na);
+}
+.innsikt-forklaring .sm-ingen {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* What is marked so far. */
+.valt-tal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.valt-liste {
+  display: grid;
+  gap: 8px;
+}
+.valt-liste li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13.5px;
+}
+.valt-liste li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.valt-liste i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translateY(-1px);
+}
+.valt-liste i.kritisk {
+  background: var(--sone-raud);
+}
+.valt-liste i.bor {
+  background: var(--sone-gul);
+}
+.valt-liste i.ok {
+  background: var(--sone-gron);
+}
+.valt-liste small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.valt-liste .linkbtn {
+  padding: 0 2px;
+  min-height: 24px;
+}
+
+@media (min-width: 1181px) {
+  .innsikt-side {
+    position: sticky;
+    top: 80px;
+  }
+}
+@media (max-width: 1180px) {
+  .innsikt > .talkort {
+    grid-column: span 4;
+  }
+  .innsikt-side {
+    order: -1;
+    grid-column: span 12;
+  }
+}
+@media (max-width: 900px) {
+  .innsikt > .talkort {
+    grid-column: span 12;
+  }
+}
+@media (max-width: 640px) {
+  .hp-liste .hp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+  .hp-liste .hp > .merk,
+  .hp-liste .hp > .grunn {
+    justify-self: start;
+  }
+}

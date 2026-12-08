@@ -1,0 +1,116 @@
+// «Innsikt» on the client page (2.23, Kundeinnsikt): what the client's conversations give the tab and its
+// highlights — the latest finished conversation with its counts and its rated questions, and one rated
+// question by reference. Data class `samtale` stays admin-only and inside this module: the insight module
+// gets the guide's question text, the rating and the day, never the answer, the notes, the names or the
+// action text. Only roles of who took part leave, as the client page already shows them to admins.
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type { Rating } from './interview-input.js';
+import { countRatings, guideQuestions, guideTitle, type Counts } from './interview-view.js';
+
+/** Ratings that say something about the client; «Ikkje aktuelt» is no fact to mark. */
+export type RatedLevel = Exclude<Rating, 'ikkje_aktuelt'>;
+const RATED: readonly string[] = ['manglar', 'forbetring', 'ivaretatt'];
+
+export interface InsightQuestion {
+  id: string;
+  text: string;
+  rating: RatedLevel;
+}
+export interface InsightInterview {
+  id: string;
+  held_on: string | null;
+  round: string;
+  guide: string;
+  question_count: number;
+  roles: string[];
+  counts: Counts;
+  /** Rated questions in the order of the guide. */
+  questions: InsightQuestion[];
+}
+export type QuestionResult =
+  | { status: 'missing' | 'not_done' | 'unrated' }
+  | { status: 'ok'; question: InsightQuestion; held_on: string | null };
+
+const day = (d: Date | null) => (d === null ? null : d.toISOString().slice(0, 10));
+
+function roles(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((p) => {
+    const role = (p as { role?: unknown } | null)?.role;
+    return typeof role === 'string' && role.trim() ? [role.trim()] : [];
+  });
+}
+
+const include = {
+  round: {
+    select: {
+      name: true,
+      template_version: { select: { content: true, template: { select: { name: true } } } },
+    },
+  },
+  answers: { select: { question_id: true, rating: true } },
+} satisfies Prisma.InterviewInclude;
+
+@Injectable()
+export class InterviewInsight {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** The client's latest finished conversation (by the day it was held, then by when it was
+   * finished), and the newest one going on or planned after it, by its round's name only. */
+  async latest(client: string) {
+    const done = await this.prisma.interview.findFirst({
+      where: { client_id: client, status: 'done' },
+      orderBy: [{ held_on: { sort: 'desc', nulls: 'last' } }, { done_at: 'desc' }],
+      include,
+    });
+    const open = await this.prisma.interview.findFirst({
+      where: {
+        client_id: client,
+        status: 'in_progress',
+        ...(done?.done_at ? { started_at: { gt: done.done_at } } : {}),
+      },
+      orderBy: { started_at: 'desc' },
+      select: { round: { select: { name: true } } },
+    });
+    let interview: InsightInterview | null = null;
+    if (done) {
+      const content = done.round.template_version.content;
+      const questions = guideQuestions(content);
+      const rating = new Map(done.answers.map((a) => [a.question_id, a.rating]));
+      interview = {
+        id: done.id,
+        held_on: day(done.held_on),
+        round: done.round.name,
+        guide: guideTitle(content, done.round.template_version.template.name),
+        question_count: questions.length,
+        roles: roles(done.interviewees),
+        counts: countRatings(questions, done.answers),
+        questions: questions.flatMap((q) => {
+          const r = rating.get(q.id);
+          return r && RATED.includes(r)
+            ? [{ id: q.id, text: q.text, rating: r as RatedLevel }]
+            : [];
+        }),
+      };
+    }
+    return { interview, pending: open ? { name: open.round.name } : null };
+  }
+
+  /** One rated question of a finished conversation of the client: a highlight's source. */
+  async question(client: string, interview: string, question: string): Promise<QuestionResult> {
+    const i = await this.prisma.interview.findUnique({ where: { id: interview }, include });
+    if (!i || i.client_id !== client) return { status: 'missing' };
+    const q = guideQuestions(i.round.template_version.content).find((x) => x.id === question);
+    if (!q) return { status: 'missing' };
+    if (i.status !== 'done') return { status: 'not_done' };
+    const rating = i.answers.find((a) => a.question_id === question)?.rating;
+    if (!rating || !RATED.includes(rating)) return { status: 'unrated' };
+    return {
+      status: 'ok',
+      question: { id: q.id, text: q.text, rating: rating as RatedLevel },
+      held_on: day(i.held_on),
+    };
+  }
+}

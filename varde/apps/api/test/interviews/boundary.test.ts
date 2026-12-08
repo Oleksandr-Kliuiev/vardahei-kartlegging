@@ -44,6 +44,8 @@ describe('conversations stay in their own module (2.20)', () => {
         .sort(),
     ).toEqual([
       'modules/interviews/interview-actions.ts',
+      // 2.23: what «Innsikt» on the client page shows of a conversation; the insight module asks it.
+      'modules/interviews/interview-insight.ts',
       'modules/interviews/interview-move.ts',
       'modules/interviews/interview-report.service.ts',
       'modules/interviews/interview-retention.ts',
@@ -53,7 +55,7 @@ describe('conversations stay in their own module (2.20)', () => {
     ]);
   });
 
-  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, and a deleted seminar (reopening its actions) import it', () => {
+  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, a deleted seminar (reopening its actions) and «Innsikt» (2.23) import it', () => {
     expect(
       files
         .filter((f) => !f.path.startsWith('modules/interviews/'))
@@ -63,6 +65,11 @@ describe('conversations stay in their own module (2.20)', () => {
     ).toEqual([
       'admin/clients.service.ts',
       'app.module.ts',
+      // 2.23: «Innsikt» takes the latest finished conversation and one rated question through the
+      // module's export (interview-insight.ts), never the conversation tables.
+      'modules/insight/insight-view.ts',
+      'modules/insight/insight.module.ts',
+      'modules/insight/insight.service.ts',
       'modules/retention/forget.service.ts',
       'modules/retention/handover.ts',
       'modules/retention/ledger.ts',

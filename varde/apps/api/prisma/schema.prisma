@@ -134,25 +134,26 @@ model AppSetting {
 /// and `round_client.client_id` stays NOT NULL. At most one (partial unique index); a RoundClient
 /// has it exactly when its round is `live` (trigger round_client_live); hidden from client lists.
 model Client {
-  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug              String          @unique
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug              String            @unique
   name              String
-  kind              String          @default("client")
+  kind              String            @default("client")
   industry          String?
   employee_count    Int?
   /// Free tags of the client («IT», «BIO»): the lists filter by them and a pick of clients can take
   /// a whole tag at once (wave A, decision of Oleksandr 09.11). Lower case, each one once.
-  tags              String[]        @default([])
+  tags              String[]          @default([])
   /// Arkivert (wave B): a client Vardahei no longer works with, or a duplicate that already has a
   /// round and therefore cannot be deleted. It is kept with everything it has, and stays out of the
   /// lists and the pickers until it is taken back.
-  archived_at       DateTime?       @db.Timestamptz(6)
-  default_lang      String          @default("nn")
+  archived_at       DateTime?         @db.Timestamptz(6)
+  default_lang      String            @default("nn")
   atlas_external_id String?
   round_clients     RoundClient[]
   seminars          SeminarClient[]
   contacts          Contact[]
   interviews        Interview[]
+  highlights        ClientHighlight[]
 
   @@map("client")
 }
@@ -711,4 +712,26 @@ model InterviewAction {
 
   @@id([interview_id, question_id, action_id])
   @@map("interview_action")
+}
+
+/// A highlight on the client page (2.23, Kundeinnsikt; data class `innsikt`, ADR-017): a pointer to one
+/// fact of the client — a theme or a saved finding of a released round, a rated question of a finished
+/// conversation; later (2.25) a passage of a document or one written by hand. It keeps the reference,
+/// never a copy of numbers or texts: those are read from the source (privacy, interviews) every time.
+/// `kind` ∈ {theme, finding, interview, document, manual}, `level` ∈ {kritisk, bor, ok} (CHECK);
+/// `source` is the canonical key of `ref`, so a fact is marked once per client. A report item (2.24)
+/// will point at a highlight.
+model ClientHighlight {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id  String   @db.Uuid
+  client     Client   @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  kind       String
+  source     String
+  ref        Json     @db.JsonB
+  level      String
+  created_by String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([client_id, kind, source])
+  @@map("client_highlight")
 }

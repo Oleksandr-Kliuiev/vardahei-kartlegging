@@ -10,13 +10,14 @@ import {
   UnauthorizedError,
 } from '../privacy/privacy.service.js';
 import { auditWho } from '../auth/audit-who.js';
+import { forgetHighlights } from '../insight/insight-retention.js';
 import { forgetInterviews } from '../interviews/interview-retention.js';
 import { EventsService } from '../events/events.service.js';
 
 /** Response scopes (1.31b) and, since 3.1, a seminar participant found by e-mail. */
 export type ForgetScope = DeleteScope | { scope: 'participant'; email: string };
-/** Response parts and (2.20) conversations; `total` counts both. */
-export type ClientCounts = DeleteCounts & { interviews: number };
+/** Response parts, (2.20) conversations and (2.23) highlights; `total` counts them all. */
+export type ClientCounts = DeleteCounts & { interviews: number; highlights: number };
 
 @Injectable()
 export class ForgetService {
@@ -81,13 +82,24 @@ export class ForgetService {
           scope.scope === 'client'
             ? await forgetInterviews(tx, scope.client, who, reason, dryRun)
             : 0;
-        const found = { ...responses, interviews, total: responses.total + interviews };
+        // Its highlights (2.23, class `innsikt`) go too: they point at what goes.
+        const highlights =
+          scope.scope === 'client'
+            ? await forgetHighlights(tx, scope.client, who, reason, dryRun)
+            : 0;
+        const found = {
+          ...responses,
+          interviews,
+          highlights,
+          total: responses.total + interviews + highlights,
+        };
         await preview(tx, found);
         return found;
       },
       { timeout: 120_000 },
     );
     if (!dryRun && counts.total) this.events.changed('responses');
+    if (!dryRun && counts.highlights) this.events.changed('innsikt');
     return { dry_run: dryRun, ...counts };
   }
 }

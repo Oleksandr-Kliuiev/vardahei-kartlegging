@@ -1,4 +1,5 @@
 import { CutoverModule } from './modules/cutover/cutover.module.js';
+import { InsightModule } from './modules/insight/insight.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
 import { SeminarsModule } from './modules/seminars/seminars.module.js';
@@ -48,6 +49,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     SeminarsModule,
     LiveModule,
     InterviewsModule,
+    InsightModule,
   ],
 })
 export class AppModule {}

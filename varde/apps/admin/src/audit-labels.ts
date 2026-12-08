@@ -58,6 +58,8 @@ const WHAT: Record<string, string> = {
   'seminars.live.create': 'Live-spørsmål oppretta',
   'seminars.live.remove': 'Live-spørsmål fjerna',
   'seminars.rounds.before': 'Undersøking før seminaret kopla',
+  'insight.highlight.create': 'Høgdepunkt merkt',
+  'insight.highlight.delete': 'Høgdepunkt teke bort',
   'interviews.round.create': 'Samtalerunde oppretta',
   'interviews.round.clients': 'Fleire kundar i samtalerunda',
   'interviews.round.rename': 'Samtalerunde fekk nytt namn',

@@ -9,6 +9,9 @@
     "samtale": {
       "kind": "on_request"
     },
+    "innsikt": {
+      "kind": "on_request"
+    },
     "aggregate_snapshot_released": {
       "min_years": 3,
       "review": "yearly"
