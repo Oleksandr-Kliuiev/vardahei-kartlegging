@@ -75,8 +75,8 @@ export function Zones({ data }: { data: NonNullable<Dashboard['zones']> }) {
   return (
     <Fold title="Soner">
       <p className="under">
-        Same modell som Master_Analyse frå runde 1. Kvart svar har ein farge: grøn 0, gul 1, oransje
-        2, raud 3 poeng. Kritisk andel er delen av svara som er oransje eller raude.
+        Same modell som i runde 1. Kvart svar har ein farge: grøn 0, gul 1, oransje 2, raud 3
+        poeng. Kritisk andel er delen av svara som er oransje eller raude.
       </p>
       <div className="hero">
         <div>

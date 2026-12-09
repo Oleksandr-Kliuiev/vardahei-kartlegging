@@ -260,7 +260,7 @@ export function OppsummeringPage({ id }: { id: string }) {
             {!kunde && score !== null && (
               <>
                 {' '}
-                · poeng <b>{score}</b>
+                · poeng <b>{score}</b> av 100
                 {/* A score of six answers out of 27 is not the client's score yet, and says so. */}
                 {counts.none > 0 && (
                   <span className="sm-forebels">

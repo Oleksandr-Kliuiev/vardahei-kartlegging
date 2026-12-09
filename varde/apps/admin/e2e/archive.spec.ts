@@ -11,7 +11,7 @@ test('closed round: «Last ned arkiv» downloads the aggregate archive; open rou
   const s = await state(page);
   await personvern(page, 'Eksport');
   await page.getByLabel('Runde', { exact: true }).selectOption(s.rounds.dashboard!.id);
-  await expect(page.getByRole('link', { name: 'Master_Analyse', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Analysefil (CSV)', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Last ned arkiv' })).toHaveCount(0);
   const f = s.rounds.report!;
   await page.getByLabel('Runde', { exact: true }).selectOption(f.id);

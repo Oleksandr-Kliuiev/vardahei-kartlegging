@@ -35,5 +35,5 @@
   },
   "not_scored": ["F15", "F20", "F21", "F22"],
   "languages": { "from": ["nn"], "to": ["nn", "en", "nb"] },
-  "note": "Spørsmåla og svaralternativa er dei same som i runde 1 (Forms, januar 2026); berre rettskrivinga er retta. Svara frå runde 1 er kopla til alternativa slik tools/runde1_fra_excel.py gjer det, til dømes «Skjelden» → sjeldan. F15 og F20–F22 gir ikkje poeng, og fritekstsvara F20–F22 frå runde 1 er ikkje henta inn. Runde 1 gjekk berre på nynorsk, med nokre skrivefeil; i Varde kan ein òg svare på engelsk og, når brytaren er på, på bokmål."
+  "note": "Spørsmåla og svaralternativa er dei same som i runde 1 (Forms, januar 2026); berre rettskrivinga er retta. Svara frå runde 1 er kopla til alternativa etter innhaldet, til dømes «Skjelden» → sjeldan. F15 og F20–F22 gir ikkje poeng, og fritekstsvara F20–F22 frå runde 1 er ikkje henta inn. Runde 1 gjekk berre på nynorsk, med nokre skrivefeil; i Varde kan ein òg svare på engelsk og, når brytaren er på, på bokmål."
 }

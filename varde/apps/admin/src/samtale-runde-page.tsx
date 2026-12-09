@@ -197,6 +197,7 @@ function Kundar({
             <>
               <span className="sr-only">Poeng </span>
               <b>{r.score}</b>
+              <span className="sr-only"> av 100</span>
             </>
           )}
         </span>

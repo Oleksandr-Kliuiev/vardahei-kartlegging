@@ -274,6 +274,7 @@ label:has(> input:not([type="checkbox"], [type="radio"]), > select, > textarea) 
 /* Feil ved eit felt: står under feltet det gjeld, ikkje under den siste knappen */
 .felt-feil { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--danger-fg); }
 input[aria-invalid='true'] { border-color: var(--danger-line); }
+.felt-hjelp { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 400; color: var(--ink-muted); }
 .kundekort > .knappar > :is(button, .knapp) { flex: 1 1 auto; white-space: nowrap; justify-content: center; text-align: center; }
 
 /* Skjema i ei rad: felta deler breidda likt i staden for å få ulik lengd etter innhaldet */

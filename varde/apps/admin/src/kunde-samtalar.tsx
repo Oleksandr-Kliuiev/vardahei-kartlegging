@@ -62,6 +62,7 @@ export function KundeSamtalar({ client }: { client: string }) {
                     <p className="sm-kunde-tal">
                       <span>
                         Poeng <b>{i.score ?? '–'}</b>
+                        {i.score !== null && ' av 100'}
                       </span>
                       <span>
                         Manglar <b>{i.counts.manglar}</b>
