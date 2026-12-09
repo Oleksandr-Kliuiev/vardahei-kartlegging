@@ -320,9 +320,11 @@ function Rundar({ data, mark }: { data: Insight; mark: Mark }) {
   );
 }
 
-/** «43 % av svara · funn-regel F12», as the concept writes the line under a finding. */
+/** «43 % av svara · funn-regel F12», as the concept writes the line under a finding. A rule whose key
+ * is a name in code («routine_hours») is called «funn-regel» alone: its key says nothing on the screen. */
 function findingFact(f: InsightFinding) {
-  const rule = `funn-regel ${(f.key.split('.').at(-1) ?? f.key).toUpperCase()}`;
+  const code = (f.key.split('.').at(-1) ?? f.key).toUpperCase();
+  const rule = /^[A-Z]{1,2}\d/.test(code) ? `funn-regel ${code}` : 'funn-regel';
   return f.share === null ? rule : `${Math.round(f.share * 100)} % av svara · ${rule}`;
 }
 

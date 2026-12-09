@@ -234,7 +234,8 @@ describe('the report of a client (2.24)', () => {
       where: { rule_key: finding.key },
       include: { action: true },
     });
-    const short = `${finding.tal} ${finding.text}. ${finding.action}`;
+    // The item's title is the finding's own sentence, so the comment starts at what we propose (09.12).
+    const short = finding.action;
     const d1 = await draft(fi.id, '');
     expect(d1.statusCode, d1.body).toBe(200);
     expect(d1.json()).toMatchObject({ comment: short, status: 'utkast', length: 'kort' });

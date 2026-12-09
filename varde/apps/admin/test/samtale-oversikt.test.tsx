@@ -3,11 +3,11 @@
 // clients; the map is one stop for Tab and the arrows move over the holes a guide leaves; the referat
 // sheets carry what the client said and what to do, Manglar before Forbetringspotensial, and say that
 // the own notes are not with them.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { Kart } from '../src/samtale-kart.js';
 import type { Counts, Overview, OverviewQuestion, Referat } from '../src/samtale-models.js';
-import { Ark, fullDate } from '../src/samtale-referat.js';
+import { Ark, fullDate, ReferatPage } from '../src/samtale-referat.js';
 import {
   cellTip,
   lowestFirst,
@@ -18,7 +18,7 @@ import {
   seminarTopic,
   weakest,
 } from '../src/samtale-tal.js';
-import { mount } from './support.js';
+import { mount, settle } from './support.js';
 
 const c = (iv: number, fb: number, mg: number, na = 0, none = 0): Counts => ({
   ivaretatt: iv,
@@ -267,4 +267,30 @@ it('writes the referat on two sheets: Manglar before Forbetring, every answer, n
   expect([...one!.querySelectorAll('.sm-ark-side')].map((s) => s.textContent)).toEqual([
     'Side 1 av 2',
   ]);
+});
+
+it('the referat page warns when a point to look at has no action: the client would get an empty cell', async () => {
+  const page = async (r: Referat) => {
+    view?.close();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(r)))),
+    );
+    view = mount(<ReferatPage id="i1" />, true);
+    await settle();
+    return view.div.querySelector('.sm-varsel');
+  };
+  // Both points have an action: nothing to warn about.
+  expect(await page(referat())).toBeNull();
+  const bare = referat();
+  bare.questions[1]!.action = ' ';
+  bare.questions[2]!.action = '';
+  // An action of the catalogue fills the cell as well as a written one.
+  bare.questions[2]!.catalog = ['Fast rutine'];
+  const one = await page(bare);
+  expect(one!.textContent).toContain('Eitt punkt har ikkje tiltak.');
+  expect(one!.querySelector('a')!.getAttribute('href')).toBe('/admin/samtalar/i1/oppsummering');
+  delete bare.questions[2]!.catalog;
+  expect((await page(bare))!.textContent).toContain('2 punkt har ikkje tiltak.');
+  vi.unstubAllGlobals();
 });

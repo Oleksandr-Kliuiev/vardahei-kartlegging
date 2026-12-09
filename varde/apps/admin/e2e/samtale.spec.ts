@@ -41,15 +41,19 @@ test('a conversation at the table is saved field by field, through a reload and 
   test.setTimeout(120_000);
   await login(page);
   const s = await state(page);
-  const guide = await publishedGuide(page, `Kartlegging nøkkelpersonar ${s.mark}`);
-
-  // A round with the fixture client, made in «Samtalar».
-  await menu(page, 'Samtalar');
-  await expect(page.getByRole('heading', { name: 'Samtalar', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Ny samtalerunde' }).click();
+  const title = `Kartlegging nøkkelpersonar ${s.mark}`;
+  await menu(page, 'Skjema');
+  await page.getByRole('button', { name: 'Nytt skjema' }).click();
+  await page.getByRole('radio', { name: /^Samtale med nøkkelpersonar/ }).check();
+  await page.getByLabel('Namn på skjemaet').fill(title);
+  await page.getByRole('button', { name: 'Lag skjemaet' }).click();
+  await page.getByRole('button', { name: /Gjer klar til publisering/ }).click();
+  await page.getByRole('button', { name: 'Eg har lese korrektur' }).click();
+  await page.getByRole('button', { name: 'Hald inne for å publisere v1' }).click({ delay: 1400 });
+  await page.getByRole('button', { name: 'Ny samtalerunde med v1' }).click();
   const ny = page.getByRole('dialog', { name: 'Ny samtalerunde' });
   await ny.getByLabel('Namn').fill(`Haust ${s.mark}`);
-  await ny.getByLabel('Samtaleguide').selectOption(guide);
+  await expect(ny.getByLabel('Samtaleguide').locator('option:checked')).toContainText(title);
   await ny.getByLabel('Finn kunde').fill('Syntetisk admin kunde');
   await ny.getByRole('checkbox', { name: 'Syntetisk admin kunde' }).check();
   await ny.getByRole('button', { name: 'Lag runda' }).click();
@@ -158,6 +162,9 @@ test('a conversation at the table is saved field by field, through a reload and 
 
   // ⌥↓ goes to the next question; ⌥3 rates it Manglar.
   await page.getByLabel('Kva seier kunden?').focus();
+  await expect(page.getByLabel('Kva seier kunden?')).toHaveAccessibleDescription(
+    'Kjem med i referatet til kunden',
+  );
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.locator('.sm-q')).toContainText('informerte');
   await page.keyboard.press('Alt+Digit3');
@@ -176,6 +183,13 @@ test('a conversation at the table is saved field by field, through a reload and 
   await kunde.click();
   await expect(kunde).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sjå heile referatet' }).click();
+  await expect(page.getByRole('article', { name: 'Side 2 av referatet' })).toContainText(
+    'Skrive medan nettet var borte.',
+  );
+  await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Oppsummering' }).click();
+  await expect(kunde).toHaveAttribute('aria-pressed', 'true');
   await kunde.click();
   await page.getByLabel('Samla inntrykk').fill('God merksemd i leiinga.');
   await page.getByRole('button', { name: 'Fullfør samtalen' }).first().click();
@@ -230,7 +244,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   const block = page.getByRole('region', { name: 'Samtalar' });
   await expect(block.getByText(`Haust ${s.mark}`)).toBeVisible();
   await expect(block.getByText(/Fullført/)).toBeVisible();
-  await block.getByRole('link', { name: `Referat, Haust ${s.mark}` }).click();
+  await block.getByRole('link', { name: `Samtalereferat, Haust ${s.mark}` }).click();
   await expect(page.locator('article.sm-ark').first()).toContainText('Syntetisk admin kunde');
 });
 

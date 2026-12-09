@@ -11,6 +11,7 @@ import {
   changeText,
   dayText,
   decimal,
+  hasReportResults,
   percent,
   periodText,
 } from './report-texts.js';
@@ -135,15 +136,6 @@ function ContactBlock({ report, t }: { report: ClientReport; t: ReportTexts }) {
   );
 }
 
-function Method({ t }: { t: ReportTexts }) {
-  return (
-    <section className="rapport-del rapport-metode">
-      <h2>{t.method}</h2>
-      <p>{t.methodText}</p>
-    </section>
-  );
-}
-
 export function ReportSheet({ report }: { report: ClientReport }) {
   const lang = report.lang;
   const t = TEXTS[lang];
@@ -153,7 +145,8 @@ export function ReportSheet({ report }: { report: ClientReport }) {
       : t.kicker.other;
   const zone = report.zone;
   const zoneId = zone?.zone == null ? 'ingen' : ZONE_IDS[zone.zone];
-  const detail = report.questions.length > 0;
+  const hasResults = hasReportResults(report);
+  const detail = hasResults && report.questions.length > 0;
   return (
     <div className="rapport-ark" lang={lang}>
       <article className="rapport-side" aria-label={`${kicker} ${report.client.name}`}>
@@ -170,65 +163,77 @@ export function ReportSheet({ report }: { report: ClientReport }) {
             {report.round.name} · {periodText(report.round.opened, report.round.closed, lang)}
           </p>
         </div>
-        <div className="rapport-tal">
-          {zone && (
-            <>
-              <div className={`rapport-boks sone-${zoneId}`}>
-                <span>{t.zone}</span>
-                <b>
-                  <Zone level={zone.zone} t={t} />
-                </b>
-              </div>
-              <div className="rapport-boks">
-                <span>{t.mean}</span>
-                <b>{decimal(zone.mean, lang)}</b>
-                {zone.mean !== null && <small>{t.of3}</small>}
-              </div>
-              <div className="rapport-boks">
-                <span>{t.critical}</span>
-                <b>{percent(zone.critical, lang)}</b>
-              </div>
-            </>
-          )}
-          <div className="rapport-boks">
-            <span>{t.respondents}</span>
-            <b>{report.respondents ?? '–'}</b>
+        {hasResults && (
+          <div className="rapport-tal">
+            {zone && (
+              <>
+                <div className={`rapport-boks sone-${zoneId}`}>
+                  <span>{t.zone}</span>
+                  <b>
+                    <Zone level={zone.zone} t={t} />
+                  </b>
+                </div>
+                <div className="rapport-boks">
+                  <span>{t.mean}</span>
+                  <b>{decimal(zone.mean, lang)}</b>
+                  {zone.mean !== null && <small>{t.of3}</small>}
+                </div>
+                <div className="rapport-boks">
+                  <span>{t.critical}</span>
+                  <b>{percent(zone.critical, lang)}</b>
+                </div>
+              </>
+            )}
+            <div className="rapport-boks">
+              <span>{t.respondents}</span>
+              <b>{report.respondents ?? '–'}</b>
+            </div>
           </div>
-        </div>
-        {report.respondents === null ? (
-          <p className="rapport-merk">{t.tooFew}</p>
-        ) : (
-          zone && <p className="rapport-merk">{t.scale}</p>
         )}
-        <section className="rapport-del">
-          <h2>{report.template === 'tryggleik' ? t.findings.tryggleik : t.findings.other}</h2>
-          {report.findings.length ? (
-            <ol className="rapport-funn">
-              {report.findings.map((f) => (
-                <li key={f.key} lang={f.lang}>
-                  <b>{f.tal}</b> {f.text}{' '}
-                  <span className={`rapport-niva ${f.level}`}>{t.level[f.severity][f.level]}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p>{t.noFindings}</p>
-          )}
-        </section>
-        {report.findings.length > 0 && (
+        {!hasResults ? (
           <section className="rapport-del">
-            <h2>{t.suggest}</h2>
-            <ol className="rapport-forslag">
-              {report.findings.map((f) => (
-                <li key={f.key} lang={f.lang}>
-                  {f.action}
-                </li>
-              ))}
-            </ol>
+            <h2>{t.insufficient[report.template === 'tryggleik' ? 'tryggleik' : 'other']}</h2>
+            <p>{t.insufficient.next}</p>
           </section>
+        ) : (
+          <>
+            {zone?.mean != null && <p className="rapport-merk">{t.scale}</p>}
+            <section className="rapport-del">
+              <h2>{report.template === 'tryggleik' ? t.findings.tryggleik : t.findings.other}</h2>
+              {report.findings.length ? (
+                <ol className="rapport-funn">
+                  {report.findings.map((f) => (
+                    <li key={f.key} lang={f.lang}>
+                      <b>{f.tal}</b> {f.text}{' '}
+                      <span className={`rapport-niva ${f.level}`}>
+                        {t.level[f.severity][f.level]}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p>{t.noFindings}</p>
+              )}
+            </section>
+            {report.findings.length > 0 && (
+              <section className="rapport-del">
+                <h2>{t.suggest}</h2>
+                <ol className="rapport-forslag">
+                  {report.findings.map((f) => (
+                    <li key={f.key} lang={f.lang}>
+                      {f.action}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+            {report.comparison && <Comparison c={report.comparison} lang={lang} />}
+          </>
         )}
-        {report.comparison && <Comparison c={report.comparison} lang={lang} />}
-        <Method t={t} />
+        <section className="rapport-del rapport-metode">
+          <h2>{t.method}</h2>
+          <p>{hasResults ? t.methodText : t.tooFew}</p>
+        </section>
         <ContactBlock report={report} t={t} />
         <Fjell />
       </article>

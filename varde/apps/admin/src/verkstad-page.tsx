@@ -651,7 +651,13 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
           onlyVersion={versions.every((v) => v.id === saved.id)}
           onDiscard={() => void discard()}
           onRound={() => {
-            // The new version must be in the wizard's list: read the published versions again.
+            // The new version must be in the list it is chosen from: read the published versions
+            // (a round of «Rundar») or the guides (a round of conversations) again.
+            if (saved.content.audience === 'interview') {
+              void queries.invalidateQueries({ queryKey: ['samtalar', 'guides'] });
+              goTo(`/admin/samtalar?ny=${saved.id}`);
+              return;
+            }
             void queries.invalidateQueries({ queryKey: ['rounds', 'versions'] });
             goTo(`/admin/rounds?ny=${saved.id}`);
           }}

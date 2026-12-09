@@ -41,7 +41,7 @@
 
 /* The conversation */
 .sm-samtale { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.sm-topp { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 -16px; padding: 10px 20px; background: color-mix(in oklab, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.sm-topp { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 -16px; padding: 10px 20px; background: color-mix(in oklab, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 /* A long round name in the back link is cut with «…», not pushed past a phone's edge (19.11). */
 .sm-topp > .sm-tilbake { max-width: 100%; min-width: 0; flex-shrink: 1; }
 .sm-tilbake > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -389,7 +389,7 @@ h3.sm-label { margin-bottom: 6px; }
 /* «Førre / Neste» stays at the foot of the window: with five fields under a question it used to sit
    below the fold, so every one of the 27 questions began with a scroll. */
 .sm-kort > .sm-fot { position: sticky; bottom: 0; z-index: 4; margin-inline: -12px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in oklab, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  background: color-mix(in oklab, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
 /* The summary on the whole width: what to look at, what was said, what is in place. */
 .sm-sum-midt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 /* The long list spans both rows on the left; the second row takes what is left over, so the right

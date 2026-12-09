@@ -119,7 +119,9 @@ export function OppsummeringPage({ id }: { id: string }) {
   const store = useLagring(i);
   const queries = useQueryClient();
   useTitle(i ? `${i.client.name} – oppsummering` : undefined);
-  const [kunde, setKunde] = useState(false);
+  const [kunde, setKunde] = useState(
+    () => new URLSearchParams(window.location.search).get('vis') === 'kunde',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const reopened = useReopen(i, store);
@@ -134,6 +136,29 @@ export function OppsummeringPage({ id }: { id: string }) {
   const unrated = items.filter((x) => !x.r);
   const notes = items.filter((x) => store.text(`${x.q.id}:note`).trim());
   const done = store.locked;
+  function showClient(value: boolean) {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set('vis', 'kunde');
+    else url.searchParams.delete('vis');
+    window.history.replaceState(window.history.state, '', url);
+    setKunde(value);
+  }
+  const preview = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!(await store.flush())) throw new Error(notSaved(store));
+      await queries.invalidateQueries({
+        queryKey: ['samtalar', 'referat', id],
+        refetchType: 'none',
+      });
+      goTo(`${referat}?vis=kunde`);
+    } catch (e) {
+      setError(plain(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const finish = async () => {
     setBusy(true);
     setError(null);
@@ -213,7 +238,7 @@ export function OppsummeringPage({ id }: { id: string }) {
           type="button"
           className={kunde ? 'btn sm sm-kundevising-pa' : 'btn sm'}
           aria-pressed={kunde}
-          onClick={() => setKunde(!kunde)}
+          onClick={() => showClient(!kunde)}
         >
           <Icon name="skjerm" small />
           Vis for kunden
@@ -228,10 +253,12 @@ export function OppsummeringPage({ id }: { id: string }) {
                 <b>{savedText(i)}</b> Samtalen er no med i oversikta og på kundesida.
               </p>
               <div className="sm-handlingar">
-                <a className="btn sm" href={referat} onClick={(e) => follow(e, referat)}>
-                  <Icon name="dok" small />
-                  Sjå referatet
-                </a>
+                {!kunde && (
+                  <a className="btn sm" href={referat} onClick={(e) => follow(e, referat)}>
+                    <Icon name="dok" small />
+                    Sjå referatet
+                  </a>
+                )}
                 <a className="btn sm" href={oversikt} onClick={(e) => follow(e, oversikt)}>
                   <Icon name="graf" small />
                   Til oversikta
@@ -244,10 +271,15 @@ export function OppsummeringPage({ id }: { id: string }) {
           </div>
         )}
         {kunde && (
-          <p className="sm-melding sm-info">
-            Kundevising: eigne notat og poeng er skjulte. Snu skjermen og gå gjennom saman med
-            kunden.
-          </p>
+          <div className="sm-melding sm-info">
+            <p>
+              I referatet får kunden òg lese det du har skrive under «Kva seier kunden?». Eigne
+              notat og poeng er skjulte.
+            </p>
+            <button type="button" className="btn sm" disabled={busy} onClick={() => void preview()}>
+              Sjå heile referatet
+            </button>
+          </div>
         )}
         <Utlogga store={store} />
         <Konfliktar store={store} questions={questions} at={at} />
@@ -260,7 +292,7 @@ export function OppsummeringPage({ id }: { id: string }) {
             {!kunde && score !== null && (
               <>
                 {' '}
-                · poeng <b>{score}</b>
+                · poeng <b>{score}</b> av 100
                 {/* A score of six answers out of 27 is not the client's score yet, and says so. */}
                 {counts.none > 0 && (
                   <span className="sm-forebels">

@@ -17,6 +17,8 @@ const LIVE_ROUND = 'Live-spørsmåla blir styrte frå seminaret.';
 const NOT_A_CUSTOMER = 'Vel ein av kundane.';
 /** An archived client (wave B) takes part in nothing new until someone takes it back. */
 const ARCHIVED = 'Kunden er arkivert. Hent han attende først.';
+/** A deadline is a day people can still answer on: today or later. */
+const PAST = 'Vel ein frist i dag eller seinare.';
 
 export interface NewRound {
   name: string;
@@ -142,9 +144,11 @@ export class RoundsService {
           if (!client) throw new NotFoundException('Kunden finst ikkje.');
           if (client.kind !== 'client') throw new BadRequestException(NOT_A_CUSTOMER);
           if (client.archived_at !== null) throw new BadRequestException(ARCHIVED);
+          // A deadline that has passed is refused when the round is made, not first when the client is
+          // opened: the form has the date field in front of it then, the round page has it far away.
           const deadline = new Date(item.deadline);
-          if (input.open && deadlineExpiry(deadline) <= new Date())
-            throw new BadRequestException('Vel ein frist fram i tid.');
+          if (deadlineExpiry(deadline) <= new Date())
+            throw new BadRequestException(`Fristen for ${client.name} har gått ut. ${PAST}`);
           const rc = await tx.roundClient.create({
             data: {
               round_id: round.id,
@@ -225,6 +229,8 @@ export class RoundsService {
           })
         )
           throw new ConflictException('Kunden er allereie med i runden.');
+        if (deadlineExpiry(new Date(input.deadline)) <= new Date())
+          throw new BadRequestException(PAST);
         const rc = await tx.roundClient.create({
           data: {
             client_id: input.client_id,
@@ -334,7 +340,7 @@ export class RoundsService {
         if (rc.status !== 'draft' || !['draft', 'open'].includes(round.status))
           throw new ConflictException('Kartlegginga kan ikkje opnast.');
         if (rc.deadline === null || deadlineExpiry(rc.deadline) <= new Date())
-          throw new BadRequestException('Vel ein frist fram i tid.');
+          throw new BadRequestException(PAST);
         if (round.template_version_id === null) throw new BadRequestException('Vel ein versjon.');
         const version = await this.published(tx, round.template_version_id);
         if (round.status === 'draft')

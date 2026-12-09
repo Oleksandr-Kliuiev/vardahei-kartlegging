@@ -62,6 +62,7 @@ export function KundeSamtalar({ client }: { client: string }) {
                     <p className="sm-kunde-tal">
                       <span>
                         Poeng <b>{i.score ?? '–'}</b>
+                        {i.score !== null && ' av 100'}
                       </span>
                       <span>
                         Manglar <b>{i.counts.manglar}</b>
@@ -87,11 +88,11 @@ export function KundeSamtalar({ client }: { client: string }) {
                     <a
                       className="btn sm"
                       href={referat}
-                      aria-label={`Referat, ${i.round.name}`}
+                      aria-label={`Samtalereferat, ${i.round.name}`}
                       onClick={(e) => follow(e, referat)}
                     >
                       <Icon name="dok" small />
-                      Referat
+                      Samtalereferat
                     </a>
                   )}
                 </span>

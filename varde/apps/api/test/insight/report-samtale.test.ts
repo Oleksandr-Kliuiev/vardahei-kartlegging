@@ -3,8 +3,8 @@
 // summary, the agreed steps and the conversation's note. Marked as a highlight, its question reaches the
 // report only as the guide's question, the rating word and what an admin approved; none of the markers is
 // in the sheet response, the builder's items, the draft response, the export, AuditLog or rapport.csv.
-// The draft is built from the rating, the guide's criterion for it, «Konklusjon og tiltak» and the chosen
-// catalogue actions, in both lengths; Samandrag and Grunnlaget say «ein samtale med leiinga» and its day, never a role.
+// The draft is built from the rating, «Konklusjon og tiltak» and the chosen catalogue actions, in both
+// lengths; the guide's criterion for the rating is a note for Vardahei, not a line the client reads (09.12); Samandrag and Grunnlaget say «ein samtale med leiinga» and its day, never a role.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportCsv } from '../../src/modules/insight/report-retention.js';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
@@ -156,16 +156,16 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
     expect(r1.json()).toMatchObject({
       comment: short,
       action: `${action.name}.`,
-      note: 'Seminartema: «Beredskap»',
+      note: `Kriterium i guiden: «${CRITERION.replace(/\.$/, '')}» · Seminartema: «Beredskap»`,
       length: 'kort',
     });
     const r2 = await call('POST', `${base()}/items/${(await get()).view.items[0]!.id}/draft`, {
       expect: short,
     });
     expectNoMarkers(r2.body, 'draft (lang)');
-    // «Utfyllande» adds the guide's own criterion for the rating (guide text, not the client's words).
+    // «Utfyllande» adds what the chosen action is; the guide's criterion stays in the note for Vardahei.
     expect(r2.json<{ comment: string }>().comment).toBe(
-      `I samtalen med leiinga vart dette vurdert som «Manglar». ${CRITERION} ${CONCLUSION} ${action.name}: ${action.description}`,
+      `I samtalen med leiinga vart dette vurdert som «Manglar». ${CONCLUSION} ${action.name}: ${action.description}`,
     );
     const all = await call('POST', `${base()}/draft`);
     expectNoMarkers(all.body, 'draft all');

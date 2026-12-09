@@ -83,9 +83,41 @@ export function todos(input: {
       });
     }
   out.push(...deadlines.sort((a, b) => a.d - b.d).map((x) => x.t));
+  // The next step in an open round: a client still closed, an invitation nobody has answered or
+  // marked as sent. One line per round, so 48 clients do not become 48 lines.
+  for (const r of input.rounds.filter((x) => x.status === 'open')) {
+    const to = `/admin/rounds/${r.id}/utsending`;
+    const names = (list: typeof r.round_clients) =>
+      list.length === 1 ? list[0]!.client.name : kundar(list.length);
+    const shut = r.round_clients.filter((rc) => rc.status === 'draft');
+    if (shut.length)
+      out.push({
+        key: `uopna:${r.id}`,
+        to,
+        tone: '',
+        icon: 'flagg',
+        title: `${names(shut)} er ikkje opna for svar`,
+        text: `«${r.name}» er open for dei andre. Opne under «Utsending», eller ta kunden ut av runden.`,
+      });
+    const silent = r.round_clients.filter(
+      (rc) =>
+        rc.status === 'open' &&
+        !rc.invitation_sent_at &&
+        (input.progress.get(rc.id)?.responses_total ?? 0) === 0,
+    );
+    if (silent.length)
+      out.push({
+        key: `invitasjon:${r.id}`,
+        to,
+        tone: '',
+        icon: 'flagg',
+        title: `Invitasjonen til ${names(silent)} er ikkje merkt som send`,
+        text: `«${r.name}»: ingen har svart enno. Hent invitasjonen, send ho til leiaren og merk ho som send.`,
+      });
+  }
   for (const r of input.rounds) {
     // Until it is marked as sent (2.18).
-    const ready = r.round_clients.filter((rc) => rc.released && !rc.report_sent_at);
+    const pending = r.round_clients.filter((rc) => rc.released && !rc.report_sent_at);
     // A report is news for a month after a round run in Varde closes; imported history (never
     // opened here) has none to send.
     if (
@@ -93,9 +125,23 @@ export function todos(input: {
       !r.opened_at ||
       !r.closed_at ||
       (now - new Date(r.closed_at).getTime()) / 86_400_000 > REPORT_DAYS ||
-      !ready.length
+      !pending.length
     )
       continue;
+    const ready = pending.filter((rc) => rc.report_has_results);
+    const limited = pending.filter((rc) => !rc.report_has_results);
+    if (limited.length) {
+      const one = limited.length === 1 ? limited[0]! : null;
+      out.push({
+        key: `innsamling:${r.id}`,
+        to: `/admin/rounds/${r.id}/rapportar${one ? `/${one.id}` : ''}`,
+        tone: 'warn',
+        icon: 'varsel',
+        title: `For få svar til ei vurdering hos ${one ? one.client.name : kundar(limited.length)}`,
+        text: `«${r.name}» er avslutta. Vurder om det trengst ei ny innsamling.`,
+      });
+    }
+    if (!ready.length) continue;
     const one = ready.length === 1 ? ready[0]! : null;
     out.push({
       key: `rapport:${r.id}`,

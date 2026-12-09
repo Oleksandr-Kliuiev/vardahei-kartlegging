@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
-import { follow } from './nav.js';
+import { follow, goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { RapportArk } from './rapport-ark.js';
 import { RapportKort } from './rapport-kort.js';
@@ -15,6 +15,7 @@ import { Dialog } from './samtale-start.js';
 import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
 import {
   AREAS,
+  active,
   klar,
   OMR,
   type ReportItem,
@@ -70,6 +71,7 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const [focus, setFocus] = useState<string | null>(null);
   const [printed, setPrinted] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
   // The read-through mark as ticked, until the server's answer is read back.
   const [reading, setReading] = useState<boolean | null>(null);
   // «Skriv på nytt» over a comment a person wrote asks first.
@@ -116,6 +118,34 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   // A change on its way takes the read-through mark away on the server; the screen shows it at once.
   const read = (reading ?? !!data.report.read) && store.state.kind === 'saved' && gate.ready;
   const empty = items.filter((h) => h.included && h.available && h.shown === 'tom');
+
+  async function switchView(showPreview: boolean) {
+    if (showPreview) {
+      if (!(await store.flush())) {
+        toast('Endringane er ikkje lagra. Sjekk tilkoplinga og eventuelle felt i konflikt.');
+        return;
+      }
+      await refresh();
+    }
+    flushSync(() => setPreview(showPreview));
+    document.getElementById('rapport-visning')?.scrollIntoView?.({ block: 'start' });
+  }
+
+  function nextField() {
+    const included = active(items, sections);
+    const unfinished =
+      included.find((i) => !i.comment.trim()) ?? included.find((i) => i.shown !== 'godkjend');
+    const item = unfinished ?? items.find((i) => i.available);
+    if (!item) return goTo(innsikt);
+    const section = item.level === 'ok' ? 'bra' : 'funn';
+    const target = unfinished
+      ? `kom-${item.id}`
+      : sections[section]
+        ? `med-${item.id}`
+        : `seksjon-${section}`;
+    flushSync(() => setPreview(false));
+    document.getElementById(target)?.focus();
+  }
 
   async function run(ids: readonly string[], work: () => Promise<unknown>) {
     setWriting((w) => new Set([...w, ...ids]));
@@ -210,9 +240,32 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
 
   return (
     <>
-      <div className="flate innsikt rapport-bygg">
+      <div className={`flate innsikt rapport-bygg${preview ? ' viser-ark' : ''}`}>
+        <div
+          className="rapport-visning seg"
+          id="rapport-visning"
+          role="group"
+          aria-label="Vising av kunderapporten"
+        >
+          <button
+            type="button"
+            aria-pressed={!preview}
+            aria-controls="rapport-redigering"
+            onClick={() => void switchView(false)}
+          >
+            Rediger
+          </button>
+          <button
+            type="button"
+            aria-pressed={preview}
+            aria-controls="rapport-forhandsark"
+            onClick={() => void switchView(true)}
+          >
+            Førehandsvis
+          </button>
+        </div>
         <div className="s5 bygg">
-          <section className="kort" aria-labelledby="rapport-innhald">
+          <section className="kort" id="rapport-redigering" aria-labelledby="rapport-innhald">
             <div className="kort-hovud">
               <h2 id="rapport-innhald">Innhald i rapporten</h2>
               <p>
@@ -258,6 +311,7 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
                     <div className="sek-hovud">
                       <label className="hake">
                         <input
+                          id={`seksjon-${s}`}
                           type="checkbox"
                           checked={sections[s]}
                           onChange={(e) => store.set(`r:${s}`, e.target.checked)}
@@ -288,9 +342,10 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
             busy={busy}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
+            onNext={nextField}
           />
         </div>
-        <div className="s7 ark-kol">
+        <div className="s7 ark-kol" id="rapport-forhandsark">
           <div
             className="ark-ramme"
             tabIndex={0}
@@ -344,12 +399,14 @@ function Klar({
   busy,
   onRead,
   onPdf,
+  onNext,
 }: {
   gate: ReturnType<typeof klar>;
   read: boolean;
   busy: boolean;
   onRead: (v: boolean) => void;
   onPdf: () => void;
+  onNext: () => void;
 }) {
   const line = (ok: boolean, text: string) => (
     <li key={text}>
@@ -364,16 +421,18 @@ function Klar({
       <div className="kort-innhald">
         <ul className="sjekk">
           {line(gate.count > 0, `${gate.count} høgdepunkt er med i rapporten`)}
-          {line(
-            !gate.missing,
-            gate.missing ? `${gate.missing} manglar kommentar` : 'Alle har kommentar',
-          )}
-          {line(
-            !gate.drafts,
-            gate.drafts
-              ? `${gate.drafts} utkast er ikkje ${gate.drafts === 1 ? 'godkjent' : 'godkjende'}`
-              : 'Ingen utkast ventar',
-          )}
+          {gate.count > 0 &&
+            line(
+              !gate.missing,
+              gate.missing ? `${gate.missing} manglar kommentar` : 'Alle har kommentar',
+            )}
+          {gate.count > 0 &&
+            line(
+              !gate.drafts,
+              gate.drafts
+                ? `${gate.drafts} utkast er ikkje ${gate.drafts === 1 ? 'godkjent' : 'godkjende'}`
+                : 'Ingen utkast ventar',
+            )}
         </ul>
         <div className="klar-rad">
           <label className="hake">
@@ -397,9 +456,17 @@ function Klar({
         </div>
         {!(gate.ready && read) && (
           <p className="muted klar-hint">
-            {gate.ready
-              ? 'Hak av at du har lese gjennom, så kan du lagre.'
-              : 'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.'}
+            {gate.ready ? (
+              'Hak av at du har lese gjennom, så kan du lagre.'
+            ) : (
+              <button type="button" className="linkbtn" onClick={onNext}>
+                {!gate.count
+                  ? 'Vel minst eitt høgdepunkt'
+                  : gate.missing
+                    ? 'Gå til den første kommentaren som manglar'
+                    : 'Gå til det første utkastet'}
+              </button>
+            )}
           </p>
         )}
       </div>

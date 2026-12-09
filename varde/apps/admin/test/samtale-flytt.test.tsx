@@ -289,3 +289,26 @@ it('the other screens hear of a move on the stream, under the key of Samtalar', 
   // A referat is read once per visit, since each read is written to AuditLog.
   expect(asked.predicate({ queryKey: ['samtalar', 'referat', 'iv1'] })).toBe(false);
 });
+
+it('the ⌥-keys work with the focus nowhere: a click beside the card does not switch them off', async () => {
+  await open();
+  const press = (code: string) =>
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { code, altKey: true, bubbles: true, cancelable: true }),
+      );
+    });
+  expect(document.activeElement === document.body || view!.div.contains(document.activeElement)).toBe(
+    true,
+  );
+  (document.activeElement as HTMLElement | null)?.blur();
+  press('ArrowDown');
+  expect(window.location.search).toBe('?q=N3');
+  press('ArrowUp');
+  expect(window.location.search).toBe('?q=N2');
+  // Without ⌥ a key on the page does nothing.
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', bubbles: true }));
+  });
+  expect(window.location.search).toBe('?q=N2');
+});

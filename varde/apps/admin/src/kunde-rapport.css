@@ -3,6 +3,9 @@
    keeps its own .sjekk; the sheet is paper: light in both themes. Print: the sheet the export returned. */
 
 .rapport-bygg { align-items: start; }
+.rapport-bygg .rapport-visning { display: none; }
+.kunde-handlingar > summary { cursor: pointer; }
+.kunde-handlingar[open] > .handlingar { margin-top: 8px; }
 .rapport-bygg .bygg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .rapport-bygg .kort-hovud { display: grid; gap: 4px; }
 .rapport-bygg .verktoy { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -74,7 +77,7 @@
 .kr-ark .a-meta { font-size: 12.5px; color: #63666a; margin-top: 4px; }
 .kr-ark h3 { font-size: 15px; font-weight: 740; margin: 0 0 6px; }
 .kr-ark h4 { font-size: 12px; font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: #236e91; font-weight: 600; margin: 8px 0 6px; }
-.a-boksar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.a-boksar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .a-boks { padding: 10px 12px; border-radius: 6px; background: #f1f3f4; display: grid; gap: 2px; }
 .a-boks span { font-size: 12px; color: #63666a; }
 .a-boks b { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -100,9 +103,18 @@
   .ark-ramme { position: static; max-height: none; overflow: visible; padding: 0; }
   .rapport-bygg .klar { bottom: 8px; }
 }
+@media screen and (max-width: 1180px) {
+  .rapport-bygg .rapport-visning { display: inline-flex; grid-column: 1 / -1; justify-self: start; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--surface-2); scroll-margin-top: 64px; }
+  .rapport-visning button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: var(--r-full); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .rapport-visning button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+  .rapport-bygg:not(.viser-ark) .ark-kol, .rapport-bygg.viser-ark #rapport-redigering { display: none; }
+  .rapport-bygg.viser-ark .bygg { display: contents; }
+  .rapport-bygg.viser-ark .klar { grid-column: 1 / -1; order: 1; position: static; }
+  .rapport-bygg :is(input, textarea) { scroll-margin-block-start: 120px; }
+}
 @media (max-width: 640px) {
   .kr-ark { padding: 24px 18px; min-height: 0; }
-  .a-boksar { grid-template-columns: minmax(0, 1fr); }
+  .a-boksar { grid-auto-flow: row; }
   .a-tabell thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .a-tabell, .a-tabell tbody, .a-tabell tr, .a-tabell td { display: block; }
   .a-tabell tr { padding: 8px 0; border-bottom: 1px solid #e4e6e9; }

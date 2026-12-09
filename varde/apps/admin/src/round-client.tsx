@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import type { Invitation, Progress, RoundClient } from './models.js';
 import { follow } from './nav.js';
-import { dayText } from './overview.js';
+import { dayText, daysTo, todayValue } from './overview.js';
 import { ErrorMessage, useAction } from './queries.js';
 import { SendtListe } from './sendt.js';
 import { Ring } from './widgets.js';
@@ -180,6 +180,10 @@ export function RoundClientCard({
   const run = (work: () => Promise<unknown>) => {
     action.mutate(work);
   };
+  // A client that is not opened and whose deadline has passed cannot be opened: said at the date
+  // field, where it is mended, instead of as an answer from the server under the last button.
+  const late = rc.status === 'draft' && (daysTo(rc.deadline) ?? 0) < 0;
+  const lateId = `frist-feil-${rc.id}`;
   return (
     <article className="kort kundekort" aria-label={rc.client.name} ref={card}>
       <div className="kundekort-topp">
@@ -202,7 +206,11 @@ export function RoundClientCard({
       </div>
       <div className="knappar">
         {rc.status === 'draft' && (
-          <button disabled={action.isPending} onClick={() => run(() => mutate(`${base}/open`))}>
+          <button
+            disabled={action.isPending || late}
+            aria-describedby={late ? lateId : undefined}
+            onClick={() => run(() => mutate(`${base}/open`))}
+          >
             Opne
           </button>
         )}
@@ -218,12 +226,20 @@ export function RoundClientCard({
             type="date"
             aria-label={`Frist for ${rc.client.name}`}
             defaultValue={rc.deadline?.slice(0, 10) ?? ''}
+            min={rc.status === 'draft' ? todayValue() : undefined}
+            aria-invalid={late || undefined}
+            aria-describedby={late ? lateId : undefined}
             disabled={!['draft', 'open'].includes(rc.status) || action.isPending}
             onChange={(e) => {
               if (e.target.value)
                 run(() => mutate(`${base}/deadline`, 'PATCH', { deadline: e.target.value }));
             }}
           />
+          {late && (
+            <small className="felt-feil" id={lateId}>
+              Fristen har gått ut. Vel ein ny frist for å opne.
+            </small>
+          )}
         </label>
         {rc.status === 'open' && (
           <button
@@ -243,7 +259,7 @@ export function RoundClientCard({
         )}
         {reportReady && (
           <a className="knapp" href={report} onClick={(e) => follow(e, report)}>
-            Rapport til kunden
+            Rapport frå runden
           </a>
         )}
         {/* Picked by mistake, or not taking part after all (wave B). Only while nothing is lost by

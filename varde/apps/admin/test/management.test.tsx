@@ -78,6 +78,81 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
     view.div.querySelector<HTMLInputElement>('[aria-label="Lenkje til kartlegginga"]')!.value,
   ).toContain('/r?c=');
 });
+it('a deadline that has passed is said at its field and the round cannot start', () => {
+  vi.stubGlobal('fetch', vi.fn());
+  view = mount(
+    <LaunchForm
+      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', tags: [], archived_at: null }]}
+      versions={[{ id: 'v', label: 'v1', template: { key: 'test' } }]}
+    />,
+    true,
+  );
+  act(() => button(view!.div, 'Vel alle').click());
+  const field = view.div.querySelector<HTMLInputElement>('.kval-meir input')!;
+  expect(field.min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  input(field, '2020-01-01');
+  expect(view.div.querySelector('.kval-meir .felt-feil')?.textContent).toBe(
+    'Fristen har gått ut. Vel i dag eller seinare.',
+  );
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(button(view.div, 'Start runden').disabled).toBe(true);
+  input(field, '2099-01-01');
+  expect(view.div.querySelector('.felt-feil')).toBeNull();
+  expect(button(view.div, 'Start runden').disabled).toBe(false);
+});
+it('one deadline for all goes to every picked client; a client with its own date keeps it', async () => {
+  const fetcher = vi.fn(() =>
+    Promise.resolve(new Response(JSON.stringify({ id: 'r', round_client_ids: [], status: 'draft' }))),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  view = mount(
+    <LaunchForm
+      clients={[
+        { id: 'a', name: 'Alfa', slug: 'alfa', tags: [], archived_at: null },
+        { id: 'b', name: 'Beta', slug: 'beta', tags: [], archived_at: null },
+      ]}
+      versions={[{ id: 'v', label: 'v1', template: { key: 'test' } }]}
+    />,
+    true,
+  );
+  const common = () => view!.div.querySelector<HTMLInputElement>('[name="common-deadline"]')!;
+  const own = () => [...view!.div.querySelectorAll<HTMLInputElement>('.kval-meir input')];
+  input(common(), '2099-03-01');
+  act(() => button(view!.div, 'Vel alle').click());
+  expect(own().map((f) => f.value)).toEqual(['2099-03-01', '2099-03-01']);
+  expect(button(view.div, 'Start runden').disabled).toBe(false);
+  // Beta gets its own date; a new common date moves Alfa only.
+  input(own()[1]!, '2099-04-15');
+  input(common(), '2099-03-08');
+  expect(own().map((f) => f.value)).toEqual(['2099-03-08', '2099-04-15']);
+  // A common date that has passed is said once, at its own field.
+  input(common(), '2020-01-01');
+  expect([...view.div.querySelectorAll('.felt-feil')].map((e) => e.id)).toEqual(['frist-alle-hjelp']);
+  expect(button(view.div, 'Start runden').disabled).toBe(true);
+  input(common(), '2099-03-08');
+  input(view.div.querySelector('[name="name"]')!, 'Haust');
+  act(() => {
+    view!.div.querySelector<HTMLSelectElement>('[name="version"]')!.value = 'v';
+    view!.div
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/admin/rounds/launch',
+    expect.objectContaining({
+      body: JSON.stringify({
+        name: 'Haust',
+        template_version_id: 'v',
+        open: false,
+        clients: [
+          { client_id: 'a', deadline: '2099-03-08' },
+          { client_id: 'b', deadline: '2099-04-15' },
+        ],
+      }),
+    }),
+  );
+});
 it('client edits save the name and tags, and no head count (01.12)', async () => {
   const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
   vi.stubGlobal('fetch', fetcher);

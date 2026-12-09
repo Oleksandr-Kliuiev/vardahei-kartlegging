@@ -10,7 +10,7 @@ test('export choices download CSV and show the human labels', async ({ page }, i
   await page.getByLabel('Kunde', { exact: true }).selectOption((await state(page)).client);
   await expect(page.getByRole('link', { name: 'Samla CSV til kunden' })).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Master_Analyse', exact: true }).click();
+  await page.getByRole('link', { name: 'Analysefil (CSV)', exact: true }).click();
   expect((await download).suggestedFilename()).toBe('analyse.csv');
   await page.screenshot({ path: info.outputPath('export.png'), fullPage: true });
 });

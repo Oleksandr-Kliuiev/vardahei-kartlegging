@@ -3,7 +3,7 @@
 // The fixture round (e2e/server.cjs «report») has synthetic initials, leader answers with a free
 // text and a role group below k: none of it may reach the page.
 import { expect, test, type Page } from '@playwright/test';
-import { login, openRound, state } from './support.js';
+import { login, menu, openRound, state } from './support.js';
 
 const SECRETS = ['ZZRAP', 'ZZTEST', 'ZZLEIARTEKST', 'respondent_key', 'leaders_all'];
 
@@ -13,6 +13,62 @@ async function noSecrets(page: Page) {
 }
 
 test.describe('client report (5.1)', () => {
+  test('a closed round with no responses keeps the client selection and prints an insufficient-data notice', async ({
+    page,
+  }, info) => {
+    await login(page);
+    const fixture = await state(page);
+    await menu(page, 'Rundar');
+    await page.getByRole('button', { name: 'Start ein runde' }).click();
+    await page.getByLabel('Namn på den nye runden').fill('Prøverunde utan svar');
+    await page
+      .getByRole('combobox', { name: 'Versjon for den nye runden' })
+      .selectOption(fixture.version);
+    await page.getByLabel(/^Frist for alle kundane/).fill('2099-12-16');
+    for (const client of ['Syntetisk admin kunde', 'Syntetisk andre kunde']) {
+      await page.getByRole('checkbox', { name: client }).check();
+      await expect(page.getByLabel(`Frist for ${client}`)).toHaveValue('2099-12-16');
+    }
+    await page.getByLabel('Frist for Syntetisk andre kunde').fill('2099-12-21');
+    await page.getByLabel(/^Frist for alle kundane/).fill('2099-12-17');
+    await expect(page.getByLabel('Frist for Syntetisk admin kunde')).toHaveValue('2099-12-17');
+    await expect(page.getByLabel('Frist for Syntetisk andre kunde')).toHaveValue('2099-12-21');
+    await page.getByRole('checkbox', { name: 'Opne med ein gong' }).check();
+    await page.getByRole('button', { name: 'Start runden' }).click();
+    await page.getByRole('button', { name: 'Avslutt heile runden' }).click({ delay: 1400 });
+    await expect(page.locator('.rom-topp .chip')).toHaveText('Avslutta');
+    const tabs = page.getByRole('navigation', { name: 'Runden' });
+    await tabs.getByRole('link', { name: 'Resultat' }).click();
+    const chooser = page.getByRole('combobox', { name: 'Kunde' });
+    await chooser.selectOption({ label: 'Syntetisk andre kunde' });
+    await page.reload();
+    await expect(chooser.locator('option:checked')).toHaveText('Syntetisk andre kunde');
+    await tabs.getByRole('link', { name: 'Rapportar' }).click();
+    await expect(chooser.locator('option:checked')).toContainText('Syntetisk andre kunde');
+    const sheet = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
+    await expect(
+      sheet.getByRole('heading', { name: 'For få svar til å vurdere IT-tryggleiken.' }),
+    ).toBeVisible();
+    await expect(sheet).not.toContainText('Vi fann ingen tydelege problem');
+    await expect(sheet).toContainText('Vi kan avtale ei ny innsamling med dykk.');
+    await expect(sheet.locator('article')).toHaveCount(1);
+    await page.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
+    await page.getByRole('button', { name: 'Lagre som PDF' }).click();
+    await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      path: info.outputPath('for-fa-svar.pdf'),
+    });
+    const roundPath = new URL(page.url()).pathname.split('/rapportar')[0];
+    await menu(page, 'I dag');
+    const task = page
+      .getByRole('region', { name: 'Ventar på deg' })
+      .locator(`a[href^="${roundPath}/rapportar"]`);
+    await expect(task).toHaveCount(1);
+    await expect(task).toContainText('Vurder om det trengst ei ny innsamling');
+    await expect(task).not.toContainText('send han');
+  });
+
   test('round card → A4 preview; check before PDF; print shows only the sheet; PDF bytes', async ({
     page,
   }, info) => {
@@ -20,7 +76,7 @@ test.describe('client report (5.1)', () => {
     const f = (await state(page)).rounds.report!;
     await openRound(page, f.name, 'Utsending');
     const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });
-    await card.getByRole('link', { name: 'Rapport til kunden' }).click();
+    await card.getByRole('link', { name: 'Rapport frå runden' }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/rounds/${f.id}/rapportar/${f.rc}$`));
     await expect(page.getByRole('heading', { name: f.name, level: 1 })).toBeVisible();
     await expect(
@@ -42,8 +98,25 @@ test.describe('client report (5.1)', () => {
 
     const save = page.getByRole('button', { name: 'Lagre som PDF' });
     await expect(save).toBeDisabled();
+    const previousSend = page.getByRole('button', {
+      name: 'Registrer tidlegare sending til Syntetisk admin kunde',
+    });
+    await previousSend.click();
+    const confirm = page.getByRole('dialog', {
+      name: 'Har du alt sendt rapporten til Syntetisk admin kunde?',
+    });
+    await confirm.getByRole('button', { name: 'Avbryt' }).click();
+    await expect(previousSend).toBeVisible();
+    await previousSend.click();
+    await confirm.getByRole('button', { name: 'Ja, eg har sendt rapporten' }).click();
+    await page
+      .getByRole('button', { name: 'Angre at rapporten til Syntetisk admin kunde er sendt' })
+      .click();
     await page.getByText('Eg har lese gjennom rapporten').click();
     await expect(save).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Merk rapporten til Syntetisk admin kunde som sendt' }),
+    ).toBeVisible();
 
     for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme });

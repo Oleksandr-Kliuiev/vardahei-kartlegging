@@ -185,7 +185,8 @@ describe('5.1 client report', () => {
         hidden++;
       }
     }
-    const small = (await report(f.tryggleik, 'tharaso')).json();
+    const smallReport = await report(f.tryggleik, 'tharaso');
+    const small = smallReport.json();
     expect(small.respondents).toBeNull();
     expect(small.zone).toEqual({ mean: null, critical: null, zone: null });
     expect(small.findings).toEqual([]);
@@ -194,6 +195,25 @@ describe('5.1 client report', () => {
       small.questions.every((q) => q.mean === null && q.critical === null && q.zone === null),
     ).toBe(true);
     expect(hidden).toBeGreaterThan(small.questions.length - 1);
+    const rounds = await f.get('/api/admin/rounds', f.cookie);
+    expect(rounds.statusCode).toBe(200);
+    const round = rounds
+      .json<{ id: string; round_clients: { id: string }[] }[]>()
+      .find((entry) => entry.id === f.tryggleik);
+    expect(round?.round_clients).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: smallReport.rc.id,
+          released: true,
+          report_has_results: false,
+        }),
+        expect.objectContaining({
+          id: (await rcOf(f.tryggleik, 'daco')).id,
+          released: true,
+          report_has_results: true,
+        }),
+      ]),
+    );
   });
 
   it('language: English rule texts, bokmål only when the version has it', async () => {

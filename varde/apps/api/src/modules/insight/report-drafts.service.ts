@@ -38,6 +38,7 @@ export class ReportDrafts {
         await this.store.sources.linkedAction(source.finding.key),
         tone,
         ok,
+        row.title === null,
       );
     }
     if (source.kind === 'interview') {

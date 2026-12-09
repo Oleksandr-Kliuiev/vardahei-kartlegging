@@ -13,7 +13,12 @@ export interface ClientReport {
   lang: ReportLang;
   languages: ReportLang[];
   generated: string;
-  contact: { name: string; phone: string; email: string; hours: Partial<Record<ReportLang, string>> };
+  contact: {
+    name: string;
+    phone: string;
+    email: string;
+    hours: Partial<Record<ReportLang, string>>;
+  };
   respondents: number | null;
   zone: Stats | null;
   findings: {
@@ -35,6 +40,18 @@ export interface ClientReport {
   } | null;
 }
 
+/** Only current, client-visible data can support a conclusion. A hidden total alone says nothing
+ * about other metrics that may be publishable for a custom survey. */
+export function hasReportResults(r: ClientReport): boolean {
+  return (
+    (r.respondents ?? 0) > 0 ||
+    r.findings.length > 0 ||
+    [r.zone, ...r.questions].some(
+      (s) => s && (s.mean !== null || s.zone !== null || s.critical !== null),
+    )
+  );
+}
+
 export const LANGUAGE_NAMES: Record<ReportLang, string> = {
   nn: 'Nynorsk',
   en: 'English',
@@ -53,9 +70,14 @@ const nn = {
   scale:
     'Kvart svar gir 0–3 poeng: grøn 0, gul 1, oransje 2 og raud 3. Snittscoren er gjennomsnittet av poenga, og kritisk andel er delen av svara som er oransje eller raude. Lågare er betre.',
   tooFew:
-    'Det kom inn for få svar til at vi kan vise tal. Vi viser berre tal som byggjer på minst tre svar.',
+    'For å verne om kvar enkelt viser vi berre tal som byggjer på svar frå minst tre personar.',
   findings: { tryggleik: 'Dette bør de ta tak i', other: 'Det viktigaste vi fann' },
   noFindings: 'Vi fann ingen tydelege problem i svara.',
+  insufficient: {
+    tryggleik: 'For få svar til å vurdere IT-tryggleiken.',
+    other: 'For få svar til å vurdere resultatet av kartlegginga.',
+    next: 'Vi kan avtale ei ny innsamling med dykk.',
+  },
   level: {
     risk: { high: 'Høg', medium: 'Middels' },
     opportunity: { high: 'Stor', medium: 'Verdt' },
@@ -98,9 +120,14 @@ const en: ReportTexts = {
   scale:
     'Each answer scores 0–3: green 0, yellow 1, orange 2 and red 3. The average score is the mean of these points, and the critical share is the share of answers that are orange or red. Lower is better.',
   tooFew:
-    'Too few people answered for us to show numbers. We only show numbers based on at least three answers.',
+    'To protect each person’s privacy, we only show figures based on responses from at least three people.',
   findings: { tryggleik: 'What you should address', other: 'Our main findings' },
   noFindings: 'We found no clear problems in the answers.',
+  insufficient: {
+    tryggleik: 'Too few responses to assess IT security.',
+    other: 'Too few responses to assess the survey results.',
+    next: 'We can arrange another round of the survey with you.',
+  },
   level: {
     risk: { high: 'High', medium: 'Medium' },
     opportunity: { high: 'Large', medium: 'Worth a look' },
@@ -142,9 +169,14 @@ const nb: ReportTexts = {
   scale:
     'Hvert svar gir 0–3 poeng: grønn 0, gul 1, oransje 2 og rød 3. Snittscoren er gjennomsnittet av poengene, og kritisk andel er andelen av svarene som er oransje eller røde. Lavere er bedre.',
   tooFew:
-    'Det kom inn for få svar til at vi kan vise tall. Vi viser bare tall som bygger på minst tre svar.',
+    'For å verne om hver enkelt viser vi bare tall som bygger på svar fra minst tre personer.',
   findings: { tryggleik: 'Dette bør dere ta tak i', other: 'Det viktigste vi fant' },
   noFindings: 'Vi fant ingen tydelige problemer i svarene.',
+  insufficient: {
+    tryggleik: 'For få svar til å vurdere IT-sikkerheten.',
+    other: 'For få svar til å vurdere resultatet av kartleggingen.',
+    next: 'Vi kan avtale en ny innsamling med dere.',
+  },
   level: {
     risk: { high: 'Høy', medium: 'Middels' },
     opportunity: { high: 'Stor', medium: 'Verdt' },

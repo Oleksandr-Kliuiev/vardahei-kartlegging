@@ -47,7 +47,10 @@ function Flisar({ o }: { o: Overview }) {
         <span className="sm-flis-tal">
           {t.score ?? '–'} <small>av 100</small>
         </span>
-        <span className="sm-flis-under">Ivaretatt 2, Forbetring 1, Manglar 0</span>
+        <span className="sm-flis-under">
+          Høgare er betre. Eit spørsmål gir 2 poeng for Ivaretatt, 1 for Forbetringspotensial og 0
+          for Manglar.
+        </span>
       </div>
       <div className="sm-flis">
         <span className="sm-flis-namn">Manglar</span>

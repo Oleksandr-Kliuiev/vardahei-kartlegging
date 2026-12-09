@@ -46,8 +46,12 @@ export function ExportPage() {
           <a className="knapp" href={'/api/admin/exports/rows.csv?' + q}>
             Svarrader (CSV)
           </a>
-          <a className="knapp" href={'/api/admin/exports/analyse.csv?round=' + round}>
-            Master_Analyse
+          <a
+            className="knapp"
+            href={'/api/admin/exports/analyse.csv?round=' + round}
+            title="Same oppsett som Excel-arket «Master_Analyse» frå runde 1"
+          >
+            Analysefil (CSV)
           </a>
           <a className="knapp" href={'/api/admin/exports/analyse-personar.csv?round=' + round}>
             Svar per tilsett (CSV)

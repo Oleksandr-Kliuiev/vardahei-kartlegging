@@ -120,6 +120,8 @@ export function Publiser(p: PubliserProps) {
   useEffect(() => close.current?.focus(), []);
   const published = p.saved.status === 'published';
   const no = p.saved.version_no;
+  // A guide for conversations goes into «Samtalar», never into a round of «Rundar».
+  const interview = p.content.audience === 'interview';
   if (published)
     return (
       <aside className="vk-skuff" role="dialog" aria-modal="true" aria-labelledby="vk-pub-tittel">
@@ -144,13 +146,14 @@ export function Publiser(p: PubliserProps) {
           </p>
           <p>
             {p.content.intro.title.nn}
-            {p.saved.published_at ? ` · ${time(p.saved.published_at)}` : ''}. Versjonen er låst.
-            Rundar som alt er i gang, held fram med versjonen dei har.
+            {p.saved.published_at ? ` · ${time(p.saved.published_at)}` : ''}. Versjonen er låst.{' '}
+            {interview ? 'Samtalerunder' : 'Rundar'} som alt er i gang, held fram med versjonen dei
+            har.
           </p>
           <div className="vk-knappar">
             <button type="button" className="btn primary" onClick={p.onRound}>
-              <Icon name="flagg" small />
-              Start ein runde med v{no}
+              <Icon name={interview ? 'pluss' : 'flagg'} small />
+              {interview ? `Ny samtalerunde med v${no}` : `Start ein runde med v${no}`}
             </button>
             <button type="button" className="btn" onClick={p.onClose}>
               Tilbake til skjemaet

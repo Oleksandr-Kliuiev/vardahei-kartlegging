@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
 import { Kundeval } from './kundeval.js';
 import { versionText, type Client, type Version } from './models.js';
+import { daysTo, todayValue } from './overview.js';
 import { ErrorMessage, useAction } from './queries.js';
 import { SendOut } from './round-client.js';
 
@@ -38,11 +39,29 @@ export function LaunchForm({
   const [launched, setLaunched] = useState<{ id: string; name: string }[]>([]);
   const action = useAction();
   const empty = !seminar && selected.length === 0;
-  const detail = (id: string) => each[id] ?? { deadline: '' };
+  // One deadline for everyone (09.12): 48 clients are not 48 dates to type. A client keeps its own
+  // date once one is written for it; the others follow the common one.
+  const [common, setCommon] = useState('');
+  const detail = (id: string) => each[id] ?? { deadline: common };
+  const forAll = (value: string) => {
+    // Dates that only repeat the old common one, and emptied ones, follow the new one.
+    setEach((was) =>
+      Object.fromEntries(
+        Object.entries(was).filter(([, d]) => d.deadline !== '' && d.deadline !== common),
+      ),
+    );
+    setCommon(value);
+  };
+  const commonPast = (daysTo(common || null) ?? 0) < 0;
   const set = (id: string, part: Partial<{ deadline: string }>) =>
     setEach((was) => ({ ...was, [id]: { ...detail(id), ...part } }));
   /** Picked, but still without a deadline — the round cannot start before they have one. */
   const missing = selected.filter((id) => detail(id).deadline === '');
+  /** A deadline that has passed: said at the field itself, before the round is made. */
+  const past = (id: string) => (daysTo(detail(id).deadline || null) ?? 0) < 0;
+  const late = selected.filter(past);
+  /** Said at the client's own field only where the date is its own; the common one says it once. */
+  const ownPast = (id: string) => past(id) && each[id] !== undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -117,6 +136,27 @@ export function LaunchForm({
             ))}
           </select>
         </label>
+        <label>
+          Frist for alle kundane{' '}
+          <input
+            type="date"
+            name="common-deadline"
+            min={todayValue()}
+            value={common}
+            aria-invalid={commonPast || undefined}
+            aria-describedby="frist-alle-hjelp"
+            onChange={(e) => forAll(e.target.value)}
+          />
+          {commonPast ? (
+            <small className="felt-feil" id="frist-alle-hjelp" role="alert">
+              Fristen har gått ut. Vel i dag eller seinare.
+            </small>
+          ) : (
+            <small className="felt-hjelp" id="frist-alle-hjelp">
+              Gjeld alle kundane du vel under. Ein kunde kan få si eiga frist der.
+            </small>
+          )}
+        </label>
         <Kundeval
           clients={clients}
           chosen={selected}
@@ -128,9 +168,17 @@ export function LaunchForm({
               <input
                 type="date"
                 required
+                min={todayValue()}
                 value={detail(c.id).deadline}
+                aria-invalid={past(c.id) || undefined}
+                aria-describedby={ownPast(c.id) ? `frist-feil-${c.id}` : undefined}
                 onChange={(e) => set(c.id, { deadline: e.target.value })}
               />
+              {ownPast(c.id) && (
+                <small className="felt-feil" id={`frist-feil-${c.id}`} role="alert">
+                  Fristen har gått ut. Vel i dag eller seinare.
+                </small>
+              )}
             </label>
           )}
         />
@@ -154,7 +202,12 @@ export function LaunchForm({
           </label>
         )}
         <button
-          disabled={action.isPending || (!!seminar && !selected.length) || missing.length > 0}
+          disabled={
+            action.isPending ||
+            (!!seminar && !selected.length) ||
+            missing.length > 0 ||
+            late.length > 0
+          }
         >
           {seminar ? 'Start undersøkinga' : empty ? 'Opprett runden utan kundar' : 'Start runden'}
         </button>

@@ -35,6 +35,9 @@ export const dayText = (day: string | null | undefined) => {
 const greeting = (h: number) =>
   h < 10 ? 'God morgon' : h < 13 ? 'God dag' : h < 18 ? 'God ettermiddag' : 'God kveld';
 const visible = (c: Cell) => (c.suppressed ? null : c.value);
+/** Today as the value of a date field («2026-12-09»), the earliest day a deadline can be set to. */
+export const todayValue = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 /** Calendar days from today to a deadline (0 on the day, negative after it); null without one. */
 export const daysTo = (deadline: string | null, now = Date.now()) => {
   if (deadline === null) return null;

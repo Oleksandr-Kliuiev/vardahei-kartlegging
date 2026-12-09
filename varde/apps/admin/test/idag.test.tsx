@@ -59,7 +59,9 @@ const rounds: Round[] = [
     template_version_id: 'v',
     opened_at: new Date(NOW - 30 * 86_400_000).toISOString(),
     closed_at: new Date(NOW - 3 * 86_400_000).toISOString(),
-    round_clients: [rc('r1', 'Daco', null, { status: 'closed', released: true })],
+    round_clients: [
+      rc('r1', 'Daco', null, { status: 'closed', released: true, report_has_results: true }),
+    ],
   },
   {
     id: 'old',
@@ -88,6 +90,26 @@ const surveys = [
 ] as unknown as SurveySummary[];
 
 describe('«I dag»', () => {
+  it('separates publishable and suppressed results within the same closed round', () => {
+    const closed = rounds.find((r) => r.id === 'closed')!;
+    const low = rc('low', 'Prøvekunde', null, {
+      status: 'closed',
+      released: true,
+      report_has_results: false,
+    });
+    const items = todos({
+      rounds: [{ ...closed, round_clients: [...closed.round_clients, low] }],
+      progress: new Map(),
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    });
+    expect(items.map((t) => [t.title, t.to])).toEqual([
+      ['For få svar til ei vurdering hos Prøvekunde', '/admin/rounds/closed/rapportar/low'],
+      ['Rapporten til Daco er klar', '/admin/rounds/closed/rapportar/r1'],
+    ]);
+  });
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
     const items = todos({
       rounds,
@@ -102,6 +124,7 @@ describe('«I dag»', () => {
       'Daco: fristen gjekk ut for 1 dag sidan',
       'Tharaso: fristen er i morgon',
       'Gasta: fristen er om 2 dagar',
+      'Invitasjonen til Kviknes er ikkje merkt som send',
       'Rapporten til Daco er klar',
       'Utkast v3 av «IT-sikkerheit»',
       '«Vår» er ikkje opna enno',
@@ -110,8 +133,9 @@ describe('«I dag»', () => {
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[3]!.to).toBe('/admin/rounds/closed/rapportar/r1');
-    expect(items[4]!.text).toBe('2 ting att før publisering.');
+    expect(items[3]!.to).toBe('/admin/rounds/open/utsending');
+    expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
+    expect(items[5]!.text).toBe('2 ting att før publisering.');
   });
   it('a report marked as sent leaves the list; a reminder marked as sent is named (2.18)', () => {
     const sent = rounds.map((r) => ({
@@ -136,6 +160,34 @@ describe('«I dag»', () => {
     expect(items.find((t) => t.key === 'frist:soon')!.text).toBe(
       '6 svar så langt. Påminning sendt 16. oktober.',
     );
+  });
+  it('names the next step in an open round: clients still closed, invitations nobody has answered', () => {
+    const open = [
+      {
+        ...rounds[0]!,
+        round_clients: [
+          rc('a', 'Kviknes', day(20), { status: 'draft' }),
+          rc('b', 'Gasta', day(20), { status: 'draft' }),
+          rc('c', 'Daco', day(20)),
+          rc('d', 'Tharaso', day(20), { invitation_sent_at: new Date(NOW).toISOString() }),
+          rc('e', 'SFHS', day(20)),
+        ],
+      },
+    ] as Round[];
+    const items = todos({
+      rounds: open,
+      progress: new Map([answered('e', 2)]),
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    });
+    // One line per round and kind; an invitation marked as sent or already answered is not named.
+    expect(items.map((t) => t.title)).toEqual([
+      '2 kundar er ikkje opna for svar',
+      'Invitasjonen til Daco er ikkje merkt som send',
+    ]);
+    expect(items.every((t) => t.to === '/admin/rounds/open/utsending')).toBe(true);
   });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
     const [first] = todos({

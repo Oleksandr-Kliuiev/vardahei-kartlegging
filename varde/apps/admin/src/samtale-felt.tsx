@@ -308,11 +308,15 @@ export function Sporsmalskort(p: {
           <p>{q.help}</p>
         </details>
       )}
-      <label className="sm-label" htmlFor={`${id}-svar`}>
-        Kva seier kunden?
-      </label>
+      <div className="sm-label">
+        <label htmlFor={`${id}-svar`}>Kva seier kunden?</label>
+        <span className="sm-hint" id={`${id}-svar-h`}>
+          Kjem med i referatet til kunden
+        </span>
+      </div>
       <textarea
         id={`${id}-svar`}
+        aria-describedby={`${id}-svar-h`}
         ref={answerRef}
         className="input sm-ta sm-ta-svar"
         maxLength={MAX}

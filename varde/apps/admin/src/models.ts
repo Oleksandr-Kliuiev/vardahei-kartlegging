@@ -17,6 +17,8 @@ export interface RoundClient {
   deadline: string | null;
   /** Released round_client snapshots exist (5.1: a client report can be made). */
   released?: boolean;
+  /** The release contains a publishable client total, even if some metrics are suppressed. */
+  report_has_results?: boolean;
   /** Marked as sent by hand (2.18): the invitation, the last reminder, the report. */
   invitation_sent_at?: string | null;
   reminder_sent_at?: string | null;

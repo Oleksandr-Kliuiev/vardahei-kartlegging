@@ -2,8 +2,10 @@
 // already has and nothing else — for a finding its sentence as the client report writes it and the rule's
 // own action text (with «Utfyllande» also the description of the catalogue action linked to the rule), for
 // a theme the zone sentences of the concept with the released risk score, for a question of a
-// conversation its rating, the guide's criterion for that rating, the text under «Konklusjon og tiltak»
-// and the catalogue actions chosen for it.
+// conversation its rating, the text under «Konklusjon og tiltak» and the catalogue actions chosen for it.
+// The guide's criterion for the rating is written for the one who rates («Inga trening.», «Dei veit
+// ikkje»), so it goes into the note for Vardahei and never into what the client reads (09.12).
+// A finding's sentence is the title of its item; the comment under it does not say it once more.
 // No number is written that is not in the released result. Every draft is a draft: a human approves it.
 import type { DraftSource } from '../interviews/interview-draft.js';
 import type { InsightFinding, InsightTheme } from '../reports/round-insight.js';
@@ -43,8 +45,10 @@ export function findingDraft(
   linked: CatalogueAction | null,
   tone: Tone,
   ok: boolean,
+  /** The item still has the finding's own sentence as its title, so the comment starts after it. */
+  titled = false,
 ): Draft {
-  const short = join(`${f.tal} ${f.text}`, f.action);
+  const short = titled ? join(f.action) : join(`${f.tal} ${f.text}`, f.action);
   return {
     comment:
       tone === 'lang' && linked?.description.trim() ? join(short, linked.description) : short,
@@ -105,22 +109,25 @@ export const RATING_WORD = {
 export const listText = (items: readonly string[]) =>
   items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`;
 
-/** A marked question of a conversation: only its rating, the guide's criterion for that rating,
- * «Konklusjon og tiltak» and the catalogue actions chosen for it (decisions of 08.12) — never the answer,
- * the notes, the people or the summary. Short: the rating and what Vardahei concluded, or the guide's
- * criterion where nothing is concluded yet. «Utfyllande»: the criterion, the conclusion and the actions. */
+/** A marked question of a conversation: only its rating, «Konklusjon og tiltak» and the catalogue
+ * actions chosen for it (decisions of 08.12) — never the answer, the notes, the people or the summary.
+ * Short: the rating and what Vardahei concluded. «Utfyllande»: also what the chosen actions are. The
+ * guide's criterion for the rating is the rater's shorthand, so it stands in the note for Vardahei as
+ * what to write from, not in the comment the client reads. */
 export function interviewDraft(s: DraftSource, tone: Tone, ok: boolean): Draft {
   const rated = `I samtalen med leiinga vart dette vurdert som «${RATING_WORD[s.rating]}».`;
   const criterion = s.criterion?.trim() ?? '';
-  const short = join(rated, s.conclusion.trim() ? s.conclusion : criterion);
   const more = s.actions
     .filter((a) => a.description.trim())
     .map((a) => `${a.name}: ${a.description}`);
   const topics = [...new Set(s.actions.map((a) => a.seminar_topic.trim()).filter(Boolean))];
   return {
-    comment: tone === 'lang' ? join(rated, criterion, s.conclusion, ...more) : short,
+    comment: tone === 'lang' ? join(rated, s.conclusion, ...more) : join(rated, s.conclusion),
     action: ok ? '' : sentence(listText(s.actions.map((a) => a.name.trim()).filter(Boolean))),
-    note: topics.length ? `Seminartema: ${topics.map((t) => `«${t}»`).join(', ')}` : '',
+    note: [
+      ...(criterion ? [`Kriterium i guiden: «${criterion.replace(/\.$/u, '')}»`] : []),
+      ...(topics.length ? [`Seminartema: ${topics.map((t) => `«${t}»`).join(', ')}`] : []),
+    ].join(' · '),
   };
 }
 

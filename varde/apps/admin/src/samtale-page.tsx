@@ -2,7 +2,7 @@
 // the right to read aloud and fill in. Everything is saved by itself, field by field; ⌥1–⌥3 rate,
 // ⌥0 marks «Ikkje aktuelt», ⌥↑/⌥↓ move between questions, also while typing. The page fills the
 // window (focus mode); until it is finished, «Endre» in its bar corrects the people and the day.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { loginUrl, mutate } from './api.js';
 import { Icon } from './icons.js';
@@ -236,6 +236,20 @@ export function Topp(p: {
   );
 }
 
+type Tast = Pick<globalThis.KeyboardEvent, 'altKey' | 'metaKey' | 'ctrlKey' | 'code' | 'preventDefault'>;
+
+/** The ⌥-keys with the focus nowhere (after a click beside the card): the page still rates and moves. */
+function Kroppstastar({ onKey }: { onKey: (e: Tast) => void }) {
+  useEffect(() => {
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.target === document.body) onKey(e);
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  });
+  return null;
+}
+
 export function SamtalePage({ id, search }: { id: string; search: string }) {
   const q = useInterview(id);
   const i = q.data;
@@ -284,7 +298,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const counts = countOf(questions, store.rating);
   const question = questions[cur];
   const readOnly = store.locked;
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+  const keys = (e: Tast) => {
     if (!e.altKey || e.metaKey || e.ctrlKey || !question) return;
     const r = KEYS[e.code];
     if (r) {
@@ -343,6 +357,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   };
   return (
     <>
+      <Kroppstastar onKey={keys} />
       <div className="sm-samtale" onKeyDown={keys}>
         <Topp
           back={tilRunda(i)}
