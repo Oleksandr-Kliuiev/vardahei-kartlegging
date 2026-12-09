@@ -78,7 +78,10 @@ N="$(find "$T/remote/nightly" -name meta.json -path '*/2026*' -o -name meta.json
 [ "$(jq -r .last_migration "$N/meta.json")" = 20261018100000_b ] && [ "$(jq -r .recipients "$N/meta.json")" = 3 ] && [ "$(jq -r .event_trigger_owner "$N/meta.json")" = atlas ] && ok "meta: last migration, 3 recipients, trigger owner" || bad "meta migration/recipients"
 [ "$(jq -r '.counts."varde_audit.connection_log"' "$N/meta.json")" -ge 1 ] && ok "login trigger logged connections, counted in the dump's snapshot" || bad "connection_log count"
 head -c 21 "$N/varde.dump.age" | grep -q 'age-encryption.org/v1' && ok "dump is age-encrypted" || bad "dump not age"
-tar -tzf "$N/kit.tar.gz" | grep -q 'restore-check.sh' && ! tar -tzf "$N/kit.tar.gz" | grep -q '^./test' && ok "kit has the scripts, not the tests" || bad "kit: $(tar -tzf "$N/kit.tar.gz")"
+# The listing is read whole first: `tar | grep -q` under pipefail fails when grep leaves at its match
+# while tar still writes (SIGPIPE), which CI hit now and then with a correct archive.
+kit_list="$(tar -tzf "$N/kit.tar.gz")"
+grep -q 'restore-check.sh' <<< "$kit_list" && ! grep -q '^./test' <<< "$kit_list" && ok "kit has the scripts, not the tests" || bad "kit: $kit_list"
 [ -f "$T/remote/images/varde-api-0123456789ab.tar.gz" ] && ok "image uploaded" || bad "image not uploaded"
 [ ! -e "$T/remote/nightly/20200101T000000Z" ] && [ ! -e "$T/remote/images/varde-api-aaaaaaaaaaaa.tar.gz" ] && ok "rotation: old copy and its image gone" || bad "rotation left old copy"
 [ -e "$T/remote/nightly/29990101T000000Z" ] && ok "rotation keeps a recent unfinished run" || bad "rotation removed a recent dir"
