@@ -95,6 +95,15 @@ export function KundePage({
   const base = `/admin/clients/${client.id}`;
   const innsikt = tab === 'innsikt';
   const rapport = tab === 'rapport';
+  const actions = (
+    <div className="handlingar">
+      <button type="button" className="btn" onClick={() => setEditing(true)}>
+        Endre kunden
+      </button>
+      <ArkiverKunde key={`arkiv-${client.id}`} client={client} />
+      <SlettKunde key={client.id} client={client} />
+    </div>
+  );
   return (
     <>
       <div className="rom-topp">
@@ -115,15 +124,15 @@ export function KundePage({
                 ones he carries — not only the form that sets them. */}
             <Merkelappar tags={client.tags} />
           </div>
-          {!editing && (
-            <div className="handlingar">
-              <button type="button" className="btn" onClick={() => setEditing(true)}>
-                Endre kunden
-              </button>
-              <ArkiverKunde key={`arkiv-${client.id}`} client={client} />
-              <SlettKunde key={client.id} client={client} />
-            </div>
-          )}
+          {!editing &&
+            (rapport ? (
+              <details className="kunde-handlingar">
+                <summary className="btn">Kundehandlingar</summary>
+                {actions}
+              </details>
+            ) : (
+              actions
+            ))}
         </div>
       </div>
       {editing && (
@@ -142,7 +151,7 @@ export function KundePage({
           [
             `${base}/rapport`,
             <>
-              Rapport
+              Samla kunderapport
               {marked > 0 && (
                 <span className="fane-tal">
                   {marked}
@@ -265,11 +274,13 @@ function Steg({
         ) : null}
         {rc?.released && ['closed', 'archived'].includes(round.status) && (
           <span className="tid-tal">
-            <Lenkje to={report}>Rapporten til kunden</Lenkje>
+            <Lenkje to={report}>Rapport frå runden</Lenkje>
             <small>
               {rc.report_sent_at
                 ? `Sendt ${longDate(new Date(rc.report_sent_at))}`
-                : 'Ikkje merkt som sendt'}
+                : rc.report_has_results === false
+                  ? 'For få svar til ei vurdering'
+                  : 'Ikkje merkt som sendt'}
             </small>
           </span>
         )}

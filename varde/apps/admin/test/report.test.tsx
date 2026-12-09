@@ -87,7 +87,9 @@ describe('A4 sheet', () => {
     expect(text).toContain('+4 prosentpoeng, verre');
     expect(text).toMatch(/omtrentleg/);
     expect(text).toContain('Spørsmål om rapporten? Ta kontakt med oss.');
-    expect(text).toContain('Vardahei IT · +47 930 94 567 · post@vardahei.no · Måndag til fredag 08–16');
+    expect(text).toContain(
+      'Vardahei IT · +47 930 94 567 · post@vardahei.no · Måndag til fredag 08–16',
+    );
     const hiddenRow = [...view.div.querySelectorAll('tbody tr')].find((r) =>
       r.textContent?.startsWith('Opplevd svindelforsøk'),
     )!;
@@ -110,6 +112,7 @@ describe('A4 sheet', () => {
           ...r,
           respondents: null,
           zone: stats(null, null, null),
+          questions: r.questions.map((q) => ({ ...q, ...stats(null, null, null), before: null })),
           findings: [],
           comparison: null,
         }}
@@ -117,11 +120,21 @@ describe('A4 sheet', () => {
     );
     const text = view.div.textContent ?? '';
     expect(text).toContain('IT security at');
-    expect(text).toContain('Too few people answered');
-    expect(text).toContain('We found no clear problems');
+    expect(text).toContain('at least three people');
+    expect(text).toContain('We can arrange another round');
+    expect(text).toContain('Too few responses to assess IT security.');
+    expect(text).not.toContain('We found no clear problems');
+    expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(1);
     expect(text).toContain('Questions about the report? Get in touch.');
     expect(text).toContain('Monday to Friday 08–16');
     expect(text).not.toMatch(/\d+ of \d+|What we suggest|Compared with/);
+  });
+  it('keeps published results when the total is hidden, and distinguishes a valid round without findings', () => {
+    const r = report();
+    view = mount(<ReportSheet report={{ ...r, respondents: null, findings: [] }} />);
+    expect(view.div.textContent).toContain(TEXTS.nn.noFindings);
+    expect(view.div.textContent).not.toContain(TEXTS.nn.insufficient.tryggleik);
+    expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(2);
   });
   it('nynorsk texts have no bokmål forms', () => {
     const strings: string[] = [];
@@ -243,7 +256,7 @@ describe('round client card', () => {
     const link = view.div.querySelector<HTMLAnchorElement>(
       'a[href="/admin/rounds/r/rapportar/rc-1"]',
     );
-    expect(link?.textContent).toBe('Rapport til kunden');
+    expect(link?.textContent).toBe('Rapport frå runden');
     view.close();
     view = mount(<RoundClientCard rc={rc} round="r" />, true);
     expect(view.div.querySelector('a[href*="/rapportar"]')).toBeNull();

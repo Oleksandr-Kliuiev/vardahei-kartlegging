@@ -112,6 +112,7 @@ export function RapportKort({
       <div className="bk-topp">
         <label className="hake">
           <input
+            id={`med-${h.id}`}
             type="checkbox"
             checked={med}
             disabled={!h.available}

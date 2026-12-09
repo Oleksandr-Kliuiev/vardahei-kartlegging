@@ -165,7 +165,7 @@ describe('the client page: «Innsikt» (2.23)', () => {
     expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Oversikt', `/admin/clients/${C}`],
       ['Innsikt', `/admin/clients/${C}/innsikt`],
-      ['Rapport', `/admin/clients/${C}/rapport`],
+      ['Samla kunderapport', `/admin/clients/${C}/rapport`],
     ]);
     expect(tabs[1]!.getAttribute('aria-current')).toBe('page');
     expect(region('Over tid')).toBeUndefined();

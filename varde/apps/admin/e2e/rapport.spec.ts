@@ -104,7 +104,7 @@ test('builds the report from three highlights, approves it and prints only the s
     await expect(b).toHaveAttribute('aria-pressed', 'true');
   }
   const tabs = page.getByRole('navigation', { name: 'Kundesider' });
-  await expect(tabs.getByRole('link', { name: /^Rapport/ })).toContainText('3');
+  await expect(tabs.getByRole('link', { name: /^Samla kunderapport/ })).toContainText('3');
 
   // «Bygg rapporten» leads to the tab «Rapport».
   await page
@@ -118,6 +118,29 @@ test('builds the report from three highlights, approves it and prints only the s
   const pdf = klar.getByRole('button', { name: 'Lagre som PDF' });
   await expect(klar).toContainText('3 manglar kommentar');
   await expect(pdf).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const viewSwitch = page.getByRole('group', { name: 'Vising av kunderapporten' });
+  const preview = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
+  await expect(page.getByRole('button', { name: 'Slett kunden' })).toBeHidden();
+  await expect(viewSwitch.getByRole('button', { name: 'Førehandsvis' })).toBeInViewport();
+  await viewSwitch.getByRole('button', { name: 'Førehandsvis' }).click();
+  await expect(preview.getByRole('heading', { name: /IT-status for/ })).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath('kunderapport-mobil.png') });
+  await klar.getByRole('button', { name: 'Gå til den første kommentaren som manglar' }).click();
+  await expect(
+    page.getByRole('textbox', { name: /^Kommentar til kunden:/ }).and(page.locator(':focus')),
+  ).toHaveCount(1);
+  const findings = page.getByRole('checkbox', { name: 'Funn og kommentarar', exact: true });
+  const positives = page.getByRole('checkbox', { name: 'Dette fungerer bra', exact: true });
+  await findings.uncheck();
+  await positives.uncheck();
+  await expect(klar).not.toContainText('Alle har kommentar');
+  await klar.getByRole('button', { name: 'Vel minst eitt høgdepunkt' }).click();
+  await expect(page.locator('input[id^="seksjon-"]:focus')).toHaveCount(1);
+  await findings.check();
+  await positives.check();
+  await page.setViewportSize({ width: 1440, height: 960 });
 
   await page.getByRole('button', { name: 'Skriv forslag til alle (3)' }).click();
   await expect(page.getByRole('button', { name: 'Skriv forslag til alle (0)' })).toBeDisabled();
@@ -180,5 +203,7 @@ test('builds the report from three highlights, approves it and prints only the s
       .click();
     await expect(b).toHaveAttribute('aria-pressed', 'false');
   }
-  await expect(tabs.getByRole('link', { name: /^Rapport/ })).toHaveText('Rapport');
+  await expect(tabs.getByRole('link', { name: /^Samla kunderapport/ })).toHaveText(
+    'Samla kunderapport',
+  );
 });

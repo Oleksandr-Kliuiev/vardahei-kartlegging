@@ -59,7 +59,9 @@ const rounds: Round[] = [
     template_version_id: 'v',
     opened_at: new Date(NOW - 30 * 86_400_000).toISOString(),
     closed_at: new Date(NOW - 3 * 86_400_000).toISOString(),
-    round_clients: [rc('r1', 'Daco', null, { status: 'closed', released: true })],
+    round_clients: [
+      rc('r1', 'Daco', null, { status: 'closed', released: true, report_has_results: true }),
+    ],
   },
   {
     id: 'old',
@@ -88,6 +90,26 @@ const surveys = [
 ] as unknown as SurveySummary[];
 
 describe('«I dag»', () => {
+  it('separates publishable and suppressed results within the same closed round', () => {
+    const closed = rounds.find((r) => r.id === 'closed')!;
+    const low = rc('low', 'Prøvekunde', null, {
+      status: 'closed',
+      released: true,
+      report_has_results: false,
+    });
+    const items = todos({
+      rounds: [{ ...closed, round_clients: [...closed.round_clients, low] }],
+      progress: new Map(),
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    });
+    expect(items.map((t) => [t.title, t.to])).toEqual([
+      ['For få svar til ei vurdering hos Prøvekunde', '/admin/rounds/closed/rapportar/low'],
+      ['Rapporten til Daco er klar', '/admin/rounds/closed/rapportar/r1'],
+    ]);
+  });
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
     const items = todos({
       rounds,

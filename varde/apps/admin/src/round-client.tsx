@@ -259,7 +259,7 @@ export function RoundClientCard({
         )}
         {reportReady && (
           <a className="knapp" href={report} onClick={(e) => follow(e, report)}>
-            Rapport til kunden
+            Rapport frå runden
           </a>
         )}
         {/* Picked by mistake, or not taking part after all (wave B). Only while nothing is lost by

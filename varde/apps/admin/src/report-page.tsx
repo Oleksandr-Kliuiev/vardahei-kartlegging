@@ -10,7 +10,12 @@ import { goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { SendtListe } from './sendt.js';
 import { ReportSheet } from './report-sheet.js';
-import { type ClientReport, LANGUAGE_NAMES, type ReportLang } from './report-texts.js';
+import {
+  type ClientReport,
+  hasReportResults,
+  LANGUAGE_NAMES,
+  type ReportLang,
+} from './report-texts.js';
 import './report.css';
 
 const A4_PX = 794; // 210 mm at 96 dpi
@@ -18,6 +23,8 @@ const FOUND = ['', 'Det viktigaste funnet', 'Dei to viktigaste funna', 'Dei tre 
 
 /** What the reviewer gets in this report; missing parts say why. */
 function contents(r: ClientReport): [boolean, string][] {
+  if (!hasReportResults(r))
+    return [[false, 'For få svar til ei vurdering. Vurder ei ny innsamling saman med kunden.']];
   const n = r.findings.length;
   return [
     [
@@ -99,14 +106,16 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
   const base = `/admin/rounds/${round.id}/rapportar`;
   const choose = (rc: string) => goTo(rc ? `${base}/${rc}` : base);
   const chosen = round.round_clients.find((rc) => rc.id === selected);
+  const limited = data ? !hasReportResults(data) : chosen?.report_has_results === false;
   return (
     <div className="rapport">
       <div className="kort rapport-varsel" role="note">
         <span className="chip warn">Førehandsvising</span>
         <p>
-          Les gjennom rapporten før du sender han. Varde sender ingenting sjølv: du lagrar PDF-en og
-          sender han til kunden. Aldri med i rapporten: initialar, leiarsvar og grupper under tre
-          personar.
+          {limited
+            ? 'Dette arket forklarer kvifor det er for få svar til ei vurdering. Du kan lagre det som PDF dersom kunden treng ei forklaring.'
+            : 'Les gjennom rapporten før du sender han. Varde sender ingenting sjølv: du lagrar PDF-en og sender han til kunden.'}{' '}
+          Aldri med i rapporten: initialar, leiarsvar og grupper under tre personar.
         </p>
       </div>
       <div className="flate">
@@ -124,6 +133,7 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
                   .map((rc) => (
                     <option key={rc.id} value={rc.id}>
                       {rc.client.name}
+                      {rc.report_has_results === false && ' · for få svar'}
                     </option>
                   ))}
               </select>
@@ -178,7 +188,7 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
               <Icon name="ned" small />
               Lagre som PDF
             </button>
-            {chosen && <SendtListe rc={chosen} kinds={['report']} />}
+            {chosen && <SendtListe rc={chosen} kinds={['report']} reportRead={!!data && read} />}
             <p className="forklaring">
               I utskriftsvindauget vel du «Lagre som PDF». Fila får namnet «
               {data ? `Rapport ${data.client.name} ${data.round.name}` : 'Rapport …'}». Menyen og

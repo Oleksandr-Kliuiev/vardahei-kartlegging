@@ -3,6 +3,9 @@
    keeps its own .sjekk; the sheet is paper: light in both themes. Print: the sheet the export returned. */
 
 .rapport-bygg { align-items: start; }
+.rapport-bygg .rapport-visning { display: none; }
+.kunde-handlingar > summary { cursor: pointer; }
+.kunde-handlingar[open] > .handlingar { margin-top: 8px; }
 .rapport-bygg .bygg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .rapport-bygg .kort-hovud { display: grid; gap: 4px; }
 .rapport-bygg .verktoy { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -99,6 +102,15 @@
 @media (max-width: 1180px) {
   .ark-ramme { position: static; max-height: none; overflow: visible; padding: 0; }
   .rapport-bygg .klar { bottom: 8px; }
+}
+@media screen and (max-width: 1180px) {
+  .rapport-bygg .rapport-visning { display: inline-flex; grid-column: 1 / -1; justify-self: start; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--surface-2); scroll-margin-top: 64px; }
+  .rapport-visning button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: var(--r-full); background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .rapport-visning button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+  .rapport-bygg:not(.viser-ark) .ark-kol, .rapport-bygg.viser-ark #rapport-redigering { display: none; }
+  .rapport-bygg.viser-ark .bygg { display: contents; }
+  .rapport-bygg.viser-ark .klar { grid-column: 1 / -1; order: 1; position: static; }
+  .rapport-bygg :is(input, textarea) { scroll-margin-block-start: 120px; }
 }
 @media (max-width: 640px) {
   .kr-ark { padding: 24px 18px; min-height: 0; }

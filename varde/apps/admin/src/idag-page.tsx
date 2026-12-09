@@ -117,7 +117,7 @@ export function todos(input: {
   }
   for (const r of input.rounds) {
     // Until it is marked as sent (2.18).
-    const ready = r.round_clients.filter((rc) => rc.released && !rc.report_sent_at);
+    const pending = r.round_clients.filter((rc) => rc.released && !rc.report_sent_at);
     // A report is news for a month after a round run in Varde closes; imported history (never
     // opened here) has none to send.
     if (
@@ -125,9 +125,23 @@ export function todos(input: {
       !r.opened_at ||
       !r.closed_at ||
       (now - new Date(r.closed_at).getTime()) / 86_400_000 > REPORT_DAYS ||
-      !ready.length
+      !pending.length
     )
       continue;
+    const ready = pending.filter((rc) => rc.report_has_results);
+    const limited = pending.filter((rc) => !rc.report_has_results);
+    if (limited.length) {
+      const one = limited.length === 1 ? limited[0]! : null;
+      out.push({
+        key: `innsamling:${r.id}`,
+        to: `/admin/rounds/${r.id}/rapportar${one ? `/${one.id}` : ''}`,
+        tone: 'warn',
+        icon: 'varsel',
+        title: `For få svar til ei vurdering hos ${one ? one.client.name : kundar(limited.length)}`,
+        text: `«${r.name}» er avslutta. Vurder om det trengst ei ny innsamling.`,
+      });
+    }
+    if (!ready.length) continue;
     const one = ready.length === 1 ? ready[0]! : null;
     out.push({
       key: `rapport:${r.id}`,

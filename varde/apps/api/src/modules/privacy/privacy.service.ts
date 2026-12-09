@@ -241,10 +241,22 @@ export class PrivacyService {
 
   /** Round clients that have released `round_client` snapshots (5.1: a client report can be
    * made). Existence only: no cell leaves this method. */
-  async releasedRoundClients(rounds: readonly string[]): Promise<Set<string>> {
+  async releasedRoundClients(
+    rounds: readonly string[],
+    visibleTotalsOnly = false,
+  ): Promise<Set<string>> {
     if (rounds.length === 0) return new Set();
     const found = await this.prisma.aggregateSnapshot.findMany({
-      where: { round_id: { in: [...rounds] }, population: 'round_client', status: 'released' },
+      where: {
+        round_id: { in: [...rounds] },
+        population: 'round_client',
+        status: 'released',
+        ...(visibleTotalsOnly && {
+          group: 'all',
+          suppressed: false,
+          metric_key: { notIn: [...this.config.exact_counts] },
+        }),
+      },
       distinct: ['round_client_id'],
       select: { round_client_id: true },
     });

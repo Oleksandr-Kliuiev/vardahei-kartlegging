@@ -220,7 +220,8 @@ export function ReferatPage({ id }: { id: string }) {
       document.title = before;
     };
   }, [r]);
-  const back = `/admin/samtalar/${id}/oppsummering`;
+  const clientView = new URLSearchParams(window.location.search).get('vis') === 'kunde';
+  const back = `/admin/samtalar/${id}/oppsummering${clientView ? '?vis=kunde' : ''}`;
   // A point to look at with neither a written action nor one from the catalogue prints an empty cell.
   const bare = (r?.questions ?? []).filter(
     (x) =>
