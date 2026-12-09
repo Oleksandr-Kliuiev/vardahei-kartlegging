@@ -63,7 +63,9 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .tom { padding: 24px; text-align: center; color: var(--ink-muted); }
 
 /* Tal-kort */
-.talkort { padding: 16px 18px; display: grid; gap: 4px; }
+/* Packed at the top: beside a card with a note of two lines the rows stretched, and the labels of
+   the others sat a few pixels lower than its label (09.12). */
+.talkort { padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
 .talkort .etikett { font-size: 13px; color: var(--ink-muted); display: flex; align-items: center; gap: 8px; }
 .talkort .stort { font-size: 34px; line-height: 1.05; font-weight: 760; letter-spacing: -0.02em; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
 .talkort .stort small { font-size: 15px; font-weight: 600; color: var(--ink-muted); letter-spacing: 0; }
@@ -150,16 +152,20 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .aktive.skjult { color: var(--ink-muted); }
 .frist { font-size: 12.5px; color: var(--ink-muted); }
 .frist.snart { color: var(--warning-fg); font-weight: 650; }
+/* A closed round (09.12): no «Aktive» and no «Frist», the path gets their room. */
+.stigen.ferdig :is(.fjellbord-hovud, .spor-rad) { grid-template-columns: 150px minmax(0, 1fr) 132px; }
 /* Below a wide desktop the path gets a line of its own under the name: squeezed between fixed
    columns its 24 stones ran into one another and under the walker (19.11). */
 @media (max-width: 1180px) {
   .spor-rad, .fjellbord-hovud { grid-template-columns: minmax(0, 1fr) 132px 92px 110px; row-gap: 6px; }
   .spor-rad > .spor-felt { grid-column: 1 / -1; grid-row: 2; }
   .fjellbord-hovud > :nth-child(2) { display: none; }
+  .stigen.ferdig :is(.fjellbord-hovud, .spor-rad) { grid-template-columns: minmax(0, 1fr) 132px; }
 }
 @media (max-width: 760px) {
   .spor-rad, .fjellbord-hovud { grid-template-columns: minmax(0, 1fr) 76px; }
   .spor-rad > :nth-child(4), .spor-rad > :nth-child(5), .fjellbord-hovud > :nth-child(4), .fjellbord-hovud > :nth-child(5) { display: none; }
+  .stigen.ferdig :is(.fjellbord-hovud, .spor-rad) { grid-template-columns: minmax(0, 1fr) 76px; }
   .spor-prikkar .p { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 }
 

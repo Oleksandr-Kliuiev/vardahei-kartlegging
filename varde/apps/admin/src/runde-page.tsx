@@ -6,7 +6,7 @@ import { mutate } from './api.js';
 import { DashboardRound } from './dashboard-page.js';
 import { Icon } from './icons.js';
 import { Logg } from './logg.js';
-import { versionText, type Client, type Round } from './models.js';
+import { versionNo, versionText, versionTitle, type Client, type Round } from './models.js';
 import { follow, goTo, replaceTo, useTitle } from './nav.js';
 import { longDate, todayValue } from './overview.js';
 import { progressQuery, ProgressRound } from './progress-page.js';
@@ -187,7 +187,7 @@ export function RundePage({
   };
   const n = round.round_clients.length;
   const facts = [
-    version ? `Skjema: ${version.title ?? version.template.key} · ${version.label}` : '',
+    version ? `Skjema: ${versionTitle(version)} · ${versionNo(version)}` : '',
     roundWhen(round),
     n ? `${n} ${n === 1 ? 'kunde' : 'kundar'}` : 'ingen kundar enno',
   ].filter(Boolean);
@@ -321,6 +321,7 @@ function Utsending({ round, asked }: { round: Round; asked: string | null }) {
               rc={rc}
               round={round.id}
               progress={progress.data?.clients.find((p) => p.round_client_id === rc.id)}
+              loading={progress.isLoading}
               reportReady={done && rc.released === true}
               asked={asked === rc.id}
             />
@@ -344,7 +345,7 @@ function Utsending({ round, asked }: { round: Round; asked: string | null }) {
               <option value="">Vel publisert versjon</option>
               {(versions.data ?? []).map((v) => (
                 <option key={v.id} value={v.id}>
-                  {versionText(v)}
+                  {versionText(v, versions.data)}
                 </option>
               ))}
             </select>

@@ -3,9 +3,10 @@
 // No head count and no share of it (01.12): the clients seldom know how many they are, so the answers
 // that come are the whole, and a «12 av 20» or a percentage would be a number Varde cannot stand for.
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { animate, countTo, ease, reduced, stagger } from '@varde/ui/motion';
+import { animate, ease, reduced, stagger } from '@varde/ui/motion';
 import type { Cell, Progress, Round } from './models.js';
 import { Icon } from './icons.js';
+import { rollTo } from './widgets.js';
 
 const DAYS = ['sundag', 'måndag', 'tysdag', 'onsdag', 'torsdag', 'fredag', 'laurdag'];
 const MONTHS = [
@@ -65,25 +66,34 @@ export function Ingress({ name, text }: { name: string | null; text: string }) {
   );
 }
 
-/** A number that rolls from its previous value; screen readers get the end value (aria-live on the card). */
-function Rolling({ value, format }: { value: number | null; format?: (v: number) => string }) {
+/** A number that rolls from its previous value; the first one stands at once (`rollTo`). Screen
+ * readers get the end value (aria-live on the card). */
+function Rolling({ value }: { value: number | null }) {
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!el.current) return;
-    if (value === null) {
-      el.current.textContent = '–';
-      delete el.current.dataset['value'];
-      return;
-    }
-    if (el.current.dataset['value'] === undefined && !reduced()) el.current.dataset['value'] = '0';
-    void countTo(el.current, value, { duration: 900, ...(format ? { format } : {}) });
+    if (el.current) rollTo(el.current, value, { duration: 900 });
   }, [value]);
   return <span ref={el} />;
 }
 
-export function Kpis({ clients }: { clients: Progress[] }) {
-  const total = clients.reduce((s, c) => s + c.responses_total, 0);
-  const withAnswers = clients.filter((c) => c.responses_total > 0).length;
+/** Closed or archived: nobody answers any more, so nothing on the page is live. */
+export const isDone = (round: Pick<Round, 'status'>) =>
+  round.status === 'closed' || round.status === 'archived';
+
+export function Kpis({
+  clients,
+  loading = false,
+  round,
+}: {
+  clients: Progress[];
+  /** The numbers are on their way: «–», not a zero that is not true. */
+  loading?: boolean;
+  /** A closed round says when it closed where an open one counts who answers now (09.12). */
+  round?: Pick<Round, 'status' | 'closed_at'>;
+}) {
+  const done = !!round && isDone(round);
+  const total = loading ? null : clients.reduce((s, c) => s + c.responses_total, 0);
+  const withAnswers = loading ? null : clients.filter((c) => c.responses_total > 0).length;
   const active = clients.map((c) => visible(c.in_progress)).filter((v): v is number => v !== null);
   const last = clients
     .map((c) => c.last_response_day)
@@ -109,20 +119,31 @@ export function Kpis({ clients }: { clients: Progress[] }) {
           Kundar med svar
         </span>
         <span className="stort">
-          <Rolling value={withAnswers} /> <small>av {clients.length}</small>
+          <Rolling value={withAnswers} /> {!loading && <small>av {clients.length}</small>}
         </span>
         <span className="under">Kundar i runden med minst eitt svar</span>
       </div>
-      <div className="kort s3 talkort">
-        <span className="etikett">
-          <span className="live-dot" aria-hidden="true" />
-          Svarar no
-        </span>
-        <span className="stort">
-          <Rolling value={active.length ? active.reduce((a, b) => a + b, 0) : null} />
-        </span>
-        <span className="under">Aktive økter siste 15 min. Under 3 blir ikkje viste</span>
-      </div>
+      {done ? (
+        <div className="kort s3 talkort">
+          <span className="etikett">
+            <Icon name="flagg" small />
+            Avslutta
+          </span>
+          <span className="stort">{round.closed_at ? dayText(round.closed_at) : '–'}</span>
+          <span className="under">Runden tek ikkje imot fleire svar</span>
+        </div>
+      ) : (
+        <div className="kort s3 talkort">
+          <span className="etikett">
+            <span className="live-dot" aria-hidden="true" />
+            Svarar no
+          </span>
+          <span className="stort">
+            <Rolling value={active.length ? active.reduce((a, b) => a + b, 0) : null} />
+          </span>
+          <span className="under">Aktive økter siste 15 min. Under 3 blir ikkje viste</span>
+        </div>
+      )}
       <div className="kort s3 talkort">
         <span className="etikett">
           <Icon name="info" small />
@@ -199,11 +220,14 @@ function TrailRow({
   p,
   deadline,
   top,
+  done,
 }: {
   name: string;
   p: Progress;
   deadline: string | null;
   top: number;
+  /** The round is closed: nobody is answering and no deadline is left to wait for. */
+  done: boolean;
 }) {
   const n = trailScale(top),
     on = top > 0 ? Math.round((p.responses_total * n) / top) : 0;
@@ -275,25 +299,29 @@ function TrailRow({
         <b>{p.responses_total} svar</b>
         <small>Siste: {dayText(p.last_response_day)}</small>
       </div>
-      <div className={active === null ? 'aktive skjult' : 'aktive'}>
-        {active === null ? (
-          <span title="Færre enn tre blir ikkje viste">–</span>
-        ) : (
-          <>
-            <span className="live-dot" aria-hidden="true" />
-            {active} no
-          </>
-        )}
-      </div>
-      <div className={left !== null && left <= 10 ? 'frist snart' : 'frist'}>
-        {left === null
-          ? 'Inga frist'
-          : left < 0
-            ? 'Frist gått ut'
-            : left <= 10
-              ? `Om ${left} ${left === 1 ? 'dag' : 'dagar'}`
-              : longDate(new Date(deadline!))}
-      </div>
+      {!done && (
+        <>
+          <div className={active === null ? 'aktive skjult' : 'aktive'}>
+            {active === null ? (
+              <span title="Færre enn tre blir ikkje viste">–</span>
+            ) : (
+              <>
+                <span className="live-dot" aria-hidden="true" />
+                {active} no
+              </>
+            )}
+          </div>
+          <div className={left !== null && left <= 10 ? 'frist snart' : 'frist'}>
+            {left === null
+              ? 'Inga frist'
+              : left < 0
+                ? 'Frist gått ut'
+                : left <= 10
+                  ? `Om ${left} ${left === 1 ? 'dag' : 'dagar'}`
+                  : longDate(new Date(deadline!))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -301,8 +329,9 @@ function TrailRow({
 export function ClientTrails({ round, clients }: { round: Round; clients: Progress[] }) {
   const top = Math.max(0, ...clients.map((c) => c.responses_total));
   const many = top > MAX_DOTS;
+  const done = isDone(round);
   return (
-    <section className="kort s12 stigen">
+    <section className={done ? 'kort s12 stigen ferdig' : 'kort s12 stigen'}>
       <div className="kort-hovud">
         <h2>Stigen per kunde</h2>
         <p>
@@ -315,22 +344,32 @@ export function ClientTrails({ round, clients }: { round: Round; clients: Progre
           <span>Kunde</span>
           <span>Svar</span>
           <span />
-          <span>Aktive</span>
-          <span>Frist</span>
+          {!done && (
+            <>
+              <span>Aktive</span>
+              <span>Frist</span>
+            </>
+          )}
         </div>
         <div className="fjellbord">
           {round.round_clients.map((rc) => {
             const p = clients.find((c) => c.round_client_id === rc.id);
             return p ? (
-              <TrailRow key={rc.id} name={rc.client.name} p={p} deadline={rc.deadline} top={top} />
+              <TrailRow
+                key={rc.id}
+                name={rc.client.name}
+                p={p}
+                deadline={rc.deadline}
+                top={top}
+                done={done}
+              />
             ) : null;
           })}
         </div>
         <p className="forklaring">
-          Aktive økter (folk som svarar akkurat no) under 3 blir ikkje viste («–»). Svara per person
-          ligg under «Resultat» og blir logga når nokon opnar dei. Varde har inga liste over kven
-          som skal svare, og veit difor ikkje kven som manglar: be leiaren hos kunden minne på
-          undersøkinga (fana «Utsending»: Påminning).
+          {done
+            ? 'Runden er avslutta. Svara per person ligg under «Resultat» og blir logga når nokon opnar dei.'
+            : 'Aktive økter (folk som svarar akkurat no) under 3 blir ikkje viste («–»). Svara per person ligg under «Resultat» og blir logga når nokon opnar dei. Varde har inga liste over kven som skal svare, og veit difor ikkje kven som manglar: be leiaren hos kunden minne på undersøkinga (fana «Utsending»: Påminning).'}
         </p>
       </div>
     </section>

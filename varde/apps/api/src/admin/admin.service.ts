@@ -30,6 +30,10 @@ export class AdminService {
       select: {
         id: true,
         label: true,
+        // «v2», the number «Skjema» shows (09.12): the wizard names a version the same way.
+        version_no: true,
+        // An import from before Varde is history, not a newer form: the wizard says so.
+        origin: true,
         published_at: true,
         template: { select: { key: true, name: true } },
         content: true,

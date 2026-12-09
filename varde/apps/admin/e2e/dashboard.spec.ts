@@ -87,7 +87,7 @@ test.describe('dashboard (1.27–1.29)', () => {
       'Nøkkelspørsmåla',
       'Samanlikning med runde 1',
       'Svar per tilsett',
-      'Svar frå alle tilsette',
+      'Fordeling per spørsmål',
       'Sitat frå tilsette',
       'Leiarane',
     ]);

@@ -1,7 +1,7 @@
 /** Readable text for the journal rows (what happened, to what, when) instead of raw keys and UUIDs. */
 const WHAT: Record<string, string> = {
   'rounds.create': 'Runde oppretta',
-  'rounds.launch': 'Runde starta',
+  'rounds.launch': 'Runde oppretta med kundar',
   'rounds.version': 'Versjon for runden endra',
   'rounds.release': 'Tala publiserte',
   'rounds.client.sent': 'Merkt som sendt',

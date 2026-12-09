@@ -42,6 +42,9 @@ export function LaunchForm({
   // One deadline for everyone (09.12): 48 clients are not 48 dates to type. A client keeps its own
   // date once one is written for it; the others follow the common one.
   const [common, setCommon] = useState('');
+  // The button says what it does (09.12): «Start runden» is for a round that opens at once; without
+  // that it made a round nobody could answer in, so there it says «Opprett runden».
+  const [open, setOpen] = useState(false);
   const detail = (id: string) => each[id] ?? { deadline: common };
   const forAll = (value: string) => {
     // Dates that only repeat the old common one, and emptied ones, follow the new one.
@@ -131,7 +134,7 @@ export function LaunchForm({
             <option value="">Vel publisert versjon</option>
             {versions.map((v) => (
               <option key={v.id} value={v.id}>
-                {versionText(v)}
+                {versionText(v, versions)}
               </option>
             ))}
           </select>
@@ -197,7 +200,12 @@ export function LaunchForm({
         )}
         {!empty && (
           <label>
-            <input type="checkbox" name="open" />
+            <input
+              type="checkbox"
+              name="open"
+              checked={open}
+              onChange={(e) => setOpen(e.target.checked)}
+            />
             Opne med ein gong
           </label>
         )}
@@ -209,8 +217,20 @@ export function LaunchForm({
             late.length > 0
           }
         >
-          {seminar ? 'Start undersøkinga' : empty ? 'Opprett runden utan kundar' : 'Start runden'}
+          {seminar
+            ? 'Start undersøkinga'
+            : empty
+              ? 'Opprett runden utan kundar'
+              : open
+                ? 'Start runden'
+                : 'Opprett runden'}
         </button>
+        {!empty && !open && (
+          <p className="forklaring">
+            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare
+            før du opnar kundane under «Utsending».
+          </p>
+        )}
         {empty && (
           <p className="forklaring">
             Utan kundar blir runden oppretta, men ikkje opna. Legg til kundane ein for ein, med eiga

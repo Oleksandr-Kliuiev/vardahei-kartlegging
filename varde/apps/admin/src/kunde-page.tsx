@@ -127,7 +127,10 @@ export function KundePage({
           {!editing &&
             (rapport ? (
               <details className="kunde-handlingar">
-                <summary className="btn">Kundehandlingar</summary>
+                <summary className="btn">
+                  Kundehandlingar
+                  <Icon name="chev" small />
+                </summary>
                 {actions}
               </details>
             ) : (

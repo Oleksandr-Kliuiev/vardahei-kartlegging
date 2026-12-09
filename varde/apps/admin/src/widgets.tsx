@@ -1,21 +1,43 @@
 // Small shared pieces of the admin in the Vardestien style: a response ring, a hold-to-confirm button,
 // a segmented control and the same control as links between the views of one place (2.17).
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { countTo } from '@varde/ui/motion';
+import { countTo, formatNumber } from '@varde/ui/motion';
 import { follow } from './nav.js';
 
+/**
+ * A number that rolls to its new value when answers arrive. The first value stands at once (09.12):
+ * on its way up from zero it was a wrong number for a second («69» where 78 had answered). Without
+ * a value yet (`null`, still fetching) it is «–», and the value that comes stands at once too.
+ */
+export function rollTo(
+  el: HTMLElement | SVGElement,
+  value: number | null,
+  opts: { duration?: number; format?: (v: number) => string } = {},
+) {
+  if (value === null) {
+    el.textContent = '–';
+    delete el.dataset['value'];
+    return;
+  }
+  if (el.dataset['value'] === undefined) {
+    el.dataset['value'] = String(value);
+    el.textContent = (opts.format ?? formatNumber)(value);
+    return;
+  }
+  void countTo(el as HTMLElement, value, opts);
+}
+
 /** The answers of a client: the number rolls to new values, and the arc is whole once anyone has
- * answered — those who answer are the whole (01.12), Varde keeps no head count to share them by. */
-export function Ring({ value, label }: { value: number; label: string }) {
+ * answered — those who answer are the whole (01.12), Varde keeps no head count to share them by.
+ * `null` while the answers are being fetched. */
+export function Ring({ value, label }: { value: number | null; label: string }) {
   const r = 26,
     c = 2 * Math.PI * r;
-  const share = value > 0 ? 1 : 0;
+  const share = (value ?? 0) > 0 ? 1 : 0;
   const text = useRef<SVGTextElement>(null);
   // The number is written only here (not by React), so the rolling count and re-renders never fight over it.
   useEffect(() => {
-    const el = text.current;
-    if (!el) return;
-    void countTo(el as unknown as HTMLElement, value, { format: (v) => `${Math.round(v)}` });
+    if (text.current) rollTo(text.current, value, { format: (v) => `${Math.round(v)}` });
   }, [value]);
   return (
     <svg className="ring" viewBox="0 0 64 64" role="img" aria-label={label}>

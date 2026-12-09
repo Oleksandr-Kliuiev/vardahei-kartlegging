@@ -3,8 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { Cell, Progress, Round } from './models.js';
+import { listText } from './norsk.js';
 import { ErrorMessage } from './queries.js';
-import { ClientTrails, dayText, Kpis } from './overview.js';
+import { ClientTrails, dayText, isDone, Kpis } from './overview.js';
 
 const value = (cell: Cell) => (cell.suppressed ? '–' : cell.value);
 /** The progress of one round, shared by «I dag», the round page and its client cards. */
@@ -18,18 +19,29 @@ export const progressQuery = (id: string) => ({
 export function ProgressRound({ round }: { round: Round }) {
   const progress = useQuery(progressQuery(round.id));
   const clients = progress.data?.clients ?? [];
+  // A closed round (09.12): nobody is answering, so the live columns and the stops of the last day
+  // have nothing to say; the page keeps what stays true.
+  const done = isDone(round);
+  const name = (p: Progress) =>
+    round.round_clients.find((rc) => rc.id === p.round_client_id)?.client.name ?? '';
+  // One card per client with something to show; the others share one line instead of a card each
+  // saying the same.
+  const shown = clients.filter(
+    (p) => !p.started.suppressed || Object.values(p.stopped).some((cell) => !cell.suppressed),
+  );
+  const quiet = clients.filter((p) => !shown.includes(p));
   return (
     <>
-      <Kpis clients={clients} />
+      <Kpis clients={clients} loading={progress.isLoading} round={round} />
       <div className="flate">
         <ClientTrails round={round} clients={clients} />
       </div>
       <section className="del">
         <h2>Framdrift i {round.name}</h2>
         <p className="under">
-          Kolonnane viser svar, aktive økter, avbrot, siste svardag og median svartid. Aktive økter:
-          siste 15 minutt; avbrot: minst 30 minutt utan aktivitet. Små grupper er ikkje viste. «–»
-          tyder at talet ikkje er tilgjengeleg.
+          {done
+            ? 'Kolonnane viser svar, siste svardag og median svartid. Små grupper er ikkje viste. «–» tyder at talet ikkje er tilgjengeleg.'
+            : 'Kolonnane viser svar, aktive økter, avbrot, siste svardag og median svartid. Aktive økter: siste 15 minutt; avbrot: minst 30 minutt utan aktivitet. Små grupper er ikkje viste. «–» tyder at talet ikkje er tilgjengeleg.'}
         </p>
         <ErrorMessage error={progress.error} />
         <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Framdrift per kunde">
@@ -38,8 +50,8 @@ export function ProgressRound({ round }: { round: Round }) {
               <tr>
                 <th scope="col">Kunde</th>
                 <th scope="col">Svar</th>
-                <th scope="col">Aktive økter</th>
-                <th scope="col">Avbrotne økter</th>
+                {!done && <th scope="col">Aktive økter</th>}
+                {!done && <th scope="col">Avbrotne økter</th>}
                 <th scope="col">Siste svardag</th>
                 <th scope="col">Median svartid</th>
               </tr>
@@ -54,8 +66,8 @@ export function ProgressRound({ round }: { round: Round }) {
                     <td>
                       <b>{p.responses_total}</b>
                     </td>
-                    <td>{value(p.in_progress)}</td>
-                    <td>{value(p.abandoned)}</td>
+                    {!done && <td>{value(p.in_progress)}</td>}
+                    {!done && <td>{value(p.abandoned)}</td>}
                     <td>{dayText(p.last_response_day)}</td>
                     <td>
                       {p.median_duration_s.suppressed
@@ -71,35 +83,50 @@ export function ProgressRound({ round }: { round: Round }) {
           </table>
         </div>
       </section>
-      <section className="del">
-        <h2>Kvar stoppar folk</h2>
-        <p className="under">
-          Berre grupper med minst 3 økter er viste. Framdrifta gjeld dei siste 24 timane.
-        </p>
-        <div className="rutenett">
-          {clients.map((p) => (
-            <div key={p.round_client_id} className="skjemablokk">
-              <h3>{round.round_clients.find((rc) => rc.id === p.round_client_id)?.client.name}</h3>
-              <p>
-                {p.started.suppressed
-                  ? `Færre enn 3 økter siste døgn, så talet blir ikkje vist. ${p.responses_total} svar sende.`
-                  : `${p.started.value} økter starta, ${p.responses_total} svar sende.`}
-              </p>
-              <ul>
-                {Object.entries(p.stopped)
-                  .filter(([, cell]) => !cell.suppressed)
-                  .sort(([, a], [, b]) => Number(value(b)) - Number(value(a)))
-                  .map(([question, cell]) => (
-                    <li key={question} data-question={question}>
-                      {question === '0' ? 'Før første spørsmål' : `Spørsmål ${question}`}:{' '}
-                      {value(cell)} avbrote
-                    </li>
-                  ))}
-              </ul>
+      {(!done || shown.length > 0) && (
+        <section className="del">
+          <h2>Kvar stoppar folk</h2>
+          <p className="under">
+            Berre grupper med minst 3 økter er viste. Framdrifta gjeld dei siste 24 timane.
+          </p>
+          {quiet.length > 0 && (
+            <p className="forklaring" data-stille>
+              Færre enn 3 økter siste døgn hos{' '}
+              {quiet.length === clients.length && quiet.length > 1
+                ? 'alle kundane'
+                : quiet.length <= 3
+                  ? listText(quiet.map(name))
+                  : `${quiet.length} kundar`}
+              , så tala blir ikkje viste.
+            </p>
+          )}
+          {shown.length > 0 && (
+            <div className="rutenett">
+              {shown.map((p) => (
+                <div key={p.round_client_id} className="skjemablokk">
+                  <h3>{name(p)}</h3>
+                  <p>
+                    {p.started.suppressed
+                      ? `Færre enn 3 økter siste døgn, så talet blir ikkje vist. ${p.responses_total} svar sende.`
+                      : `${p.started.value} økter starta, ${p.responses_total} svar sende.`}
+                  </p>
+                  <ul>
+                    {Object.entries(p.stopped)
+                      .filter(([, cell]) => !cell.suppressed)
+                      .sort(([, a], [, b]) => Number(value(b)) - Number(value(a)))
+                      .map(([question, cell]) => (
+                        <li key={question} data-question={question}>
+                          {question === '0' ? 'Før første spørsmål' : `Spørsmål ${question}`}:{' '}
+                          {value(cell)} avbrote
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          )}
+        </section>
+      )}
     </>
   );
 }

@@ -95,10 +95,15 @@ it('a deadline that has passed is said at its field and the round cannot start',
     'Fristen har gått ut. Vel i dag eller seinare.',
   );
   expect(field.getAttribute('aria-invalid')).toBe('true');
-  expect(button(view.div, 'Start runden').disabled).toBe(true);
+  expect(button(view.div, 'Opprett runden').disabled).toBe(true);
   input(field, '2099-01-01');
   expect(view.div.querySelector('.felt-feil')).toBeNull();
+  expect(button(view.div, 'Opprett runden').disabled).toBe(false);
+  // The button says what it does (09.12): the round is made, and it starts only when it opens.
+  expect(view.div.textContent).toContain('blir oppretta, men ikkje opna');
+  act(() => view!.div.querySelector<HTMLInputElement>('[name="open"]')!.click());
   expect(button(view.div, 'Start runden').disabled).toBe(false);
+  expect(view.div.textContent).not.toContain('blir oppretta, men ikkje opna');
 });
 it('one deadline for all goes to every picked client; a client with its own date keeps it', async () => {
   const fetcher = vi.fn(() =>
@@ -120,7 +125,7 @@ it('one deadline for all goes to every picked client; a client with its own date
   input(common(), '2099-03-01');
   act(() => button(view!.div, 'Vel alle').click());
   expect(own().map((f) => f.value)).toEqual(['2099-03-01', '2099-03-01']);
-  expect(button(view.div, 'Start runden').disabled).toBe(false);
+  expect(button(view.div, 'Opprett runden').disabled).toBe(false);
   // Beta gets its own date; a new common date moves Alfa only.
   input(own()[1]!, '2099-04-15');
   input(common(), '2099-03-08');
@@ -128,7 +133,7 @@ it('one deadline for all goes to every picked client; a client with its own date
   // A common date that has passed is said once, at its own field.
   input(common(), '2020-01-01');
   expect([...view.div.querySelectorAll('.felt-feil')].map((e) => e.id)).toEqual(['frist-alle-hjelp']);
-  expect(button(view.div, 'Start runden').disabled).toBe(true);
+  expect(button(view.div, 'Opprett runden').disabled).toBe(true);
   input(common(), '2099-03-08');
   input(view.div.querySelector('[name="name"]')!, 'Haust');
   act(() => {

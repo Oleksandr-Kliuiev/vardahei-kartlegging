@@ -4,7 +4,11 @@
 
 .rapport-bygg { align-items: start; }
 .rapport-bygg .rapport-visning { display: none; }
-.kunde-handlingar > summary { cursor: pointer; }
+.kunde-handlingar > summary { cursor: pointer; list-style: none; }
+.kunde-handlingar > summary::-webkit-details-marker { display: none; }
+/* The chevron says it opens, and turns when it has (09.12). */
+.kunde-handlingar > summary .icon { transition: transform var(--t-base) var(--ease-sti); }
+.kunde-handlingar[open] > summary .icon { transform: rotate(90deg); }
 .kunde-handlingar[open] > .handlingar { margin-top: 8px; }
 .rapport-bygg .bygg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .rapport-bygg .kort-hovud { display: grid; gap: 4px; }
@@ -55,7 +59,13 @@
 
 /* «klar»: sticky at the bottom of the builder */
 .rapport-bygg .klar { position: sticky; bottom: 12px; z-index: 5; box-shadow: var(--shadow-3); }
-.rapport-bygg .klar .kort-innhald { padding-top: 16px; display: grid; gap: 12px; }
+/* Tight (09.12): it stood 208 px over a 900 px window, a quarter of the builder it floats on. The
+   tick and the button share a row where both fit, and a field reached with Tab stops above it. */
+.rapport-bygg .klar .kort-innhald { padding-block: 12px; display: grid; gap: 8px; }
+.rapport-bygg .klar-rad > .hake { flex: 1 1 180px; min-width: 0; flex-wrap: nowrap; }
+.rapport-bygg .klar-rad > .hake > span { min-width: 0; }
+.rapport-bygg .klar-rad > .btn { flex: none; }
+html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .rapport-bygg .sjekk { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .rapport-bygg .sjekk li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13.5px; }
 .rapport-bygg .sjekk .ok { color: var(--success-fg); }

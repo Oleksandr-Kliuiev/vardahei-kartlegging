@@ -295,7 +295,7 @@ export function QuestionBlock({
 export function CommonQuestions({ data }: { data: Dashboard }) {
   const tasks = data.ki?.tasks ?? [];
   return (
-    <Fold title="Svar frå alle tilsette" closed>
+    <Fold title="Fordeling per spørsmål" closed>
       <p className="under">Spørsmål for spørsmål, i same rekkjefølgje som i skjemaet.</p>
       {data.ki && (
         <>

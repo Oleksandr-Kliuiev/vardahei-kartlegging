@@ -104,6 +104,12 @@ describe('admin lists and employee count (1.24)', () => {
         .json<{ id: string; title: string | null }[]>()
         .find((v) => v.id === fixture.version.id),
     ).toHaveProperty('title');
+    // The number «Skjema» shows («v2»), so a round names its version the same way (09.12).
+    expect(
+      versions
+        .json<{ id: string; version_no: number }[]>()
+        .find((v) => v.id === fixture.version.id)?.version_no,
+    ).toEqual(expect.any(Number));
   });
   it('rounds say whether they have answers, without leaking counts', async () => {
     const rounds = await call('GET', '/api/admin/rounds');
