@@ -154,6 +154,9 @@ head -3 "$T/recipients.txt" > "$T/two.txt"
 : > "$T/pings"
 run_backup env VARDE_BACKUP_RECIPIENTS="$T/two.txt" bash "$KIT/backup.sh" nightly && bad "two recipients passed" || { grep -q 'has 2 age keys, 3 needed' "$T/out" && ok "two recipients refused" || bad "two recipients refused: $(cat "$T/out")"; }
 grep -q ' https://hb.example/n/fail$' "$T/pings" && ok "failure pinged /fail" || bad "no /fail ping: $(cat "$T/pings")"
+# A holder with age 1.4 who ran plain age-keygen sends a post-quantum key: refused with the way out.
+{ cat "$T/recipients.txt"; echo "age1pq1$(printf 'q%.0s' $(seq 1 200))"; } > "$T/pq.txt"
+run_backup env VARDE_BACKUP_RECIPIENTS="$T/pq.txt" bash "$KIT/backup.sh" nightly && bad "post-quantum recipient passed" || { grep -q 'age-keygen -pq=false' "$T/out" && ok "post-quantum recipient refused with the hint" || bad "post-quantum recipient refused: $(cat "$T/out")"; }
 SU -d varde -c "CREATE TABLE secret (x int)"
 run_backup bash "$KIT/backup.sh" nightly && bad "unreadable table passed" || { grep -q 'permission denied' "$T/out" && ok "unreadable table stops the backup" || bad "unreadable table stops the backup: $(cat "$T/out")"; }
 [ "$(find "$T/remote/nightly" -type f | wc -l)" = "$before" ] && ok "failed runs uploaded nothing" || bad "failed run uploaded files"

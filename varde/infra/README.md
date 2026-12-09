@@ -222,7 +222,7 @@ SESSION_TTL_SECONDS=28800
 
 1. Сайт SharePoint `VardeBackup`, приватный. Участники с чтением — Oleksandr, Asbjørn, Bjarte.
 2. Регистрация приложения в Entra `varde-backup`: Microsoft Graph, Application, `Sites.Selected`, admin consent. Право `write` только на сайт `VardeBackup` — Graph `POST /sites/{site-id}/permissions` (`roles: ["write"]`, `grantedToIdentities` с app id) или PnP `Grant-PnPAzureADAppSitePermission`. Client secret на 12 месяцев, дату окончания — в evidence (её проверяет ежемесячный ритм §8 плана).
-3. Каждый держатель ключа (Oleksandr, Asbjørn, Bjarte) на своём устройстве с шифрованным диском: `age-keygen -o ~/varde-age.key`. Публичный ключ (`age1…`, строка `Public key` в выводе) присылает оркестратору. Приватный ключ никуда не копируется.
+3. Каждый держатель ключа (Oleksandr, Asbjørn, Bjarte) на своём устройстве с шифрованным диском: `age-keygen -pq=false -o ~/varde-age.key` (age 1.4 и новее; на более старом age флага нет — `age-keygen -o ~/varde-age.key`). Публичный ключ — строка `Public key` в выводе: `age1` и ещё 58 знаков. Если ключ начинается с `age1pq1` и занимает около 2000 знаков, он создан без `-pq=false`: backup такой не примет (решение 09.12: все три ключа X25519, age не смешивает два вида в одном файле). Ключ присылает оркестратору. Приватный ключ никуда не копируется.
 4. На VPS сам создаёт `/etc/varde/rclone/rclone.conf` (после шага 9.2.1):
 
    ```ini

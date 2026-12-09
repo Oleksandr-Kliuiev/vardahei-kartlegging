@@ -52,6 +52,9 @@ trap finish EXIT
 
 check_recipients() {
   [ -r "$RECIPIENTS" ] || die "$RECIPIENTS is not readable"
+  # age 1.4 writes a post-quantum pair by default, and age will not mix the two kinds in one file. The
+  # backup stays on X25519: every holder's age and the one in this image can read it (README §9.1).
+  if grep -qE '^age1pq1' "$RECIPIENTS"; then die "$RECIPIENTS has a post-quantum key (age1pq1...); the backup takes X25519 keys: age-keygen -pq=false -o <file> (infra/README.md §9.1)"; fi
   local n
   n="$(grep -cE '^age1[0-9a-z]{58}$' "$RECIPIENTS" || true)"
   [ "$n" -ge "$MIN_RECIPIENTS" ] || die "$RECIPIENTS has $n age keys, $MIN_RECIPIENTS needed (ADR-016: Oleksandr, Asbjørn, Bjarte)"
