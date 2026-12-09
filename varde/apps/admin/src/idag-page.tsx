@@ -83,6 +83,38 @@ export function todos(input: {
       });
     }
   out.push(...deadlines.sort((a, b) => a.d - b.d).map((x) => x.t));
+  // The next step in an open round: a client still closed, an invitation nobody has answered or
+  // marked as sent. One line per round, so 48 clients do not become 48 lines.
+  for (const r of input.rounds.filter((x) => x.status === 'open')) {
+    const to = `/admin/rounds/${r.id}/utsending`;
+    const names = (list: typeof r.round_clients) =>
+      list.length === 1 ? list[0]!.client.name : kundar(list.length);
+    const shut = r.round_clients.filter((rc) => rc.status === 'draft');
+    if (shut.length)
+      out.push({
+        key: `uopna:${r.id}`,
+        to,
+        tone: '',
+        icon: 'flagg',
+        title: `${names(shut)} er ikkje opna for svar`,
+        text: `«${r.name}» er open for dei andre. Opne under «Utsending», eller ta kunden ut av runden.`,
+      });
+    const silent = r.round_clients.filter(
+      (rc) =>
+        rc.status === 'open' &&
+        !rc.invitation_sent_at &&
+        (input.progress.get(rc.id)?.responses_total ?? 0) === 0,
+    );
+    if (silent.length)
+      out.push({
+        key: `invitasjon:${r.id}`,
+        to,
+        tone: '',
+        icon: 'flagg',
+        title: `Invitasjonen til ${names(silent)} er ikkje merkt som send`,
+        text: `«${r.name}»: ingen har svart enno. Hent invitasjonen, send ho til leiaren og merk ho som send.`,
+      });
+  }
   for (const r of input.rounds) {
     // Until it is marked as sent (2.18).
     const ready = r.round_clients.filter((rc) => rc.released && !rc.report_sent_at);

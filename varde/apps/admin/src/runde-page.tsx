@@ -7,7 +7,7 @@ import { DashboardRound } from './dashboard-page.js';
 import { Icon } from './icons.js';
 import { Logg } from './logg.js';
 import { versionText, type Client, type Round } from './models.js';
-import { follow, goTo, useTitle } from './nav.js';
+import { follow, goTo, replaceTo, useTitle } from './nav.js';
 import { longDate, todayValue } from './overview.js';
 import { progressQuery, ProgressRound } from './progress-page.js';
 import { ErrorMessage, useAction, useClients, useRounds, useVersions } from './queries.js';
@@ -172,6 +172,19 @@ export function RundePage({
   const version = versions.data?.find((v) => v.id === round.template_version_id);
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const base = `/admin/rounds/${round.id}`;
+  // The client chosen on «Resultat» (?kunde=) or «Rapportar» (…/<round client>) follows between the two.
+  const valt = round.round_clients.find(
+    (c) =>
+      c.id ===
+      (fane === 'rapportar' ? rc : fane === 'resultat' ? new URLSearchParams(search).get('kunde') : ''),
+  );
+  const resultat = (c: string | undefined) => `${base}/resultat${c ? `?kunde=${c}` : ''}`;
+  const href: Record<Tab, string> = {
+    framdrift: `${base}/framdrift`,
+    utsending: `${base}/utsending`,
+    resultat: resultat(valt?.id),
+    rapportar: `${base}/rapportar${valt?.released ? `/${valt.id}` : ''}`,
+  };
   const n = round.round_clients.length;
   const facts = [
     version ? `Skjema: ${version.title ?? version.template.key} · ${version.label}` : '',
@@ -192,8 +205,8 @@ export function RundePage({
       </div>
       <Faner
         label="Runden"
-        items={TABS.map(([k, text]) => [`${base}/${k}`, text] as const)}
-        current={`${base}/${fane}`}
+        items={TABS.map(([k, text]) => [href[k], text] as const)}
+        current={href[fane]}
       />
       {fane === 'framdrift' &&
         (round.status === 'draft' ? (
@@ -218,7 +231,15 @@ export function RundePage({
             </p>
           </section>
         ) : (
-          <DashboardRound key={round.id} round={round.id} clients={round.round_clients} />
+          <DashboardRound
+            key={round.id}
+            round={round.id}
+            clients={round.round_clients}
+            client={valt?.client_id ?? ''}
+            onClient={(client) =>
+              replaceTo(resultat(round.round_clients.find((c) => c.client_id === client)?.id))
+            }
+          />
         ))}
       {fane === 'rapportar' && <RoundReports round={round} rc={rc} />}
     </>

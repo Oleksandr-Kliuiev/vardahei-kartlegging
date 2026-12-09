@@ -221,6 +221,13 @@ export function ReferatPage({ id }: { id: string }) {
     };
   }, [r]);
   const back = `/admin/samtalar/${id}/oppsummering`;
+  // A point to look at with neither a written action nor one from the catalogue prints an empty cell.
+  const bare = (r?.questions ?? []).filter(
+    (x) =>
+      (x.rating === 'manglar' || x.rating === 'forbetring') &&
+      !x.action.trim() &&
+      !x.catalog?.length,
+  ).length;
   return (
     <div className="sm-referat">
       <div className="rom-topp">
@@ -250,6 +257,19 @@ export function ReferatPage({ id }: { id: string }) {
             <Icon name="info" small />
             Utkast: samtalen er ikkje fullført enno. Eigne notat kjem aldri med i referatet.
           </span>
+        </div>
+      )}
+      {bare > 0 && (
+        <div className="sm-melding sm-varsel" role="note">
+          <Icon name="varsel" small />
+          <p>
+            <b>{bare === 1 ? 'Eitt punkt' : `${bare} punkt`} har ikkje tiltak.</b> Ruta «Tiltak»
+            står tom i referatet kunden får.{' '}
+            <a href={back} onClick={(e) => follow(e, back)}>
+              Skriv tiltak
+            </a>{' '}
+            i oppsummeringa før du sender det.
+          </p>
         </div>
       )}
       {r && <Ark r={r} />}

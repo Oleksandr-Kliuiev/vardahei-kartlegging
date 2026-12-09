@@ -22,12 +22,19 @@ export const dashboardQuery = (query: string) => ({
 export function DashboardRound({
   round,
   clients,
+  client: asked,
+  onClient,
 }: {
   round: string;
   clients: { client_id: string; client: { name: string } }[];
+  /** The client in the address (the round page): it follows to «Rapportar» and survives a reload. */
+  client?: string;
+  onClient?: (client: string) => void;
 }) {
-  const [client, setClient] = useState(''),
+  const [own, setOwn] = useState(''),
     [role, setRole] = useState('');
+  const client = asked ?? own;
+  const setClient = onClient ?? setOwn;
   const rowsQuery = new URLSearchParams({ round, ...(client ? { client } : {}) }).toString();
   const query = new URLSearchParams({
     round,
