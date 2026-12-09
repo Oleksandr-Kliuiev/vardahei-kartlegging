@@ -5,6 +5,7 @@
 // per client per round holds throughout. AuditLog has who, the round and both clients.
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { dropHighlights } from './interview-highlights.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -39,6 +40,8 @@ export async function moveToClient(
     throw new ConflictException(
       'Eit tiltak frå samtalen er alt følgt opp på kundesida. Sett det til Open først.',
     );
+  // What the wrong client's page had marked of it (a conversation finished there before) goes too.
+  await dropHighlights(tx, [i.id]);
   await tx.interview.delete({ where: { id: place.id } });
   await tx.interview.update({ where: { id: i.id }, data: { client_id: client } });
   await tx.interview.create({ data: { interview_round_id: round, client_id: i.client_id } });

@@ -1,0 +1,408 @@
+// «Rapport» on the client page (2.24, Kundeinnsikt), as the concept draws it (`teiknRapport`): the builder
+// on the left (sections with a tick, a card per highlight, «klar»), the live A4 sheet on the right. The
+// server composes the sheet and keeps every field; the screen shows what is being typed at once. «Lagre
+// som PDF» asks the server first (export: the gate, AuditLog) and prints only the sheet it returns.
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { mutate } from './api.js';
+import { Icon } from './icons.js';
+import { follow } from './nav.js';
+import { ErrorMessage } from './queries.js';
+import { RapportArk } from './rapport-ark.js';
+import { RapportKort } from './rapport-kort.js';
+import { Dialog } from './samtale-start.js';
+import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
+import {
+  AREAS,
+  klar,
+  OMR,
+  type ReportItem,
+  SECTIONS,
+  type Section,
+  type Sheet,
+  type Shown,
+  type Tone,
+  useReport,
+} from './rapport-models.js';
+import { innsiktKey, NIVA_REKKJE } from './innsikt-models.js';
+import { useToast } from './shell.js';
+import './dashboard.css';
+import './samtale.css';
+import './innsikt.css';
+import './kunde-rapport.css';
+
+/** An item as this screen has it: the values being typed, and the state they give at once. */
+export function shownOf(i: ReportItem, store: RapportLagring): Shown {
+  const v = (f: string) => store.value(`i:${i.id}:${f}`);
+  const text = (f: string) => store.text(`i:${i.id}:${f}`);
+  const comment = text('comment');
+  const edited = comment !== i.comment || text('title') !== i.title || text('action') !== i.action;
+  const shown = !comment.trim()
+    ? 'tom'
+    : i.status === 'tom' || (edited && i.status === 'godkjend')
+      ? 'utkast'
+      : i.status;
+  return {
+    ...i,
+    included: (v('included') ?? i.included) as boolean,
+    area: (v('area') ?? i.area) as Shown['area'],
+    due: v('due') as Shown['due'],
+    level: (v('level') ?? i.level) as Shown['level'],
+    title: text('title'),
+    action: text('action'),
+    comment,
+    note: text('note'),
+    // A comment typed here is the person's own, before the server has said so.
+    from: comment !== i.comment ? 'eige' : i.from,
+    shown,
+  };
+}
+
+const byLevel = (a: Shown, b: Shown) => NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
+
+export function KundeRapport({ client, innsikt }: { client: string; innsikt: string }) {
+  const report = useReport(client);
+  const store = useRapportLagring(report.data);
+  const queries = useQueryClient();
+  const toast = useToast();
+  const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
+  const [focus, setFocus] = useState<string | null>(null);
+  const [printed, setPrinted] = useState<Sheet | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The read-through mark as ticked, until the server's answer is read back.
+  const [reading, setReading] = useState<boolean | null>(null);
+  // «Skriv på nytt» over a comment a person wrote asks first.
+  const [over, setOver] = useState<Shown | null>(null);
+  // The sheet of an export is printed once: a later print of the page from the browser's own menu
+  // finds nothing, so every PDF has passed the server's gate.
+  useEffect(() => {
+    const done = () => setPrinted(null);
+    window.addEventListener('afterprint', done);
+    return () => window.removeEventListener('afterprint', done);
+  }, []);
+  // The report and «Innsikt» (the tab's count, which highlight has a comment) read the same rows.
+  const refresh = () => queries.invalidateQueries({ queryKey: innsiktKey(client) });
+  store.onSaved = () => void refresh();
+  if (!report.data)
+    return (
+      <>
+        <ErrorMessage error={report.error} />
+        {!report.error && <p role="status">Hentar rapporten …</p>}
+      </>
+    );
+  const data = report.data;
+  if (!data.items.length)
+    return (
+      <section className="kort">
+        <div className="tom">
+          <p>Ingen høgdepunkt er valde enno.</p>
+          <p className="tom-handling">
+            <a className="btn sm" href={innsikt} onClick={(e) => follow(e, innsikt)}>
+              Gå til Innsikt
+            </a>
+          </p>
+        </div>
+      </section>
+    );
+
+  const items = data.items.map((i) => shownOf(i, store));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const sections = Object.fromEntries(
+    SECTIONS.map(([s]) => [s, (store.value(`r:${s}`) ?? data.report.sections[s]) as boolean]),
+  ) as Record<Section, boolean>;
+  const tone = (store.value('r:tone') ?? data.report.tone) as Tone;
+  const gate = klar(items, sections);
+  // A change on its way takes the read-through mark away on the server; the screen shows it at once.
+  const read = (reading ?? !!data.report.read) && store.state.kind === 'saved' && gate.ready;
+  const empty = items.filter((h) => h.included && h.available && h.shown === 'tom');
+
+  async function run(ids: readonly string[], work: () => Promise<unknown>) {
+    setWriting((w) => new Set([...w, ...ids]));
+    try {
+      if (!(await store.flush())) throw new Error('Vel kva som skal stå i feltet som er endra.');
+      await work();
+      await refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
+    } finally {
+      setWriting((w) => new Set([...w].filter((x) => !ids.includes(x))));
+    }
+  }
+  const base = `/api/admin/clients/${client}/report`;
+  const write = (h: Shown) =>
+    run([h.id], () =>
+      mutate(`${base}/items/${h.id}/draft`, 'POST', { expect: store.text(`i:${h.id}:comment`) }),
+    );
+  const draft = (h: Shown) => (h.comment.trim() && h.from === 'eige' ? setOver(h) : void write(h));
+  // The title and the action line are approved with the comment, as this screen shows them.
+  const approve = (h: Shown) =>
+    run([], () =>
+      mutate(`${base}/items/${h.id}/approve`, 'POST', {
+        expect: store.text(`i:${h.id}:comment`),
+        title: store.text(`i:${h.id}:title`),
+        action: store.text(`i:${h.id}:action`),
+      }),
+    );
+  const draftAll = () =>
+    run(
+      empty.map((h) => h.id),
+      () => mutate(`${base}/draft`, 'POST'),
+    );
+  async function setRead(value: boolean) {
+    setReading(value);
+    try {
+      // `seen`: the sheet this screen showed. The server sets the mark for that sheet and no newer one.
+      await mutate(base, 'PUT', {
+        field: 'read',
+        value,
+        expect: !!data.report.read,
+        ...(value ? { seen: data.report.mark } : {}),
+      });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
+    }
+    await refresh();
+    setReading(null);
+  }
+  async function pdf() {
+    setBusy(true);
+    try {
+      if (!(await store.flush())) throw new Error('Vel kva som skal stå i feltet som er endra.');
+      const out = await mutate<{ sheet: Sheet }>(`${base}/export`, 'POST');
+      // The printed sheet is the one the server returned, in the page before the dialog opens.
+      flushSync(() => setPrinted(out.sheet));
+      const before = document.title;
+      document.title = `Rapport ${data.client.name}`;
+      window.print();
+      document.title = before;
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
+  }
+
+  const card = (h: Shown) => (
+    <RapportKort
+      key={h.id}
+      h={h}
+      store={store}
+      writing={writing.has(h.id)}
+      onDraft={() => draft(h)}
+      onApprove={() => void approve(h)}
+      onFocus={() => setFocus(h.id)}
+    />
+  );
+  const funn = items.filter((h) => h.level !== 'ok');
+  const bra = items.filter((h) => h.level === 'ok');
+  const groups = AREAS.map(
+    (a) => [a, funn.filter((h) => h.area === a).sort(byLevel)] as const,
+  ).filter(([, l]) => l.length);
+  // As the sheet lists them: in the report, with a due and an action line.
+  const tiltak = funn.filter((h) => h.included && h.available && h.due && h.action.trim()).length;
+  const under = (s: Section, text: string) =>
+    s === 'tiltak'
+      ? `${tiltak} tiltak, ${tiltak === 1 ? 'sortert' : 'sorterte'} etter kor mykje det hastar.`
+      : text;
+  const none = <p className="muted">Ingen høgdepunkt av denne typen er valde.</p>;
+
+  return (
+    <>
+      <div className="flate innsikt rapport-bygg">
+        <div className="s5 bygg">
+          <section className="kort" aria-labelledby="rapport-innhald">
+            <div className="kort-hovud">
+              <h2 id="rapport-innhald">Innhald i rapporten</h2>
+              <p>
+                Hak av det som skal med. Kvar kommentar blir lesen og godkjend av deg før kunden ser
+                han.
+              </p>
+            </div>
+            <div className="kort-innhald">
+              <div className="verktoy">
+                <div className="lengd">
+                  <span id="lengd-namn">Lengd på forslaga</span>
+                  <div className="seg" role="group" aria-labelledby="lengd-namn">
+                    {(
+                      [
+                        ['kort', 'Kort'],
+                        ['lang', 'Utfyllande'],
+                      ] as const
+                    ).map(([v, word]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={tone === v}
+                        onClick={() => store.set('r:tone', v)}
+                      >
+                        {word}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn sm ai"
+                  disabled={!empty.length}
+                  onClick={() => void draftAll()}
+                >
+                  <Icon name="gnist" small />
+                  Skriv forslag til alle ({empty.length})
+                </button>
+              </div>
+              <div>
+                {SECTIONS.map(([s, name, text]) => (
+                  <div key={s} className={`sek${sections[s] ? '' : ' av'}`}>
+                    <div className="sek-hovud">
+                      <label className="hake">
+                        <input
+                          type="checkbox"
+                          checked={sections[s]}
+                          onChange={(e) => store.set(`r:${s}`, e.target.checked)}
+                        />
+                        <b>{name}</b>
+                      </label>
+                      <small>{under(s, text)}</small>
+                    </div>
+                    {s === 'funn' &&
+                      sections.funn &&
+                      (groups.length
+                        ? groups.map(([a, l]) => (
+                            <div key={a} className="omr">
+                              <h3 className="omr-tittel">{OMR[a]}</h3>
+                              {l.map(card)}
+                            </div>
+                          ))
+                        : none)}
+                    {s === 'bra' && sections.bra && (bra.length ? bra.map(card) : none)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+          <Klar
+            gate={gate}
+            read={read}
+            busy={busy}
+            onRead={(v) => void setRead(v)}
+            onPdf={() => void pdf()}
+          />
+        </div>
+        <div className="s7 ark-kol">
+          <div
+            className="ark-ramme"
+            tabIndex={0}
+            role="region"
+            aria-label="Førehandsvising av rapporten"
+          >
+            <div className="ark-topp">
+              <span>Slik ser kunden rapporten</span>
+              <span>Merka «Utkast» og «Kommentar manglar» kjem ikkje med i PDF-en</span>
+            </div>
+            <RapportArk sheet={data.sheet} shown={byId} focus={focus} />
+          </div>
+        </div>
+      </div>
+      {over && (
+        <Dialog
+          title="Skrive over kommentaren?"
+          onClose={() => setOver(null)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const h = over;
+            setOver(null);
+            void write(h);
+          }}
+          footer={
+            <span className="sm-dlg-knappar">
+              <button type="button" className="btn ghost" onClick={() => setOver(null)}>
+                Behald teksten
+              </button>
+              <button className="btn primary">Skriv forslag</button>
+            </span>
+          }
+        >
+          <p className="muted">
+            Kommentaren til «{over.title.trim() || over.title_default || 'høgdepunktet'}» er skriven
+            eller endra for hand. Eit nytt forslag kjem i staden for han.
+          </p>
+        </Dialog>
+      )}
+      <div className="rapport-utskrift" aria-hidden="true">
+        {printed && <RapportArk sheet={printed} />}
+      </div>
+    </>
+  );
+}
+
+/** The concept's `teiknKlar`: three lines, «Eg har lese gjennom rapporten», «Lagre som PDF». */
+function Klar({
+  gate,
+  read,
+  busy,
+  onRead,
+  onPdf,
+}: {
+  gate: ReturnType<typeof klar>;
+  read: boolean;
+  busy: boolean;
+  onRead: (v: boolean) => void;
+  onPdf: () => void;
+}) {
+  const line = (ok: boolean, text: string) => (
+    <li key={text}>
+      <span className={ok ? 'ok' : 'mangel'}>
+        <Icon name={ok ? 'hake' : 'varsel'} small />
+      </span>
+      <span>{text}</span>
+    </li>
+  );
+  return (
+    <section className="kort klar" aria-label="Klar til sending">
+      <div className="kort-innhald">
+        <ul className="sjekk">
+          {line(gate.count > 0, `${gate.count} høgdepunkt er med i rapporten`)}
+          {line(
+            !gate.missing,
+            gate.missing ? `${gate.missing} manglar kommentar` : 'Alle har kommentar',
+          )}
+          {line(
+            !gate.drafts,
+            gate.drafts
+              ? `${gate.drafts} utkast er ikkje ${gate.drafts === 1 ? 'godkjent' : 'godkjende'}`
+              : 'Ingen utkast ventar',
+          )}
+        </ul>
+        <div className="klar-rad">
+          <label className="hake">
+            <input
+              type="checkbox"
+              checked={read}
+              disabled={!gate.ready || busy}
+              onChange={(e) => onRead(e.target.checked)}
+            />
+            <span>Eg har lese gjennom rapporten</span>
+          </label>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!gate.ready || !read || busy}
+            onClick={onPdf}
+          >
+            <Icon name="ned" small />
+            Lagre som PDF
+          </button>
+        </div>
+        {!(gate.ready && read) && (
+          <p className="muted klar-hint">
+            {gate.ready
+              ? 'Hak av at du har lese gjennom, så kan du lagre.'
+              : 'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.'}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

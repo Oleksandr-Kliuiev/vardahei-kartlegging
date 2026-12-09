@@ -35,13 +35,18 @@ export function useEvents(client: QueryClient): boolean {
         topic === 'rounds' ||
         topic === 'seminars' ||
         topic === 'live' ||
-        topic === 'samtalar'
-      )
+        topic === 'samtalar' ||
+        topic === 'innsikt'
+      ) {
         void client.invalidateQueries({
           queryKey: [topic],
           // A referat is read once per visit: each read is written to AuditLog.
           predicate: (query) => query.queryKey[1] !== 'referat',
         });
+        // «Innsikt» on a client page reads rounds and conversations, so it follows them too (2.23).
+        if (topic === 'rounds' || topic === 'samtalar')
+          void client.invalidateQueries({ queryKey: ['innsikt'] });
+      }
     };
     stream.addEventListener('changed', changed);
     return () => {

@@ -8,6 +8,7 @@ const CLASSES = [
   'progress_event',
   'response',
   'samtale',
+  'innsikt',
   'aggregate_snapshot_released',
   'finding',
   'contact',

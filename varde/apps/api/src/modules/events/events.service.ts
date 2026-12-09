@@ -1,7 +1,8 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 
-export type Topic = 'progress' | 'responses' | 'rounds' | 'seminars' | 'live' | 'samtalar';
+export type Topic =
+  'progress' | 'responses' | 'rounds' | 'seminars' | 'live' | 'samtalar' | 'innsikt';
 
 @Injectable()
 export class EventsService implements OnModuleDestroy {

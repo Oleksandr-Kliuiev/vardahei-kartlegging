@@ -159,8 +159,13 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />);
-  const client = match(path, `/admin/clients/${ID}`);
-  if (client) return page(<KundePage key={client[1]} id={client[1]!} search={search} />, null);
+  // A client has «Oversikt», «Innsikt» (2.23) and «Rapport» (2.24), each with its own address.
+  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|rapport))?`);
+  if (client)
+    return page(
+      <KundePage key={client[1]} id={client[1]!} tab={client[2]} search={search} />,
+      null,
+    );
   const seminar = match(path, `/admin/seminars(?:/${ID})?`);
   // One seminar has its own heading and tab title, the topic, as a round and a client have.
   if (seminar) return page(<SeminarPage id={seminar[1]} />, seminar[1] ? null : undefined);

@@ -1,0 +1,140 @@
+// «Rapport» on the client page (2.24, Kundeinnsikt): the shape GET /report gives (the builder's state and
+// the sheet the server composed), the words of the concept (`OMR`, `NAAR`, `STATUS`), and the concept's
+// `teiknKlar` over what the screen shows — the server checks the same gate again before any PDF.
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api.js';
+import type { Level, Origin } from './innsikt-models.js';
+
+export type Section = 'samandrag' | 'tal' | 'tiltak' | 'funn' | 'bra' | 'grunnlag';
+export type Tone = 'kort' | 'lang';
+export type Status = 'tom' | 'utkast' | 'godkjend';
+
+/** The six areas of the concept, in its order, and «Anna» last. */
+export const OMR = {
+  innlogging: 'Innlogging og tilgangar',
+  nett: 'Nettverk',
+  einingar: 'PC-ar og einingar',
+  backup: 'Backup og beredskap',
+  folk: 'Vanar og opplæring',
+  program: 'Programvare og lisensar',
+  anna: 'Anna',
+} as const;
+export type Area = keyof typeof OMR;
+export const AREAS = Object.keys(OMR) as Area[];
+export const NAAR = {
+  no: 'Så snart som mogleg',
+  tre: 'Innan tre månader',
+  seks: 'Innan seks månader',
+} as const;
+export type Due = keyof typeof NAAR;
+export const DUES = Object.keys(NAAR) as Due[];
+
+/** The chip of a card (`STATUS` of the concept); «skriv» while a draft is on its way. */
+export const STATUS: Record<Status | 'skriv', [cls: string, word: string]> = {
+  tom: ['warn', 'Manglar kommentar'],
+  skriv: ['ai', 'Skriv …'],
+  utkast: ['ai', 'Utkast'],
+  godkjend: ['ok', 'Godkjend'],
+};
+
+export const SECTIONS: readonly [Section, string, string][] = [
+  ['samandrag', 'Samandrag', 'Blir skrive ut frå det du har valt under.'],
+  ['tal', 'Nøkkeltal', 'Sone, svar og talet på punkt å følgje opp.'],
+  ['tiltak', 'Prioriterte tiltak', ''],
+  ['funn', 'Funn og kommentarar', 'Det som må følgjast opp eller bør rettast, samla per område.'],
+  ['bra', 'Dette fungerer bra', 'Det som er i orden. Kunden skal sjå det òg.'],
+  ['grunnlag', 'Grunnlaget for rapporten', 'Kva rapporten byggjer på, og kva som ikkje er med.'],
+];
+
+export interface ReportItem {
+  id: string;
+  highlight: string;
+  kind: string;
+  origin: Origin;
+  level: Level;
+  included: boolean;
+  /** False: the source no longer gives it (hidden, gone): it cannot be in the report. */
+  available: boolean;
+  area: Area;
+  due: Due | null;
+  title: string;
+  title_default: string | null;
+  action: string;
+  comment: string;
+  note: string;
+  status: Status;
+  /** Approved, but the source says something else since: to be read and approved again. */
+  stale: boolean;
+  from: 'eige' | 'mal';
+  length: Tone | null;
+  approved: { by: string | null; at: string } | null;
+}
+export interface SheetBlock {
+  item: string;
+  title: string;
+  source: string;
+  level: Level;
+  comment: string | null;
+  draft: boolean;
+}
+export interface Sheet {
+  title: string;
+  meta: string;
+  samandrag: string | null;
+  tal: {
+    zone: number | null;
+    zone_word: string;
+    respondents: number | null;
+    follow: number;
+  } | null;
+  tiltak: { item: string; due: string; area: string; action: string }[] | null;
+  funn: { area: Area; title: string; blocks: SheetBlock[] }[] | null;
+  bra: SheetBlock[] | null;
+  grunnlag: string | null;
+  footer: readonly [string, string];
+  print: boolean;
+}
+export interface Report {
+  client: { id: string; name: string };
+  report: {
+    id: string;
+    sections: Record<Section, boolean>;
+    tone: Tone;
+    read: { by: string | null; at: string } | null;
+    /** The fingerprint of the sheet as it would be printed now; sent back with «Eg har lese gjennom». */
+    mark: string;
+    exported: { by: string | null; at: string } | null;
+    rev: number;
+  };
+  items: ReportItem[];
+  sheet: Sheet;
+}
+
+export const rapportKey = (client: string) => ['innsikt', client, 'rapport'] as const;
+export const useReport = (client: string) =>
+  useQuery({
+    queryKey: rapportKey(client),
+    queryFn: () => api<Report>(`/api/admin/clients/${client}/report`),
+  });
+
+/** An item as the screen has it now: the texts being typed, and the state they give. */
+export interface Shown extends ReportItem {
+  /** What the chip and the gate count: a comment typed into an empty item is a draft, an approved one
+   * edited is a draft again, as soon as it is typed. */
+  shown: Status;
+}
+
+/** The concept's `aktive()`: in the report and its section ticked. */
+export function active(items: readonly Shown[], sections: Record<Section, boolean>) {
+  return items.filter(
+    (h) => h.included && h.available && (h.level === 'ok' ? sections.bra : sections.funn),
+  );
+}
+
+/** The concept's `teiknKlar`: how many are in, how many lack a comment, how many drafts wait. */
+export function klar(items: readonly Shown[], sections: Record<Section, boolean>) {
+  const a = active(items, sections);
+  const missing = a.filter((h) => !h.comment.trim()).length;
+  const drafts = a.filter((h) => h.comment.trim() && h.shown !== 'godkjend').length;
+  return { count: a.length, missing, drafts, ready: a.length > 0 && !missing && !drafts };
+}

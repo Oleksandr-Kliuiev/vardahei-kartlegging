@@ -3,6 +3,8 @@
 // 2.21: the overview, its CSV and the referat read them in the same module (interview-report.service).
 // 2.22b: the actions of the catalogue chosen in a conversation (`interview_action`) are one of them, also
 // through the relations from the catalogue and from seminars (`in_interviews`, `interview_actions`).
+// 2.24: the boundary «samtale → client report» (decision of 08.12): the report's draft of a marked question
+// gets its rating, «Konklusjon og tiltak» and the chosen catalogue actions through interview-draft.ts only.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -44,6 +46,11 @@ describe('conversations stay in their own module (2.20)', () => {
         .sort(),
     ).toEqual([
       'modules/interviews/interview-actions.ts',
+      // 2.24: what a report draft may use of one marked question (rating, «Konklusjon og tiltak», the
+      // chosen catalogue actions); never the answer, the notes or the people.
+      'modules/interviews/interview-draft.ts',
+      // 2.23: what «Innsikt» on the client page shows of a conversation; the insight module asks it.
+      'modules/interviews/interview-insight.ts',
       'modules/interviews/interview-move.ts',
       'modules/interviews/interview-report.service.ts',
       'modules/interviews/interview-retention.ts',
@@ -53,7 +60,7 @@ describe('conversations stay in their own module (2.20)', () => {
     ]);
   });
 
-  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, and a deleted seminar (reopening its actions) import it', () => {
+  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, a deleted seminar (reopening its actions) and «Innsikt» (2.23) import it', () => {
     expect(
       files
         .filter((f) => !f.path.startsWith('modules/interviews/'))
@@ -63,11 +70,46 @@ describe('conversations stay in their own module (2.20)', () => {
     ).toEqual([
       'admin/clients.service.ts',
       'app.module.ts',
+      // 2.23: «Innsikt» takes the latest finished conversation and one rated question through the
+      // module's export (interview-insight.ts), never the conversation tables.
+      'modules/insight/insight-view.ts',
+      'modules/insight/insight.module.ts',
+      'modules/insight/insight.service.ts',
+      // 2.24: the report reads a marked question and its draft material through the module's exports
+      // (interview-insight.ts, interview-draft.ts), never the conversation tables.
+      'modules/insight/report-draft.ts',
+      'modules/insight/report-sources.ts',
       'modules/retention/forget.service.ts',
       'modules/retention/handover.ts',
       'modules/retention/ledger.ts',
       // A deleted seminar reopens the actions of conversations taken up in it (acceptance of 2.22b).
       'modules/seminars/seminars.service.ts',
     ]);
+  });
+});
+
+describe('the boundary «samtale → client report» (2.24)', () => {
+  const draft = files.find((f) => f.path === 'modules/interviews/interview-draft.ts')!.text;
+  const code = draft.replace(/^\s*(?:\/\/|\*|\/\*\*).*$/gm, '');
+
+  it('the draft reader selects the rating, «Konklusjon og tiltak» and the catalogue actions, nothing else of a conversation', () => {
+    // A `select` everywhere (never `include`), so a new column is never read by default.
+    expect(code).not.toMatch(/\binclude\s*:/);
+    for (const field of ['answer', 'note', 'interviewees', 'interviewers', 'summary', 'agreed'])
+      expect(code, field).not.toMatch(new RegExp(`\\b${field}\\s*:`));
+    expect(code).toMatch(/rating: true/);
+    expect(code).toMatch(/action: true/);
+  });
+
+  it('the report never names a conversation field that is not its rating or conclusion', () => {
+    const report = files.filter(
+      (f) => f.path.startsWith('modules/insight/report') && f.path.endsWith('.ts'),
+    );
+    expect(report.length).toBeGreaterThan(5);
+    for (const f of report) {
+      const body = f.text.replace(/^\s*(?:\/\/|\*|\/\*\*).*$/gm, '');
+      for (const field of ['interviewees', 'interviewers', 'summary', 'agreed', 'roles'])
+        expect(body, `${f.path}: ${field}`).not.toMatch(new RegExp(`\\b${field}\\b`));
+    }
   });
 });

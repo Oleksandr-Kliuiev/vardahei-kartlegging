@@ -1,0 +1,140 @@
+// What the report reads of a highlight's source (2.24), once per request: the default title, whether the
+// source still gives it, the round or conversation it is of, and the material of a draft. Round numbers
+// only through the reports module (released cells through privacy, as «Innsikt»); conversations only
+// through what the interviews module exports — the question (its short name in the guide when it has
+// one), its rating, its day, and for a draft the guide's criterion for the rating and the text under
+// «Konklusjon og tiltak» with the chosen catalogue actions (interview-draft.ts).
+import { createHash } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { type DraftResult, InterviewDraft } from '../interviews/interview-draft.js';
+import { InterviewInsight } from '../interviews/interview-insight.js';
+import {
+  type InsightFinding,
+  type InsightTheme,
+  type RoundBlock,
+  RoundInsight,
+} from '../reports/round-insight.js';
+import type { CatalogueAction } from './report-draft.js';
+
+type Client = { id: string; slug: string; name: string };
+export interface Highlighted {
+  kind: string;
+  ref: unknown;
+}
+
+/** What a highlight's source says now. `available` false: hidden, gone, or not released any more.
+ * `mark` is a fingerprint of what it says (title, zone and score, sentence, rating): an approval holds
+ * for the source as it was read then, so a rating changed in a reopened conversation or a round
+ * released again makes the comment a draft to be approved again. Null when unavailable. */
+export type Resolved = (
+  | {
+      kind: 'theme';
+      available: boolean;
+      title: string | null;
+      round: string;
+      theme: InsightTheme | null;
+    }
+  | {
+      kind: 'finding';
+      available: boolean;
+      title: string | null;
+      round: string | null;
+      finding: InsightFinding | null;
+    }
+  | {
+      kind: 'interview';
+      available: boolean;
+      title: string | null;
+      talk: { id: string; held_on: string | null };
+      question: string;
+    }
+  | { kind: 'other'; available: false; title: null }
+) & { mark: string | null };
+
+const markOf = (...said: (string | number | null)[]) =>
+  createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 32);
+
+const ZONE_WORDS = ['grøn', 'gul', 'oransje', 'raud'];
+
+@Injectable()
+export class ReportSources {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rounds: RoundInsight,
+    private readonly interviews: InterviewInsight,
+    private readonly drafts: InterviewDraft,
+  ) {}
+
+  /** A reader for one request: rounds are composed once however many items point at them. */
+  reader(client: Client) {
+    const blocks = new Map<string, Promise<RoundBlock | null>>();
+    const block = (round: string) => {
+      let b = blocks.get(round);
+      if (!b) {
+        b = this.rounds.block(round, client).then((r) => (r.status === 'ok' ? r.block : null));
+        blocks.set(round, b);
+      }
+      return b;
+    };
+    const resolve = async (h: Highlighted): Promise<Resolved> => {
+      const ref = (h.ref ?? {}) as Record<string, string>;
+      if (h.kind === 'theme' && ref.round && ref.theme) {
+        const theme = (await block(ref.round))?.themes.find((t) => t.id === ref.theme) ?? null;
+        const shown = !!theme && theme.zone !== null && theme.mean !== null;
+        return {
+          kind: 'theme',
+          available: shown,
+          title: shown ? `${theme.label}: ${ZONE_WORDS[theme.zone!] ?? ''} sone` : null,
+          round: ref.round,
+          theme: shown ? theme : null,
+          mark: shown ? markOf('theme', theme.label, theme.zone, theme.mean) : null,
+        };
+      }
+      if (h.kind === 'finding' && ref.finding) {
+        const round = await this.rounds.roundOfFinding(client.id, ref.finding);
+        const finding = round
+          ? ((await block(round))?.findings.find((f) => f.id === ref.finding) ?? null)
+          : null;
+        return {
+          kind: 'finding',
+          available: !!finding,
+          title: finding ? `${finding.tal} ${finding.text}` : null,
+          round,
+          finding,
+          mark: finding ? markOf('finding', finding.tal, finding.text, finding.action) : null,
+        };
+      }
+      if (h.kind === 'interview' && ref.interview && ref.question) {
+        const q = await this.interviews.question(client.id, ref.interview, ref.question);
+        // The guide's short name of the question («Ansvar for IT») reads as a heading; a guide
+        // without short names gives the question itself.
+        const title = q.status === 'ok' ? (q.short ?? q.question.text) : null;
+        return {
+          kind: 'interview',
+          available: q.status === 'ok',
+          title,
+          talk: { id: ref.interview, held_on: q.status === 'ok' ? q.held_on : null },
+          question: ref.question,
+          mark: q.status === 'ok' ? markOf('interview', title, q.question.rating) : null,
+        };
+      }
+      return { kind: 'other', available: false, title: null, mark: null };
+    };
+    return { block, resolve, latest: () => this.rounds.latest(client) };
+  }
+
+  /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */
+  async linkedAction(ruleKey: string): Promise<CatalogueAction | null> {
+    const link = await this.prisma.findingRuleAction.findUnique({
+      where: { rule_key: ruleKey },
+      select: { action: { select: { name: true, description: true, seminar_topic: true } } },
+    });
+    return link?.action ?? null;
+  }
+
+  /** The draft material of a marked question (the boundary «samtale → client report»). */
+  interviewMaterial(client: string, talk: string, question: string): Promise<DraftResult> {
+    return this.drafts.source(client, talk, question);
+  }
+}

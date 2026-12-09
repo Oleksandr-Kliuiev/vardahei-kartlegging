@@ -1,0 +1,290 @@
+// One card of the report builder (2.24, the concept's `byggKort`): «med», the title, the state of the
+// comment, the level, source and due, and the comment for the client with «Skriv forslag» / «Skriv på
+// nytt» / «Godkjenn». The concept had area, due, title and action line ready-made; real sources do not,
+// so every text that reaches the sheet is editable here too (area, level, due, «Tilrådd oppfølging»,
+// and the title behind its pencil), and the note «Til oss» is a field of its own that never reaches
+// the sheet.
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from './icons.js';
+import { KJELDE, NIVA, NIVA_REKKJE } from './innsikt-models.js';
+import { NivaMerke } from './innsikt-rader.js';
+import { type Key, type RapportLagring } from './rapport-lagring.js';
+import { AREAS, DUES, NAAR, OMR, type Shown, STATUS } from './rapport-models.js';
+
+/** A textarea that grows with its text (the concept's `tilpass`). */
+function Tekst(p: {
+  id?: string;
+  value: string;
+  label: string;
+  placeholder?: string;
+  rows?: number;
+  autoFocus?: boolean;
+  onChange: (v: string) => void;
+  onFocus?: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const t = ref.current;
+    if (!t) return;
+    const fit = () => {
+      t.style.height = 'auto';
+      t.style.height = `${t.scrollHeight + 2}px`;
+    };
+    fit();
+    // A narrower field wraps its text onto more lines (a window made smaller, a phone turned).
+    if (typeof ResizeObserver === 'undefined') return;
+    let width = t.clientWidth;
+    const seen = new ResizeObserver(() => {
+      if (t.clientWidth === width) return;
+      width = t.clientWidth;
+      fit();
+    });
+    seen.observe(t);
+    return () => seen.disconnect();
+  }, [p.value]);
+  return (
+    <textarea
+      ref={ref}
+      id={p.id}
+      rows={p.rows ?? 3}
+      aria-label={p.label}
+      placeholder={p.placeholder}
+      autoFocus={p.autoFocus}
+      value={p.value}
+      onChange={(e) => p.onChange(e.target.value)}
+      onFocus={p.onFocus}
+    />
+  );
+}
+
+/** A text another screen changed while this one had it open (the words of «Samtalar»). */
+export function Konflikt({ store, field }: { store: RapportLagring; field: Key }) {
+  const c = store.conflicts.get(field);
+  if (!c) return null;
+  return (
+    <div className="sm-konflikt" role="alert">
+      <p>
+        <b>{c.by ?? 'Nokon'} har endra dette feltet på ein annan skjerm.</b> Der står no: «
+        {typeof c.theirs === 'string' && c.theirs ? c.theirs : 'tomt felt'}». Teksten din står her
+        til du har valt.
+      </p>
+      <div className="knappar">
+        <button type="button" className="btn sm" onClick={() => store.resolve(field, 'mine')}>
+          Behald mitt
+        </button>
+        <button
+          type="button"
+          className="btn sm ghost"
+          onClick={() => store.resolve(field, 'theirs')}
+        >
+          Bruk deira
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function RapportKort({
+  h,
+  store,
+  writing,
+  onDraft,
+  onApprove,
+  onFocus,
+}: {
+  h: Shown;
+  store: RapportLagring;
+  writing: boolean;
+  onDraft: () => void;
+  onApprove: () => void;
+  onFocus: () => void;
+}) {
+  const key = (f: string) => `i:${h.id}:${f}`;
+  const med = h.included && h.available;
+  const state = writing ? 'skriv' : h.shown;
+  const [cls, word] = STATUS[state];
+  const title = h.title.trim() || h.title_default || '';
+  const base = `bk-${h.id}`;
+  // The title is the source's own until someone wants another: the field opens from the pencil.
+  const [titling, setTitling] = useState(false);
+  return (
+    <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title}>
+      <div className="bk-topp">
+        <label className="hake">
+          <input
+            type="checkbox"
+            checked={med}
+            disabled={!h.available}
+            onChange={(e) => store.set(key('included'), e.target.checked)}
+          />
+          <b>{title || 'Kjelda er ikkje tilgjengeleg lenger'}</b>
+        </label>
+        {med && (
+          <button
+            type="button"
+            className="ikonknapp"
+            aria-label={`Endre tittelen: ${title}`}
+            aria-expanded={titling}
+            title="Endre tittelen"
+            onClick={() => setTitling((v) => !v)}
+          >
+            <Icon name="blyant" small />
+          </button>
+        )}
+        {med ? (
+          <span className={`chip ${cls}`}>
+            {state === 'godkjend' ? (
+              <Icon name="hake" small />
+            ) : state !== 'tom' && h.from === 'mal' ? (
+              <Icon name="gnist" small />
+            ) : null}
+            {word}
+          </span>
+        ) : (
+          <span className="chip">
+            {h.available ? 'Ikkje med' : 'Kjelda er ikkje tilgjengeleg lenger'}
+          </span>
+        )}
+      </div>
+      {med && (
+        <>
+          {titling && (
+            <label className="bk-felt bk-tittel">
+              <span>Tittel i rapporten</span>
+              <Tekst
+                value={h.title}
+                rows={1}
+                autoFocus
+                label={`Tittel i rapporten: ${title}`}
+                placeholder={h.title_default ?? ''}
+                onChange={(v) => store.set(key('title'), v.replace(/\s*\n+\s*/g, ' '))}
+                onFocus={onFocus}
+              />
+            </label>
+          )}
+          <Konflikt store={store} field={key('title')} />
+          <div className="bk-meta">
+            <NivaMerke level={h.level} />
+            <span>{KJELDE[h.origin]}</span>
+          </div>
+          {h.stale && h.shown === 'utkast' && (
+            <p className="bk-endra" role="note">
+              Kjelda er endra sidan du godkjende. Les over og godkjenn på nytt.
+            </p>
+          )}
+          <div className="bk-val">
+            <label>
+              <span>Område</span>
+              <select
+                value={h.area}
+                onChange={(e) => store.set(key('area'), e.target.value)}
+                aria-label={`Område: ${title}`}
+              >
+                {AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {OMR[a]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Nivå</span>
+              <select
+                value={h.level}
+                onChange={(e) => store.set(key('level'), e.target.value)}
+                aria-label={`Nivå: ${title}`}
+              >
+                {NIVA_REKKJE.map((n) => (
+                  <option key={n} value={n}>
+                    {NIVA[n]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {h.level !== 'ok' && (
+              <label>
+                <span>Når</span>
+                <select
+                  value={h.due ?? ''}
+                  onChange={(e) => store.set(key('due'), e.target.value || null)}
+                  aria-label={`Når: ${title}`}
+                >
+                  <option value="">Ikkje sett</option>
+                  {DUES.map((d) => (
+                    <option key={d} value={d}>
+                      {NAAR[d]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {h.level !== 'ok' && (
+            <>
+              <label className="bk-felt">
+                <span>Tilrådd oppfølging</span>
+                <input
+                  type="text"
+                  value={h.action}
+                  onChange={(e) => store.set(key('action'), e.target.value)}
+                  onFocus={onFocus}
+                />
+              </label>
+              <Konflikt store={store} field={key('action')} />
+            </>
+          )}
+          {writing ? (
+            <div className="skriv" role="status">
+              <span className="sr-only">Skriv eit forslag</span>
+              <span className="skimmer" style={{ width: '94%' }} />
+              <span className="skimmer" style={{ width: '80%' }} />
+              <span className="skimmer" style={{ width: '88%' }} />
+            </div>
+          ) : (
+            <Tekst
+              id={`kom-${h.id}`}
+              value={h.comment}
+              label={`Kommentar til kunden: ${title}`}
+              placeholder="Skriv kommentaren til kunden, eller trykk «Skriv forslag»."
+              onChange={(v) => store.set(key('comment'), v)}
+              onFocus={onFocus}
+            />
+          )}
+          <Konflikt store={store} field={key('comment')} />
+          {!writing && (
+            <div className="bk-handl">
+              {h.shown === 'tom' && (
+                <button type="button" className="btn sm ai" onClick={onDraft}>
+                  <Icon name="gnist" small />
+                  Skriv forslag
+                </button>
+              )}
+              {h.shown === 'utkast' && (
+                <button type="button" className="btn sm primary" onClick={onApprove}>
+                  <Icon name="hake" small />
+                  Godkjenn
+                </button>
+              )}
+              {h.shown !== 'tom' && (
+                <button type="button" className="btn sm" onClick={onDraft}>
+                  <Icon name="gnist" small />
+                  Skriv på nytt
+                </button>
+              )}
+            </div>
+          )}
+          <label className="internt">
+            <b>Til oss · kjem ikkje med i rapporten</b>
+            <Tekst
+              value={h.note}
+              rows={1}
+              label={`Til oss: ${title}`}
+              onChange={(v) => store.set(key('note'), v)}
+            />
+          </label>
+          <Konflikt store={store} field={key('note')} />
+        </>
+      )}
+    </article>
+  );
+}

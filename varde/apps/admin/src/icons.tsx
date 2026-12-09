@@ -136,6 +136,13 @@ const P = {
     <path key="a" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6L12 3z" />,
     <path key="b" d="M9 12l2.2 2.2L15.5 10" />,
   ],
+  // «Skriv forslag» of the report (2.24), as the concept draws it.
+  gnist: [
+    <path
+      key="a"
+      d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
+    />,
+  ],
   t_single: [
     <circle key="a" cx="12" cy="12" r="8.5" />,
     <circle key="b" cx="12" cy="12" r="3.2" />,

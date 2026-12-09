@@ -1,0 +1,359 @@
+// «Rapport» on the client page (2.24): the concept's `aktive`/`teiknKlar` over what the screen shows, the
+// builder with a card per highlight grouped by area, the live sheet, a comment typed into an approved
+// item making it a draft again at once (the gate closes, the read-through mark goes), «Lagre som PDF»
+// enabled only when all is approved and read, the print of the sheet the export returned, and the empty
+// state.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { KundeRapport } from '../src/kunde-rapport.js';
+import { RapportArk } from '../src/rapport-ark.js';
+import {
+  active,
+  klar,
+  type Report,
+  type ReportItem,
+  type Section,
+  type Shown,
+} from '../src/rapport-models.js';
+import { setValue } from './samtale-tiltak-support.js';
+import { mount, settle } from './support.js';
+
+const C = '11111111-1111-4111-8111-111111111111';
+const ALL: Record<Section, boolean> = {
+  samandrag: true,
+  tal: true,
+  tiltak: true,
+  funn: true,
+  bra: true,
+  grunnlag: true,
+};
+
+const item = (n: number, over: Partial<ReportItem> = {}): ReportItem => ({
+  id: `i${n}`,
+  highlight: `h${n}`,
+  kind: 'finding',
+  origin: 'runde',
+  level: 'kritisk',
+  included: true,
+  available: true,
+  area: 'innlogging',
+  due: 'no',
+  title: `Funn ${n}`,
+  title_default: `Funn ${n}`,
+  action: `Tiltak ${n}`,
+  comment: `Kommentar ${n}`,
+  note: '',
+  status: 'godkjend',
+  stale: false,
+  from: 'mal',
+  length: 'kort',
+  approved: { by: 'Kari', at: '2026-12-08T10:00:00.000Z' },
+  ...over,
+});
+const shown = (i: ReportItem, s = i.status): Shown => ({ ...i, shown: s });
+
+const sheet = (print = false): Report['sheet'] => ({
+  title: 'IT-status for Daco',
+  meta: `Daco · Desember 2026${print ? '' : ' · Utkast'}`,
+  samandrag: 'Rapporten byggjer på kartlegginga.',
+  tal: { zone: 1, zone_word: 'Gul', respondents: 14, follow: 2 },
+  tiltak: [{ item: 'i1', due: 'Så snart som mogleg', area: 'Innlogging', action: 'Tiltak 1' }],
+  funn: [
+    {
+      area: 'innlogging',
+      title: 'Innlogging og tilgangar',
+      blocks: [
+        {
+          item: 'i1',
+          title: 'Funn 1',
+          source: 'Kartlegging',
+          level: 'kritisk',
+          comment: 'Kommentar 1',
+          draft: false,
+        },
+      ],
+    },
+  ],
+  bra: [],
+  grunnlag: 'Rapporten byggjer på kartlegginga.',
+  footer: ['Vardahei IT', 'Side 1'],
+  print,
+});
+
+// The save store lives per client for the whole visit: each test reads a report of its own.
+let visit = 0;
+function report(items: ReportItem[], read = true): Report {
+  visit += 1;
+  return {
+    client: { id: `${C}-${visit}`, name: 'Daco' },
+    report: {
+      id: 'r1',
+      sections: { ...ALL },
+      tone: 'kort',
+      read: read ? { by: 'Kari', at: '2026-12-08T10:00:00.000Z' } : null,
+      mark: 'sett-ark-1',
+      exported: null,
+      rev: 1,
+    },
+    items,
+    sheet: sheet(),
+  };
+}
+
+describe('aktive and klar', () => {
+  it('counts only included, available items whose section is ticked', () => {
+    const items = [
+      shown(item(1)),
+      shown(item(2, { level: 'ok' })),
+      shown(item(3, { included: false })),
+      shown(item(4, { available: false })),
+    ];
+    expect(active(items, ALL).map((h) => h.id)).toEqual(['i1', 'i2']);
+    expect(active(items, { ...ALL, bra: false }).map((h) => h.id)).toEqual(['i1']);
+    expect(active(items, { ...ALL, funn: false }).map((h) => h.id)).toEqual(['i2']);
+  });
+  it('is ready only with something in, no empty comment and no draft', () => {
+    expect(klar([shown(item(1))], ALL)).toEqual({ count: 1, missing: 0, drafts: 0, ready: true });
+    expect(klar([shown(item(1, { comment: '  ' }), 'tom')], ALL)).toMatchObject({
+      missing: 1,
+      ready: false,
+    });
+    expect(klar([shown(item(1), 'utkast')], ALL)).toMatchObject({ drafts: 1, ready: false });
+    expect(klar([], ALL).ready).toBe(false);
+    // An item left out does not hold the gate.
+    expect(klar([shown(item(1)), shown(item(2, { included: false }), 'tom')], ALL).ready).toBe(
+      true,
+    );
+  });
+});
+
+describe('the sheet', () => {
+  it('draws the title, numbers, actions and comments, with «Utkast» only on the screen', () => {
+    const view = mount(<RapportArk sheet={sheet()} />);
+    const text = view.div.textContent ?? '';
+    expect(text).toContain('IT-status for Daco');
+    expect(text).toContain('Daco · Desember 2026 · Utkast');
+    expect(text).toContain('Tiltak 1');
+    expect(text).toContain('Kommentar 1');
+    view.close();
+    const printed = mount(<RapportArk sheet={sheet(true)} />);
+    expect(printed.div.textContent).not.toContain('Utkast');
+    printed.close();
+  });
+});
+
+describe('the builder', () => {
+  let data: Report;
+  const sent: { url: string; method: string; body: unknown }[] = [];
+  let view: ReturnType<typeof mount> | undefined;
+  // A read of the report that waits until the test lets it through.
+  let hold: Promise<void> | null = null;
+  beforeEach(() => {
+    localStorage.clear();
+    sent.length = 0;
+    hold = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') {
+          const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+          sent.push({ url, method, body });
+          if (url.endsWith('/export'))
+            return Promise.resolve(
+              new Response(JSON.stringify({ exported_at: 'x', sheet: sheet(true) })),
+            );
+          return Promise.resolve(new Response(JSON.stringify({ value: null })));
+        }
+        return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
+      }),
+    );
+  });
+  afterEach(() => {
+    view?.close();
+    view = undefined;
+    vi.unstubAllGlobals();
+  });
+  const open = async () => {
+    view = mount(<KundeRapport client={C} innsikt={`/admin/clients/${C}/innsikt`} />, true);
+    await settle();
+    return view.div;
+  };
+  const pdf = (div: HTMLElement) =>
+    [...div.querySelectorAll('button')].find((b) => b.textContent?.includes('Lagre som PDF'))!;
+
+  it('shows the empty state with a way back to «Innsikt»', async () => {
+    data = report([]);
+    const div = await open();
+    expect(div.textContent).toContain('Ingen høgdepunkt er valde enno.');
+    expect(div.querySelector('a')?.getAttribute('href')).toBe(`/admin/clients/${C}/innsikt`);
+  });
+
+  it('groups cards by area, puts what works well apart, and opens «Lagre som PDF» when ready', async () => {
+    data = report([item(1), item(2, { area: 'backup', level: 'bor' }), item(3, { level: 'ok' })]);
+    const div = await open();
+    const areas = [...div.querySelectorAll('.omr-tittel')].map((h) => h.textContent);
+    expect(areas).toEqual(['Innlogging og tilgangar', 'Backup og beredskap']);
+    expect(div.textContent).toContain('3 høgdepunkt er med i rapporten');
+    expect(div.textContent).toContain('Alle har kommentar');
+    expect(div.querySelector('[aria-label="Førehandsvising av rapporten"]')?.textContent).toContain(
+      'IT-status for Daco',
+    );
+    expect(pdf(div).disabled).toBe(false);
+  });
+
+  it('turns an approved comment into a draft as it is typed: the gate closes', async () => {
+    data = report([item(1)]);
+    const div = await open();
+    expect(pdf(div).disabled).toBe(false);
+    const area = [...div.querySelectorAll('textarea')].find((t) => t.value === 'Kommentar 1')!;
+    act(() => setValue(area, 'Kommentar 1, endra'));
+    expect(div.textContent).toContain('1 utkast er ikkje godkjent');
+    expect(pdf(div).disabled).toBe(true);
+    const read = [...div.querySelectorAll<HTMLInputElement>('.klar input[type=checkbox]')][0]!;
+    expect(read.checked).toBe(false);
+  });
+
+  it('opens the title field from the pencil and keeps a typed title on one line', async () => {
+    data = report([item(1)]);
+    const div = await open();
+    const card = div.querySelector('.bk')!;
+    expect(card.querySelector('.bk-tittel')).toBeNull();
+    const pencil = card.querySelector<HTMLButtonElement>('button[aria-label^="Endre tittelen"]')!;
+    expect(pencil.getAttribute('aria-expanded')).toBe('false');
+    act(() => pencil.click());
+    const field = card.querySelector<HTMLTextAreaElement>('.bk-tittel textarea')!;
+    expect(field.value).toBe(card.querySelector('.bk-topp b')!.textContent);
+    act(() => setValue(field, 'Ansvar\nfor IT'));
+    expect(card.querySelector('.bk-topp b')!.textContent).toBe('Ansvar for IT');
+    // A new title is text the client reads: the approval and the read-through mark go.
+    expect(pdf(div).disabled).toBe(true);
+  });
+
+  it('keeps «Lagre som PDF» closed until the read-through mark is set, and sets it for the sheet shown', async () => {
+    data = report([item(1)], false);
+    const div = await open();
+    expect(pdf(div).disabled).toBe(true);
+    expect(div.textContent).toContain('Hak av at du har lese gjennom, så kan du lagre.');
+    const read = div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!;
+    await act(async () => {
+      read.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(sent.at(-1)?.body).toEqual({
+      field: 'read',
+      value: true,
+      expect: false,
+      seen: 'sett-ark-1',
+    });
+  });
+
+  it('approves the comment with the title and the action line the screen shows', async () => {
+    data = report([item(1, { status: 'utkast', approved: null })], false);
+    const div = await open();
+    const approve = [...div.querySelectorAll('button')].find((b) => b.textContent === 'Godkjenn')!;
+    await act(async () => {
+      approve.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(sent.at(-1)).toMatchObject({
+      url: expect.stringMatching(/\/items\/i1\/approve$/) as string,
+      body: { expect: 'Kommentar 1', title: 'Funn 1', action: 'Tiltak 1' },
+    });
+  });
+
+  it('asks before «Skriv på nytt» writes over a comment a person wrote; a draft of the portal is written again at once', async () => {
+    data = report(
+      [
+        item(1, { status: 'utkast', approved: null, from: 'eige' }),
+        item(2, { status: 'utkast', approved: null, from: 'mal' }),
+      ],
+      false,
+    );
+    const div = await open();
+    const again = () =>
+      [...div.querySelectorAll('button')].filter((b) => b.textContent === 'Skriv på nytt');
+    await act(async () => {
+      again()[1]!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(sent.map((s) => s.url).filter((u) => u.endsWith('/draft'))).toHaveLength(1);
+    expect(sent.at(-1)?.url).toMatch(/\/items\/i2\/draft$/);
+    act(() => again()[0]!.click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Skrive over kommentaren?');
+    expect(sent.map((s) => s.url).filter((u) => u.endsWith('/draft'))).toHaveLength(1);
+    await act(async () => {
+      [...dialog.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Skriv forslag')!
+        .click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(sent.at(-1)?.url).toMatch(/\/items\/i1\/draft$/);
+  });
+
+  it('says when the source has changed since an approval, and counts the comment as a draft', async () => {
+    data = report([item(1, { status: 'utkast', stale: true })], false);
+    const div = await open();
+    expect(div.textContent).toContain('Kjelda er endra sidan du godkjende.');
+    expect(div.textContent).toContain('1 utkast er ikkje godkjent');
+    expect(pdf(div).disabled).toBe(true);
+  });
+
+  it('forgets the printed sheet after the print, so the page cannot be printed again past the gate', async () => {
+    data = report([item(1)]);
+    vi.stubGlobal('print', vi.fn());
+    const div = await open();
+    await act(async () => {
+      pdf(div).click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(div.querySelector('.rapport-utskrift')?.textContent).toContain('IT-status for Daco');
+    act(() => void window.dispatchEvent(new Event('afterprint')));
+    expect(div.querySelector('.rapport-utskrift')?.textContent).toBe('');
+  });
+
+  it('keeps «Lagre som PDF» open while the report is read again in the background: no click is lost', async () => {
+    data = report([item(1)], false);
+    vi.stubGlobal('print', vi.fn());
+    const div = await open();
+    let release = () => undefined as void;
+    hold = new Promise<void>((r) => (release = r));
+    await act(async () => {
+      div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    // The mark is saved and the page is reading the report again; that read has not come back.
+    expect(pdf(div).disabled).toBe(false);
+    await act(async () => {
+      pdf(div).click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toContain(
+      `POST /api/admin/clients/${C}/report/export`,
+    );
+    data = report([item(1)]);
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  });
+
+  it('prints the sheet the export returned, without draft marks', async () => {
+    data = report([item(1)]);
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    const div = await open();
+    await act(async () => {
+      pdf(div).click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toContain(
+      `POST /api/admin/clients/${C}/report/export`,
+    );
+    expect(print).toHaveBeenCalledTimes(1);
+    const out = div.querySelector('.rapport-utskrift');
+    expect(out?.textContent).toContain('IT-status for Daco');
+    expect(out?.textContent).not.toContain('Utkast');
+  });
+});

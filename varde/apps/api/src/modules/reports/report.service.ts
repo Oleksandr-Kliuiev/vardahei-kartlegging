@@ -40,7 +40,7 @@ const CLOSED = ['closed', 'archived'];
 const day = (d: Date | null) => (d === null ? null : osloDay(d));
 const period = (r: Round) => ({ opened: day(r.opened_at), closed: day(r.closed_at) });
 
-interface Side {
+export interface Side {
   round: Round;
   defs: MetricDefinition[];
   cells: ViewCell[];
@@ -55,7 +55,7 @@ export class ReportService {
   ) {}
 
   /** Released common cells of one client; never the live view, never leader cells. */
-  private async side(round: Round, slug: string): Promise<Side> {
+  async side(round: Round, slug: string): Promise<Side> {
     const defs = (await this.metrics.definitionsFor(round.id)).filter((d) => d.part === 'common');
     const cells = await this.privacy.ownCells(round.id, slug, defs);
     return { round, defs, cells };
@@ -63,7 +63,7 @@ export class ReportService {
 
   /** The latest earlier closed round of the same template family with this client released; an
    * ordinary round or the imported round 1, never a survey after a seminar or a live poll. */
-  private async previous(round: Round, family: string, client: { id: string; slug: string }) {
+  async previous(round: Round, family: string, client: { id: string; slug: string }) {
     const candidates = await this.prisma.round.findMany({
       where: {
         id: { not: round.id },
@@ -82,13 +82,9 @@ export class ReportService {
     return undefined;
   }
 
-  private async findings(
-    round: string,
-    clientId: string,
-    now: Side,
-    lang: ReportLang,
-    content: TemplateContent,
-  ) {
+  /** The saved aggregate Findings of the release `now` reads, one per rule (the version in force
+   * at release), in dashboard order; with their row ids (2.23 marks them). Leader never. */
+  async savedFindings(round: string, clientId: string, now: Side) {
     const releases = [
       ...new Set(now.cells.flatMap((c) => (!c.suppressed && c.release_id ? [c.release_id] : []))),
     ];
@@ -116,9 +112,19 @@ export class ReportService {
         if (!row || row.channel !== 'aggregate') return [];
         const rule = FindingRule.parse(row.definition);
         if (rule.channel !== 'aggregate') return [];
-        return [{ rule, numbers: f.numbers as unknown as SavedNumbers }];
+        return [{ id: f.id, rule, numbers: f.numbers as unknown as SavedNumbers }];
       })
-      .sort(byDashboardOrder)
+      .sort(byDashboardOrder);
+  }
+
+  private async findings(
+    round: string,
+    clientId: string,
+    now: Side,
+    lang: ReportLang,
+    content: TemplateContent,
+  ) {
+    return (await this.savedFindings(round, clientId, now))
       .slice(0, 3)
       .map(({ rule, numbers }) => ({
         key: rule.key,
@@ -129,7 +135,7 @@ export class ReportService {
       }));
   }
 
-  private comparison(now: Side, before: Side | undefined, content: TemplateContent) {
+  comparison(now: Side, before: Side | undefined, content: TemplateContent) {
     if (!before) return null;
     const a = scoreDefs(now.defs),
       b = scoreDefs(before.defs);

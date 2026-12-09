@@ -5,6 +5,7 @@
 // The actions of the catalogue chosen in a conversation (2.22b, `interview_action`) go with its answers.
 import type { Prisma } from '@prisma/client';
 import { csv } from '../exports/csv.js';
+import { dropHighlights } from './interview-highlights.js';
 import { namesOf } from './interview-overview.js';
 import { guideQuestions } from './interview-view.js';
 
@@ -49,7 +50,9 @@ export async function forgetInterviews(
 }
 
 /** After a restore: conversations deleted on request are deleted again. */
-export async function applyInterviewLedger(tx: Db): Promise<number> {
+export async function applyInterviewLedger(
+  tx: Db & Pick<Prisma.TransactionClient, 'clientHighlight'>,
+): Promise<number> {
   const requests = await tx.deletionRequest.findMany({
     where: { scope: 'client' },
     select: { scope_ref: true },
@@ -59,7 +62,9 @@ export async function applyInterviewLedger(tx: Db): Promise<number> {
     return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
   });
   if (ids.length === 0) return 0;
-  return (await tx.interview.deleteMany({ where: { id: { in: ids } } })).count;
+  // A restored highlight of a conversation that is deleted again goes with it (2.24).
+  const marks = await dropHighlights(tx, ids);
+  return marks + (await tx.interview.deleteMany({ where: { id: { in: ids } } })).count;
 }
 
 const RATING: Record<string, string> = {

@@ -13,7 +13,10 @@ import { dashboardQuery } from './dashboard-page.js';
 import { Icon } from './icons.js';
 import { roundsOf } from './kundar-page.js';
 import { KundeFunn } from './kunde-funn.js';
+import { KundeInnsikt } from './kunde-innsikt.js';
 import { KundeKontaktar } from './kunde-kontaktar.js';
+import { KundeRapport } from './kunde-rapport.js';
+import { useInsight } from './innsikt-models.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
@@ -21,6 +24,7 @@ import type { Round } from './models.js';
 import { follow, useTitle } from './nav.js';
 import { shortDate } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
+import { Faner } from './widgets.js';
 import { longDate } from './overview.js';
 import { ROUND_STATUS, roundWhen } from './runde-page.js';
 import type { SeminarList } from './seminar-models.js';
@@ -38,8 +42,17 @@ function Lenkje({ to, children }: { to: string; children: string }) {
 }
 
 /** The links from a seminar's findings open the page at «Funn»: `?runde=<id>` on that round,
- * `?funn` on the first one. */
-export function KundePage({ id, search = '' }: { id: string; search?: string }) {
+ * `?funn` on the first one. `tab` is «innsikt» on `/admin/clients/<id>/innsikt` (2.23) and «rapport» on
+ * `/admin/clients/<id>/rapport` (2.24). */
+export function KundePage({
+  id,
+  tab,
+  search = '',
+}: {
+  id: string;
+  tab?: string | undefined;
+  search?: string;
+}) {
   const clients = useClients(),
     rounds = useRounds();
   const params = new URLSearchParams(search);
@@ -58,6 +71,10 @@ export function KundePage({ id, search = '' }: { id: string; search?: string }) 
   });
   const result = new Map(answered.map((r, i) => [r.id, results[i]]));
   const [editing, setEditing] = useState(false);
+  // The count of highlights on the tab «Rapport», as the concept's badge (the same query as «Innsikt»).
+  const insight = useInsight(id);
+  // A page of the client may load before (or without) the insight: no count then.
+  const marked = insight.data?.highlights?.length ?? 0;
   const back = (
     <a className="rom-tilbake" href="/admin/clients" onClick={(e) => follow(e, '/admin/clients')}>
       <Icon name="tilbake" small />
@@ -75,6 +92,9 @@ export function KundePage({ id, search = '' }: { id: string; search?: string }) 
       </div>
     );
   const own = (seminars.data?.seminars ?? []).filter((s) => s.clients.some((c) => c.id === id));
+  const base = `/admin/clients/${client.id}`;
+  const innsikt = tab === 'innsikt';
+  const rapport = tab === 'rapport';
   return (
     <>
       <div className="rom-topp">
@@ -114,67 +134,93 @@ export function KundePage({ id, search = '' }: { id: string; search?: string }) 
           </button>
         </section>
       )}
-      <div className="flate">
-        <div className="s7 rom-side">
-          <KundeSamtalar client={client.id} />
-          <section className="kort" aria-labelledby="kunde-tid">
-            <div className="kort-hovud">
-              <h2 id="kunde-tid">Over tid</h2>
-            </div>
-            <div className="kort-innhald">
-              <ErrorMessage error={rounds.error} />
-              {rounds.data && mine.length === 0 && (
-                <p className="under">Kunden har ikkje vore med i ei runde enno.</p>
+      <Faner
+        label="Kundesider"
+        items={[
+          [base, 'Oversikt'],
+          [`${base}/innsikt`, 'Innsikt'],
+          [
+            `${base}/rapport`,
+            <>
+              Rapport
+              {marked > 0 && (
+                <span className="fane-tal">
+                  {marked}
+                  <span className="sr-only"> høgdepunkt</span>
+                </span>
               )}
-              <ol className="tidslinje">
-                {[...mine].reverse().map((r) => (
-                  <Steg key={r.id} round={r} client={id} data={result.get(r.id)?.data} />
-                ))}
-              </ol>
-            </div>
-          </section>
-          <KundeKontaktar key={client.id} client={client} />
+            </>,
+          ],
+        ]}
+        current={innsikt ? `${base}/innsikt` : rapport ? `${base}/rapport` : base}
+      />
+      {innsikt ? (
+        <KundeInnsikt key={client.id} client={client.id} />
+      ) : rapport ? (
+        <KundeRapport key={client.id} client={client.id} innsikt={`${base}/innsikt`} />
+      ) : (
+        <div className="flate">
+          <div className="s7 rom-side">
+            <KundeSamtalar client={client.id} />
+            <section className="kort" aria-labelledby="kunde-tid">
+              <div className="kort-hovud">
+                <h2 id="kunde-tid">Over tid</h2>
+              </div>
+              <div className="kort-innhald">
+                <ErrorMessage error={rounds.error} />
+                {rounds.data && mine.length === 0 && (
+                  <p className="under">Kunden har ikkje vore med i ei runde enno.</p>
+                )}
+                <ol className="tidslinje">
+                  {[...mine].reverse().map((r) => (
+                    <Steg key={r.id} round={r} client={id} data={result.get(r.id)?.data} />
+                  ))}
+                </ol>
+              </div>
+            </section>
+            <KundeKontaktar key={client.id} client={client} />
+          </div>
+          <div className="s5 rom-side">
+            <KundeFunn
+              key={`${client.id}:${search}`}
+              client={id}
+              asked={asked}
+              focus={toFunn}
+              rounds={answered}
+              ready={!!rounds.data}
+              error={rounds.error}
+              results={result}
+              seminars={own}
+            />
+            <section className="kort" aria-labelledby="kunde-seminar">
+              <div className="kort-hovud">
+                <h2 id="kunde-seminar">Seminar</h2>
+              </div>
+              <div className="kort-innhald">
+                {seminars.data && own.length === 0 && (
+                  <p className="under">Kunden har ikkje vore med på seminar enno.</p>
+                )}
+                <ul className="rom-liste">
+                  {own.map((s) => (
+                    <li key={s.id}>
+                      <a
+                        href={`/admin/seminars/${s.id}`}
+                        onClick={(e) => follow(e, `/admin/seminars/${s.id}`)}
+                      >
+                        {s.topic_nn}
+                      </a>
+                      <small>
+                        {shortDate(s.starts_at)} ·{' '}
+                        {s.status === 'planned' ? 'Planlagt' : 'Gjennomført'}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          </div>
         </div>
-        <div className="s5 rom-side">
-          <KundeFunn
-            key={`${client.id}:${search}`}
-            client={id}
-            asked={asked}
-            focus={toFunn}
-            rounds={answered}
-            ready={!!rounds.data}
-            error={rounds.error}
-            results={result}
-            seminars={own}
-          />
-          <section className="kort" aria-labelledby="kunde-seminar">
-            <div className="kort-hovud">
-              <h2 id="kunde-seminar">Seminar</h2>
-            </div>
-            <div className="kort-innhald">
-              {seminars.data && own.length === 0 && (
-                <p className="under">Kunden har ikkje vore med på seminar enno.</p>
-              )}
-              <ul className="rom-liste">
-                {own.map((s) => (
-                  <li key={s.id}>
-                    <a
-                      href={`/admin/seminars/${s.id}`}
-                      onClick={(e) => follow(e, `/admin/seminars/${s.id}`)}
-                    >
-                      {s.topic_nn}
-                    </a>
-                    <small>
-                      {shortDate(s.starts_at)} ·{' '}
-                      {s.status === 'planned' ? 'Planlagt' : 'Gjennomført'}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        </div>
-      </div>
+      )}
     </>
   );
 }

@@ -43,10 +43,10 @@ WITH r AS (INSERT INTO deletion_request (requested_by, reason, scope, scope_ref)
 INSERT INTO deletion_tombstone (request_id, submission_id, content_hash, round_id, client_id, part) SELECT id, gen_random_uuid(), 'h', gen_random_uuid(), gen_random_uuid(), 'all' FROM r;
 SQL
 
-age-keygen -o "$T/k1" 2> /dev/null
-age-keygen -o "$T/k2" 2> /dev/null
-age-keygen -o "$T/k3" 2> /dev/null
-age-keygen -o "$T/other" 2> /dev/null
+# age 1.4 writes a post-quantum pair unless told otherwise; the kit takes X25519 recipients (backup.sh,
+# check_recipients), and an older age does not know the flag.
+keygen() { age-keygen -pq=false -o "$1" 2> /dev/null || age-keygen -o "$1" 2> /dev/null; }
+for k in k1 k2 k3 other; do keygen "$T/$k"; done
 { echo '# test recipients'; for k in k1 k2 k3; do age-keygen -y "$T/$k"; done; } > "$T/recipients.txt"
 mkdir -p "$T/images" "$T/remote" "$T/state" "$T/bin"
 echo 0123456789ab > "$T/VERSION"
@@ -154,6 +154,9 @@ head -3 "$T/recipients.txt" > "$T/two.txt"
 : > "$T/pings"
 run_backup env VARDE_BACKUP_RECIPIENTS="$T/two.txt" bash "$KIT/backup.sh" nightly && bad "two recipients passed" || { grep -q 'has 2 age keys, 3 needed' "$T/out" && ok "two recipients refused" || bad "two recipients refused: $(cat "$T/out")"; }
 grep -q ' https://hb.example/n/fail$' "$T/pings" && ok "failure pinged /fail" || bad "no /fail ping: $(cat "$T/pings")"
+# A holder with age 1.4 who ran plain age-keygen sends a post-quantum key: refused with the way out.
+{ cat "$T/recipients.txt"; echo "age1pq1$(printf 'q%.0s' $(seq 1 200))"; } > "$T/pq.txt"
+run_backup env VARDE_BACKUP_RECIPIENTS="$T/pq.txt" bash "$KIT/backup.sh" nightly && bad "post-quantum recipient passed" || { grep -q 'age-keygen -pq=false' "$T/out" && ok "post-quantum recipient refused with the hint" || bad "post-quantum recipient refused: $(cat "$T/out")"; }
 SU -d varde -c "CREATE TABLE secret (x int)"
 run_backup bash "$KIT/backup.sh" nightly && bad "unreadable table passed" || { grep -q 'permission denied' "$T/out" && ok "unreadable table stops the backup" || bad "unreadable table stops the backup: $(cat "$T/out")"; }
 [ "$(find "$T/remote/nightly" -type f | wc -l)" = "$before" ] && ok "failed runs uploaded nothing" || bad "failed run uploaded files"
