@@ -71,14 +71,20 @@ export function RapportArk({
       )}
       {sheet.tal && (
         <div className="a-boksar">
-          <div className="a-boks">
-            <span>Sone i kartlegginga</span>
-            <b>{sheet.tal.zone_word}</b>
-          </div>
-          <div className="a-boks">
-            <span>Svar frå tilsette</span>
-            <b>{sheet.tal.respondents ?? '–'}</b>
-          </div>
+          {/* A round without a zone (no scored questions) or without a released count has no tile:
+              a tile that only says «–» tells the client nothing. */}
+          {sheet.tal.zone !== null && (
+            <div className="a-boks">
+              <span>Sone i kartlegginga</span>
+              <b>{sheet.tal.zone_word}</b>
+            </div>
+          )}
+          {sheet.tal.respondents !== null && (
+            <div className="a-boks">
+              <span>Svar frå tilsette</span>
+              <b>{sheet.tal.respondents}</b>
+            </div>
+          )}
           <div className="a-boks">
             <span>Punkt å følgje opp</span>
             <b>{sheet.tal.follow}</b>

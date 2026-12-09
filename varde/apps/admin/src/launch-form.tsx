@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
 import { Kundeval } from './kundeval.js';
 import { versionText, type Client, type Version } from './models.js';
+import { daysTo, todayValue } from './overview.js';
 import { ErrorMessage, useAction } from './queries.js';
 import { SendOut } from './round-client.js';
 
@@ -43,6 +44,9 @@ export function LaunchForm({
     setEach((was) => ({ ...was, [id]: { ...detail(id), ...part } }));
   /** Picked, but still without a deadline — the round cannot start before they have one. */
   const missing = selected.filter((id) => detail(id).deadline === '');
+  /** A deadline that has passed: said at the field itself, before the round is made. */
+  const past = (id: string) => (daysTo(detail(id).deadline || null) ?? 0) < 0;
+  const late = selected.filter(past);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -128,9 +132,17 @@ export function LaunchForm({
               <input
                 type="date"
                 required
+                min={todayValue()}
                 value={detail(c.id).deadline}
+                aria-invalid={past(c.id) || undefined}
+                aria-describedby={past(c.id) ? `frist-feil-${c.id}` : undefined}
                 onChange={(e) => set(c.id, { deadline: e.target.value })}
               />
+              {past(c.id) && (
+                <small className="felt-feil" id={`frist-feil-${c.id}`} role="alert">
+                  Fristen har gått ut. Vel i dag eller seinare.
+                </small>
+              )}
             </label>
           )}
         />
@@ -154,7 +166,12 @@ export function LaunchForm({
           </label>
         )}
         <button
-          disabled={action.isPending || (!!seminar && !selected.length) || missing.length > 0}
+          disabled={
+            action.isPending ||
+            (!!seminar && !selected.length) ||
+            missing.length > 0 ||
+            late.length > 0
+          }
         >
           {seminar ? 'Start undersøkinga' : empty ? 'Opprett runden utan kundar' : 'Start runden'}
         </button>

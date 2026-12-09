@@ -8,7 +8,7 @@ import { Icon } from './icons.js';
 import { Logg } from './logg.js';
 import { versionText, type Client, type Round } from './models.js';
 import { follow, goTo, useTitle } from './nav.js';
-import { longDate } from './overview.js';
+import { longDate, todayValue } from './overview.js';
 import { progressQuery, ProgressRound } from './progress-page.js';
 import { ErrorMessage, useAction, useClients, useRounds, useVersions } from './queries.js';
 import { useToast } from './shell.js';
@@ -262,7 +262,7 @@ function AddClient({ round, clients }: { round: Round; clients: Client[] }) {
         </select>
       </label>
       <label>
-        Frist <input required name="deadline" type="date" />
+        Frist <input required name="deadline" type="date" min={todayValue()} />
       </label>
       <button disabled={action.isPending}>Legg til kunde</button>
       <ErrorMessage error={action.error} />

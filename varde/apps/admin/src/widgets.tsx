@@ -77,7 +77,7 @@ export function HoldButton({
     <span className="hald-wrap">
       <button
         type="button"
-        className={`hald ${className}${held ? ' held' : ''}`}
+        className={`hald ${className}${held ? ' held' : ''}${told ? ' kort' : ''}`}
         disabled={disabled}
         aria-describedby={id}
         onPointerDown={start}

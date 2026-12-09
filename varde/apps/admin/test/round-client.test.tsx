@@ -61,3 +61,44 @@ describe('Ny lenkje', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
+
+describe('a client that is not opened', () => {
+  it('says at the date field that the deadline has passed, and cannot be opened before it is moved', () => {
+    const late = mount(
+      <RoundClientCard
+        rc={{
+          id: 'late',
+          client_id: 'client',
+          client: { name: 'Sein kunde' },
+          status: 'draft',
+          deadline: '2020-01-01',
+        }}
+        round="r"
+      />,
+      true,
+    );
+    expect(button(late.div, 'Opne').disabled).toBe(true);
+    const field = late.div.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(late.div.querySelector(`#${field.getAttribute('aria-describedby')}`)?.textContent).toBe(
+      'Fristen har gått ut. Vel ein ny frist for å opne.',
+    );
+    late.close();
+    const soon = mount(
+      <RoundClientCard
+        rc={{
+          id: 'soon',
+          client_id: 'client',
+          client: { name: 'Klar kunde' },
+          status: 'draft',
+          deadline: '2099-06-01',
+        }}
+        round="r"
+      />,
+      true,
+    );
+    expect(button(soon.div, 'Opne').disabled).toBe(false);
+    expect(soon.div.querySelector('.felt-feil')).toBeNull();
+    soon.close();
+  });
+});

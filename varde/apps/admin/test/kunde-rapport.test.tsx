@@ -140,6 +140,16 @@ describe('the sheet', () => {
     expect(printed.div.textContent).not.toContain('Utkast');
     printed.close();
   });
+  it('has no tile for a zone or a count the latest round does not have', () => {
+    const view = mount(
+      <RapportArk
+        sheet={{ ...sheet(), tal: { zone: null, zone_word: '–', respondents: null, follow: 2 } }}
+      />,
+    );
+    const tiles = [...view.div.querySelectorAll('.a-boks span')].map((e) => e.textContent);
+    expect(tiles).toEqual(['Punkt å følgje opp']);
+    view.close();
+  });
 });
 
 describe('the builder', () => {

@@ -3,7 +3,7 @@
 // catalogue actions) in both lengths, the guide's own short name of a question, and the sheet: print holds
 // approved comments only, and a conversation is on it only as «ein samtale med leiinga» and its day.
 import { describe, expect, it } from 'vitest';
-import { interviewDraft, sentence } from '../../src/modules/insight/report-draft.js';
+import { findingDraft, interviewDraft, sentence } from '../../src/modules/insight/report-draft.js';
 import { composeSheet, type SheetItem } from '../../src/modules/insight/report-sheet.js';
 import type { DraftSource } from '../../src/modules/interviews/interview-draft.js';
 import { guideQuestions, ownShort } from '../../src/modules/interviews/interview-view.js';
@@ -19,20 +19,25 @@ const source = (over: Partial<DraftSource> = {}): DraftSource => ({
 });
 
 describe('interviewDraft', () => {
-  it('short: the rating and the guide’s criterion while nothing is concluded', () => {
+  it('short: the rating alone while nothing is concluded; the criterion is a note for Vardahei', () => {
     expect(interviewDraft(source(), 'kort', false)).toEqual({
-      comment: `${RATED} Ingen har ansvaret, og tilsette veit ikkje kven dei skal gå til.`,
+      comment: RATED,
       action: '',
-      note: '',
+      note: 'Kriterium i guiden: «Ingen har ansvaret, og tilsette veit ikkje kven dei skal gå til»',
+    });
+    expect(interviewDraft(source({ criterion: 'Inga trening.' }), 'lang', false)).toEqual({
+      comment: RATED,
+      action: '',
+      note: 'Kriterium i guiden: «Inga trening»',
     });
   });
 
-  it('short: the conclusion takes the criterion’s place', () => {
+  it('short: the rating and the conclusion', () => {
     const d = interviewDraft(source({ conclusion: 'Pek ut éin IT-ansvarleg' }), 'kort', false);
     expect(d.comment).toBe(`${RATED} Pek ut éin IT-ansvarleg.`);
   });
 
-  it('long: the criterion, the conclusion and what the chosen actions are', () => {
+  it('long: the conclusion and what the chosen actions are', () => {
     const d = interviewDraft(
       source({
         conclusion: 'Pek ut éin IT-ansvarleg.',
@@ -49,9 +54,9 @@ describe('interviewDraft', () => {
       false,
     );
     expect(d).toEqual({
-      comment: `${RATED} Ingen har ansvaret, og tilsette veit ikkje kven dei skal gå til. Pek ut éin IT-ansvarleg. IT-ansvarleg: Éin person med namn og vara.`,
+      comment: `${RATED} Pek ut éin IT-ansvarleg. IT-ansvarleg: Éin person med namn og vara.`,
       action: 'IT-ansvarleg og Varslingsliste.',
-      note: 'Seminartema: «Roller»',
+      note: 'Kriterium i guiden: «Ingen har ansvaret, og tilsette veit ikkje kven dei skal gå til» · Seminartema: «Roller»',
     });
   });
 
@@ -59,6 +64,25 @@ describe('interviewDraft', () => {
     const d = interviewDraft(source({ criterion: null, rating: 'ivaretatt' }), 'lang', true);
     expect(d.comment).toBe('I samtalen med leiinga vart dette vurdert som «Ivaretatt».');
     expect(d.action).toBe('');
+  });
+});
+
+describe('findingDraft', () => {
+  const f = {
+    key: 'tryggleik.f8',
+    tal: '6 av 14',
+    text: 'brukar same passord fleire stader',
+    action: 'Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt',
+  };
+  it('does not repeat the finding’s sentence under an item that has it as its title', () => {
+    expect(findingDraft(f, null, 'kort', false, true).comment).toBe(
+      'Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt.',
+    );
+  });
+  it('says the finding where the title is somebody’s own words', () => {
+    expect(findingDraft(f, null, 'kort', false).comment).toBe(
+      '6 av 14 brukar same passord fleire stader. Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt.',
+    );
   });
 });
 

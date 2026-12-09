@@ -60,7 +60,9 @@ export function SamtalarPage() {
   const guides = useGuides();
   const clients = useClients();
   const queries = useQueryClient();
-  const [making, setMaking] = useState(false);
+  // «Ny samtalerunde med v2» (the workshop, right after publishing a guide) opens the panel on that guide.
+  const [asked] = useState(() => new URLSearchParams(window.location.search).get('ny'));
+  const [making, setMaking] = useState(asked !== null);
   const opener = useRef<HTMLElement | null>(null);
   useModal(making, opener, '.sm-rundar > :not(.sm-skuff, .sm-slor)');
   const list = rounds.data ?? [];
@@ -133,6 +135,7 @@ export function SamtalarPage() {
         <NyRunde
           guides={guides.data}
           clients={clients.data ?? []}
+          guide={asked}
           onClose={() => setMaking(false)}
           onCreated={(id) => {
             setMaking(false);

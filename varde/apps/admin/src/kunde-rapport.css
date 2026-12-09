@@ -74,7 +74,7 @@
 .kr-ark .a-meta { font-size: 12.5px; color: #63666a; margin-top: 4px; }
 .kr-ark h3 { font-size: 15px; font-weight: 740; margin: 0 0 6px; }
 .kr-ark h4 { font-size: 12px; font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: #236e91; font-weight: 600; margin: 8px 0 6px; }
-.a-boksar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.a-boksar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .a-boks { padding: 10px 12px; border-radius: 6px; background: #f1f3f4; display: grid; gap: 2px; }
 .a-boks span { font-size: 12px; color: #63666a; }
 .a-boks b { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -102,7 +102,7 @@
 }
 @media (max-width: 640px) {
   .kr-ark { padding: 24px 18px; min-height: 0; }
-  .a-boksar { grid-template-columns: minmax(0, 1fr); }
+  .a-boksar { grid-auto-flow: row; }
   .a-tabell thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .a-tabell, .a-tabell tbody, .a-tabell tr, .a-tabell td { display: block; }
   .a-tabell tr { padding: 8px 0; border-bottom: 1px solid #e4e6e9; }

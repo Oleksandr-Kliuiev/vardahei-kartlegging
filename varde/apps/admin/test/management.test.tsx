@@ -78,6 +78,28 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
     view.div.querySelector<HTMLInputElement>('[aria-label="Lenkje til kartlegginga"]')!.value,
   ).toContain('/r?c=');
 });
+it('a deadline that has passed is said at its field and the round cannot start', () => {
+  vi.stubGlobal('fetch', vi.fn());
+  view = mount(
+    <LaunchForm
+      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', tags: [], archived_at: null }]}
+      versions={[{ id: 'v', label: 'v1', template: { key: 'test' } }]}
+    />,
+    true,
+  );
+  act(() => button(view!.div, 'Vel alle').click());
+  const field = view.div.querySelector<HTMLInputElement>('.kval-meir input')!;
+  expect(field.min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  input(field, '2020-01-01');
+  expect(view.div.querySelector('.kval-meir .felt-feil')?.textContent).toBe(
+    'Fristen har gått ut. Vel i dag eller seinare.',
+  );
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(button(view.div, 'Start runden').disabled).toBe(true);
+  input(field, '2099-01-01');
+  expect(view.div.querySelector('.felt-feil')).toBeNull();
+  expect(button(view.div, 'Start runden').disabled).toBe(false);
+});
 it('client edits save the name and tags, and no head count (01.12)', async () => {
   const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
   vi.stubGlobal('fetch', fetcher);

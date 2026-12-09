@@ -101,6 +101,22 @@ describe('RoundClient lifecycle (1.19)', () => {
     expect(res.json()).toMatchObject({ code_expires_at: '2020-01-01T23:00:00.000Z' });
     expect((await runner(code)).statusCode).toBe(410);
   });
+  it('a deadline that has passed is refused when the round is made or the client is added, not first at «Opne»', async () => {
+    const before = await prisma.round.count({ where: { name: mark } });
+    const made = await call('POST', '/api/admin/rounds/launch', {
+      name: mark, template_version_id: version, open: false, clients: [{ client_id: client, deadline: '2020-01-01' }],
+    });
+    expect(made.statusCode, made.body).toBe(400);
+    expect(made.json<{ message: string }>().message).toContain('Vel ein frist i dag eller seinare.');
+    // Refused whole: no round is left behind without its client.
+    expect(await prisma.round.count({ where: { name: mark } })).toBe(before);
+    const empty = await call('POST', '/api/admin/rounds', { name: mark, template_version_id: version });
+    const round = empty.json<{ id: string }>().id;
+    rounds.push(round);
+    const added = await call('POST', `/api/admin/rounds/${round}/clients`, { client_id: client, deadline: '2020-01-01' });
+    expect(added.statusCode, added.body).toBe(400);
+    expect(added.json<{ message: string }>().message).toBe('Vel ein frist i dag eller seinare.');
+  });
   it('reissue → old 403, new 200', async () => {
     const f = await fresh();
     const old = (await open(f.rc)).json<{ code: string }>().code;

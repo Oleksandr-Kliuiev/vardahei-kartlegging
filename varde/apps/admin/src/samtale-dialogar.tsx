@@ -45,11 +45,15 @@ export function Skuff(p: {
 export function NyRunde(p: {
   guides: Guide[];
   clients: Client[];
+  /** The guide to start from, when the panel is opened from a guide just published. */
+  guide?: string | null;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
   const [name, setName] = useState('');
-  const [guide, setGuide] = useState(p.guides[0]?.id ?? '');
+  const [guide, setGuide] = useState(
+    () => p.guides.find((g) => g.id === p.guide)?.id ?? p.guides[0]?.id ?? '',
+  );
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
