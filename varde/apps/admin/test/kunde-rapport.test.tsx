@@ -146,9 +146,12 @@ describe('the builder', () => {
   let data: Report;
   const sent: { url: string; method: string; body: unknown }[] = [];
   let view: ReturnType<typeof mount> | undefined;
+  // A read of the report that waits until the test lets it through.
+  let hold: Promise<void> | null = null;
   beforeEach(() => {
     localStorage.clear();
     sent.length = 0;
+    hold = null;
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string, init?: RequestInit) => {
@@ -162,7 +165,7 @@ describe('the builder', () => {
             );
           return Promise.resolve(new Response(JSON.stringify({ value: null })));
         }
-        return Promise.resolve(new Response(JSON.stringify(data)));
+        return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
       }),
     );
   });
@@ -308,6 +311,32 @@ describe('the builder', () => {
     expect(div.querySelector('.rapport-utskrift')?.textContent).toContain('IT-status for Daco');
     act(() => void window.dispatchEvent(new Event('afterprint')));
     expect(div.querySelector('.rapport-utskrift')?.textContent).toBe('');
+  });
+
+  it('keeps «Lagre som PDF» open while the report is read again in the background: no click is lost', async () => {
+    data = report([item(1)], false);
+    vi.stubGlobal('print', vi.fn());
+    const div = await open();
+    let release = () => undefined as void;
+    hold = new Promise<void>((r) => (release = r));
+    await act(async () => {
+      div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    // The mark is saved and the page is reading the report again; that read has not come back.
+    expect(pdf(div).disabled).toBe(false);
+    await act(async () => {
+      pdf(div).click();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toContain(
+      `POST /api/admin/clients/${C}/report/export`,
+    );
+    data = report([item(1)]);
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 20));
+    });
   });
 
   it('prints the sheet the export returned, without draft marks', async () => {

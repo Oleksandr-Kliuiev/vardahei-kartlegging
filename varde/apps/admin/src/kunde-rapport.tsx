@@ -285,7 +285,7 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
           <Klar
             gate={gate}
             read={read}
-            busy={busy || report.isFetching}
+            busy={busy}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
           />

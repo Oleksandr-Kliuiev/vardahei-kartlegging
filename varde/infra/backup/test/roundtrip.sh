@@ -43,10 +43,10 @@ WITH r AS (INSERT INTO deletion_request (requested_by, reason, scope, scope_ref)
 INSERT INTO deletion_tombstone (request_id, submission_id, content_hash, round_id, client_id, part) SELECT id, gen_random_uuid(), 'h', gen_random_uuid(), gen_random_uuid(), 'all' FROM r;
 SQL
 
-age-keygen -o "$T/k1" 2> /dev/null
-age-keygen -o "$T/k2" 2> /dev/null
-age-keygen -o "$T/k3" 2> /dev/null
-age-keygen -o "$T/other" 2> /dev/null
+# age 1.4 writes a post-quantum pair unless told otherwise; the kit takes X25519 recipients (backup.sh,
+# check_recipients), and an older age does not know the flag.
+keygen() { age-keygen -pq=false -o "$1" 2> /dev/null || age-keygen -o "$1" 2> /dev/null; }
+for k in k1 k2 k3 other; do keygen "$T/$k"; done
 { echo '# test recipients'; for k in k1 k2 k3; do age-keygen -y "$T/$k"; done; } > "$T/recipients.txt"
 mkdir -p "$T/images" "$T/remote" "$T/state" "$T/bin"
 echo 0123456789ab > "$T/VERSION"
