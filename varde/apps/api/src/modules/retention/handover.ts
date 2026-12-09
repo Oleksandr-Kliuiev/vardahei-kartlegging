@@ -10,6 +10,7 @@ import { PrivacyService, type PrivacySession } from '../privacy/privacy.service.
 import { analyseRows, analyseCsv } from '../exports/analyse.js';
 import { csv } from '../exports/csv.js';
 import { highlightsCsv } from '../insight/insight-retention.js';
+import { reportCsv } from '../insight/report-retention.js';
 import { interviewsCsv } from '../interviews/interview-retention.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -96,10 +97,12 @@ export class HandoverService implements OnModuleDestroy {
       'samtalar.csv': await interviewsCsv(this.prisma, client),
       // What Vardahei marked as important on the client page (2.23): references only.
       'hogdepunkt.csv': await highlightsCsv(this.prisma, client),
+      // The report built from them (2.24): the approved comments only, never drafts or «Til oss».
+      'rapport.csv': await reportCsv(this.prisma, client),
       'LES-MEG.txt':
         'Data frå Vardahei IT til ' +
         data.client.name +
-        '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nSamla publiserte tal for dykkar verksemd er i samla.csv. Tomme felt er undertrykte av omsyn til personvern.\r\nFila er kryptert med AES-256. Opne med 7-Zip og passordet som vart vist ved utleveringa.\r\nOppbevar data trygt og del dei berre med den godkjende mottakaren.\r\n',
+        '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nKommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv.\r\nSamla publiserte tal for dykkar verksemd er i samla.csv. Tomme felt er undertrykte av omsyn til personvern.\r\nFila er kryptert med AES-256. Opne med 7-Zip og passordet som vart vist ved utleveringa.\r\nOppbevar data trygt og del dei berre med den godkjende mottakaren.\r\n',
     };
     for (const [name, text] of Object.entries(files)) await zip.add(name, new TextReader(text));
     const bytes = await zip.close();

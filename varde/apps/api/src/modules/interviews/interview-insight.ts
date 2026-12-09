@@ -7,7 +7,13 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Rating } from './interview-input.js';
-import { countRatings, guideQuestions, guideTitle, type Counts } from './interview-view.js';
+import {
+  countRatings,
+  guideQuestions,
+  guideTitle,
+  ownShort,
+  type Counts,
+} from './interview-view.js';
 
 /** Ratings that say something about the client; «Ikkje aktuelt» is no fact to mark. */
 export type RatedLevel = Exclude<Rating, 'ikkje_aktuelt'>;
@@ -31,7 +37,13 @@ export interface InsightInterview {
 }
 export type QuestionResult =
   | { status: 'missing' | 'not_done' | 'unrated' }
-  | { status: 'ok'; question: InsightQuestion; held_on: string | null };
+  | {
+      status: 'ok';
+      question: InsightQuestion;
+      /** The guide's short name of the question, when it has one: a heading in the client's report. */
+      short: string | null;
+      held_on: string | null;
+    };
 
 const day = (d: Date | null) => (d === null ? null : d.toISOString().slice(0, 10));
 
@@ -100,7 +112,17 @@ export class InterviewInsight {
 
   /** One rated question of a finished conversation of the client: a highlight's source. */
   async question(client: string, interview: string, question: string): Promise<QuestionResult> {
-    const i = await this.prisma.interview.findUnique({ where: { id: interview }, include });
+    // Only the columns named here are read: who took part, the summary and the notes stay in the table.
+    const i = await this.prisma.interview.findUnique({
+      where: { id: interview },
+      select: {
+        client_id: true,
+        status: true,
+        held_on: true,
+        round: { select: { template_version: { select: { content: true } } } },
+        answers: { where: { question_id: question }, select: { question_id: true, rating: true } },
+      },
+    });
     if (!i || i.client_id !== client) return { status: 'missing' };
     const q = guideQuestions(i.round.template_version.content).find((x) => x.id === question);
     if (!q) return { status: 'missing' };
@@ -110,6 +132,7 @@ export class InterviewInsight {
     return {
       status: 'ok',
       question: { id: q.id, text: q.text, rating: rating as RatedLevel },
+      short: ownShort(q),
       held_on: day(i.held_on),
     };
   }

@@ -58,6 +58,11 @@ export function guideQuestions(content: unknown): GuideQuestion[] {
   });
 }
 
+/** The guide's own short name of a question («Privat e-post»); null when the guide gives none and
+ * `short` is only the start of the question. */
+export const ownShort = (q: Pick<GuideQuestion, 'short' | 'text'>) =>
+  q.short === q.text.slice(0, 48) ? null : q.short;
+
 /** The guide's name in Varde: the survey's own name when it has been given one (11.11), else the title
  * inside the version. */
 export const guideTitle = (content: unknown, name?: string | null): string => {

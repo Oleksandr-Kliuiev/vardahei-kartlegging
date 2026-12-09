@@ -36,6 +36,8 @@ export interface InsightFinding {
   level: 'high' | 'medium';
   text: string;
   tal: string;
+  /** The rule's own action text, as the client report writes «Kva vi føreslår» (a draft in 2.24). */
+  action: string;
   /** Share of the answers; null for a computed rule (its number is hours, not a share). */
   share: number | null;
 }
@@ -168,6 +170,7 @@ export class RoundInsight {
           level: numbers.level,
           text: text.text,
           tal: text.tal,
+          action: text.action,
           share: rule.computed ? null : numbers.n ? numbers.count / numbers.n : null,
         };
       },

@@ -154,6 +154,7 @@ model Client {
   contacts          Contact[]
   interviews        Interview[]
   highlights        ClientHighlight[]
+  report            ClientReport?
 
   @@map("client")
 }
@@ -731,7 +732,67 @@ model ClientHighlight {
   level      String
   created_by String
   created_at DateTime @default(now()) @db.Timestamptz(6)
+  item       ClientReportItem?
 
   @@unique([client_id, kind, source])
   @@map("client_highlight")
+}
+
+/// The working report of one client (2.24, «Rapport»; data class `innsikt`): which sections are ticked,
+/// the length of the drafts, the read-through mark and the last export. One per client; the items are its
+/// highlights. Each field is saved against the value it replaces (409), as conversations are.
+model ClientReport {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id   String             @unique @db.Uuid
+  client      Client             @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  samandrag   Boolean            @default(true)
+  tal         Boolean            @default(true)
+  tiltak      Boolean            @default(true)
+  funn        Boolean            @default(true)
+  bra         Boolean            @default(true)
+  grunnlag    Boolean            @default(true)
+  tone        String             @default("kort")
+  read_by     String?
+  read_at     DateTime?          @db.Timestamptz(6)
+  /// Fingerprint of the print sheet that was read through: the export prints that sheet or nothing.
+  read_mark   String?
+  exported_by String?
+  exported_at DateTime?          @db.Timestamptz(6)
+  rev         Int                @default(0)
+  updated_by  String?
+  updated_at  DateTime           @default(now()) @db.Timestamptz(6)
+  items       ClientReportItem[]
+
+  @@map("client_report")
+}
+
+/// One highlight in the report (2.24): whether it is in, its area and due, the texts the client reads
+/// (title override, action line, comment) and the note for Vardahei that never reaches the sheet.
+/// `comment_status` tom/utkast/godkjend and `origin` eige/mal have CHECKs; gone with its highlight.
+model ClientReportItem {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  report_id      String          @db.Uuid
+  report         ClientReport    @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  highlight_id   String          @unique @db.Uuid
+  highlight      ClientHighlight @relation(fields: [highlight_id], references: [id], onDelete: Cascade)
+  included       Boolean         @default(true)
+  area           String          @default("anna")
+  due            String?
+  title          String?
+  action         String          @default("")
+  comment        String          @default("")
+  note           String          @default("")
+  comment_status String          @default("tom")
+  origin         String          @default("eige")
+  draft_length   String?
+  approved_by    String?
+  approved_at    DateTime?       @db.Timestamptz(6)
+  /// Fingerprint of what the source said when the comment was approved: a source that says
+  /// something else since makes the comment a draft again.
+  approved_mark  String?
+  updated_by     String?
+  updated_at     DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@index([report_id])
+  @@map("client_report_item")
 }

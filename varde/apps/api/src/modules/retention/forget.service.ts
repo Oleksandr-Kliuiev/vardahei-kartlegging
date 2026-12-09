@@ -11,13 +11,19 @@ import {
 } from '../privacy/privacy.service.js';
 import { auditWho } from '../auth/audit-who.js';
 import { forgetHighlights } from '../insight/insight-retention.js';
+import { forgetReport } from '../insight/report-retention.js';
 import { forgetInterviews } from '../interviews/interview-retention.js';
 import { EventsService } from '../events/events.service.js';
 
 /** Response scopes (1.31b) and, since 3.1, a seminar participant found by e-mail. */
 export type ForgetScope = DeleteScope | { scope: 'participant'; email: string };
-/** Response parts, (2.20) conversations and (2.23) highlights; `total` counts them all. */
-export type ClientCounts = DeleteCounts & { interviews: number; highlights: number };
+/** Response parts, (2.20) conversations, (2.23) highlights and (2.24) the items of the report;
+ * `total` counts them all. */
+export type ClientCounts = DeleteCounts & {
+  interviews: number;
+  highlights: number;
+  report_items: number;
+};
 
 @Injectable()
 export class ForgetService {
@@ -82,6 +88,10 @@ export class ForgetService {
           scope.scope === 'client'
             ? await forgetInterviews(tx, scope.client, who, reason, dryRun)
             : 0;
+        // Its report (2.24, class `innsikt`) goes first, so its items are counted before the
+        // highlights they belong to take them along.
+        const report_items =
+          scope.scope === 'client' ? await forgetReport(tx, scope.client, who, reason, dryRun) : 0;
         // Its highlights (2.23, class `innsikt`) go too: they point at what goes.
         const highlights =
           scope.scope === 'client'
@@ -91,7 +101,8 @@ export class ForgetService {
           ...responses,
           interviews,
           highlights,
-          total: responses.total + interviews + highlights,
+          report_items,
+          total: responses.total + interviews + highlights + report_items,
         };
         await preview(tx, found);
         return found;
@@ -99,7 +110,7 @@ export class ForgetService {
       { timeout: 120_000 },
     );
     if (!dryRun && counts.total) this.events.changed('responses');
-    if (!dryRun && counts.highlights) this.events.changed('innsikt');
+    if (!dryRun && (counts.highlights || counts.report_items)) this.events.changed('innsikt');
     return { dry_run: dryRun, ...counts };
   }
 }

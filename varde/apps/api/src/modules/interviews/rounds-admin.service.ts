@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import type { Actor } from './interviews.service.js';
+import { dropHighlights } from './interview-highlights.js';
 
 @Injectable()
 export class InterviewRoundsAdmin {
@@ -67,6 +68,10 @@ export class InterviewRoundsAdmin {
       for (const i of started)
         byClient.set(i.client_id, [...(byClient.get(i.client_id) ?? []), i.id]);
       for (const [client, ids] of byClient) await ledger(tx, client, ids, actor);
+      await dropHighlights(
+        tx,
+        started.map((i) => i.id),
+      );
       // `Interview.round` is Restrict, so the conversations go first and in the same transaction.
       await tx.interview.deleteMany({ where: { interview_round_id: id } });
       await tx.interviewRound.delete({ where: { id } });
@@ -105,6 +110,7 @@ export class InterviewRoundsAdmin {
         interview.status === 'planned'
           ? null
           : await ledger(tx, interview.client_id, [interview.id], actor);
+      await dropHighlights(tx, [interview.id]);
       await tx.interview.delete({ where: { id } });
       await tx.auditLog.create({
         data: {

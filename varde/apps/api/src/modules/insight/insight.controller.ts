@@ -15,7 +15,8 @@ import { auditWho } from '../auth/audit-who.js';
 import { parseMark } from './insight-input.js';
 import { type Actor, InsightService } from './insight.service.js';
 
-function actor(req: AdminRequest): Actor {
+/** Who acts: AuditLog keeps the channel id, the rows keep the name people read (also for «Rapport»). */
+export function actor(req: AdminRequest): Actor {
   const name = req.adminSession?.name?.trim();
   return { audit: auditWho(req.adminSession, true), name: name || auditWho(req.adminSession) };
 }

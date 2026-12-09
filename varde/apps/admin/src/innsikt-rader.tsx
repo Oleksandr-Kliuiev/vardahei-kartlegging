@@ -3,6 +3,7 @@
 // keeps back, which has no button; and the panel «Høgdepunkt» with the counts per level.
 import { zoneIds, zoneNames, numberText } from './dashboard-models.js';
 import { Icon } from './icons.js';
+import { follow } from './nav.js';
 import { type Highlight, KJELDE, type Level, NIVA, NIVA_REKKJE } from './innsikt-models.js';
 
 export function NivaMerke({ level }: { level: Level }) {
@@ -133,10 +134,13 @@ export function Valt({
   highlights,
   shown,
   onRemove,
+  rapport,
 }: {
   highlights: readonly Highlight[];
   shown: ReadonlySet<string>;
   onRemove: (h: Highlight) => void;
+  /** The address of «Rapport» (2.24): «Bygg rapporten». */
+  rapport: string;
 }) {
   const list = [...highlights].sort(byLevel);
   const count = (n: Level) => list.filter((h) => h.level === n).length;
@@ -178,6 +182,10 @@ export function Valt({
                 </li>
               ))}
             </ul>
+            <a className="btn primary" href={rapport} onClick={(e) => follow(e, rapport)}>
+              Bygg rapporten
+              <Icon name="pil" small />
+            </a>
           </>
         ) : (
           <p className="muted">

@@ -22,6 +22,7 @@ import {
   useInsight,
 } from './innsikt-models.js';
 import { Rad, SkjultRad, TemaRad, type Toggle, Valt } from './innsikt-rader.js';
+import { Dialog } from './samtale-start.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling } from './samtale-felt.js';
 import { RATING } from './samtale-models.js';
@@ -43,6 +44,8 @@ export function KundeInnsikt({ client }: { client: string }) {
   const toast = useToast();
   // The state a fact is going to while its request runs, so the button answers at once.
   const [going, setGoing] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // A highlight with a comment in «Rapport» asks before it goes (2.24): the comment goes with it.
+  const [asking, setAsking] = useState<Highlight | null>(null);
   if (!insight.data)
     return (
       <>
@@ -58,7 +61,12 @@ export function KundeInnsikt({ client }: { client: string }) {
     next: boolean,
     m: Markable | null,
     current: Highlight | undefined,
+    sure = false,
   ) {
+    if (!next && current?.has_comment && !sure) {
+      setAsking(current);
+      return;
+    }
     setGoing((g) => new Map(g).set(key, next));
     try {
       if (next && m) await markHighlight(client, m);
@@ -102,8 +110,34 @@ export function KundeInnsikt({ client }: { client: string }) {
           highlights={data.highlights}
           shown={shown}
           onRemove={(h) => void run(keyOf(h.kind, h.source), false, null, h)}
+          rapport={`/admin/clients/${client}/rapport`}
         />
       </div>
+      {asking && (
+        <Dialog
+          title="Ta bort høgdepunktet frå rapporten?"
+          onClose={() => setAsking(null)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const h = asking;
+            setAsking(null);
+            void run(keyOf(h.kind, h.source), false, null, h, true);
+          }}
+          footer={
+            <span className="sm-dlg-knappar">
+              <button type="button" className="btn ghost" onClick={() => setAsking(null)}>
+                Behald
+              </button>
+              <button className="btn fare">Ta bort</button>
+            </span>
+          }
+        >
+          <p className="muted">
+            «{asking.title ?? 'Høgdepunktet'}» har ein kommentar i rapporten. Kommentaren og notatet
+            til oss blir borte saman med høgdepunktet.
+          </p>
+        </Dialog>
+      )}
     </div>
   );
 }

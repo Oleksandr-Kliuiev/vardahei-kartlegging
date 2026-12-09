@@ -15,6 +15,8 @@ import { roundsOf } from './kundar-page.js';
 import { KundeFunn } from './kunde-funn.js';
 import { KundeInnsikt } from './kunde-innsikt.js';
 import { KundeKontaktar } from './kunde-kontaktar.js';
+import { KundeRapport } from './kunde-rapport.js';
+import { useInsight } from './innsikt-models.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
@@ -40,7 +42,8 @@ function Lenkje({ to, children }: { to: string; children: string }) {
 }
 
 /** The links from a seminar's findings open the page at «Funn»: `?runde=<id>` on that round,
- * `?funn` on the first one. `tab` is «innsikt» on `/admin/clients/<id>/innsikt` (2.23). */
+ * `?funn` on the first one. `tab` is «innsikt» on `/admin/clients/<id>/innsikt` (2.23) and «rapport» on
+ * `/admin/clients/<id>/rapport` (2.24). */
 export function KundePage({
   id,
   tab,
@@ -68,6 +71,10 @@ export function KundePage({
   });
   const result = new Map(answered.map((r, i) => [r.id, results[i]]));
   const [editing, setEditing] = useState(false);
+  // The count of highlights on the tab «Rapport», as the concept's badge (the same query as «Innsikt»).
+  const insight = useInsight(id);
+  // A page of the client may load before (or without) the insight: no count then.
+  const marked = insight.data?.highlights?.length ?? 0;
   const back = (
     <a className="rom-tilbake" href="/admin/clients" onClick={(e) => follow(e, '/admin/clients')}>
       <Icon name="tilbake" small />
@@ -87,6 +94,7 @@ export function KundePage({
   const own = (seminars.data?.seminars ?? []).filter((s) => s.clients.some((c) => c.id === id));
   const base = `/admin/clients/${client.id}`;
   const innsikt = tab === 'innsikt';
+  const rapport = tab === 'rapport';
   return (
     <>
       <div className="rom-topp">
@@ -131,11 +139,25 @@ export function KundePage({
         items={[
           [base, 'Oversikt'],
           [`${base}/innsikt`, 'Innsikt'],
+          [
+            `${base}/rapport`,
+            <>
+              Rapport
+              {marked > 0 && (
+                <span className="fane-tal">
+                  {marked}
+                  <span className="sr-only"> høgdepunkt</span>
+                </span>
+              )}
+            </>,
+          ],
         ]}
-        current={innsikt ? `${base}/innsikt` : base}
+        current={innsikt ? `${base}/innsikt` : rapport ? `${base}/rapport` : base}
       />
       {innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
+      ) : rapport ? (
+        <KundeRapport key={client.id} client={client.id} innsikt={`${base}/innsikt`} />
       ) : (
         <div className="flate">
           <div className="s7 rom-side">

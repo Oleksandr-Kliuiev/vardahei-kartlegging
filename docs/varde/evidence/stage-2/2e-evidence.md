@@ -126,3 +126,122 @@ Handover:
 1. **Решено 08.12: остаются вопросы** (`BESLUTNINGER.md`). «Tema» в концепте — шесть тем («Passord og innlogging» …). В шаблоне тем нет: балл риска есть у каждого вопроса с баллами, и сейчас «Tema» показывает эти вопросы (у tryggleik — около двадцати строк). Тема как среднее по разделу шаблона была бы новой метрикой вне контракта ADR-020.
 2. Строка беседы показывает вопрос guide'а и оценку. В концепте заголовок — вывод («Ingen plan for drift …»): он лежит в поле «Konklusjon og tiltak» и выйдет из модуля `interviews` в 2.24 вместе с отчётом (решение 08.12, приёмка xhigh).
 3. Вычитка новых строк на нюношке (список выше), плюс «N tema» и «Færre enn tre svar på kvart av dei».
+
+## 2.24 — «Rapport»
+
+Ветка `varde/kundeinnsikt-1` (после 2.23 = `509b643`), изменения в рабочем дереве, без коммита. Концепт — `design/kundeinnsikt/index.html` (`teiknRapport`, `teiknBygg`, `byggKort`, `teiknKlar`, `teiknArk`). Скриншоты и PDF — `evidence/stage-2/2e/rapport-*`.
+
+### Что сделано
+
+- Миграция `20261209100000_client_report` с `down.sql`:
+  - `client_report` (один на клиента): шесть разделов, длина `kort|lang`, отметка «Eg har lese gjennom» (кто/когда), кто/когда сохранил PDF, `rev`, `updated_by/at`;
+  - `client_report_item` (один на отметку, каскад с отметкой и отчётом): «med», область (6 из концепта + `anna`), срок, своё название (null = название источника), «Tilrådd oppfølging», комментарий клиенту, заметка «Til oss», статус `tom|utkast|godkjend`, происхождение `eige|mal`, длина черновика, кто/когда утвердил;
+  - CHECK на тон, пару read_by/read_at, статус, происхождение, область, срок, длину; «godkjend» только с непустым комментарием и автором.
+- API `api/admin/clients/:id/report` (модуль `insight`): GET (пункты создаются лениво для новых отметок; уровень по умолчанию из отметки, срок: kritisk → «Så snart som mogleg», bør → «Innan tre månader»), PUT поля отчёта и PUT поля пункта с `expect` и 409 (`current`, `updated_by`), approve, draft одного / всех пустых, export. Правка утверждённого комментария, названия или «Tilrådd oppfølging» возвращает пункт в «utkast» и снимает «прочитано»; заметка «Til oss» ничего не снимает. Export: ворота на сервере (есть пункты, нет пустых, нет черновиков, отмечено «прочитано», все источники доступны) — иначе 409 по-нюношкски; ставит `exported_by/at`, AuditLog `insight.report.export` (id отчёта, rev, число пунктов) и возвращает лист для печати (только утверждённое, без «Utkast»).
+- «Skriv forslag» без LLM (`report-draft.ts`): находка — «{доля} {текст}. {действие правила}» (+ описание связанной меры каталога в «Utfyllande»), «Tilrådd oppfølging» = действие правила; тема — фразы зон из концепта плюс новая красная; беседа — только оценка, «Konklusjon og tiltak» и выбранные меры каталога. Черновик не перезаписывает чужое молча: `expect` = текущий комментарий, иначе 409. Заметка «Til oss» получает источник (`Funn-regel F12 · Seminartema: «…»`, `Henta frå publiserte samla tal. Ingen svar per person.`).
+- Граница беседа → отчёт: `interviews/interview-draft.ts` читает только `rating`, `action` и выбранные меры; в лист идёт «ein samtale med leiinga» и дата; название пункта по умолчанию — текст вопроса guide'а. Имя, роль, ответ, заметки, summary/agreed/note беседы в отчёт, лист, AuditLog и `rapport.csv` не попадают (тесты `report-samtale.test.ts` ищут их и не находят; `boundary.test.ts` дополнен).
+- Retention: forget по клиенту удаляет отчёты (dry run считает `report_items`), `deletion_request` перечисляет id отчётов, журнал удаляет их снова после restore; handover — `rapport.csv` и строка в LES-MEG.
+- Админка: третья вкладка «Rapport» (`/admin/clients/<id>/rapport`) со счётчиком отметок; «Bygg rapporten» в панели «Høgdepunkt»; пустое состояние «Ingen høgdepunkt er valde enno.» + «Gå til Innsikt»; слева конструктор (разделы, «Lengd på forslaga», «Skriv forslag til alle (N)», карточки по областям, «Dette fungerer bra», блок «klar»), справа живой лист A4 (sticky); на узком экране сначала конструктор. Все тексты листа правятся в карточке (область, уровень, срок, название, «Tilrådd oppfølging», комментарий), заметка «Til oss» всегда видна. Фокус в поле карточки подсвечивает и прокручивает блок листа. Сохранение по полям (текст — через 700 мс, выбор — сразу), конфликт 409 — выбор «Behald mitt / Bruk deira». «Lagre som PDF» — сначала export на сервере, затем печать браузера только листа, который вернул сервер (`@media print`).
+- Снятие отметки с комментарием в «Innsikt» спрашивает в диалоге приложения («Ta bort høgdepunktet frå rapporten?», «Behald» / «Ta bort»).
+- AuditLog-подписи: `insight.report.draft|approve|read|export`.
+
+### Проверки
+
+Все прогоны на Node 22.
+
+- `pnpm check` — EXIT 0: api unit 43 файла / 332 теста, admin unit 45 / 292 (новый `test/kunde-rapport.test.tsx`, 8 тестов: `aktive`/`klar`, лист, пустое состояние, группировка по областям, правка утверждённого → черновик и закрытые ворота, «прочитано», печать листа из export), runner 115, schema 70, rules 81, eslint-rules 135. Первый прогон `pnpm check`, шедший параллельно с integration, дал 1 падение `kunde-slett.test.tsx` по таймингу; отдельно 3/3 раза зелёный, повторный `pnpm check` — зелёный.
+- `pnpm budget` — 847 файлов, 0 больше 700; новых файлов больше 500 строк нет (`report.test.ts` ужат до 494 выносом очистки в `report-support.ts`).
+- `pnpm lint:privacy:selfcheck` — «bypass rejected (…)», без изменений.
+- API integration, полный `pnpm test:integration` на чистой `varde_rehearsal_rapportfin` — 85 файлов (+2 skip) / 589 тестов (+9 skip), EXIT 0, 376 с. Новые: `test/insight/report.test.ts` (9), `report-samtale.test.ts` (3), `report-retention.test.ts` (2). Первый полный прогон упал на `1c-no-leak-routes` (см. «Инварианты»), после исправления — зелёный.
+- Admin e2e, полный набор на чистой `varde_rehearsal_rapportfe2e` — 62/62 passed (2,4 мин). Новый `e2e/rapport.spec.ts`: отметить 3 → «Bygg rapporten» → вкладка «Rapport» (счётчик 3) → «Skriv forslag til alle (3)» → правка одного комментария (видна на листе сразу) → «Godkjenn» ×3 → «Eg har lese gjennom rapporten» → «Lagre som PDF» активна → export + `window.print` (заглушка) ровно 1 раз; лист печати без «Utkast»; `emulateMedia('print')`: лист виден, конструктор, вкладки и меню скрыты; `page.pdf()` → `rapport-utskrift.pdf`; роль, ответ и заметка беседы на листе отсутствуют; правка после export снова закрывает PDF; снятие отметки с комментарием в «Innsikt» спрашивает, «Behald» оставляет.
+- `ui-layout-audit` (`auditPage` из временного спека, удалён): вкладка «Rapport» с 6 отметками во всех состояниях (godkjend, utkast, tom), 1440 / 768 / 390 / 320, светлая и тёмная.
+  - Первый прогон: таблица «Prioriterte tiltak» шире листа (глобальный `table { min-width: 900px }` — видно и в PDF, текст обрезан), контраст «Skriv forslag» в тёмной теме 3,81:1, «Når» обрезано на 390. Исправлено: `.kr-ark .a-tabell { min-width: 0 }`, кнопка на `--lyng-600`, «Når» на всю строку.
+  - Второй прогон: 0 находок, кроме `off-scale-spacing` (размеры из концепта) и `raw-id-in-text` (имя раунда фикстуры `e2e-admin-<uuid>`).
+- Базы `varde_rehearsal_rapport*` удалены после прогонов.
+
+### Инварианты
+
+- Заметка «Til oss» не попадает ни в вид листа, ни в export (тест).
+- Скрытая тема: нельзя ни написать черновик (400), ни включить, ни увидеть на листе; число скрытой темы не выходит ни в одном ответе.
+- Черновик находки и темы содержит только числа из выпущенного результата (тест сравнивает все числа текста с выпущенными).
+- Утверждение пустого комментария — 400; export с любым недостающим шагом — 409 с текстом шага; вторая сессия админа получает 409 с текущим значением.
+- `1c-no-leak-routes`: первый полный прогон нашёл ключ `"answers"` в `sheet.tal` нового маршрута — переименован в `respondents` (инвариант не ослаблялся).
+
+### Сверка с концептом (1440 / 768 / 390)
+
+`rapport-konsept-{1440,768,390}.png` против `rapport-{1440,768,390}-light.png`: та же раскладка (конструктор слева, sticky лист справа; на 768/390 — одна колонка), те же разделы и подписи, чипы статуса, блок «klar» с тремя строками, отметкой «Eg har lese gjennom rapporten» и «Lagre som PDF», лист: шапка с логотипом, «IT-status for …», мета, Samandrag, Nøkkeltal (три плитки), таблица «Prioriterte tiltak», funn по областям, «Dette fungerer bra», «Grunnlaget for rapporten», подвал. Отличия — в разделе «Отклонения».
+
+### Отклонения от концепта
+
+- В концепте область, срок, название и строка действия уже готовы; в реальных источниках их нет, поэтому в карточке есть поля «Område», «Nivå», «Når» (не для «I orden»), «Tittel», «Tilrådd oppfølging». Область по умолчанию — «Anna».
+- Ассистента (LLM) нет: чип черновика — «Utkast» (не «Utkast frå assistenten»), во время записи — «Skriv …»; подписи «assistenten» в плейсхолдере заменены.
+- «Svar frå tilsette» — только число ответов (без «av 17»: численности сотрудников в Varde нет).
+- Nøkkeltal — из последнего выпущенного раунда клиента.
+- Предложение «N punkt må følgjast opp, M bør rettast, og K er i orden» опускает нулевые части («2 punkt må følgjast opp og 1 er i orden»).
+
+### Новые строки на нюношке (нет в концепте) — на вычитку Oleksandr
+
+UI:
+- «Rapport» (вкладка), «Bygg rapporten», «Hentar rapporten …», «Ingen høgdepunkt av denne typen er valde.», «{N} tiltak, sorterte etter kor mykje det hastar.»
+- карточка: «Område», «Nivå», «Når», «Ikkje sett», «Tittel», «Tilrådd oppfølging», «Anna», «Ikkje med», «Utkast», «Skriv …», «Skriv eit forslag» (для скринридера), плейсхолдер «Skriv kommentaren til kunden, eller trykk «Skriv forslag».», «Kommentar til kunden: …», «Til oss: …» (имена полей)
+- конфликт: «Ein annan skjerm endra dette samtidig. Det som står no, er lagra.», «Vel kva som skal stå i feltet som er endra.»
+- диалог: «Ta bort høgdepunktet frå rapporten?», ««…» har ein kommentar i rapporten. Kommentaren og notatet til oss blir borte saman med høgdepunktet.», «Behald», «Ta bort»
+- лог: «Forslag til rapport skrive», «Kommentar i rapport godkjend», «Rapport lesen gjennom», «Rapport lagra som PDF»
+
+Черновики и лист:
+- красная зона: «Her er risikoen høg, og vi tilrår å setje i gang tiltak så snart som mogleg.» / «Vardahei IT kan hjelpe med å velje kva som bør gjerast først.»
+- беседа: «I samtalen med leiinga vart dette vurdert som «…».»; заметки «Funn-regel F12», «Seminartema: «…»», «Henta frå publiserte samla tal. Ingen svar per person.»
+- лист: «Rapporten byggjer på svar frå N tilsette og ein samtale med leiinga.», «N samtalar med leiinga», «Det viktigaste først: …», грунн: «Kartlegginga «…» blant dei tilsette (N svar, avslutta d. månad) og ein samtale med leiinga d. månad år. Svar frå tilsette er viste samla. Grupper under tre personar er ikkje med.», «Ingen høgdepunkt er med i rapporten enno.»
+
+API:
+- «PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.», «Hak av at du har lese gjennom, så kan du lagre.», «Kjelda er ikkje tilgjengeleg lenger, så punktet kan ikkje takast med.», «Rapporten er endra. Last sida på nytt.», «Skriv kommentaren før du godkjenner.», «Skriv dette på éi linje.», «Teksten har teikn som ikkje kan lagrast.», «… er for lang.»
+
+Handover:
+- `rapport.csv` (после приёмки, только одобренные комментарии): «Høgdepunkt;Nivå;Med;Område;Når;Tittel;Tilrådd oppfølging;Kommentar;Godkjend av;Godkjend»
+- LES-MEG (после приёмки): «Kommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv.»
+
+### Открыто
+
+- PDF собирает браузер (печать); Varde хранит только отметку, кто и когда сохранил, не сам файл. Номера страниц и шапка на каждой странице — нет (одна страница в тестах помещается; длинный отчёт переносится по блокам).
+- Обновление «Innsikt» после правок в «Rapport» в e2e пришло не через SSE, а только после перечтения: в первом прогоне снятие отметки сразу после возврата на «Innsikt» прошло без вопроса (старый кэш без `has_comment`). Исправлено: каждое сохранение в «Rapport» перечитывает весь ключ `['innsikt', client]`. Причину запоздавшего SSE не искал.
+- Дата листа — месяц текущего дня («Desember 2026»), не дата export.
+- Выкатка, вычитка нюношка и приёмка — за Oleksandr; в коммит не вошло ничего.
+
+### Проверка оркестратора и приёмка (08.12, после кодера)
+
+Приёмка рискованной части (граница «беседа → отчёт», gate экспорта): чистая сессия Opus xhigh, только чтение. Утечек имени, роли, дословного ответа, заметки к ответу, итога и заметки беседы в GET, черновиках, export, печатном DOM, AuditLog, 409 и `rapport.csv` не найдено. Замечания и что сделано:
+
+| Замечание приёмки | Решение |
+|---|---|
+| Заметка «Til oss» и неодобренные черновики попадали в handover (`rapport.csv`), который получает клиент | Исправлено: в `rapport.csv` только одобренные комментарии, без «Til oss» и без статуса; LES-MEG, RETENTION.md, ADR-017 обновлены. Решение можно пересмотреть — см. «Открытые вопросы» |
+| «Eg har lese gjennom» не привязано к прочитанному: другой экран мог изменить текст, а отметка ставилась | Исправлено: GET отдаёт отпечаток печатного листа (`report.mark`), отметка ставится только с этим отпечатком (`seen`), сервер хранит его (`read_mark`); export печатает лист только с тем же отпечатком, иначе 409 «Rapporten er endra sidan du las han…» и отметка снимается |
+| «Godkjenn» сверял только комментарий: заголовок и строка «Tilrådd oppfølging», изменённые с другого экрана, одобрялись не глядя | Исправлено: «Godkjenn» передаёт заголовок и строку, сервер сверяет (409) |
+| Источник меняется после одобрения (беседу открыли заново и сменили оценку, раунд выпустили заново, вышел новый раунд, отметку сняли на «Innsikt») — одобрение и отметка оставались | Исправлено: при одобрении сохраняется отпечаток источника (`approved_mark`: заголовок, зона и балл, фраза находки, оценка); если источник говорит другое, комментарий снова «Utkast» с пояснением «Kjelda er endra sidan du godkjende…»; отметку «прочитал» закрывает отпечаток листа |
+| Текст из беседы переживал удаление беседы или её перенос другому клиенту | Исправлено: отметка вопроса беседы и её строка отчёта удаляются вместе с беседой (удаление раунда и беседы, перенос «Feil kunde», журнал после restore) — `interviews/interview-highlights.ts` |
+| После export лист оставался в странице: повторная печать из меню браузера шла мимо gate и AuditLog; открытая форма «Endre kunden» печаталась над листом | Исправлено: лист убирается по `afterprint`; форма и диалоги скрыты в печати |
+| «Skriv på nytt» молча заменял текст, написанный рукой | Исправлено: правка человеком делает комментарий «своим» (`eige`), перед заменой диалог «Skrive over kommentaren?» |
+| Тесты не ловили: сброс отметки для «med»/область/срок/уровень/раздел, второй вопрос той же беседы, печать неодобренного пункта | Добавлены `report-stale.test.ts` (7 тестов), `report-draft.test.ts` (8 unit), маркеры второго вопроса в `report-samtale.test.ts` |
+| `interview-insight.question` читал всю строку беседы (`include`) | Исправлено: `select` только нужных колонок |
+| «Grunnlaget»: год только у последней даты, раунды не по дате; «1 utkast er ikkje godkjende», «1 tiltak, sorterte», счёт tiltak без строки действия | Исправлено |
+| Окно в миллисекунды между чтением источника и блокировкой строки (TOCTOU); число ответов в «Samandrag» берётся из раундов пунктов, в «Nøkkeltal» — из последнего раунда | Оставлено: первое закрывает отпечаток листа при export, второе расходится только когда пункты взяты из старого раунда |
+
+Правки оркестратора сверх приёмки:
+
+- Черновик для беседы использует критерий гайда для поставленной оценки («Manglar når …», решение 08.12 называет критерии источником): коротко — оценка и «Konklusjon og tiltak», а пока вывода нет — критерий; «Utfyllande» — оценка, критерий, вывод, описания выбранных мер. Критерий — текст гайда, одинаковый для всех клиентов.
+- Заголовок пункта из беседы по умолчанию — короткое имя вопроса из гайда («Kven har IT-ansvaret»), а не весь вопрос; у гайда без коротких имён — сам вопрос.
+- Карточка: поле «Tittel i rapporten» открывается карандашом (в концепте заголовок — просто текст), срок не дублируется строкой над выпадающим списком; поля текста подстраивают высоту при изменении ширины.
+- Вкладка «Rapport»: счётчик стоял под словом — теперь рядом, как в концепте. На телефоне (≤640 px) панель «klar» не липнет к низу (закрывала половину экрана).
+
+Мутации (ломал код, смотрел, ловят ли тесты): ответ собеседника в черновике — поймано (2 теста); export без «прочитал» — поймано; чужой клиент в ссылке на беседу — поймано; заметка не снимает отметку / любое поле не снимает — поймано (3 теста); «Utkast» в печатном листе — поймано; печать неодобренного пункта — не ловилось (закрыто gate), добавлен прямой unit-тест.
+
+Новые строки на нюношке после приёмки — на вычитку: «Rapporten er endra sidan du las han. Les gjennom på nytt og hak av.», «Kjelda er endra sidan du godkjende. Les over og godkjenn på nytt.», «Tittel i rapporten», «Endre tittelen», диалог «Skrive over kommentaren?» — «Kommentaren til «…» er skriven eller endra for hand. Eit nytt forslag kjem i staden for han.», кнопки «Behald teksten» и «Skriv forslag», «1 utkast er ikkje godkjent», «1 tiltak, sortert etter kor mykje det hastar.»
+
+Команды оркестратора после всех правок (Node 22, чистые базы `varde_rehearsal_*`, удалены после прогона):
+
+- `pnpm check`: EXIT 0 (admin 45 файлов / 297 тестов, api unit 44 / 340, runner 115, schema 70, rules 81, eslint-rules 135).
+- `pnpm budget`: 850 файлов, 0 больше 700. `pnpm lint:privacy:selfcheck`: «bypass rejected (…)».
+- Полный `pnpm test:integration`: 86 файлов (+2 skipped) / 596 тестов (+9 skipped), EXIT 0, 388 с.
+- Полный admin e2e: 62/62 (2,2 мин); `rapport.spec.ts` заново записал `rapport-utskrift.pdf`.
+- `ui-layout-audit` (`auditPage`) на вкладке «Rapport» во всех состояниях карточки, 1440/768/390/320, светлая и тёмная: ошибок нет; остались `raw-id-in-text` (имя тестового раунда) и `off-scale-spacing` (размеры концепта). По ходу исправлено: поля текста обрезались после сужения окна (`textarea-clipped` на 390 и 320), счётчик на вкладке стоял под словом, панель «klar» на телефоне закрывала половину экрана.
+- Не проверено: Safari/WebKit и Firefox (печать и `afterprint`), реальные данные, прод.
+

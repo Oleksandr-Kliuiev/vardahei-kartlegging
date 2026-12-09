@@ -1,6 +1,6 @@
 // Small shared pieces of the admin in the Vardestien style: a response ring, a hold-to-confirm button,
 // a segmented control and the same control as links between the views of one place (2.17).
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { countTo } from '@varde/ui/motion';
 import { follow } from './nav.js';
 
@@ -183,7 +183,7 @@ export function Faner({
   current,
 }: {
   label: string;
-  items: readonly (readonly [href: string, text: string])[];
+  items: readonly (readonly [href: string, text: ReactNode])[];
   current: string;
 }) {
   const { box, thumb } = useThumb('a[aria-current="page"]', current);

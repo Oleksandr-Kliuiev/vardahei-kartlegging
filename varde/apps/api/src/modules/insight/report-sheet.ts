@@ -1,0 +1,265 @@
+// The A4 sheet of a client's report (2.24, the concept's `teiknArk`), composed on the server so the server,
+// not the browser, decides what the sheet may hold. Pure: it takes the items as the builder has them and
+// what the latest released round and the conversations of the included items may say, and gives the
+// texts of every ticked section. The note «Til oss» is never an input. From a conversation the sheet says
+// at most «ein samtale med leiinga» and its day: no role, no name, no counts of its ratings (decision of
+// 08.12). For print (`print`) only items with an approved comment are in, and nothing says «Utkast».
+import type { Level } from './insight-input.js';
+import {
+  AREAS,
+  type Area,
+  DUES,
+  type Due,
+  KJELDE,
+  NAAR,
+  NIVA,
+  OMR,
+  type Section,
+  type Status,
+} from './report-input.js';
+import { listText } from './report-draft.js';
+
+const LEVELS: readonly Level[] = ['kritisk', 'bor', 'ok'];
+
+export interface SheetItem {
+  id: string;
+  origin: keyof typeof KJELDE;
+  level: Level;
+  area: Area;
+  due: Due | null;
+  title: string;
+  action: string;
+  comment: string;
+  status: Status;
+  /** In the report: ticked «med» and its source still gives it. */
+  active: boolean;
+  /** The round a theme or a finding is of; the day of the conversation a question is of. */
+  round: string | null;
+  talk: { id: string; held_on: string | null } | null;
+}
+export interface SheetRound {
+  id: string;
+  name: string;
+  closed: string | null;
+  respondents: number | null;
+  zone: number | null;
+}
+export interface SheetInput {
+  client: string;
+  now: Date;
+  sections: Record<Section, boolean>;
+  items: readonly SheetItem[];
+  /** The client's latest released round (Nøkkeltal), and every round an item is of. */
+  latest: SheetRound | null;
+  rounds: ReadonlyMap<string, SheetRound>;
+  k: number;
+  print: boolean;
+}
+export interface SheetBlock {
+  item: string;
+  title: string;
+  source: string;
+  level: Level;
+  /** Null: «Kommentar manglar». */
+  comment: string | null;
+  draft: boolean;
+}
+
+const MONTHS = [
+  'januar',
+  'februar',
+  'mars',
+  'april',
+  'mai',
+  'juni',
+  'juli',
+  'august',
+  'september',
+  'oktober',
+  'november',
+  'desember',
+];
+const ZONE_WORDS = ['Grøn', 'Gul', 'Oransje', 'Raud'];
+const K_WORDS = ['null', 'eitt', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'];
+
+/** «14. november» (with the year when asked) from «2026-11-14». */
+function day(iso: string, year: boolean) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d}. ${MONTHS[(m ?? 1) - 1]}${year ? ` ${y}` : ''}`;
+}
+/** «Desember 2026» in Oslo. */
+function monthOf(now: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Oslo',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  const m = Number(parts.find((p) => p.type === 'month')?.value ?? 1);
+  const name = MONTHS[m - 1] ?? '';
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${parts.find((p) => p.type === 'year')?.value ?? ''}`;
+}
+const byLevel = (a: SheetItem, b: SheetItem) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level);
+const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+const EMPTY = 'Ingen høgdepunkt er med i rapporten enno.';
+
+/** The concept's `aktive()`: in the report, and its section ticked. In print, approved only. */
+export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'print'>) {
+  return input.items.filter(
+    (h) =>
+      h.active &&
+      (h.level === 'ok' ? input.sections.bra : input.sections.funn) &&
+      (!input.print || (h.status === 'godkjend' && h.comment.trim() !== '')),
+  );
+}
+
+/** The concept's «2 punkt må følgjast opp, 1 bør rettast, og 3 er i orden», without the parts that are
+ * none: «1 punkt må følgjast opp og 2 er i orden». */
+function countsText(count: (level: Level) => number) {
+  const parts = (
+    [
+      ['kritisk', 'må følgjast opp'],
+      ['bor', 'bør rettast'],
+      ['ok', 'er i orden'],
+    ] as const
+  )
+    .filter(([level]) => count(level) > 0)
+    .map(([level, words]) => `${count(level)} ${words}`);
+  if (!parts.length) return '';
+  parts[0] = parts[0]!.replace(/^(\d+) /, '$1 punkt ');
+  return parts.length === 3 ? `${parts[0]}, ${parts[1]}, og ${parts[2]}.` : `${listText(parts)}.`;
+}
+
+export function composeSheet(input: SheetInput) {
+  const a = activeItems(input);
+  const funn = a.filter((h) => h.level !== 'ok');
+  const bra = a.filter((h) => h.level === 'ok');
+  const count = (n: Level) => a.filter((h) => h.level === n).length;
+  const block = (h: SheetItem): SheetBlock => ({
+    item: h.id,
+    title: h.title,
+    source: `${KJELDE[h.origin]} · ${NIVA[h.level]}`,
+    level: h.level,
+    comment: h.comment.trim() ? h.comment : null,
+    draft: h.status !== 'godkjend' && h.comment.trim() !== '',
+  });
+  // The rounds and conversations the included items are of, oldest first.
+  const roundIds = [
+    ...new Set(a.flatMap((h) => (h.origin === 'runde' && h.round ? [h.round] : []))),
+  ];
+  const rounds = roundIds
+    .flatMap((id) => input.rounds.get(id) ?? [])
+    .sort((x, y) => (x.closed ?? '').localeCompare(y.closed ?? ''));
+  const talks = [
+    ...new Map(
+      a.flatMap((h) => (h.origin === 'samtale' && h.talk ? [[h.talk.id, h.talk]] : [])),
+    ).values(),
+  ].sort((x, y) => (x.held_on ?? '').localeCompare(y.held_on ?? ''));
+
+  let samandrag: string | null = null;
+  if (input.sections.samandrag) {
+    if (!a.length) samandrag = EMPTY;
+    else {
+      const sources = [
+        ...(rounds.length === 1 && rounds[0]!.respondents !== null
+          ? [`svar frå ${rounds[0]!.respondents} tilsette`]
+          : rounds.length
+            ? ['svar frå tilsette']
+            : []),
+        ...(talks.length === 1
+          ? ['ein samtale med leiinga']
+          : talks.length
+            ? [`${talks.length} samtalar med leiinga`]
+            : []),
+      ];
+      const first = [...funn].sort(byLevel)[0];
+      samandrag = [
+        sources.length ? `Rapporten byggjer på ${listText(sources)}.` : '',
+        countsText(count),
+        first ? `Det viktigaste først: ${first.title.replace(/[.!?]$/, '')}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+  }
+
+  const latest = input.latest;
+  const tal = input.sections.tal
+    ? {
+        zone: latest?.zone ?? null,
+        zone_word: latest && latest.zone !== null ? (ZONE_WORDS[latest.zone] ?? '–') : '–',
+        respondents: latest?.respondents ?? null,
+        follow: count('kritisk') + count('bor'),
+      }
+    : null;
+
+  const tiltak = input.sections.tiltak
+    ? DUES.flatMap((due) =>
+        funn
+          .filter((h) => h.due === due && h.action.trim())
+          .sort(byLevel)
+          .map((h) => ({ item: h.id, due: NAAR[due], area: OMR[h.area], action: h.action.trim() })),
+      )
+    : [];
+
+  const groups = input.sections.funn
+    ? AREAS.flatMap((area) => {
+        const list = funn.filter((h) => h.area === area).sort(byLevel);
+        return list.length ? [{ area, title: OMR[area], blocks: list.map(block) }] : [];
+      })
+    : [];
+
+  let grunnlag: string | null = null;
+  if (input.sections.grunnlag) {
+    // What the report rests on: every round a number of it comes from (Nøkkeltal is of the latest one),
+    // and each conversation by its day only.
+    const used = [...rounds];
+    if (tal && latest && !used.some((r) => r.id === latest.id)) used.push(latest);
+    const parts: { text: string; day: string | null }[] = [
+      ...used.map((r) => ({
+        text: `kartlegginga «${r.name}» blant dei tilsette (${[
+          r.respondents !== null ? `${r.respondents} svar` : '',
+          r.closed ? 'avslutta {day}' : '',
+        ]
+          .filter(Boolean)
+          .join(', ')})`.replace(' ()', ''),
+        day: r.closed,
+      })),
+      ...talks.map((t) => ({
+        text: t.held_on ? 'ein samtale med leiinga {day}' : 'ein samtale med leiinga',
+        day: t.held_on,
+      })),
+    ];
+    // The year once, at the last day — and at every day of another year.
+    const lastDay = parts.reduce<number>((n, p, i) => (p.day ? i : n), -1);
+    const lastYear = parts[lastDay]?.day?.slice(0, 4);
+    const said = parts.map((p, i) =>
+      p.day
+        ? p.text.replace('{day}', day(p.day, i === lastDay || p.day.slice(0, 4) !== lastYear))
+        : p.text,
+    );
+    grunnlag = said.length
+      ? [
+          `${capital(listText(said))}.`,
+          ...(used.length
+            ? [
+                `Svar frå tilsette er viste samla. Grupper under ${K_WORDS[input.k] ?? input.k} personar er ikkje med.`,
+              ]
+            : []),
+        ].join(' ')
+      : EMPTY;
+  }
+
+  return {
+    title: `IT-status for ${input.client}`,
+    meta: [input.client, monthOf(input.now), ...(input.print ? [] : ['Utkast'])].join(' · '),
+    samandrag,
+    tal,
+    tiltak: tiltak.length ? tiltak : null,
+    funn: groups.length ? groups : null,
+    bra: input.sections.bra && bra.length ? bra.map(block) : null,
+    grunnlag,
+    footer: ['Vardahei IT', `IT-status · ${input.client}`] as const,
+    print: input.print,
+  };
+}
+export type Sheet = ReturnType<typeof composeSheet>;

@@ -61,6 +61,8 @@ export class InsightService {
       this.prisma.clientHighlight.findMany({
         where: { client_id: client.id },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        // 2.24: whether the report has a comment to it, so taking it away asks first.
+        include: { item: { select: { comment: true } } },
       }),
     ]);
     const blocks = new Map<string, RoundBlock | null>();
@@ -73,7 +75,11 @@ export class InsightService {
       return blocks.get(roundId) ?? null;
     };
     const highlights = [];
-    for (const h of stored as Stored[]) highlights.push(await this.resolve(client, h, block));
+    for (const h of stored)
+      highlights.push({
+        ...(await this.resolve(client, h, block)),
+        has_comment: !!h.item?.comment.trim(),
+      });
     return {
       client: { id: client.id, name: client.name },
       k: this.privacy.minimumGroupSize,

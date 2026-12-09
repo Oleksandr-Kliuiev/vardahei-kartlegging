@@ -159,8 +159,8 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />);
-  // A client has «Oversikt» and «Innsikt» (2.23), each with its own address.
-  const client = match(path, `/admin/clients/${ID}(?:/(innsikt))?`);
+  // A client has «Oversikt», «Innsikt» (2.23) and «Rapport» (2.24), each with its own address.
+  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|rapport))?`);
   if (client)
     return page(
       <KundePage key={client[1]} id={client[1]!} tab={client[2]} search={search} />,

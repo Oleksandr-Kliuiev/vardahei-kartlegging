@@ -32,7 +32,8 @@ export const RetentionClasses = z.strictObject({
   response: Response,
   // 2.20: conversations with key people live like the client's answers and go only on request.
   samtale: z.strictObject({ kind: z.literal('on_request') }),
-  // 2.23: what an admin marked as a highlight for a client: a reference only, gone on request.
+  // 2.23: what an admin marked as a highlight for a client: a reference only, gone on request; 2.24: the
+  // client's report built from them (comments for the client, notes for Vardahei), gone with them.
   innsikt: z.strictObject({ kind: z.literal('on_request') }),
   aggregate_snapshot_released: z.strictObject({
     min_years: z.number().int().min(3),

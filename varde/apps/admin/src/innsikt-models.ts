@@ -82,6 +82,8 @@ export interface Highlight {
   title: string | null;
   created_by: string;
   created_at: string;
+  /** A comment is written for it in «Rapport» (2.24): taking it away asks first. */
+  has_comment?: boolean;
 }
 export interface Insight {
   client: { id: string; name: string };

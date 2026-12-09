@@ -1,0 +1,205 @@
+// 2.24 «a human read exactly this», on Postgres (acceptance of 08.12): the read-through mark is set for
+// the print sheet the screen showed and for nothing newer; every change the sheet shows takes it away; an
+// export prints only the sheet that was read (a highlight taken away meanwhile: 409, the mark gone);
+// «Godkjenn» approves the title and the action line the screen showed; an approval holds for the source
+// as it said then (a rating changed since: a draft again); a comment a person changed is theirs; and a
+// deleted conversation takes its highlights and their items in the report with it.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
+import { type ReportView } from './report-support.js';
+import { caller, conversation, publishGuide, type Call } from './support.js';
+
+let t: SeminarApp;
+let call: Call;
+let client: string;
+let talk: string;
+
+const base = () => `/api/admin/clients/${client}/report`;
+const get = async () => {
+  const r = await call('GET', base());
+  expect(r.statusCode, r.body).toBe(200);
+  return r.json<ReportView>();
+};
+const put = (item: string, body: object) => call('PUT', `${base()}/items/${item}`, body);
+const setReport = (body: object) => call('PUT', base(), body);
+const markRead = async (seen?: string) =>
+  setReport({
+    field: 'read',
+    value: true,
+    expect: false,
+    seen: seen ?? (await get()).report.mark,
+  });
+const approveAll = async () => {
+  for (const i of (await get()).items)
+    if (i.included && i.status !== 'godkjend') {
+      const r = await call('POST', `${base()}/items/${i.id}/approve`, {
+        expect: i.comment,
+        title: i.title,
+        action: i.action,
+      });
+      expect(r.statusCode, r.body).toBe(200);
+    }
+};
+const message = (r: { json: <T>() => T }) => r.json<{ message: string }>().message;
+const STALE_READ = 'Rapporten er endra sidan du las han. Les gjennom på nytt og hak av.';
+
+beforeAll(async () => {
+  t = await seminarApp();
+  call = caller(t.app, t.cookie);
+  client = (await makeClients(t, ['Rapport lesen']))[0]!.id;
+  const guide = await publishGuide(call, `Samtaleguide ${t.mark}`);
+  talk = (
+    await conversation(call, {
+      guide,
+      client,
+      name: `Rapport lesen ${t.mark}`,
+      held_on: '2026-11-20',
+      ratings: { N2: 'manglar', N3: 'forbetring' },
+      done: true,
+    })
+  ).id;
+  for (const question of ['N2', 'N3']) {
+    const r = await call('POST', `/api/admin/clients/${client}/highlights`, {
+      kind: 'interview',
+      ref: { interview: talk, question },
+    });
+    expect(r.statusCode, r.body).toBe(201);
+  }
+  for (const i of (await get()).items)
+    expect(
+      (await put(i.id, { field: 'comment', value: `Kommentar ${i.id}`, expect: '' })).statusCode,
+    ).toBe(200);
+}, 180_000);
+
+afterAll(async () => {
+  await t.prisma.clientReport.deleteMany({ where: { client_id: client } });
+  await t.prisma.clientHighlight.deleteMany({ where: { client_id: client } });
+  await t.prisma.auditLog.deleteMany({
+    where: { what: { startsWith: 'insight.' }, target: `client:${client}` },
+  });
+  await t.prisma.interview.deleteMany({ where: { round: { name: { contains: t.mark } } } });
+  await t.prisma.interviewRound.deleteMany({ where: { name: { contains: t.mark } } });
+  await t.close();
+});
+
+describe('the read-through mark and the approval hold for what was read (2.24)', () => {
+  it('sets the mark only for the sheet the screen showed', async () => {
+    await approveAll();
+    const old = await markRead('eit-eldre-ark');
+    expect(old.statusCode).toBe(409);
+    expect(message(old)).toBe(STALE_READ);
+    const none = await setReport({ field: 'read', value: true, expect: false });
+    expect(none.statusCode).toBe(409);
+    expect((await get()).report.read).toBeNull();
+    expect((await markRead()).statusCode).toBe(200);
+    expect((await get()).report.read).toMatchObject({ by: 'Syntetisk admin' });
+  });
+
+  it('takes the mark away with every change the sheet shows', async () => {
+    const [a] = (await get()).items;
+    const changes: [string, object, object][] = [
+      ['area', { value: 'backup', expect: 'anna' }, { value: 'anna', expect: 'backup' }],
+      ['due', { value: 'seks', expect: a!.due }, { value: a!.due, expect: 'seks' }],
+      ['level', { value: 'bor', expect: a!.level }, { value: a!.level, expect: 'bor' }],
+      ['included', { value: false, expect: true }, { value: true, expect: false }],
+    ];
+    for (const [field, there, back] of changes)
+      for (const body of [there, back]) {
+        if (!(await get()).report.read) expect((await markRead()).statusCode).toBe(200);
+        const r = await put(a!.id, { field, ...body });
+        expect(r.statusCode, `${field}: ${r.body}`).toBe(200);
+        expect((await get()).report.read, field).toBeNull();
+      }
+    for (const value of [false, true]) {
+      expect((await markRead()).statusCode).toBe(200);
+      expect((await setReport({ field: 'tal', value, expect: !value })).statusCode).toBe(200);
+      expect((await get()).report.read, 'section').toBeNull();
+    }
+  });
+
+  it('approves the title and the action line only as the screen showed them', async () => {
+    const [a] = (await get()).items;
+    expect(
+      (await put(a!.id, { field: 'title', value: 'Ansvar for IT', expect: a!.title })).statusCode,
+    ).toBe(200);
+    expect((await get()).items[0]!.status).toBe('utkast');
+    const approve = (title: string, action: string) =>
+      call('POST', `${base()}/items/${a!.id}/approve`, { expect: a!.comment, title, action });
+    const stale = await approve(a!.title, a!.action);
+    expect(stale.statusCode).toBe(409);
+    expect((await approve('Ansvar for IT', 'ei anna line')).statusCode).toBe(409);
+    expect((await get()).items[0]!.status).toBe('utkast');
+    expect((await approve('Ansvar for IT', a!.action)).statusCode).toBe(200);
+    expect((await get()).items[0]!.status).toBe('godkjend');
+  });
+
+  it('a comment a person changed is theirs, a draft of the portal is not', async () => {
+    const [, b] = (await get()).items;
+    expect(b!.from).toBe('eige');
+    const drafted = await call('POST', `${base()}/items/${b!.id}/draft`, { expect: b!.comment });
+    expect(drafted.statusCode, drafted.body).toBe(200);
+    const mine = (await get()).items[1]!;
+    expect(mine).toMatchObject({ from: 'mal', status: 'utkast' });
+    expect(
+      (
+        await put(b!.id, {
+          field: 'comment',
+          value: `${mine.comment} Vi ringjer.`,
+          expect: mine.comment,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await get()).items[1]!.from).toBe('eige');
+  });
+
+  it('an approval holds for the source as it said: another rating since makes a draft again', async () => {
+    await approveAll();
+    expect((await markRead()).statusCode).toBe(200);
+    // The conversation reopened, the rating of N2 changed, finished again.
+    await t.prisma.interviewAnswer.updateMany({
+      where: { interview_id: talk, question_id: 'N2' },
+      data: { rating: 'ivaretatt' },
+    });
+    const r = await get();
+    expect(r.items[0]).toMatchObject({ status: 'utkast', stale: true });
+    expect(r.items[1]).toMatchObject({ status: 'godkjend', stale: false });
+    expect(r.report.read).toBeNull();
+    const out = await call('POST', `${base()}/export`);
+    expect(out.statusCode).toBe(409);
+    expect(message(out)).toBe('PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.');
+    await approveAll();
+    expect((await get()).items[0]).toMatchObject({ status: 'godkjend', stale: false });
+  });
+
+  it('exports only the sheet that was read: a highlight taken away since refuses and takes the mark away', async () => {
+    expect((await markRead()).statusCode).toBe(200);
+    const second = (await get()).items[1]!;
+    const gone = await call(
+      'DELETE',
+      `/api/admin/clients/${client}/highlights/${second.highlight}`,
+    );
+    expect(gone.statusCode, gone.body).toBeLessThan(300);
+    expect((await get()).report.read).toBeNull();
+    const out = await call('POST', `${base()}/export`);
+    expect(out.statusCode).toBe(409);
+    expect(message(out)).toBe(STALE_READ);
+    const row = await t.prisma.clientReport.findUniqueOrThrow({ where: { client_id: client } });
+    expect(row).toMatchObject({ read_at: null, read_by: null, read_mark: null, exported_at: null });
+    // Read again, it prints.
+    expect((await markRead()).statusCode).toBe(200);
+    const done = await call('POST', `${base()}/export`);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json<{ sheet: { print: boolean } }>().sheet.print).toBe(true);
+  });
+
+  it('a deleted conversation takes its highlights and their items with it', async () => {
+    expect(await t.prisma.clientHighlight.count({ where: { client_id: client } })).toBe(1);
+    const deleted = await call('DELETE', `/api/admin/interviews/${talk}`);
+    expect(deleted.statusCode, deleted.body).toBeLessThan(300);
+    expect(await t.prisma.clientHighlight.count({ where: { client_id: client } })).toBe(0);
+    expect(
+      await t.prisma.clientReportItem.count({ where: { report: { client_id: client } } }),
+    ).toBe(0);
+    expect((await get()).items).toEqual([]);
+  });
+});
