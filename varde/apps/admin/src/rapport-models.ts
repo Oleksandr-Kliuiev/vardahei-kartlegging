@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { Level, Origin } from './innsikt-models.js';
+import type { Ordsett, Visning } from './sprak.js';
 
 export type Section = 'samandrag' | 'tal' | 'tiltak' | 'funn' | 'bra' | 'grunnlag';
 export type Tone = 'kort' | 'lang';
@@ -83,7 +84,11 @@ export interface Sheet {
   samandrag: string | null;
   tal: {
     zone: number | null;
+    /** «Samla vurdering i kartlegginga», or «Sone i kartlegginga» with «Farge» (2.29). */
+    zone_label: string;
     zone_word: string;
+    /** Under the word, as the client gets it: «59 av 100 poeng» or «37 % av svara har høg risiko». */
+    zone_note: string | null;
     respondents: number | null;
     follow: number;
   } | null;
@@ -93,6 +98,8 @@ export interface Sheet {
   grunnlag: string | null;
   footer: readonly [string, string];
   print: boolean;
+  /** The portal's words and what the client gets, as the server composed the sheet (2.29). */
+  sprak?: { ordsett: Ordsett; kunde: Visning };
 }
 export interface Report {
   client: { id: string; name: string };

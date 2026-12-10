@@ -56,7 +56,14 @@ const sheet = (print = false): Report['sheet'] => ({
   title: 'IT-status for Daco',
   meta: `Daco · Desember 2026${print ? '' : ' · Utkast'}`,
   samandrag: 'Rapporten byggjer på kartlegginga.',
-  tal: { zone: 1, zone_word: 'Gul', respondents: 14, follow: 2 },
+  tal: {
+    zone: 1,
+    zone_label: 'Samla vurdering i kartlegginga',
+    zone_word: 'Bør rettast',
+    zone_note: '59 av 100 poeng',
+    respondents: 14,
+    follow: 2,
+  },
   tiltak: [{ item: 'i1', due: 'Så snart som mogleg', area: 'Innlogging', action: 'Tiltak 1' }],
   funn: [
     {
@@ -143,7 +150,17 @@ describe('the sheet', () => {
   it('has no tile for a zone or a count the latest round does not have', () => {
     const view = mount(
       <RapportArk
-        sheet={{ ...sheet(), tal: { zone: null, zone_word: '–', respondents: null, follow: 2 } }}
+        sheet={{
+          ...sheet(),
+          tal: {
+            zone: null,
+            zone_label: 'Samla vurdering i kartlegginga',
+            zone_word: '–',
+            zone_note: null,
+            respondents: null,
+            follow: 2,
+          },
+        }}
       />,
     );
     const tiles = [...view.div.querySelectorAll('.a-boks span')].map((e) => e.textContent);

@@ -28,7 +28,7 @@ export interface InsightTheme {
   /** Null together when the client's cell of the theme is hidden (n < k): no number leaves. */
   mean: number | null;
   zone: number | null;
-  /** The share of answers with high risk (orange or red), released as the mean (Eitt språk, 2.29). */
+  /** The share of answers with high risk (orange or red), the dashboard's «kritisk andel» (2.28). */
   critical: number | null;
 }
 export interface InsightFinding {
@@ -36,6 +36,8 @@ export interface InsightFinding {
   id: string;
   key: string;
   level: 'high' | 'medium';
+  /** An opportunity is no risk: the screens give it its own mark (2.28). */
+  severity: 'risk' | 'opportunity';
   text: string;
   tal: string;
   /** The rule's own action text, as the client report writes «Kva vi føreslår» (a draft in 2.24). */
@@ -171,6 +173,7 @@ export class RoundInsight {
           id,
           key: rule.key,
           level: numbers.level,
+          severity: rule.severity,
           text: text.text,
           tal: text.tal,
           action: text.action,

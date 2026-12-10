@@ -1,5 +1,17 @@
 // Texts of the client report (5.1) in the report languages: nynorsk is the source, English
 // and bokmål follow it. The admin controls around the sheet are nynorsk only (ADR-019).
+// Eitt språk (2.29): the zone and a finding in the words of the portal's set, in the report's language,
+// and the numbers as the client gets them: points 0–100 (higher is better) or no points.
+import {
+  type FindingMark,
+  type Level,
+  levelOfZone,
+  markWord,
+  type Ordsett,
+  poeng,
+  zoneWord,
+} from './sprak.js';
+
 export type ReportLang = 'nn' | 'en' | 'nb';
 type Change = { delta: number; kind: string } | null;
 type Stats = { mean: number | null; critical: number | null; zone: number | null };
@@ -62,13 +74,17 @@ const nn = {
   kicker: { tryggleik: 'IT-tryggleik hos', ki: 'KI i kvardagen hos', other: 'Kartlegging hos' },
   made: 'Laga',
   closed: 'avslutta',
+  /** The zone with «Farge»; with the other sets the word says the level: «Samla vurdering». */
   zone: 'Sone',
-  mean: 'Snittscore',
-  of3: 'av 3',
-  critical: 'Kritisk andel',
+  overall: 'Samla vurdering',
+  poeng: 'Poeng',
+  of100: 'av 100',
+  critical: 'Svar med høg risiko',
   respondents: 'Svar',
-  scale:
-    'Kvart svar gir 0–3 poeng: grøn 0, gul 1, oransje 2 og raud 3. Snittscoren er gjennomsnittet av poenga, og kritisk andel er delen av svara som er oransje eller raude. Lågare er betre.',
+  scale: {
+    poeng: 'Poenga går frå 0 til 100. Høgare er betre: 100 betyr at alle svara er i orden.',
+    ord: 'Vurderinga byggjer på svara frå dei tilsette. Andelen viser kor mange svar som har høg risiko.',
+  },
   tooFew:
     'For å verne om kvar enkelt viser vi berre tal som byggjer på svar frå minst tre personar.',
   findings: { tryggleik: 'Dette bør de ta tak i', other: 'Det viktigaste vi fann' },
@@ -77,10 +93,6 @@ const nn = {
     tryggleik: 'For få svar til å vurdere IT-tryggleiken.',
     other: 'For få svar til å vurdere resultatet av kartlegginga.',
     next: 'Vi kan avtale ei ny innsamling med dykk.',
-  },
-  level: {
-    risk: { high: 'Høg', medium: 'Middels' },
-    opportunity: { high: 'Stor', medium: 'Verdt' },
   },
   suggest: 'Kva vi føreslår',
   compare: (name: string) => `Samanlikna med ${name}`,
@@ -104,7 +116,6 @@ const nn = {
     'Tala er samla frå svara til dei tilsette. Vi viser berre tal som byggjer på minst tre svar, og vi skjuler grupper som kunne avsløre svara til færre enn tre personar. Rapporten har ingen namn eller initialar og ingen enkeltsvar, og svara frå leiarane er ikkje med.',
   contact: 'Kontakt',
   contactLead: 'Spørsmål om rapporten? Ta kontakt med oss.',
-  zones: ['Grøn', 'Gul', 'Oransje', 'Raud'],
 };
 export type ReportTexts = typeof nn;
 
@@ -113,12 +124,15 @@ const en: ReportTexts = {
   made: 'Made',
   closed: 'closed',
   zone: 'Zone',
-  mean: 'Average score',
-  of3: 'of 3',
-  critical: 'Critical share',
+  overall: 'Overall assessment',
+  poeng: 'Points',
+  of100: 'of 100',
+  critical: 'Answers with high risk',
   respondents: 'Responses',
-  scale:
-    'Each answer scores 0–3: green 0, yellow 1, orange 2 and red 3. The average score is the mean of these points, and the critical share is the share of answers that are orange or red. Lower is better.',
+  scale: {
+    poeng: 'Points go from 0 to 100. Higher is better: 100 means that every answer is in order.',
+    ord: "The assessment is based on the employees' answers. The share shows how many answers carry a high risk.",
+  },
   tooFew:
     'To protect each person’s privacy, we only show figures based on responses from at least three people.',
   findings: { tryggleik: 'What you should address', other: 'Our main findings' },
@@ -127,10 +141,6 @@ const en: ReportTexts = {
     tryggleik: 'Too few responses to assess IT security.',
     other: 'Too few responses to assess the survey results.',
     next: 'We can arrange another round of the survey with you.',
-  },
-  level: {
-    risk: { high: 'High', medium: 'Medium' },
-    opportunity: { high: 'Large', medium: 'Worth a look' },
   },
   suggest: 'What we suggest',
   compare: (name) => `Compared with ${name}`,
@@ -154,7 +164,6 @@ const en: ReportTexts = {
     "The numbers combine the employees' answers. We only show numbers based on at least three answers, and we hide groups that could reveal the answers of fewer than three people. The report contains no names or initials and no individual answers, and the leaders' answers are not included.",
   contact: 'Contact',
   contactLead: 'Questions about the report? Get in touch.',
-  zones: ['Green', 'Yellow', 'Orange', 'Red'],
 };
 
 const nb: ReportTexts = {
@@ -162,12 +171,15 @@ const nb: ReportTexts = {
   made: 'Laget',
   closed: 'avsluttet',
   zone: 'Sone',
-  mean: 'Snittscore',
-  of3: 'av 3',
-  critical: 'Kritisk andel',
+  overall: 'Samlet vurdering',
+  poeng: 'Poeng',
+  of100: 'av 100',
+  critical: 'Svar med høy risiko',
   respondents: 'Svar',
-  scale:
-    'Hvert svar gir 0–3 poeng: grønn 0, gul 1, oransje 2 og rød 3. Snittscoren er gjennomsnittet av poengene, og kritisk andel er andelen av svarene som er oransje eller røde. Lavere er bedre.',
+  scale: {
+    poeng: 'Poengene går fra 0 til 100. Høyere er bedre: 100 betyr at alle svarene er i orden.',
+    ord: 'Vurderingen bygger på svarene fra de ansatte. Andelen viser hvor mange svar som har høy risiko.',
+  },
   tooFew:
     'For å verne om hver enkelt viser vi bare tall som bygger på svar fra minst tre personer.',
   findings: { tryggleik: 'Dette bør dere ta tak i', other: 'Det viktigste vi fant' },
@@ -176,10 +188,6 @@ const nb: ReportTexts = {
     tryggleik: 'For få svar til å vurdere IT-sikkerheten.',
     other: 'For få svar til å vurdere resultatet av kartleggingen.',
     next: 'Vi kan avtale en ny innsamling med dere.',
-  },
-  level: {
-    risk: { high: 'Høy', medium: 'Middels' },
-    opportunity: { high: 'Stor', medium: 'Verdt' },
   },
   suggest: 'Hva vi foreslår',
   compare: (name) => `Sammenlignet med ${name}`,
@@ -203,10 +211,30 @@ const nb: ReportTexts = {
     'Tallene er samlet fra svarene til de ansatte. Vi viser bare tall som bygger på minst tre svar, og vi skjuler grupper som kunne avsløre svarene til færre enn tre personer. Rapporten har ingen navn eller initialer og ingen enkeltsvar, og svarene fra lederne er ikke med.',
   contact: 'Kontakt',
   contactLead: 'Spørsmål om rapporten? Ta kontakt med oss.',
-  zones: ['Grønn', 'Gul', 'Oransje', 'Rød'],
 };
 
 export const TEXTS: Record<ReportLang, ReportTexts> = { nn, en, nb };
+
+/** The words of the portal's sets in an English report; Nynorsk and Bokmål are those of sprak.ts. */
+const EN_WORDS: Record<Ordsett, Record<Level, string>> = {
+  handling: { ok: 'In order', bor: 'Should be fixed', kritisk: 'Must be followed up' },
+  farge: { ok: 'Green', bor: 'Yellow', kritisk: 'Red' },
+  tilstand: { ok: 'In place', bor: 'Room for improvement', kritisk: 'Missing' },
+};
+const EN_ZONES = ['Green', 'Yellow', 'Orange', 'Red'];
+/** A zone as the report says it: «Farge» keeps the four colours, the other sets say the level. */
+export function reportZoneWord(zone: number, ordsett: Ordsett, lang: ReportLang): string {
+  if (lang !== 'en') return zoneWord(zone, ordsett, lang);
+  return ordsett === 'farge' ? (EN_ZONES[zone] ?? '–') : EN_WORDS[ordsett][levelOfZone(zone)];
+}
+/** A finding: the word of its level, or «Moglegheit» for an opportunity. */
+export function reportMarkWord(m: FindingMark, ordsett: Ordsett, lang: ReportLang): string {
+  if (lang !== 'en') return markWord(m, ordsett, lang);
+  return m === 'mog' ? 'Opportunity' : EN_WORDS[ordsett][m];
+}
+/** Points 0–100 from a mean; hidden (null) is «–», never zero. */
+export const poengOf = (mean: number | null | undefined): string =>
+  mean == null ? '–' : String(poeng(mean));
 
 /** 1,23 in nn/nb, 1.23 in en; hidden (null) is «–», never zero. */
 export function decimal(x: number | null | undefined, lang: ReportLang): string {
@@ -291,4 +319,16 @@ export function changeText(c: Change, lang: ReportLang, points = false): string 
   const size = points ? `${Math.abs(c.delta)} ${t.points}` : decimal(Math.abs(c.delta), lang);
   return `${c.delta > 0 ? '+' : '−'}${size}, ${t.kinds[c.kind] ?? c.kind}`;
 }
-export const ZONE_IDS = ['gron', 'gul', 'oransje', 'raud'];
+/** The change of the points: up is better. «Likt» and the direction are the API's (from the mean). */
+export function poengChange(
+  before: number | null,
+  now: number | null,
+  c: Change,
+  lang: ReportLang,
+): string {
+  if (!c || before === null || now === null) return '–';
+  const t = TEXTS[lang];
+  const delta = poeng(now) - poeng(before);
+  if (c.kind === 'likt' || delta === 0) return t.kinds.likt ?? 'likt';
+  return `${delta > 0 ? '+' : '−'}${Math.abs(delta)}, ${t.kinds[c.kind] ?? c.kind}`;
+}
