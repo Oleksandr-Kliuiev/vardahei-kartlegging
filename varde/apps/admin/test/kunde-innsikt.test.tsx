@@ -368,6 +368,33 @@ describe('«Innsikt» in one language (2.28)', () => {
     ]);
   });
 
+  it('a highlighted opportunity says «Moglegheit» in «Høgdepunkt», not the level it was stored with', async () => {
+    const hl = (id: string, source: string, title: string) => ({
+      id,
+      kind: 'finding' as const,
+      source,
+      ref: { finding: source },
+      level: 'kritisk' as const,
+      origin: 'runde' as const,
+      title,
+      created_by: 'ZZ Admin',
+      created_at: '2026-12-01T10:00:00.000Z',
+    });
+    data = words();
+    // The stub answers with these as the stored highlights.
+    marks = [hl('h1', 'F2', '≈ 34 timar i veka'), hl('h2', F, '6 av 14 veit ikkje')];
+    await open();
+    const panel = region('Høgdepunkt');
+    expect([...panel.querySelectorAll('.valt-tal .vmerke')].map((m) => m.textContent)).toEqual([
+      '1 må følgjast opp',
+      '1 moglegheit',
+    ]);
+    expect([...panel.querySelectorAll('.valt-liste small')].map((s) => s.textContent)).toEqual([
+      'Må følgjast opp · Kartlegging blant tilsette',
+      'Moglegheit · Kartlegging blant tilsette',
+    ]);
+  });
+
   it('«Farge»: four colours for the zones and Grøn, Gul, Raud for the rest', async () => {
     sprak = { ordsett: 'farge' };
     data = words();

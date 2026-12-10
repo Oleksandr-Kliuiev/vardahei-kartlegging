@@ -112,6 +112,13 @@ export function KundeInnsikt({ client }: { client: string }) {
         <Valt
           highlights={data.highlights}
           shown={shown}
+          opportunities={
+            new Set(
+              (data.round?.findings ?? [])
+                .filter((f) => f.severity === 'opportunity')
+                .map((f) => keyOf('finding', f.source)),
+            )
+          }
           onRemove={(h) => void run(keyOf(h.kind, h.source), false, null, h)}
           rapport={`/admin/clients/${client}/rapport`}
         />

@@ -31,7 +31,7 @@ const round = (id: string, name: string, closed: string | null, over: object = {
   ...over,
 });
 const ROUNDS = () => [
-  // An import from before Varde: its report was sent outside Varde, so it is not asked for.
+  // An import from before Varde: its report can be opened, but it is not asked for («Ikkje merkt»).
   round('old', 'Runde 1 frå Forms', '2026-01-20T10:00:00.000Z', { opened_at: null }),
   round('ki', 'KI runde 1', '2026-12-02T10:00:00.000Z', {
     round_clients: [rc('ki', { report_sent_at: '2026-12-04T10:00:00.000Z' })],
@@ -249,6 +249,12 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/samtalar/i0/referat',
       ],
       [
+        'Rapport frå runden' + 'Runde 1 frå Forms · avslutta 20. januar',
+        'Ikkje merkt',
+        'Opne',
+        '/admin/rounds/old/rapportar/rc-old',
+      ],
+      [
         'Samla kunderapport' + '5 høgdepunkt valde',
         'Utkast',
         'Hald fram',
@@ -256,7 +262,7 @@ describe('«Til kunden» (2.28)', () => {
       ],
     ]);
     const chips = [...card.querySelectorAll('.dok-liste .chip')].map((c) => c.className);
-    expect(chips).toEqual(['chip warn', 'chip warn', 'chip ok', 'chip ok', 'chip']);
+    expect(chips).toEqual(['chip warn', 'chip warn', 'chip ok', 'chip ok', 'chip', 'chip']);
     // Each «Opne» says what it opens.
     expect(card.querySelector('a')?.getAttribute('aria-label')).toBe(
       'Opne: rapport frå runden, Runde 2 IT-tryggleik · avslutta 9. desember',

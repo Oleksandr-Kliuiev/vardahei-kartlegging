@@ -22,6 +22,8 @@ interface Dok {
   /** For the order: the day the document is of (a round closed, a conversation held). */
   day: string;
   sent: string | null;
+  /** Not sent and not waiting either: a calm word instead of «Ikkje sendt», not counted. */
+  quiet?: string | undefined;
   to: string;
 }
 
@@ -39,14 +41,17 @@ function heldText(day: string) {
   return longDate(new Date(y, m - 1, d));
 }
 
-/** The round reports there are to send: closed and released for the client. One not sent is listed as
- * «I dag» lists it (a round run in Varde, with results); one marked as sent always. */
+/** The report of every closed round released for the client, so it can be opened from here. One not
+ * sent waits («Ikkje sendt», counted) as «I dag» says it does: a round run in Varde, with results. A round
+ * from before Varde (no opening day) or with too few answers is listed calmly and not counted. */
 function roundDocs(rounds: readonly Round[], client: string): Dok[] {
   return rounds.flatMap((r) => {
     const rc = r.round_clients.find((c) => c.client_id === client);
     if (!rc?.released || !['closed', 'archived'].includes(r.status)) return [];
     const sent = rc.report_sent_at ?? null;
-    if (!sent && !unsentReports(r).some((u) => u.id === rc.id)) return [];
+    const waiting = unsentReports(r).some((u) => u.id === rc.id);
+    const quiet =
+      sent || waiting ? undefined : rc.report_has_results === false ? 'For få svar' : 'Ikkje merkt';
     const closed = r.closed_at ?? null;
     return [
       {
@@ -55,6 +60,7 @@ function roundDocs(rounds: readonly Round[], client: string): Dok[] {
         under: closed ? `${r.name} · avslutta ${longDate(new Date(closed))}` : r.name,
         day: closed ? localDay(new Date(closed)) : '',
         sent,
+        quiet,
         to: `/admin/rounds/${r.id}/rapportar/${rc.id}`,
       },
     ];
@@ -135,8 +141,8 @@ export function TilKunden({
   });
   const list = Array.isArray(talks.data) ? (talks.data as MedReferat[]) : [];
   const docs = [...roundDocs(rounds, client), ...referatDocs(list)];
-  const unsent = docs.filter((d) => !d.sent).sort(newestFirst);
-  const sent = docs.filter((d) => d.sent).sort(newestFirst);
+  const unsent = docs.filter((d) => !d.sent && !d.quiet).sort(newestFirst);
+  const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
   const loading = !ready || (!talks.data && !talks.error);
   const rapport = `/admin/clients/${client}/rapport`;
@@ -158,8 +164,8 @@ export function TilKunden({
                 key={d.key}
                 title={d.title}
                 under={d.under}
-                chip={d.sent ? 'chip ok' : 'chip warn'}
-                word={d.sent ? sentText(d.sent) : 'Ikkje sendt'}
+                chip={d.sent ? 'chip ok' : d.quiet ? 'chip' : 'chip warn'}
+                word={d.sent ? sentText(d.sent) : (d.quiet ?? 'Ikkje sendt')}
                 open="Opne"
                 to={d.to}
               />

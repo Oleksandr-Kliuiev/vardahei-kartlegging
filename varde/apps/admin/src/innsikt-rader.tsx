@@ -5,8 +5,8 @@
 import type { ReactNode } from 'react';
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
-import { type Highlight, KJELDE, type Level, NIVA_REKKJE } from './innsikt-models.js';
-import { LEVEL_CLASS, poeng, riskText } from './sprak.js';
+import { type Highlight, KJELDE, NIVA_REKKJE } from './innsikt-models.js';
+import { type FindingMark, markClass, MOGLEGHEIT, poeng, riskText } from './sprak.js';
 import { Merke, useSprak } from './sprak-val.js';
 
 /** «Høgdepunkt»: a toggle; pressed while the fact is marked. */
@@ -127,26 +127,31 @@ export function SkjultRad({ title, reason }: { title: string; reason: string }) 
   );
 }
 
-const byLevel = (a: Highlight, b: Highlight) =>
-  NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
+const RANK: readonly FindingMark[] = [...NIVA_REKKJE, 'mog'];
 
 /** The panel «Høgdepunkt»: how many and of which level, and the list with where each comes from. A
  * highlight whose fact is not on the page (an older round, a source gone) can be taken away here. */
 export function Valt({
   highlights,
   shown,
+  opportunities,
   onRemove,
   rapport,
 }: {
   highlights: readonly Highlight[];
   shown: ReadonlySet<string>;
+  /** The findings on the page that are opportunities («kind|source»): no level, «Moglegheit» (2.28). */
+  opportunities: ReadonlySet<string>;
   onRemove: (h: Highlight) => void;
   /** The address of «Rapport» (2.24): «Bygg rapporten». */
   rapport: string;
 }) {
   const s = useSprak();
-  const list = [...highlights].sort(byLevel);
-  const count = (n: Level) => list.filter((h) => h.level === n).length;
+  const markOf = (h: Highlight): FindingMark =>
+    opportunities.has(`${h.kind}|${h.source}`) ? 'mog' : h.level;
+  const list = [...highlights].sort((a, b) => RANK.indexOf(markOf(a)) - RANK.indexOf(markOf(b)));
+  const count = (n: FindingMark) => list.filter((h) => markOf(h) === n).length;
+  const wordOf = (n: FindingMark) => (n === 'mog' ? MOGLEGHEIT.nn : s.ord(n));
   return (
     <aside className="kort valt" aria-labelledby="innsikt-valt">
       <div className="kort-hovud">
@@ -157,20 +162,25 @@ export function Valt({
         {list.length ? (
           <>
             <div className="valt-tal">
-              {NIVA_REKKJE.filter(count).map((n) => (
-                <Merke key={n} cls={LEVEL_CLASS[n]}>
-                  {count(n)} {s.ord(n).toLowerCase()}
+              {RANK.filter(count).map((n) => (
+                <Merke key={n} cls={markClass(n)}>
+                  {count(n)}{' '}
+                  {n === 'mog'
+                    ? count(n) === 1
+                      ? 'moglegheit'
+                      : 'moglegheiter'
+                    : s.ord(n).toLowerCase()}
                 </Merke>
               ))}
             </div>
             <ul className="valt-liste">
               {list.map((h) => (
                 <li key={h.id}>
-                  <i className={h.level} aria-hidden="true" />
+                  <i className={markOf(h)} aria-hidden="true" />
                   <span>
                     {h.title ?? <span className="muted">Kjelda er ikkje tilgjengeleg lenger</span>}
                     <small>
-                      {s.ord(h.level)} · {KJELDE[h.origin]}
+                      {wordOf(markOf(h))} · {KJELDE[h.origin]}
                     </small>
                   </span>
                   {!shown.has(`${h.kind}|${h.source}`) && (

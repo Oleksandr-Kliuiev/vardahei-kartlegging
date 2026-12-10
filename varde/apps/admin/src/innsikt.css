@@ -281,6 +281,9 @@
 .valt-liste i.ok {
   background: var(--sone-gron);
 }
+.valt-liste i.mog {
+  background: var(--accent);
+}
 .valt-liste small {
   display: block;
   font-size: 12.5px;
