@@ -1,4 +1,4 @@
-/* Sonene: same fargar som i @varde/ui (lys og mørk), alltid med ordet ved sida av fargen */
+/* Sonene: same fargar som i @varde/ui (lys og mørk), alltid med ordet ved sida av fargen (merka i sprak.css) */
 :root {
   --s-gron: var(--sone-gron);
   --s-gul: var(--sone-gul);
@@ -60,36 +60,12 @@
   color: var(--ink-strong);
   font-variant-numeric: tabular-nums;
 }
-.sone {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--ink);
-  margin-right: 9px;
-}
-.sone i,
-.niva i,
 .kake li i {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
-}
-.sone.gron i {
-  background: var(--s-gron);
-}
-.sone.gul i {
-  background: var(--s-gul);
-}
-.sone.oransje i {
-  background: var(--s-oransje);
-}
-.sone.raud i {
-  background: var(--s-raud);
 }
 .rute td {
   min-width: 58px;
@@ -167,17 +143,33 @@
   color: var(--muted);
   font-size: 12px;
 }
+.kake .kake-sone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+/* The level column takes the widest word of the set, so the texts start on one line. */
 .funn {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
 }
 .funn li {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 82px 1fr;
-  gap: 6px 16px;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  row-gap: 6px;
+  align-items: start;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
+}
+.funn li > .vmerke {
+  margin-top: 1px;
 }
 .funn li:last-child {
   border: 0;
@@ -191,24 +183,6 @@
   justify-self: start;
   font-size: 13px;
   color: var(--accent-text);
-}
-.niva {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  font-weight: 700;
-}
-.niva.high {
-  color: var(--kritisk);
-}
-.niva.high i {
-  background: var(--kritisk);
-}
-.niva.medium {
-  color: var(--merk);
-}
-.niva.medium i {
-  background: var(--merk);
 }
 .rutenett {
   display: grid;
@@ -272,11 +246,38 @@
 .tilsette .m2 {
   color: var(--ink);
 }
-.pil-ned {
+/* A change between rounds: the word says better or worse, the colour repeats it. */
+.endring {
+  white-space: nowrap;
+}
+/* The previous round of a person: word and points together, the change under them. */
+.forre {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.forre > span {
+  white-space: nowrap;
+}
+.forre small {
+  color: var(--ink-muted);
+}
+.endring.betre {
   color: var(--god);
 }
-.pil-opp {
+.endring.verre {
   color: var(--kritisk);
+}
+/* The comparison: two groups of columns under one heading each. */
+.runde-samanlikning thead th[scope='colgroup'] {
+  border-bottom: 1px solid var(--line-strong);
+}
+.runde-samanlikning td {
+  white-space: nowrap;
+}
+.runde-samanlikning td .vmerke {
+  vertical-align: middle;
 }
 .sitat-liste {
   list-style: none;
@@ -315,8 +316,8 @@ blockquote {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .funn li {
-    grid-template-columns: 1fr;
+  .funn {
+    grid-template-columns: minmax(0, 1fr);
   }
   .funn .tiltak,
   .funn .nyare-regel {
@@ -346,7 +347,10 @@ blockquote {
 }
 
 /* «Samanlikning»: a sub-heading starts a group, with room above it, not glued to the table before (19.11). */
-.samanlikning-tittel { margin: 24px 0 8px; font-size: 15px; }
+.samanlikning-tittel {
+  margin: 24px 0 8px;
+  font-size: 15px;
+}
 /* «Alle svar, person for person» (19.11): questions down, one column per person, every answer. */
 .alle-svar-wrap {
   max-height: min(78vh, 900px);

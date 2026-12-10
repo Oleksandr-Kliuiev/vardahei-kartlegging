@@ -6,7 +6,10 @@ import { api } from './api.js';
 import type { Dashboard } from './dashboard-models.js';
 import { talNorsk } from './norsk.js';
 import { ErrorMessage } from './queries.js';
-import { Zones, KeyQuestions, Findings, CommonQuestions } from './dashboard-aggregate.js';
+import { levelWord, type Ordsett } from './sprak.js';
+import { useSprak } from './sprak-val.js';
+import { KeyQuestions, Findings, CommonQuestions } from './dashboard-aggregate.js';
+import { Zones } from './dashboard-zones.js';
 import { AllAnswersSection, EmployeeSection, QuotesSection } from './dashboard-rows.js';
 import { LeaderSection } from './dashboard-leader.js';
 import { ComparisonSection } from './dashboard-comparison.js';
@@ -45,6 +48,7 @@ export function DashboardRound({
   // Role availability is read without a role filter, so the menu remains stable.
   const options = useQuery(dashboardQuery(rowsQuery));
   const data = result.data;
+  const { ordsett } = useSprak();
   return (
     <FoldProvider>
       <div className="dashboard-filter">
@@ -94,7 +98,7 @@ export function DashboardRound({
           {data.mode === 'initials' && <AllAnswersSection query={rowsQuery} />}
           {data.zones && <Zones data={data.zones} />}
           <Fold title={data.template === 'ki' ? 'Kvar KI kan hjelpe' : 'Dette bør vi ta tak i'}>
-            <p className="under">{thresholdText(data.finding_thresholds)}</p>
+            <p className="under">{thresholdText(data.finding_thresholds, ordsett)}</p>
             <Findings findings={data.findings} />
           </Fold>
           {data.template === 'ki' && data.mode === 'initials' && (
@@ -118,9 +122,13 @@ export function DashboardRound({
 
 const percentText = (share: number) => `${talNorsk(share * 100)} %`;
 
-/** The thresholds of the rules in force, or a pointer to «Funn-reglar» when the rules differ (16.10). */
-export function thresholdText(t: Dashboard['finding_thresholds']): string {
+/** The thresholds of the rules in force, or a pointer to «Funn-reglar» when the rules differ (16.10).
+ * A risk from the high threshold gets the set's most urgent word, below it the next (Eitt språk). */
+export function thresholdText(
+  t: Dashboard['finding_thresholds'],
+  ordsett: Ordsett = 'handling',
+): string {
   if (!t || t.min_count === null || t.medium === null || t.high === null)
     return 'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn-reglar» under Skjema).';
-  return `Funn rekna ut frå svara: minst ${t.min_count} personar, middels frå ${percentText(t.medium)}, høg frå ${percentText(t.high)}.`;
+  return `Funn rekna ut frå svara: minst ${t.min_count} personar og minst ${percentText(t.medium)} av svara. Ein risiko frå ${percentText(t.high)} er «${levelWord('kritisk', ordsett)}», under det «${levelWord('bor', ordsett)}».`;
 }

@@ -82,7 +82,7 @@ test.describe('dashboard (1.27–1.29)', () => {
       .allTextContents();
     expect(headings).toEqual([
       'Alle svar, person for person',
-      'Soner',
+      'Samla vurdering',
       'Dette bør vi ta tak i',
       'Nøkkelspørsmåla',
       'Samanlikning med runde 1',

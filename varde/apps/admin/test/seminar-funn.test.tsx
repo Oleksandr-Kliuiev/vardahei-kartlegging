@@ -178,7 +178,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 const parts = (li: Element) => {
   const finding = li.querySelector('.sem-funn-tekst')!.cloneNode(true) as Element;
   finding.querySelector('.chip')?.remove();
-  const level = li.querySelector('.niva');
+  const level = li.querySelector('.vmerke');
   return [...(level ? [text(level)] : []), text(finding), text(li.querySelector('.chip'))];
 };
 
@@ -212,8 +212,8 @@ describe('findings of a seminar', () => {
     const [a2, a1, b2] = [...card.querySelectorAll('.sem-funn-gruppe')];
     // The order of the result (the highest level first) and the chip of the client page.
     expect([...a2!.querySelectorAll('li')].map(parts)).toEqual([
-      ['Høg', '2 av 6 brukar ikkje MFA eller veit ikkje', 'Ferdig'],
-      ['Middels', '3 av 6 veit ikkje kvar dei skal melde frå', 'I seminar'],
+      ['Må følgjast opp', '2 av 6 brukar ikkje MFA eller veit ikkje', 'Ferdig'],
+      ['Bør rettast', '3 av 6 veit ikkje kvar dei skal melde frå', 'I seminar'],
     ]);
     expect([...a2!.querySelectorAll('li .chip')].map((c) => c.className)).toEqual([
       'chip ok',
@@ -228,7 +228,7 @@ describe('findings of a seminar', () => {
     ]);
     expect(a1!.querySelector('a')).toBeNull();
     expect([...b2!.querySelectorAll('li')].map(parts)).toEqual([
-      ['Høg', '4 av 9 veit ikkje kvar dei skal melde frå', 'I seminar'],
+      ['Må følgjast opp', '4 av 9 veit ikkje kvar dei skal melde frå', 'I seminar'],
     ]);
     // One link per client and round, in the line of its heading; the round tells two apart.
     const links = [...card.querySelectorAll<HTMLAnchorElement>('.sem-funn-hovud a.lenkje')].map(
