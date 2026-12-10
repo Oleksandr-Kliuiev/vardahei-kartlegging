@@ -71,7 +71,7 @@ describe('the switch and the setting', () => {
   let saved: Record<string, unknown> = {};
   const fetcher = vi.fn((path: string, init?: RequestInit) => {
     if (init?.method === 'PUT') {
-      saved = { ...saved, ...(JSON.parse(String(init.body)) as object), saved: true };
+      saved = { ...saved, ...(JSON.parse(init.body as string) as object), saved: true };
       return Promise.resolve(new Response(JSON.stringify(saved)));
     }
     return Promise.resolve(
@@ -93,7 +93,7 @@ describe('the switch and the setting', () => {
   const puts = () =>
     fetcher.mock.calls
       .filter(([, init]) => init?.method === 'PUT')
-      .map(([p, init]) => [p, JSON.parse(String(init?.body)) as unknown]);
+      .map(([p, init]) => [p, JSON.parse(init?.body as string) as unknown]);
 
   it("shows the person's own choice, saves a new one and remembers it in this browser", async () => {
     view = mount(
