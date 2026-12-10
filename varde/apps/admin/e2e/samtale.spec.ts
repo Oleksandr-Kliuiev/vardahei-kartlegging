@@ -239,13 +239,23 @@ test('a conversation at the table is saved field by field, through a reload and 
   expect(csv).toContain('Peik ut ein IT-ansvarleg og ein stadfortredar.');
   expect(csv).not.toContain('Kandidat for beredskapspakken.');
 
-  // The client page lists the conversation, with the way to its referat.
+  // The client page lists the conversation; its referat is in «Til kunden», not yet sent (2.28).
   await page.goto(`/admin/clients/${s.client}`);
   const block = page.getByRole('region', { name: 'Samtalar' });
   await expect(block.getByText(`Haust ${s.mark}`)).toBeVisible();
   await expect(block.getByText(/Fullført/)).toBeVisible();
-  await block.getByRole('link', { name: `Samtalereferat, Haust ${s.mark}` }).click();
+  const tilKunden = page.getByRole('region', { name: 'Til kunden' });
+  const referat = tilKunden.getByRole('link', {
+    name: new RegExp(`^Opne: samtalereferat, Haust ${s.mark} · `),
+  });
+  await expect(referat.locator('xpath=..')).toContainText('Ikkje sendt');
+  await referat.click();
   await expect(page.locator('article.sm-ark').first()).toContainText('Syntetisk admin kunde');
+  // 2.29: marked as sent on the referat page, «Til kunden» says so.
+  await page.getByRole('button', { name: 'Merk som sendt' }).click();
+  await expect(page.getByRole('button', { name: 'Angre' })).toBeVisible();
+  await page.goto(`/admin/clients/${s.client}`);
+  await expect(referat.locator('xpath=..')).toContainText(/Sendt \d/);
 });
 
 test('two screens on one field: the later save stops, nothing typed is lost, the person chooses', async ({
