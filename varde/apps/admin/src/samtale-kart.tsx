@@ -3,6 +3,7 @@
 // that question) and is named in words; the map is one stop for Tab and the arrows move between cells.
 // A tip says the rating and the conclusion (or what the client said), on the pointer and on focus.
 // «Vis som tabell» gives the same counts per question as a table, the alternative without colour.
+// Eitt språk (2.28): the cells are named with the portal's words; with «Ord» the map has no points.
 import {
   Fragment,
   useEffect,
@@ -15,7 +16,8 @@ import {
 import { createPortal } from 'react-dom';
 import { follow } from './nav.js';
 import { RATING, type Overview, type OverviewQuestion } from './samtale-models.js';
-import { cellTip, mapColumns, mapRows, word } from './samtale-tal.js';
+import { useVurdering } from './samtale-sprak.js';
+import { cellTip, mapColumns, mapRows, URGENT } from './samtale-tal.js';
 
 /** A tip beside the marks with `data-tip` inside `root` («title|line|muted line»), on the pointer and on
  * keyboard focus, as in the concept. Escape hides it; a focused mark is described by it. */
@@ -130,6 +132,7 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
   const twice = new Set(rows.map((r) => r.client.id).filter((id, n, all) => all.indexOf(id) !== n));
   const box = useRef<HTMLDivElement>(null);
   const hint = useId();
+  const v = useVurdering();
   // One cell is in the Tab order (the last one used, else the first); the arrows move from it.
   const [at, setAt] = useState<[number, number]>([0, 0]);
   const first = (() => {
@@ -138,7 +141,11 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
     return null;
   })();
   const stop = has(at[0], at[1]) ? at : first;
-  const columns = ['minmax(110px, 140px)', '34px', ...cols.map((c) => (c.gap ? '6px' : '24px'))];
+  const columns = [
+    'minmax(110px, 140px)',
+    ...(v.poeng ? ['34px'] : []),
+    ...cols.map((c) => (c.gap ? '6px' : '24px')),
+  ];
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = (e.target as HTMLElement).closest<HTMLElement>('a[data-c]');
     const step = STEP[e.key];
@@ -163,7 +170,12 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
   const name = (r: (typeof rows)[number]) =>
     twice.has(r.client.id) ? `${r.client.name} (${r.round.name})` : r.client.name;
   return (
-    <div className="tabell-wrap sm-kart-rull" tabIndex={0} role="region" aria-label="Kart over samtalane">
+    <div
+      className="tabell-wrap sm-kart-rull"
+      tabIndex={0}
+      role="region"
+      aria-label="Kart over samtalane"
+    >
       <p className="sr-only" id={hint}>
         Piltastane flyttar mellom rutene. Enter opnar svaret.
       </p>
@@ -177,7 +189,7 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
         onKeyDown={move}
       >
         <span />
-        <span />
+        {v.poeng && <span />}
         {cols.map((c, n) =>
           c.gap ? (
             <span key={n} className="sm-kart-gap" />
@@ -188,7 +200,7 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
           ),
         )}
         <span />
-        <span className="sm-kart-poeng sm-kart-h">Poeng</span>
+        {v.poeng && <span className="sm-kart-poeng sm-kart-h">Poeng</span>}
         {cols.map((c, n) =>
           c.gap ? (
             <span key={n} className="sm-kart-gap" />
@@ -208,7 +220,7 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
             >
               {row.client.name}
             </a>
-            <span className="sm-kart-poeng tnum">{row.score ?? '–'}</span>
+            {v.poeng && <span className="sm-kart-poeng tnum">{row.score ?? '–'}</span>}
             {cols.map((c, n) => {
               if (c.gap) return <span key={n} className="sm-kart-gap" />;
               const q: OverviewQuestion = c.q;
@@ -223,9 +235,9 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
                   href={to}
                   data-r={r}
                   data-c={k}
-                  data-tip={cellTip(row, q)}
+                  data-tip={cellTip(row, q, v.ordsett)}
                   tabIndex={stop?.[0] === r && stop[1] === k ? 0 : -1}
-                  aria-label={`${name(row)}, ${q.no} ${q.short}: ${word(rating).toLowerCase()}`}
+                  aria-label={`${name(row)}, ${q.no} ${q.short}: ${v.word(rating).toLowerCase()}`}
                   onFocus={() => setAt([r, k])}
                   onClick={(e) => follow(e, to)}
                 >
@@ -240,8 +252,10 @@ export function Kart({ data, order }: { data: Overview; order: 'svakast' | 'namn
   );
 }
 
-/** The counts per question in a table: the map without colour. */
+/** The counts per question in a table: the map without colour, most urgent first. */
 export function SvarTabell({ data }: { data: Overview }) {
+  const v = useVurdering();
+  const keys = [...URGENT, 'ikkje_aktuelt', 'none'] as const;
   return (
     <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Svar per spørsmål">
       <table className="sm-tabell">
@@ -249,11 +263,11 @@ export function SvarTabell({ data }: { data: Overview }) {
           <tr>
             <th className="r">Nr</th>
             <th>Spørsmål</th>
-            <th className="r">Ivaretatt</th>
-            <th className="r">Forbetring</th>
-            <th className="r">Manglar</th>
-            <th className="r">Ikkje aktuelt</th>
-            <th className="r">Ikkje vurdert</th>
+            {keys.map((k) => (
+              <th key={k} className="r">
+                {v.word(k === 'none' ? null : k)}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -261,11 +275,11 @@ export function SvarTabell({ data }: { data: Overview }) {
             <tr key={q.id}>
               <td className="r">{q.no}</td>
               <td>{q.short}</td>
-              <td className="r">{q.counts.ivaretatt}</td>
-              <td className="r">{q.counts.forbetring}</td>
-              <td className="r">{q.counts.manglar}</td>
-              <td className="r">{q.counts.ikkje_aktuelt}</td>
-              <td className="r">{q.counts.none}</td>
+              {keys.map((k) => (
+                <td key={k} className="r">
+                  {q.counts[k]}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

@@ -2,8 +2,8 @@
 // the clients, the gaps between themes on the map, the tip of a cell, a seminar topic at half of the
 // clients; the map is one stop for Tab and the arrows move over the holes a guide leaves; the referat
 // sheets carry what the client said and what to do, Manglar before Forbetringspotensial, and say that
-// the own notes are not with them.
-import { afterEach, expect, it, vi } from 'vitest';
+// the own notes are not with them. The map names its cells with the portal's words (2.28).
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { Kart } from '../src/samtale-kart.js';
 import type { Counts, Overview, OverviewQuestion, Referat } from '../src/samtale-models.js';
@@ -39,9 +39,18 @@ const q = (id: string, no: number, section: string, counts = c(0, 0, 0)): Overvi
 });
 
 let view: ReturnType<typeof mount> | undefined;
+// The map reads the portal's words (`GET /api/admin/sprak`): the defaults, «Handling» and «Poeng».
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response('{}'))),
+  );
+});
 afterEach(() => {
   view?.close();
   view = undefined;
+  localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 it('puts the weakest points first: most Manglar, then most Forbetring, nothing rated last', () => {
@@ -107,13 +116,14 @@ it('says in the tip the rating, then the conclusion, else what the client said',
     N3: { rating: 'forbetring', answer: 'Av og til', action: '  ' },
     N4: { rating: null, answer: '', action: '' },
   });
-  expect(cellTip(r, q('N2', 1, 'T'))).toBe(
-    'Rekneskap 01 · 1 Kort N2|Manglar|Tiltak: Peik ut / ein ansvarleg',
+  expect(cellTip(r, q('N2', 1, 'T'), 'handling')).toBe(
+    'Rekneskap 01 · 1 Kort N2|Må følgjast opp|Tiltak: Peik ut / ein ansvarleg',
   );
-  expect(cellTip(r, q('N3', 2, 'T'))).toBe(
+  expect(cellTip(r, q('N3', 2, 'T'), 'tilstand')).toBe(
     'Rekneskap 01 · 2 Kort N3|Forbetringspotensial|Av og til',
   );
-  expect(cellTip(r, q('N4', 3, 'T'))).toBe('Rekneskap 01 · 3 Kort N4|Ikkje vurdert|');
+  expect(cellTip(r, q('N3', 2, 'T'), 'farge')).toBe('Rekneskap 01 · 2 Kort N3|Gul|Av og til');
+  expect(cellTip(r, q('N4', 3, 'T'), 'handling')).toBe('Rekneskap 01 · 3 Kort N4|Ikkje vurdert|');
 });
 
 it('sorts the map by score or by name', () => {
@@ -162,10 +172,10 @@ const press = (el: Element, key: string, ctrl = false) =>
   });
 
 it('names every cell in words, links it to that answer and keeps one cell in the Tab order', () => {
-  view = mount(<Kart data={overview()} order="svakast" />);
+  view = mount(<Kart data={overview()} order="svakast" />, true);
   const cells = [...view.div.querySelectorAll<HTMLAnchorElement>('a.sm-celle')];
   expect(cells).toHaveLength(5);
-  expect(cells[0]!.getAttribute('aria-label')).toBe('Rekneskap 01, 1 Kort N2: manglar');
+  expect(cells[0]!.getAttribute('aria-label')).toBe('Rekneskap 01, 1 Kort N2: må følgjast opp');
   expect(cells[0]!.getAttribute('href')).toBe('/admin/samtalar/a?q=N2');
   expect(cells[0]!.textContent).toBe('✕');
   expect(cells[2]!.getAttribute('aria-label')).toBe('Rekneskap 01, 3 Kort N4: ikkje vurdert');
@@ -178,7 +188,7 @@ it('names every cell in words, links it to that answer and keeps one cell in the
 });
 
 it('moves with the arrows, Home and End, over the hole the older guide leaves', () => {
-  view = mount(<Kart data={overview()} order="svakast" />);
+  view = mount(<Kart data={overview()} order="svakast" />, true);
   const at = (r: number, c: number) =>
     view!.div.querySelector<HTMLAnchorElement>(`a[data-r="${r}"][data-c="${c}"]`);
   act(() => at(0, 0)!.focus());
