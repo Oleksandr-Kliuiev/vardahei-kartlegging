@@ -2,7 +2,9 @@
 // client report reads it, its latest finished conversation), «Høgdepunkt» on and off, the same mark twice,
 // a second admin, every refusal of the server (another client's finding, a hidden theme, a round without a
 // released result, a question without a rating, the kinds reserved for 2.25), AuditLog with ids only, and
-// the negative test: no number of a group privacy hides ever leaves in the view.
+// the negative test: no number of a group privacy hides ever leaves in the view. Eitt språk (2.28): the
+// share of answers with high risk of the round and each theme, the dashboard's «kritisk andel», and
+// whether a finding is a risk or an opportunity.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MetricsService } from '../../src/modules/metrics/metrics.service.js';
 import { PrivacyService } from '../../src/modules/privacy/privacy.service.js';
@@ -26,7 +28,7 @@ interface View {
     id: string;
     name: string;
     respondents: number | null;
-    zone: { mean: number | null; zone: number | null };
+    zone: { mean: number | null; zone: number | null; critical: number | null };
     themes: (
       | { id: string; source: string; hidden: true }
       | {
@@ -35,10 +37,19 @@ interface View {
           hidden: false;
           mean: number;
           zone: number;
+          critical: number | null;
           level: string;
         }
     )[];
-    findings: { id: string; source: string; level: string; text: string; tal: string }[];
+    findings: {
+      id: string;
+      key: string;
+      source: string;
+      level: string;
+      severity: string;
+      text: string;
+      tal: string;
+    }[];
     hidden_groups: { id: string; label: string }[];
   } | null;
   round_pending: { name: string; open: boolean } | null;
@@ -120,10 +131,49 @@ describe('the view (2.23)', () => {
         'GET',
         `/api/admin/round-clients/${(await f.prisma.roundClient.findFirstOrThrow({ where: { round_id: f.tryggleik, client_id: daco.id } })).id}/report`,
       )
-    ).json<{ questions: { id: string; mean: number | null; zone: number | null }[] }>();
+    ).json<{
+      zone: { mean: number | null; critical: number | null; zone: number | null } | null;
+      questions: {
+        id: string;
+        mean: number | null;
+        zone: number | null;
+        critical: number | null;
+      }[];
+      findings: { key: string; severity: string }[];
+    }>();
     const themes = (await block(f.tryggleik, 'daco')).themes;
-    expect(themes.map((t) => [t.id, t.mean, t.zone])).toEqual(
-      report.questions.map((q) => [q.id, q.mean, q.zone]),
+    expect(themes.map((t) => [t.id, t.mean, t.zone, t.critical])).toEqual(
+      report.questions.map((q) => [q.id, q.mean, q.zone, q.critical]),
+    );
+    // 2.28: «Svar med høg risiko» is the dashboard's «kritisk andel» (orange and red answers of all),
+    // the same metric for the round and each theme; hidden with the rest of a hidden theme.
+    const tb = await block(f.tryggleik, 'daco');
+    expect(tb.zone).toEqual(report.zone);
+    expect(tb.zone.critical).toEqual(expect.any(Number));
+    const dash = (
+      await call('GET', `/api/admin/dashboard?round=${f.tryggleik}&client=${daco.id}`)
+    ).json<{
+      zones: { critical: number | null; questions: { id: string; critical: number | null }[] };
+    }>();
+    expect(tb.zone.critical).toBe(dash.zones.critical);
+    for (const t of tb.themes) {
+      if (t.mean === null) continue;
+      expect(t.critical, t.id).toBe(dash.zones.questions.find((q) => q.id === t.id)?.critical);
+    }
+    // A finding says whether it is a risk or an opportunity, as the client report has it.
+    expect(tb.findings.length).toBeGreaterThan(0);
+    for (const x of tb.findings) {
+      expect(['risk', 'opportunity']).toContain(x.severity);
+      const twin = report.findings.find((r) => r.key === x.key);
+      if (twin) expect(x.severity).toBe(twin.severity);
+    }
+    // The view passes both on as the block has them.
+    expect(v.round!.zone).toEqual(same.zone);
+    expect(v.round!.findings.map((x) => [x.id, x.severity])).toEqual(
+      same.findings.map((x) => [x.id, x.severity]),
+    );
+    expect(v.round!.themes.flatMap((t) => (t.hidden ? [] : [[t.id, t.critical]]))).toEqual(
+      same.themes.flatMap((t) => (t.mean === null ? [] : [[t.id, t.critical]])),
     );
     expect(v.interview).toBeNull();
     // A client without any round: no block, nothing pending.
@@ -164,7 +214,7 @@ describe('the view (2.23)', () => {
           (x) => x.metric_key === `tryggleik.mean_score.${t.id}` && x.group === 'all',
         );
         if (cell && !cell.suppressed) continue;
-        expect([t.mean, t.zone], `${c.slug} ${t.id}`).toEqual([null, null]);
+        expect([t.mean, t.zone, t.critical], `${c.slug} ${t.id}`).toEqual([null, null, null]);
         hiddenThemes++;
       }
       hiddenGroups += b.hidden_groups.length;
@@ -177,7 +227,7 @@ describe('the view (2.23)', () => {
     const { v } = await view(small.id);
     if (v.round) {
       expect(v.round.respondents).toBeNull();
-      expect(v.round.zone).toEqual({ mean: null, zone: null });
+      expect(v.round.zone).toEqual({ mean: null, zone: null, critical: null });
       expect(v.round.findings).toEqual([]);
       for (const t of v.round.themes) {
         expect(t.hidden).toBe(true);
