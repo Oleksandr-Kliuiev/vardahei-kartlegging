@@ -8,6 +8,7 @@
 .rapport-kontroll { position: sticky; top: 76px; }
 .rapport-kontroll .kort-innhald { display: grid; gap: 14px; }
 .rapport-kontroll .forklaring { margin: 0; }
+.rapport-kontroll .forklaring a { color: var(--accent-text); font-weight: 650; text-underline-offset: 3px; }
 .rapport-kontroll select { min-height: 38px; width: 100%; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-strong); font-weight: 600; }
 .rapport-kontroll .btn { justify-self: start; }
 .rapport-kontroll .seg button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1), var(--edge); }
@@ -54,8 +55,11 @@
 .rapport-kicker { font-family: var(--font-mono); font-size: 9pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
 .rapport-tittel h1 { font-size: 24pt; line-height: 1.1; letter-spacing: -0.02em; font-weight: 790; }
 .rapport-tittel p:last-child { color: var(--ink-muted); }
-.rapport-tal { display: flex; flex-wrap: wrap; gap: 10px; }
-.rapport-boks { flex: 1 1 110px; display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: 8px; background: var(--graa-100); }
+/* The tiles share three rows (label, figure, note), so a label on two lines («Svar med høg risiko»)
+   does not push its figure out of line with the others; the first tile (the zone word) is as wide as
+   its word. */
+.rapport-tal { display: grid; grid-template-columns: max-content; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 2px; }
+.rapport-boks { grid-row: span 3; display: grid; grid-template-rows: subgrid; align-content: start; padding: 10px 12px; border-radius: 8px; background: var(--graa-100); }
 .rapport-boks > span { font-size: 9pt; color: var(--ink-muted); font-weight: 600; }
 .rapport-boks > b { font-size: 18pt; line-height: 1.15; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
 .rapport-boks > small { color: var(--ink-muted); font-size: 9pt; }

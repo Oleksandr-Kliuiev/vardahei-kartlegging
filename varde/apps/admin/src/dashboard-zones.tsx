@@ -18,8 +18,10 @@ function talTekst(s: Stats, poengVis: boolean) {
   return s.mean === null ? '–' : `${poengText(s.mean)} av 100`;
 }
 
-/** One cell of the table: points with the word for screen readers and in the tip, or the word. */
-function Celle({ stats, label }: { stats: Stats; label: string }) {
+/** One cell of the table: the number shown (points, or with «Ord» the share of high-risk answers) with the
+ * word for screen readers and in the tip. With «Ord» the column «Samla» says the word itself, since the
+ * share of the row stands in the last column. */
+function Celle({ stats, label, samla = false }: { stats: Stats; label: string; samla?: boolean }) {
   const s = useSprak();
   const word = s.sone(stats.zone);
   const tip = [
@@ -29,14 +31,17 @@ function Celle({ stats, label }: { stats: Stats; label: string }) {
     `${stats.n ?? '–'} personar`,
   ].join(', ');
   return (
-    <td className={s.soneKlasse(stats.zone)} title={tip}>
-      {s.poeng ? (
+    <td
+      className={samla ? `${s.soneKlasse(stats.zone)} samla` : s.soneKlasse(stats.zone)}
+      title={tip}
+    >
+      {!s.poeng && samla ? (
+        word
+      ) : (
         <>
           {stats.zone !== null && <span className="sr-only">{word}: </span>}
-          {poengText(stats.mean)}
+          {s.poeng ? poengText(stats.mean) : percent(stats.critical)}
         </>
-      ) : (
-        word
       )}
     </td>
   );
@@ -96,7 +101,7 @@ function Tema({ questions }: { questions: Zones['questions'] }) {
   const s = useSprak();
   return (
     <ul className={s.poeng ? 'samla-tema' : 'samla-tema ord'}>
-      {verstFyrst(questions, s.poeng).map((q) => (
+      {verstFyrst(questions, s.poeng, s.ordsett).map((q) => (
         <li key={q.id}>
           <SoneMerke zone={q.zone} />
           <div>
@@ -119,7 +124,9 @@ function Tema({ questions }: { questions: Zones['questions'] }) {
 export function Zones({ data }: { data: Zones }) {
   const s = useSprak();
   const header = data.questions;
-  const name = s.poeng ? 'Poeng per gruppe og spørsmål' : 'Vurdering per gruppe og spørsmål';
+  const name = s.poeng
+    ? 'Poeng per gruppe og spørsmål'
+    : 'Svar med høg risiko per gruppe og spørsmål';
   return (
     <Fold title="Samla vurdering">
       <p className="under">{forklaring(s.poeng)}</p>
@@ -132,7 +139,7 @@ export function Zones({ data }: { data: Zones }) {
         </>
       )}
       <h3 className="vurdering-tittel">Per gruppe</h3>
-      <div className="tabell-wrap" tabIndex={0} role="region" aria-label={name}>
+      <div className="tabell-wrap gruppe-tabell" tabIndex={0} role="region" aria-label={name}>
         <table className={s.poeng ? 'rute' : 'rute ord'}>
           <thead>
             <tr>
@@ -153,7 +160,7 @@ export function Zones({ data }: { data: Zones }) {
                 {r.questions.map((q) => (
                   <Celle key={q.id} stats={q} label={q.label} />
                 ))}
-                <Celle stats={r} label={`${r.label}, samla`} />
+                <Celle stats={r} label={`${r.label}, samla`} samla />
                 <td>{percent(r.critical)}</td>
               </tr>
             ))}
@@ -162,7 +169,7 @@ export function Zones({ data }: { data: Zones }) {
               {header.map((q) => (
                 <Celle key={q.id} stats={q} label={q.label} />
               ))}
-              <Celle stats={data} label="Alle, samla" />
+              <Celle stats={data} label="Alle, samla" samla />
               <td>{percent(data.critical)}</td>
             </tr>
           </tbody>

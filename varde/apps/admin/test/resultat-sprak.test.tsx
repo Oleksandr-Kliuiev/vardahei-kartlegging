@@ -154,6 +154,13 @@ describe('the words and numbers of a round', () => {
     expect(verstFyrst(rows, false).map((r) => r.critical)).toEqual([0.9, 0.5, 0.1, null]);
   });
 
+  it('under one word (gul and oransje are both «Bør rettast») the number shown decides the order', () => {
+    const rows = [stats(1.6, 0.49, 2), stats(1.4, 0.53, 1)];
+    expect(verstFyrst(rows, false).map((r) => r.critical)).toEqual([0.53, 0.49]);
+    // «Farge» shows Oransje and Gul: the zone decides.
+    expect(verstFyrst(rows, false, 'farge').map((r) => r.critical)).toEqual([0.49, 0.53]);
+  });
+
   it('a change reads right in both modes: points up is better, the share down is better', () => {
     expect(poengEndring(1.23, 0.9, { delta: -0.33, kind: 'betre' })).toEqual({
       kind: 'betre',
@@ -215,7 +222,7 @@ describe('«Samla vurdering»', () => {
       ['gron', 'I orden: 90'],
       ['gul', 'Bør rettast: 33'],
       ['ingen', '–'],
-      ['gul', 'Bør rettast: 50'],
+      ['gul samla', 'Bør rettast: 50'],
       ['', '40 %'],
     ]);
     expect(row.querySelector('td')?.getAttribute('title')).toBe(
@@ -234,7 +241,7 @@ describe('«Samla vurdering»', () => {
     expect(findBokmal(div.textContent ?? '')).toEqual([]);
   });
 
-  it('with «Ord»: no points, the word large, the share of high risk per theme, a word per cell', async () => {
+  it('with «Ord»: no points, the word large, the share of high risk per theme and per cell, the word in «Samla»', async () => {
     const div = await zonesView({ visning: 'ord' });
     expect(text(div.querySelector('.under'))).toBe(
       'Ingen poeng: ordet seier kvar kunden står, andelen seier kor mykje som har høg risiko.',
@@ -251,11 +258,12 @@ describe('«Samla vurdering»', () => {
     ]);
     expect(div.querySelector('.maal')).toBeNull();
     expect(div.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe(
-      'Vurdering per gruppe og spørsmål',
+      'Svar med høg risiko per gruppe og spørsmål',
     );
+    // The share per cell (the word for screen readers), the word in «Samla», the row's share last.
     expect(all(div, 'table.rute.ord tbody tr:first-child td')).toEqual([
-      'I orden',
-      'Bør rettast',
+      'I orden : 0 %',
+      'Bør rettast : 50 %',
       '–',
       'Bør rettast',
       '40 %',

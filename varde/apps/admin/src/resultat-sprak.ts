@@ -3,7 +3,7 @@
 // mode, the zone limits in points or in words, and a change that reads right in both modes: points up is
 // better, the share of answers with high risk down is better, and the word says which. Pure.
 import type { MetricCell, Stats } from './dashboard-models.js';
-import { levelWord, type Ordsett, poeng, zoneWord } from './sprak.js';
+import { levelOfZone, LEVELS, levelWord, type Ordsett, poeng, zoneWord } from './sprak.js';
 
 /** Under «Samla vurdering»: what the numbers mean, per mode. */
 export const forklaring = (poengVis: boolean) =>
@@ -87,14 +87,22 @@ export function perNiva(
       ];
 }
 
-/** The most serious first: by zone, then by points (lowest first) or by the share of high risk. Rows
- * without a zone come last; equal rows keep their order. */
+/** The most serious first: by the word shown (the level; with «Farge» the zone's own colour), then by
+ * points (lowest first) or by the share of high risk, so a list never reads out of order under one
+ * word. Rows without a zone come last; equal rows keep their order. */
 export function verstFyrst<T extends Pick<Stats, 'mean' | 'critical' | 'zone'>>(
   rows: readonly T[],
   poengVis: boolean,
+  ordsett: Ordsett = 'handling',
 ): T[] {
+  const rank = (r: T) =>
+    r.zone === null
+      ? -1
+      : ordsett === 'farge'
+        ? r.zone
+        : LEVELS.length - LEVELS.indexOf(levelOfZone(r.zone));
   const key = (r: T) => (poengVis ? (r.mean ?? -1) : (r.critical ?? -1));
-  return [...rows].sort((a, b) => (b.zone ?? -1) - (a.zone ?? -1) || key(b) - key(a));
+  return [...rows].sort((a, b) => rank(b) - rank(a) || key(b) - key(a));
 }
 
 /** A change between two rounds as it is read: the verdict from the server (betre, verre, likt), the
