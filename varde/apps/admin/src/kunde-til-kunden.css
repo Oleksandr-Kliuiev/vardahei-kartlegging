@@ -1,0 +1,56 @@
+/* «Til kunden» on the client page (Eitt språk, 2.28): one row per document, what it is and of what,
+   its state as a word on a chip, and the way to open it. On a narrow card the state goes under. */
+.dok-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.dok-liste > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.dok-liste > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.dok-liste > li:last-child {
+  padding-bottom: 0;
+}
+.dok-kva {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dok-kva b {
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+.dok-kva small {
+  font-size: 13px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.dok-handling {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+/* The card is narrow in its column well before the window is: it decides by its own width. */
+.til-kunden .kort-innhald {
+  container-type: inline-size;
+}
+@container (max-width: 380px) {
+  .dok-liste > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dok-handling {
+    justify-content: flex-start;
+  }
+}

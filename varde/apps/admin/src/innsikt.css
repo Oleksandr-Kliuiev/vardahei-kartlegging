@@ -49,6 +49,13 @@
   align-items: baseline;
   gap: 8px;
 }
+/* A word, not a number (Eitt språk, 2.28): «Forbetringspotensial» has to fit a third of the page. */
+.talkort .stort.innsikt-sone {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
 .innsikt-sone .prikk {
   width: 14px;
   height: 14px;
@@ -69,59 +76,6 @@
   background: var(--sone-raud);
 }
 
-/* Level and zone marks: a word beside the colour, on a tinted pill. */
-.innsikt .sone,
-.innsikt .niva {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-self: start;
-  margin: 0;
-  font-weight: 700;
-  font-size: 12.5px;
-  padding: 2px 9px 2px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
-  color: var(--ink-strong);
-}
-.innsikt .sone i,
-.innsikt .niva i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: none;
-}
-.innsikt .sone.gron,
-.innsikt .niva.ok {
-  background: var(--sone-gron-bg);
-}
-.innsikt .sone.gron i,
-.innsikt .niva.ok i {
-  background: var(--sone-gron);
-}
-.innsikt .sone.gul,
-.innsikt .niva.bor {
-  background: var(--sone-gul-bg);
-}
-.innsikt .sone.gul i,
-.innsikt .niva.bor i {
-  background: var(--sone-gul);
-}
-.innsikt .sone.oransje {
-  background: var(--sone-oransje-bg);
-}
-.innsikt .sone.oransje i {
-  background: var(--sone-oransje);
-}
-.innsikt .sone.raud,
-.innsikt .niva.kritisk {
-  background: var(--sone-raud-bg);
-}
-.innsikt .sone.raud i,
-.innsikt .niva.kritisk i {
-  background: var(--sone-raud);
-}
-
 /* Rows of facts: level, text, «Høgdepunkt». */
 .hp-liste,
 .valt-liste {
@@ -139,6 +93,10 @@
   align-items: center;
   padding: 10px 0;
   border-top: 1px solid var(--line);
+}
+/* «Forbetringspotensial» is the longest word of a set: its column is wider, the same in every list. */
+.innsikt.ordsett-tilstand .hp-liste .hp {
+  grid-template-columns: 184px minmax(0, 1fr) auto;
 }
 .hp-liste .hp:first-child {
   border-top: 0;
@@ -354,7 +312,8 @@
   }
 }
 @media (max-width: 640px) {
-  .hp-liste .hp {
+  .hp-liste .hp,
+  .innsikt.ordsett-tilstand .hp-liste .hp {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     padding: 14px 0;

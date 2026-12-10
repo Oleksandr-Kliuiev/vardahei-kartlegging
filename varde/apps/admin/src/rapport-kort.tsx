@@ -3,11 +3,11 @@
 // nytt» / «Godkjenn». The concept had area, due, title and action line ready-made; real sources do not,
 // so every text that reaches the sheet is editable here too (area, level, due, «Tilrådd oppfølging»,
 // and the title behind its pencil), and the note «Til oss» is a field of its own that never reaches
-// the sheet.
+// the sheet. The level is said in the portal's words (Eitt språk, 2.28).
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.js';
-import { KJELDE, NIVA, NIVA_REKKJE } from './innsikt-models.js';
-import { NivaMerke } from './innsikt-rader.js';
+import { KJELDE, NIVA_REKKJE } from './innsikt-models.js';
+import { NivaMerke, useSprak } from './sprak-val.js';
 import { type Key, type RapportLagring } from './rapport-lagring.js';
 import { AREAS, DUES, NAAR, OMR, type Shown, STATUS } from './rapport-models.js';
 
@@ -99,6 +99,7 @@ export function RapportKort({
   onApprove: () => void;
   onFocus: () => void;
 }) {
+  const s = useSprak();
   const key = (f: string) => `i:${h.id}:${f}`;
   const med = h.included && h.available;
   const state = writing ? 'skriv' : h.shown;
@@ -197,7 +198,7 @@ export function RapportKort({
               >
                 {NIVA_REKKJE.map((n) => (
                   <option key={n} value={n}>
-                    {NIVA[n]}
+                    {s.ord(n)}
                   </option>
                 ))}
               </select>

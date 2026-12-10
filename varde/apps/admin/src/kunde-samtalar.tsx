@@ -1,13 +1,49 @@
 // «Samtalar» on the client page (2.20), as in the concept: per round the day and the state, the bar of
-// the scale with the score and the counts, and the way into the conversation (or to its round before it
-// starts) and, once started, to its referat (2.21). Newest round first. With two finished ones, a line
-// says how the latest compares (3.2).
+// the scale with the number and the counts, and the way into the conversation (or to its round before
+// it starts). Newest round first. With two finished ones, a line says how the latest compares (3.2).
+// Eitt språk (2.28): points, or how many of the rated points must be followed up, as the person chose,
+// and the counts in the portal's words, most urgent first. The referat is sent from «Til kunden».
 import { follow } from './nav.js';
 import { Icon } from './icons.js';
 import { Fordeling } from './samtale-felt.js';
 import { ForEtterLinje } from './samtale-for-etter.js';
-import { dmy, type Status, STATUS, useClientInterviews } from './samtale-models.js';
+import { type Counts, dmy, type Status, STATUS, useClientInterviews } from './samtale-models.js';
+import type { Level } from './sprak.js';
+import { useSprak } from './sprak-val.js';
 import './samtale.css';
+
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** The counts of a conversation by level, most urgent first (the concept's `teljing`). */
+const BY_LEVEL: readonly [Level, 'manglar' | 'forbetring' | 'ivaretatt'][] = [
+  ['kritisk', 'manglar'],
+  ['bor', 'forbetring'],
+  ['ok', 'ivaretatt'],
+];
+
+/** «54 av 100», or «6 av 23 punkt: må følgjast opp» (the concept's `samtaleTal`), then the counts. */
+function SamtaleTal({ counts, score }: { counts: Counts; score: number | null }) {
+  const s = useSprak();
+  const rated = counts.ivaretatt + counts.forbetring + counts.manglar;
+  return (
+    <p className="sm-kunde-tal">
+      {s.poeng ? (
+        <span>
+          <b>{score ?? '–'}</b>
+          {score !== null && ' av 100'}
+        </span>
+      ) : (
+        <span>
+          <b>{counts.manglar}</b> av {rated} punkt: {lower(s.ord('kritisk'))}
+        </span>
+      )}
+      {BY_LEVEL.map(([level, key]) => (
+        <span key={level}>
+          {s.ord(level)} <b>{counts[key]}</b>
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /** The state of one conversation: going on shows the live dot, finished the tick. */
 export function Tilstand({ status }: { status: Status }) {
@@ -42,7 +78,6 @@ export function KundeSamtalar({ client }: { client: string }) {
         <ul className="sm-kundesamtalar">
           {list.map((i) => {
             const planned = i.status === 'planned';
-            const referat = `/admin/samtalar/${i.id}/referat`;
             // A finished conversation opens on its summary (10.11), one going on at its questions.
             const to = planned
               ? `/admin/samtalar/runde/${i.round.id}`
@@ -59,21 +94,7 @@ export function KundeSamtalar({ client }: { client: string }) {
                 {!planned && (
                   <>
                     <Fordeling counts={i.counts} tall label={`Fordeling, ${i.round.name}`} />
-                    <p className="sm-kunde-tal">
-                      <span>
-                        Poeng <b>{i.score ?? '–'}</b>
-                        {i.score !== null && ' av 100'}
-                      </span>
-                      <span>
-                        Manglar <b>{i.counts.manglar}</b>
-                      </span>
-                      <span>
-                        Forbetringspotensial <b>{i.counts.forbetring}</b>
-                      </span>
-                      <span>
-                        Ivaretatt <b>{i.counts.ivaretatt}</b>
-                      </span>
-                    </p>
+                    <SamtaleTal counts={i.counts} score={i.score} />
                   </>
                 )}
                 <span className="handlingar">
@@ -84,17 +105,6 @@ export function KundeSamtalar({ client }: { client: string }) {
                   >
                     {planned ? 'Til runda' : 'Opne samtalen'}
                   </a>
-                  {!planned && (
-                    <a
-                      className="btn sm"
-                      href={referat}
-                      aria-label={`Samtalereferat, ${i.round.name}`}
-                      onClick={(e) => follow(e, referat)}
-                    >
-                      <Icon name="dok" small />
-                      Samtalereferat
-                    </a>
-                  )}
                 </span>
               </li>
             );
