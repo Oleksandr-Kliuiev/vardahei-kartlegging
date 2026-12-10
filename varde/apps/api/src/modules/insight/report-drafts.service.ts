@@ -11,6 +11,7 @@ import { type Draft, findingDraft, interviewDraft, lengthOf, themeDraft } from '
 import type { Status, Tone } from './report-input.js';
 import type { Resolved } from './report-sources.js';
 import { changed, type Client, GONE, ReportStore, type Row, type Tx } from './report-store.js';
+import type { DocSprak } from './sprak-ord.js';
 
 @Injectable()
 export class ReportDrafts {
@@ -21,16 +22,19 @@ export class ReportDrafts {
     private readonly events: EventsService,
   ) {}
 
-  /** The draft of one item from the portal's texts, or null when its source gives none. */
+  /** The draft of one item from the portal's texts, in the portal's words (Eitt språk), or null when its
+   * source gives none. */
   private async draftOf(
     client: Client,
     row: Row,
     source: Resolved,
     tone: Tone,
+    sprak: DocSprak,
   ): Promise<Draft | null> {
     if (!source.available) return null;
     const ok = row.highlight.level === 'ok';
-    if (source.kind === 'theme') return source.theme ? themeDraft(source.theme, tone, ok) : null;
+    if (source.kind === 'theme')
+      return source.theme ? themeDraft(source.theme, tone, ok, sprak) : null;
     if (source.kind === 'finding') {
       if (!source.finding) return null;
       return findingDraft(
@@ -47,7 +51,7 @@ export class ReportDrafts {
         source.talk.id,
         source.question,
       );
-      return m.status === 'ok' ? interviewDraft(m.source, tone, ok) : null;
+      return m.status === 'ok' ? interviewDraft(m.source, tone, ok, sprak.ordsett) : null;
     }
     return null;
   }
@@ -76,10 +80,10 @@ export class ReportDrafts {
   /** «Skriv forslag» (an empty comment) and «Skriv på nytt» (the other length), for one item. */
   async draft(id: string, itemId: string, expect: string, actor: Actor) {
     const client = await this.store.client(id);
-    const { report, row, source } = await this.store.item(client, itemId);
+    const { report, row, source, reader } = await this.store.item(client, itemId);
     if (row.comment !== expect) throw changed(row.comment, row.updated_by, row.updated_at);
     const length = lengthOf(row.comment, row.draft_length, report.tone as Tone);
-    const d = await this.draftOf(client, row, source, length);
+    const d = await this.draftOf(client, row, source, length, await reader.sprak());
     if (!d)
       throw new BadRequestException(
         source.kind === 'theme' && !source.available
@@ -122,10 +126,11 @@ export class ReportDrafts {
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
     const tone = report.tone as Tone;
+    const sprak = await reader.sprak();
     const drafts: [Row, Draft][] = [];
     for (const r of rows) {
       if (!r.included || r.comment.trim()) continue;
-      const d = await this.draftOf(client, r, await reader.resolve(r.highlight), tone);
+      const d = await this.draftOf(client, r, await reader.resolve(r.highlight), tone, sprak);
       if (d) drafts.push([r, d]);
     }
     const written = await this.prisma.$transaction(async (tx) => {

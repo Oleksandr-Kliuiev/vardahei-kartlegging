@@ -138,13 +138,15 @@ export class ReportStore {
       name: string;
       closed: string | null;
       respondents: number | null;
-      zone: { zone: number | null };
+      zone: { zone: number | null; mean: number | null; critical: number | null };
     }): SheetRound => ({
       id: b.id,
       name: b.name,
       closed: b.closed,
       respondents: b.respondents,
       zone: b.zone.zone,
+      mean: b.zone.mean,
+      critical: b.zone.critical,
     });
     const rounds = new Map<string, SheetRound>();
     for (const id of new Set(items.flatMap((i) => (i.round ? [i.round] : [])))) {
@@ -161,11 +163,13 @@ export class ReportStore {
       rounds,
       k: this.privacy.minimumGroupSize,
       print,
+      sprak: await reader.sprak(),
     });
   }
 
   /** The sheet as it would be printed now, and its fingerprint: «Eg har lese gjennom» holds for exactly
-   * this sheet, and the export prints it only while it still has the fingerprint that was read. */
+   * this sheet, and the export prints it only while it still has the fingerprint that was read. The sheet
+   * carries the portal's words and what the client gets, so a change of that setting is a new sheet. */
   async print(
     client: Client,
     reader: Reader,

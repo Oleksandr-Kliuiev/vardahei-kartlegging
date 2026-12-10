@@ -26,7 +26,7 @@ interface View {
     id: string;
     name: string;
     respondents: number | null;
-    zone: { mean: number | null; zone: number | null };
+    zone: { mean: number | null; zone: number | null; critical: number | null };
     themes: (
       | { id: string; source: string; hidden: true }
       | {
@@ -177,7 +177,7 @@ describe('the view (2.23)', () => {
     const { v } = await view(small.id);
     if (v.round) {
       expect(v.round.respondents).toBeNull();
-      expect(v.round.zone).toEqual({ mean: null, zone: null });
+      expect(v.round.zone).toEqual({ mean: null, zone: null, critical: null });
       expect(v.round.findings).toEqual([]);
       for (const t of v.round.themes) {
         expect(t.hidden).toBe(true);

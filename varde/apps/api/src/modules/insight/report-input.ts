@@ -1,5 +1,6 @@
 // What the report of a client is made of (2.24, «Rapport»): its sections, the areas, dues and comment
-// states of an item in the words of the concept (`OMR`, `NAAR`, `KJELDE`), and the bodies of its routes.
+// states of an item in the words of the concept (`OMR`, `NAAR`, `KJELDE`; the word of a level is the portal's
+// set, sprak-ord.ts), and the bodies of its routes.
 // Every field is saved against the value the screen last saw (`expect`), as a conversation's fields are.
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
@@ -31,7 +32,6 @@ export const NAAR = {
 export type Due = keyof typeof NAAR;
 export const DUES = Object.keys(NAAR) as Due[];
 
-export const NIVA = { kritisk: 'Må følgjast opp', bor: 'Bør rettast', ok: 'I orden' } as const;
 export const KJELDE = {
   runde: 'Kartlegging blant tilsette',
   samtale: 'Samtale med leiinga',

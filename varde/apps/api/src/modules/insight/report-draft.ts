@@ -1,15 +1,28 @@
 // «Skriv forslag» without a model (2.24; decision of 08.12): a draft is assembled from texts the portal
 // already has and nothing else — for a finding its sentence as the client report writes it and the rule's
 // own action text (with «Utfyllande» also the description of the catalogue action linked to the rule), for
-// a theme the zone sentences of the concept with the released risk score, for a question of a
+// a theme the zone sentences of the concept with the released number, for a question of a
 // conversation its rating, the text under «Konklusjon og tiltak» and the catalogue actions chosen for it.
 // The guide's criterion for the rating is written for the one who rates («Inga trening.», «Dei veit
 // ikkje»), so it goes into the note for Vardahei and never into what the client reads (09.12).
 // A finding's sentence is the title of its item; the comment under it does not say it once more.
 // No number is written that is not in the released result. Every draft is a draft: a human approves it.
+// Eitt språk (2.29): a theme and a rating are said in the words of the portal's set, and a theme's number
+// as the client gets it — points 0–100 (higher is better) or the share of answers with high risk — never
+// «risikoscore av 3». A draft already written stays as it is.
 import type { DraftSource } from '../interviews/interview-draft.js';
 import type { InsightFinding, InsightTheme } from '../reports/round-insight.js';
+import { RATING_LEVEL } from './insight-input.js';
 import type { Tone } from './report-input.js';
+import {
+  type DocSprak,
+  levelWord,
+  lower,
+  type Ordsett,
+  poengText,
+  riskText,
+  zoneWord,
+} from './sprak-ord.js';
 
 export interface Draft {
   comment: string;
@@ -31,11 +44,6 @@ export function sentence(text: string): string {
   return /[.!?…»"”)]$/u.test(t) ? t : `${t}.`;
 }
 const join = (...parts: string[]) => parts.map(sentence).filter(Boolean).join(' ');
-
-/** «1,9» from 1.9, as the risk score is written on «Innsikt». */
-export const decimal = (x: number) => x.toFixed(1).replace('.', ',');
-/** The zone words of the concept («grøn sone»), red included. */
-const ZONE = ['grøn', 'gul', 'oransje', 'raud'] as const;
 
 /** «F12» from «tryggleik.f12», as the line under a finding on «Innsikt». */
 export const ruleName = (key: string) => (key.split('.').at(-1) ?? key).toUpperCase();
@@ -81,12 +89,27 @@ const ZONE_TEXT: readonly (readonly [string, string])[] = [
   ],
 ];
 
-/** A theme with its released zone and risk score; null when privacy hid it (no draft without numbers). */
-export function themeDraft(t: InsightTheme, tone: Tone, ok: boolean): Draft | null {
+/** A theme with its released zone and number; null when privacy hid it (no draft without numbers). With
+ * «Farge» it lies in a zone, with the other sets it has the word of its level. */
+export function themeDraft(
+  t: InsightTheme,
+  tone: Tone,
+  ok: boolean,
+  sprak: DocSprak,
+): Draft | null {
   if (t.zone === null || t.mean === null) return null;
   const zone = Math.max(0, Math.min(3, t.zone));
   const [short, more] = ZONE_TEXT[zone]!;
-  const s = `På området «${t.label}» ligg svara i ${ZONE[zone]} sone, med risikoscore ${decimal(t.mean)} av 3.`;
+  const where =
+    sprak.ordsett === 'farge'
+      ? `På området «${t.label}» ligg svara i ${lower(zoneWord(zone, 'farge'))} sone`
+      : `På området «${t.label}» er vurderinga «${zoneWord(zone, sprak.ordsett)}»`;
+  const s =
+    sprak.kunde === 'poeng'
+      ? `${where}, med ${poengText(t.mean)}.`
+      : t.critical !== null
+        ? `${where}. ${riskText(t.critical)}.`
+        : `${where}.`;
   return {
     comment: tone === 'lang' ? join(s, short, more) : join(s, short),
     action: ok
@@ -98,13 +121,6 @@ export function themeDraft(t: InsightTheme, tone: Tone, ok: boolean): Draft | nu
   };
 }
 
-/** The rating words of «Samtalar». */
-export const RATING_WORD = {
-  manglar: 'Manglar',
-  forbetring: 'Forbetringspotensial',
-  ivaretatt: 'Ivaretatt',
-} as const;
-
 /** «Passordhaldar, MFA og Opplæring»: a list in words. */
 export const listText = (items: readonly string[]) =>
   items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`;
@@ -114,8 +130,9 @@ export const listText = (items: readonly string[]) =>
  * Short: the rating and what Vardahei concluded. «Utfyllande»: also what the chosen actions are. The
  * guide's criterion for the rating is the rater's shorthand, so it stands in the note for Vardahei as
  * what to write from, not in the comment the client reads. */
-export function interviewDraft(s: DraftSource, tone: Tone, ok: boolean): Draft {
-  const rated = `I samtalen med leiinga vart dette vurdert som «${RATING_WORD[s.rating]}».`;
+export function interviewDraft(s: DraftSource, tone: Tone, ok: boolean, ordsett: Ordsett): Draft {
+  const word = levelWord(RATING_LEVEL[s.rating], ordsett);
+  const rated = `I samtalen med leiinga vart dette vurdert som «${word}».`;
   const criterion = s.criterion?.trim() ?? '';
   const more = s.actions
     .filter((a) => a.description.trim())

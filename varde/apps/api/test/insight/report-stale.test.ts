@@ -2,17 +2,19 @@
 // the print sheet the screen showed and for nothing newer; every change the sheet shows takes it away; an
 // export prints only the sheet that was read (a highlight taken away meanwhile: 409, the mark gone);
 // «Godkjenn» approves the title and the action line the screen showed; an approval holds for the source
-// as it said then (a rating changed since: a draft again); a comment a person changed is theirs; and a
-// deleted conversation takes its highlights and their items in the report with it.
+// as it said then (a rating changed since: a draft again); a comment a person changed is theirs; a change
+// of the portal's words or of what the client gets is a new sheet to read (2.29); and a deleted
+// conversation takes its highlights and their items in the report with it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
-import { type ReportView } from './report-support.js';
+import { keepSprak, type ReportView } from './report-support.js';
 import { caller, conversation, publishGuide, type Call } from './support.js';
 
 let t: SeminarApp;
 let call: Call;
 let client: string;
 let talk: string;
+let restoreSprak: () => Promise<void>;
 
 const base = () => `/api/admin/clients/${client}/report`;
 const get = async () => {
@@ -46,6 +48,10 @@ const STALE_READ = 'Rapporten er endra sidan du las han. Les gjennom på nytt og
 beforeAll(async () => {
   t = await seminarApp();
   call = caller(t.app, t.cookie);
+  restoreSprak = await keepSprak(t.prisma);
+  expect(
+    (await call('PUT', '/api/admin/sprak', { ordsett: 'handling', kunde: 'poeng' })).statusCode,
+  ).toBe(200);
   client = (await makeClients(t, ['Rapport lesen']))[0]!.id;
   const guide = await publishGuide(call, `Samtaleguide ${t.mark}`);
   talk = (
@@ -79,6 +85,7 @@ afterAll(async () => {
   });
   await t.prisma.interview.deleteMany({ where: { round: { name: { contains: t.mark } } } });
   await t.prisma.interviewRound.deleteMany({ where: { name: { contains: t.mark } } });
+  await restoreSprak();
   await t.close();
 });
 
@@ -190,6 +197,42 @@ describe('the read-through mark and the approval hold for what was read (2.24)',
     const done = await call('POST', `${base()}/export`);
     expect(done.statusCode, done.body).toBe(200);
     expect(done.json<{ sheet: { print: boolean } }>().sheet.print).toBe(true);
+  });
+
+  it('a change of the portal’s words or of what the client gets is a new sheet: read it again', async () => {
+    const sprak = (ordsett: string, kunde: string) =>
+      call('PUT', '/api/admin/sprak', { ordsett, kunde });
+    const source = (r: ReportView) => r.sheet.funn![0]!.blocks[0]!.source;
+    const before = await get();
+    expect(before.report.read).not.toBeNull();
+    expect(source(before)).toBe('Samtale med leiinga · Må følgjast opp');
+    // Other words: the sheet says them, its fingerprint is another, the mark no longer holds.
+    expect((await sprak('farge', 'poeng')).statusCode).toBe(200);
+    const farge = await get();
+    expect(source(farge)).toBe('Samtale med leiinga · Raud');
+    expect(farge.sheet.samandrag).toContain('1 punkt: raud.');
+    expect(farge.report.mark).not.toBe(before.report.mark);
+    expect(farge.report.read).toBeNull();
+    // The export does not print it silently: refused, and the old mark is gone.
+    const out = await call('POST', `${base()}/export`);
+    expect(out.statusCode).toBe(409);
+    expect(message(out)).toBe(STALE_READ);
+    expect(
+      (await t.prisma.clientReport.findUniqueOrThrow({ where: { client_id: client } })).read_mark,
+    ).toBeNull();
+    // Only what the client gets changes: still a new sheet to read.
+    expect((await markRead()).statusCode).toBe(200);
+    expect((await sprak('farge', 'ord')).statusCode).toBe(200);
+    const ord = await get();
+    expect(ord.sheet.sprak).toEqual({ ordsett: 'farge', kunde: 'ord' });
+    expect(ord.report.read).toBeNull();
+    // Read again, it prints in the words that were read.
+    expect((await markRead()).statusCode).toBe(200);
+    const done = await call('POST', `${base()}/export`);
+    expect(done.statusCode, done.body).toBe(200);
+    const printed = done.json<{ sheet: ReportView['sheet'] }>().sheet;
+    expect(printed.sprak).toEqual({ ordsett: 'farge', kunde: 'ord' });
+    expect(printed.funn![0]!.blocks[0]!.source).toBe('Samtale med leiinga · Raud');
   });
 
   it('a deleted conversation takes its highlights and their items with it', async () => {

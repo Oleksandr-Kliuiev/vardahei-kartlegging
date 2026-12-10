@@ -28,6 +28,8 @@ export interface InsightTheme {
   /** Null together when the client's cell of the theme is hidden (n < k): no number leaves. */
   mean: number | null;
   zone: number | null;
+  /** The share of answers with high risk (orange or red), released as the mean (Eitt språk, 2.29). */
+  critical: number | null;
 }
 export interface InsightFinding {
   /** The saved Finding row: what a highlight of kind `finding` points at. */
@@ -47,7 +49,7 @@ export interface RoundBlock {
   closed: string | null;
   template: string;
   respondents: number | null;
-  zone: { mean: number | null; zone: number | null };
+  zone: { mean: number | null; zone: number | null; critical: number | null };
   /** Against the previous comparable round of the same family with this client released. */
   change: { before: number; now: number; round: string } | null;
   themes: InsightTheme[];
@@ -158,6 +160,7 @@ export class RoundInsight {
             label: questionLabel(q, 'nn'),
             mean: shown ? s.mean : null,
             zone: shown ? s.zone : null,
+            critical: shown ? s.critical : null,
           };
         })
       : [];
@@ -181,7 +184,11 @@ export class RoundInsight {
       closed: round.closed_at ? osloDay(round.closed_at) : null,
       template: round.template_version!.template.key,
       respondents: respondents(now.cells, now.defs, content),
-      zone: { mean: stats?.mean ?? null, zone: stats?.zone ?? null },
+      zone: {
+        mean: stats?.mean ?? null,
+        zone: stats?.zone ?? null,
+        critical: stats?.critical ?? null,
+      },
       change:
         cmp && cmp.before.mean !== null && cmp.now.mean !== null
           ? { before: cmp.before.mean, now: cmp.now.mean, round: cmp.round.name }

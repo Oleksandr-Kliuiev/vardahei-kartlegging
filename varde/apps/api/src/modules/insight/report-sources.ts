@@ -3,7 +3,8 @@
 // only through the reports module (released cells through privacy, as «Innsikt»); conversations only
 // through what the interviews module exports — the question (its short name in the guide when it has
 // one), its rating, its day, and for a draft the guide's criterion for the rating and the text under
-// «Konklusjon og tiltak» with the chosen catalogue actions (interview-draft.ts).
+// «Konklusjon og tiltak» with the chosen catalogue actions (interview-draft.ts). The portal's words and what
+// the client gets (Eitt språk, 2.29) are read once per request too, so one sheet speaks one language.
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -15,7 +16,9 @@ import {
   type RoundBlock,
   RoundInsight,
 } from '../reports/round-insight.js';
+import { SprakService } from '../surveys/sprak.service.js';
 import type { CatalogueAction } from './report-draft.js';
+import { type DocSprak, themeTitle } from './sprak-ord.js';
 
 type Client = { id: string; slug: string; name: string };
 export interface Highlighted {
@@ -55,8 +58,6 @@ export type Resolved = (
 const markOf = (...said: (string | number | null)[]) =>
   createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 32);
 
-const ZONE_WORDS = ['grøn', 'gul', 'oransje', 'raud'];
-
 @Injectable()
 export class ReportSources {
   constructor(
@@ -64,11 +65,15 @@ export class ReportSources {
     private readonly rounds: RoundInsight,
     private readonly interviews: InterviewInsight,
     private readonly drafts: InterviewDraft,
+    private readonly settings: SprakService,
   ) {}
 
   /** A reader for one request: rounds are composed once however many items point at them. */
   reader(client: Client) {
     const blocks = new Map<string, Promise<RoundBlock | null>>();
+    let setting: Promise<DocSprak> | null = null;
+    const sprak = () =>
+      (setting ??= this.settings.sprak().then(({ ordsett, kunde }) => ({ ordsett, kunde })));
     const block = (round: string) => {
       let b = blocks.get(round);
       if (!b) {
@@ -85,7 +90,7 @@ export class ReportSources {
         return {
           kind: 'theme',
           available: shown,
-          title: shown ? `${theme.label}: ${ZONE_WORDS[theme.zone!] ?? ''} sone` : null,
+          title: shown ? themeTitle(theme.label, theme.zone!, (await sprak()).ordsett) : null,
           round: ref.round,
           theme: shown ? theme : null,
           mark: shown ? markOf('theme', theme.label, theme.zone, theme.mean) : null,
@@ -121,7 +126,7 @@ export class ReportSources {
       }
       return { kind: 'other', available: false, title: null, mark: null };
     };
-    return { block, resolve, latest: () => this.rounds.latest(client) };
+    return { block, resolve, latest: () => this.rounds.latest(client), sprak };
   }
 
   /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */

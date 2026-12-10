@@ -4,6 +4,9 @@
 // texts of every ticked section. The note «Til oss» is never an input. From a conversation the sheet says
 // at most «ein samtale med leiinga» and its day: no role, no name, no counts of its ratings (decision of
 // 08.12). For print (`print`) only items with an approved comment are in, and nothing says «Utkast».
+// Eitt språk (2.29): the levels and the zone in the words of the portal's set, and the round's number as
+// the client gets it (points, or the share of answers with high risk). The setting is on the sheet, so the
+// fingerprint of the print sheet (the read-through mark) changes with it.
 import type { Level } from './insight-input.js';
 import {
   AREAS,
@@ -12,12 +15,20 @@ import {
   type Due,
   KJELDE,
   NAAR,
-  NIVA,
   OMR,
   type Section,
   type Status,
 } from './report-input.js';
 import { listText } from './report-draft.js';
+import {
+  type DocSprak,
+  levelWord,
+  lower,
+  type Ordsett,
+  poengText,
+  riskText,
+  zoneWord,
+} from './sprak-ord.js';
 
 const LEVELS: readonly Level[] = ['kritisk', 'bor', 'ok'];
 
@@ -43,6 +54,9 @@ export interface SheetRound {
   closed: string | null;
   respondents: number | null;
   zone: number | null;
+  mean: number | null;
+  /** The share of answers with high risk. */
+  critical: number | null;
 }
 export interface SheetInput {
   client: string;
@@ -54,6 +68,8 @@ export interface SheetInput {
   rounds: ReadonlyMap<string, SheetRound>;
   k: number;
   print: boolean;
+  /** The portal's words and what the client gets (Innstillingar). */
+  sprak: DocSprak;
 }
 export interface SheetBlock {
   item: string;
@@ -79,7 +95,6 @@ const MONTHS = [
   'november',
   'desember',
 ];
-const ZONE_WORDS = ['Grøn', 'Gul', 'Oransje', 'Raud'];
 const K_WORDS = ['null', 'eitt', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'];
 
 /** «14. november» (with the year when asked) from «2026-11-14». */
@@ -113,31 +128,32 @@ export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'prin
 }
 
 /** The concept's «2 punkt må følgjast opp, 1 bør rettast, og 3 er i orden», without the parts that are
- * none: «1 punkt må følgjast opp og 2 er i orden». */
-function countsText(count: (level: Level) => number) {
-  const parts = (
-    [
-      ['kritisk', 'må følgjast opp'],
-      ['bor', 'bør rettast'],
-      ['ok', 'er i orden'],
-    ] as const
-  )
-    .filter(([level]) => count(level) > 0)
-    .map(([level, words]) => `${count(level)} ${words}`);
-  if (!parts.length) return '';
+ * none: «1 punkt må følgjast opp og 2 er i orden». Another set of words says its word (Eitt språk):
+ * «2 punkt: raud, 1: gul, 1: grøn». */
+function countsText(count: (level: Level) => number, ordsett: Ordsett) {
+  const levels = LEVELS.filter((level) => count(level) > 0);
+  if (!levels.length) return '';
+  if (ordsett !== 'handling')
+    return `${levels
+      .map((l, i) => `${count(l)}${i ? '' : ' punkt'}: ${lower(levelWord(l, ordsett))}`)
+      .join(', ')}.`;
+  const parts = levels.map(
+    (l) => `${count(l)} ${l === 'ok' ? 'er ' : ''}${lower(levelWord(l, ordsett))}`,
+  );
   parts[0] = parts[0]!.replace(/^(\d+) /, '$1 punkt ');
   return parts.length === 3 ? `${parts[0]}, ${parts[1]}, og ${parts[2]}.` : `${listText(parts)}.`;
 }
 
 export function composeSheet(input: SheetInput) {
   const a = activeItems(input);
+  const { ordsett, kunde } = input.sprak;
   const funn = a.filter((h) => h.level !== 'ok');
   const bra = a.filter((h) => h.level === 'ok');
   const count = (n: Level) => a.filter((h) => h.level === n).length;
   const block = (h: SheetItem): SheetBlock => ({
     item: h.id,
     title: h.title,
-    source: `${KJELDE[h.origin]} · ${NIVA[h.level]}`,
+    source: `${KJELDE[h.origin]} · ${levelWord(h.level, ordsett)}`,
     level: h.level,
     comment: h.comment.trim() ? h.comment : null,
     draft: h.status !== 'godkjend' && h.comment.trim() !== '',
@@ -174,7 +190,7 @@ export function composeSheet(input: SheetInput) {
       const first = [...funn].sort(byLevel)[0];
       samandrag = [
         sources.length ? `Rapporten byggjer på ${listText(sources)}.` : '',
-        countsText(count),
+        countsText(count, ordsett),
         first ? `Det viktigaste først: ${first.title.replace(/[.!?]$/, '')}.` : '',
       ]
         .filter(Boolean)
@@ -183,10 +199,23 @@ export function composeSheet(input: SheetInput) {
   }
 
   const latest = input.latest;
+  const zoned = latest && latest.zone !== null ? latest : null;
+  // Under the word, the round's number as the client gets it: points, or the share with high risk.
+  const note = !zoned
+    ? null
+    : kunde === 'poeng'
+      ? zoned.mean !== null
+        ? poengText(zoned.mean)
+        : null
+      : zoned.critical !== null
+        ? riskText(zoned.critical)
+        : null;
   const tal = input.sections.tal
     ? {
         zone: latest?.zone ?? null,
-        zone_word: latest && latest.zone !== null ? (ZONE_WORDS[latest.zone] ?? '–') : '–',
+        zone_label: ordsett === 'farge' ? 'Sone i kartlegginga' : 'Samla vurdering i kartlegginga',
+        zone_word: zoned ? zoneWord(zoned.zone!, ordsett) : '–',
+        zone_note: note,
         respondents: latest?.respondents ?? null,
         follow: count('kritisk') + count('bor'),
       }
@@ -260,6 +289,7 @@ export function composeSheet(input: SheetInput) {
     grunnlag,
     footer: ['Vardahei IT', `IT-status · ${input.client}`] as const,
     print: input.print,
+    sprak: { ordsett, kunde },
   };
 }
 export type Sheet = ReturnType<typeof composeSheet>;
