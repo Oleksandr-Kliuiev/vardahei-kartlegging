@@ -357,6 +357,8 @@ describe('the report of a client (2.24)', () => {
     );
     expect((await exportIt()).statusCode).toBe(409);
     expect(await message()).toBe('Ingen høgdepunkt er med i rapporten enno.');
+    // 2.29: nothing to mark as sent before it is saved as PDF.
+    expect((await call('PUT', `${base()}/sent`, { sent: true })).statusCode).toBe(409);
     expect((await markRead()).statusCode).toBe(409);
     expect((await put(fi.id, { field: 'included', value: true, expect: false })).statusCode).toBe(
       200,
@@ -402,6 +404,26 @@ describe('the report of a client (2.24)', () => {
     expect(details.items).toBe(2);
     expect(JSON.stringify(logs[0])).not.toContain(c);
     expect((await get()).report.exported).toMatchObject({ by: 'Syntetisk admin' });
+  });
+
+  it('«Merk som sendt» after the export; «Angre» takes it back; both in AuditLog (2.29)', async () => {
+    const sent = (body: unknown) => call('PUT', `${base()}/sent`, body);
+    expect((await sent({ sent: 'ja' })).statusCode).toBe(400);
+    const res = await sent({ sent: true });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await get()).report.sent).toMatchObject({ by: 'Syntetisk admin' });
+    expect((await sent({ sent: false })).statusCode).toBe(200);
+    expect((await get()).report.sent).toBeNull();
+    expect((await sent({ sent: false })).statusCode).toBe(200);
+    const whats = (
+      await f.prisma.auditLog.findMany({
+        where: { what: { startsWith: 'insight.report.' }, target: `client:${daco.id}` },
+      })
+    ).map((l) => l.what);
+    expect(whats.filter((w) => w.endsWith('sent')).sort()).toEqual([
+      'insight.report.sent',
+      'insight.report.unsent',
+    ]);
   });
 
   it('never puts the note «Til oss» on the sheet: not in the view, not in the export', async () => {

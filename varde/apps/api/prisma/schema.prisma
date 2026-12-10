@@ -672,6 +672,9 @@ model Interview {
   started_at         DateTime?         @db.Timestamptz(6)
   done_at            DateTime?         @db.Timestamptz(6)
   done_by            String?
+  /// «Samtalereferat» marked as sent to the client by hand (2.29): Varde sends nothing itself.
+  referat_sent_at    DateTime?         @db.Timestamptz(6)
+  referat_sent_by    String?
   updated_at         DateTime          @default(now()) @db.Timestamptz(6)
   updated_by         String?
   answers            InterviewAnswer[]
@@ -758,6 +761,9 @@ model ClientReport {
   read_mark   String?
   exported_by String?
   exported_at DateTime?          @db.Timestamptz(6)
+  /// Marked as sent to the client by hand (2.29), after an export: Varde sends nothing itself.
+  sent_by     String?
+  sent_at     DateTime?          @db.Timestamptz(6)
   rev         Int                @default(0)
   updated_by  String?
   updated_at  DateTime           @default(now()) @db.Timestamptz(6)

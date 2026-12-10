@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
+import { SprakInnstilling } from './sprak-innstilling.js';
 import './bibliotek.css';
 
 interface Words {
@@ -38,10 +39,13 @@ export function SettingsPage() {
   }, [settings.data]);
   if (!value)
     return (
-      <section className="del">
-        <ErrorMessage error={settings.error} />
-        {!settings.error && <p role="status">Hentar innstillingane …</p>}
-      </section>
+      <>
+        <section className="del">
+          <ErrorMessage error={settings.error} />
+          {!settings.error && <p role="status">Hentar innstillingane …</p>}
+        </section>
+        <SprakInnstilling />
+      </>
     );
   const contact = (k: 'name' | 'phone' | 'email', v: string) =>
     setValue({ ...value, contact: { ...value.contact, [k]: v } });
@@ -60,56 +64,59 @@ export function SettingsPage() {
       .finally(() => setBusy(false));
   }
   return (
-    <form className="del inn-skjema" onSubmit={save} aria-labelledby="inn-tittel">
-      <h2 id="inn-tittel">Kontakt og avsendar i nye skjema</h2>
-      <p className="inn-hint">
-        {value.saved
-          ? 'Nye skjema byrjar med dette. Skjema som finst, endrar seg ikkje.'
-          : 'Henta frå det nyaste kundeskjemaet. Lagre for at nye skjema skal byrje med dette.'}
-      </p>
-      <fieldset className="inn-gruppe">
-        <legend>Kontakt på slutten og ved feil</legend>
-        <div className="inn-rad">
-          {FIELDS.map(([k, label, hint]) => (
-            <label key={k} className="inn-felt">
-              {label}
-              <input
-                className="input"
-                type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'}
-                required
-                maxLength={k === 'phone' ? 40 : 120}
-                placeholder={hint}
-                value={value.contact[k]}
-                onChange={(e) => contact(k, e.target.value)}
-              />
-            </label>
-          ))}
+    <>
+      <form className="del inn-skjema" onSubmit={save} aria-labelledby="inn-tittel">
+        <h2 id="inn-tittel">Kontakt og avsendar i nye skjema</h2>
+        <p className="inn-hint">
+          {value.saved
+            ? 'Nye skjema byrjar med dette. Skjema som finst, endrar seg ikkje.'
+            : 'Henta frå det nyaste kundeskjemaet. Lagre for at nye skjema skal byrje med dette.'}
+        </p>
+        <fieldset className="inn-gruppe">
+          <legend>Kontakt på slutten og ved feil</legend>
+          <div className="inn-rad">
+            {FIELDS.map(([k, label, hint]) => (
+              <label key={k} className="inn-felt">
+                {label}
+                <input
+                  className="input"
+                  type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'}
+                  required
+                  maxLength={k === 'phone' ? 40 : 120}
+                  placeholder={hint}
+                  value={value.contact[k]}
+                  onChange={(e) => contact(k, e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="inn-rad">
+            <Tekst
+              label="Opningstid"
+              value={value.contact.hours}
+              onChange={(hours) => setValue({ ...value, contact: { ...value.contact, hours } })}
+            />
+          </div>
+        </fieldset>
+        <fieldset className="inn-gruppe">
+          <legend>Avsendar under velkomstbrevet</legend>
+          <div className="inn-rad">
+            <Tekst
+              label="Avsendar"
+              value={value.sender}
+              onChange={(sender) => setValue({ ...value, sender })}
+            />
+          </div>
+        </fieldset>
+        <ErrorMessage error={error} />
+        <div className="knappar">
+          <button type="submit" className="btn primary" disabled={busy}>
+            Lagre innstillingane
+          </button>
         </div>
-        <div className="inn-rad">
-          <Tekst
-            label="Opningstid"
-            value={value.contact.hours}
-            onChange={(hours) => setValue({ ...value, contact: { ...value.contact, hours } })}
-          />
-        </div>
-      </fieldset>
-      <fieldset className="inn-gruppe">
-        <legend>Avsendar under velkomstbrevet</legend>
-        <div className="inn-rad">
-          <Tekst
-            label="Avsendar"
-            value={value.sender}
-            onChange={(sender) => setValue({ ...value, sender })}
-          />
-        </div>
-      </fieldset>
-      <ErrorMessage error={error} />
-      <div className="knappar">
-        <button type="submit" className="btn primary" disabled={busy}>
-          Lagre innstillingane
-        </button>
-      </div>
-    </form>
+      </form>
+      <SprakInnstilling />
+    </>
   );
 }
 

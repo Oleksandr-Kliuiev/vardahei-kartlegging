@@ -29,6 +29,8 @@ export const RoundNameInput = z.strictObject({
 });
 export type RoundNameInput = z.infer<typeof RoundNameInput>;
 
+/** «Merk som sendt» or «Angre» on a document that went to the client by hand (2.29). */
+export const SentInput = z.strictObject({ sent: z.boolean() });
 export const ClientsInput = z.strictObject({ clients: z.array(z.uuid()).min(1).max(200) });
 
 const lowerUuid = z.uuid().transform((id) => id.toLowerCase());

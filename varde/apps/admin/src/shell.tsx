@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { animate, ease, setTheme } from '@varde/ui/motion';
+import { VurderingBrytar } from './sprak-val.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
 import { useClients, useRounds, useSurveys } from './queries.js';
@@ -343,6 +344,7 @@ export function Topbar({
   canBack,
   onBack,
   onMenu,
+  vurdering = false,
 }: {
   section: string;
   /** A wide screen has the sidebar next to the page; a narrow one has a drawer. */
@@ -352,6 +354,8 @@ export function Topbar({
   canBack: boolean;
   onBack: () => void;
   onMenu: () => void;
+  /** The page shows assessments: the person's «Vis vurdering som» sits next to the theme (2.27). */
+  vurdering?: boolean;
 }) {
   const [shadow, setShadow] = useState(false);
   useEffect(() => {
@@ -390,6 +394,7 @@ export function Topbar({
         <b>{section}</b>
       </div>
       <div className="topp-hogre">
+        {vurdering && <VurderingBrytar />}
         <ThemeSwitch />
       </div>
     </header>

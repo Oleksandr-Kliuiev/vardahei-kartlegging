@@ -72,6 +72,7 @@ export interface ReportView {
     read: { by: string; at: string } | null;
     mark: string;
     exported: { by: string; at: string } | null;
+    sent: { by: string; at: string } | null;
     rev: number;
   };
   items: ReportItemView[];

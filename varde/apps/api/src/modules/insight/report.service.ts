@@ -65,6 +65,8 @@ export class ReportService {
         /** The fingerprint of the sheet as it would be printed now: sent back with «Eg har lese gjennom». */
         mark: print.mark,
         exported: report.exported_at ? { by: report.exported_by, at: report.exported_at } : null,
+        /** 2.29: marked as sent to the client by hand, after an export. */
+        sent: report.sent_at ? { by: report.sent_by, at: report.sent_at } : null,
         rev: report.rev,
       },
       items: rows.map((r) => {
@@ -316,5 +318,36 @@ export class ReportService {
     this.events.changed('innsikt');
     if (!stamped) throw new ConflictException(STALE_READ);
     return { exported_at: stamped.at, sheet: stamped.sheet };
+  }
+
+  /** «Merk som sendt» (2.29): the exported report went to the client by hand; `sent: false` takes the
+   * mark back. Varde sends nothing itself. Each change is in AuditLog. */
+  async markSent(id: string, sent: boolean, actor: Actor) {
+    const client = await this.store.client(id);
+    const { report } = await this.store.load(client);
+    const out = await this.prisma.$transaction(async (tx) => {
+      await this.store.lock(tx, report.id);
+      const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
+      if (sent && !now.exported_at)
+        throw new ConflictException('Lagre rapporten som PDF før du merkar han som sendt.');
+      // Taking back a mark that is not there changes nothing and is not logged.
+      if (!sent && now.sent_at === null) return { sent: null };
+      const at = sent ? new Date() : null;
+      await tx.clientReport.update({
+        where: { id: report.id },
+        data: { sent_at: at, sent_by: sent ? actor.name : null },
+      });
+      await tx.auditLog.create({
+        data: {
+          who: actor.audit,
+          what: sent ? 'insight.report.sent' : 'insight.report.unsent',
+          target: `client:${client.id}`,
+          details: { report: report.id, rev: now.rev },
+        },
+      });
+      return { sent: at ? { by: actor.name, at } : null };
+    });
+    this.events.changed('innsikt');
+    return out;
   }
 }

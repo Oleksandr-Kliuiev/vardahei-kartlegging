@@ -258,7 +258,13 @@ describe('one conversation', () => {
   });
 
   it('«Fullfør» locks it and counts it; «Opne for endring» opens it; both in AuditLog', async () => {
+    const referatSent = (body: unknown) =>
+      t.call('PUT', `/api/admin/interviews/${interviewA}/referat-sent`, body);
+    // 2.29: only a finished conversation has a referat to mark as sent.
+    expect((await referatSent({ sent: true })).statusCode).toBe(409);
     expect((await t.call('POST', `/api/admin/interviews/${interviewA}/done`)).statusCode).toBe(201);
+    expect((await referatSent({ sent: 'ja' })).statusCode).toBe(400);
+    expect((await referatSent({ sent: true })).statusCode).toBe(200);
     expect(
       (await answer(interviewA, 'N4', { field: 'answer', value: 'x', expect: '' })).statusCode,
     ).toBe(409);
@@ -269,8 +275,12 @@ describe('one conversation', () => {
         status: string;
         counts: { manglar: number; ivaretatt: number; none: number };
         score: number;
+        referat_sent_at: string | null;
       }[]
     >(await t.call('GET', `/api/admin/clients/${clientA}/interviews`));
+    expect(byClient[0]!.referat_sent_at).not.toBeNull();
+    expect((await referatSent({ sent: false })).statusCode).toBe(200);
+    expect((await referatSent({ sent: false })).statusCode).toBe(200);
     expect(byClient[0]).toMatchObject({
       id: interviewA,
       status: 'done',
@@ -286,6 +296,11 @@ describe('one conversation', () => {
     expect(whats).toEqual(
       expect.arrayContaining(['interviews.start', 'interviews.done', 'interviews.reopen']),
     );
+    // Marked once and taken back once: the second «Angre» changed nothing and is not logged.
+    expect(whats.filter((w) => w.startsWith('interviews.referat.')).sort()).toEqual([
+      'interviews.referat.sent',
+      'interviews.referat.unsent',
+    ]);
   });
 
   it('never writes what was typed to AuditLog', async () => {

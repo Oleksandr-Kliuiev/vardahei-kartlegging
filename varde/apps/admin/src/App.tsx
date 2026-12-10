@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
+import { VurderingBrytar } from './sprak-val.js';
 import { api } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
@@ -144,6 +145,8 @@ function Shell({ name }: { name: string | null }) {
   }, [path, page.heading?.title, page.heading?.doc]);
   // Focus mode: a conversation at the table and its summary fill the window; their own bar leads back.
   const focus = page.focus === true;
+  // Pages that show assessments carry the person's «Vis vurdering som» (2.27): one page deeper than a list.
+  const vurdering = /^\/admin\/(rounds|clients|samtalar|seminars)\/(?!new$)./.test(path);
   return (
     <div className="skal" data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}>
       <a className="hopp" href="#innhald">
@@ -174,8 +177,10 @@ function Shell({ name }: { name: string | null }) {
             canBack={canBack}
             onBack={back}
             onMenu={toggleMenu}
+            vurdering={vurdering}
           />
         )}
+        {vurdering && !focus && <VurderingBrytar className="vurdering-smal" />}
         <main className={page.wide ? 'side side-vid' : 'side'} id="innhald" ref={main}>
           {page.heading && (
             <div className="sidetittel">

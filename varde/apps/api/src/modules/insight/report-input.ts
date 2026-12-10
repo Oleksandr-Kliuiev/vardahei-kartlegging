@@ -118,3 +118,8 @@ export function parseApprove(body: unknown): ApproveInput {
 export function parseExpect(body: unknown): string {
   return parse(ExpectComment, body, 'Teksten').expect;
 }
+/** «Merk som sendt» or «Angre» (2.29). */
+const SentInput = z.strictObject({ sent: z.boolean() });
+export function parseSent(body: unknown): boolean {
+  return parse(SentInput, body, 'Merket').sent;
+}

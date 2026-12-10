@@ -283,6 +283,7 @@ export class InterviewsService {
       started_at: i.started_at,
       done_at: i.done_at,
       done_by: i.done_by,
+      referat_sent_at: i.referat_sent_at,
       updated_at: i.updated_at,
       updated_by: i.updated_by,
       client: i.client,
@@ -460,6 +461,34 @@ export class InterviewsService {
     });
   }
 
+  /** «Samtalereferat» went to the client by hand (2.29): when and by whom; `sent: false` takes the mark
+   * back. Only a finished conversation has a referat to send. Each change is in AuditLog. */
+  async markReferatSent(id: string, sent: boolean, actor: Actor) {
+    const out = await this.prisma.$transaction(async (tx) => {
+      const i = await this.lock(tx, id);
+      if (sent && i.status !== 'done')
+        throw new ConflictException('Referatet kan merkast som sendt når samtalen er fullført.');
+      // Taking back a mark that is not there changes nothing and is not logged.
+      if (!sent && i.referat_sent_at === null) return { referat_sent_at: null };
+      const at = sent ? new Date() : null;
+      await tx.interview.update({
+        where: { id },
+        data: { referat_sent_at: at, referat_sent_by: sent ? actor.name : null },
+      });
+      await tx.auditLog.create({
+        data: {
+          who: actor.audit,
+          what: sent ? 'interviews.referat.sent' : 'interviews.referat.unsent',
+          target: `interview:${id}`,
+          details: { client: i.client_id },
+        },
+      });
+      return { referat_sent_at: at };
+    });
+    this.events.changed('samtalar');
+    return out;
+  }
+
   /** The conversations of one client (the client page): newest round first; a finished one says how it
    * compares with the previous finished one with the same guide (3.2). */
   async ofClient(clientId: string) {
@@ -482,6 +511,7 @@ export class InterviewsService {
       status: i.status,
       held_on: day(i.held_on),
       done_at: i.done_at,
+      referat_sent_at: i.referat_sent_at,
       round: { id: i.round.id, name: i.round.name },
       counts: i.counts,
       score: i.score,
