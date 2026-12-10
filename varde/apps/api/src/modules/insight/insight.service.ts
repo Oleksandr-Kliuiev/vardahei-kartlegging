@@ -13,6 +13,7 @@ import { EventsService } from '../events/events.service.js';
 import { InterviewInsight } from '../interviews/interview-insight.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
 import { type RoundBlock, RoundInsight } from '../reports/round-insight.js';
+import { SprakService } from '../surveys/sprak.service.js';
 import {
   FINDING_LEVEL,
   type Kind,
@@ -23,6 +24,7 @@ import {
   ZONE_LEVEL,
 } from './insight-input.js';
 import { highlightView, roundView, type Stored, talkView } from './insight-view.js';
+import { type Ordsett, themeTitle } from './sprak-ord.js';
 
 export interface Actor {
   audit: string;
@@ -41,6 +43,7 @@ export class InsightService {
     private readonly interviews: InterviewInsight,
     private readonly privacy: PrivacyService,
     private readonly events: EventsService,
+    private readonly settings: SprakService,
   ) {}
 
   private async client(id: string): Promise<Client> {
@@ -55,7 +58,7 @@ export class InsightService {
   /** The tab: the latest released round, the latest finished conversation, the highlights. */
   async view(id: string) {
     const client = await this.client(id);
-    const [round, talk, stored] = await Promise.all([
+    const [round, talk, stored, sprak] = await Promise.all([
       this.rounds.latest(client),
       this.interviews.latest(client.id),
       this.prisma.clientHighlight.findMany({
@@ -64,6 +67,7 @@ export class InsightService {
         // 2.24: whether the report has a comment to it, so taking it away asks first.
         include: { item: { select: { comment: true } } },
       }),
+      this.settings.sprak(),
     ]);
     const blocks = new Map<string, RoundBlock | null>();
     if (round.block) blocks.set(round.block.id, round.block);
@@ -77,7 +81,7 @@ export class InsightService {
     const highlights = [];
     for (const h of stored)
       highlights.push({
-        ...(await this.resolve(client, h, block)),
+        ...(await this.resolve(client, h, block, sprak.ordsett)),
         has_comment: !!h.item?.comment.trim(),
       });
     return {
@@ -91,17 +95,19 @@ export class InsightService {
     };
   }
 
-  /** The title of a highlight read from its source now; null when the source no longer gives it. */
+  /** The title of a highlight read from its source now, a theme's in the portal's words (Eitt språk);
+   * null when the source no longer gives it. */
   private async resolve(
     client: Client,
     h: Stored,
     block: (round: string) => Promise<RoundBlock | null>,
+    ordsett: Ordsett,
   ) {
     const ref = h.ref as Record<string, string>;
     let title: string | null = null;
     if (h.kind === 'theme' && ref.round && ref.theme) {
       const theme = (await block(ref.round))?.themes.find((t) => t.id === ref.theme);
-      if (theme && theme.zone !== null) title = `${theme.label}: ${zoneWord(theme.zone)} sone`;
+      if (theme && theme.zone !== null) title = themeTitle(theme.label, theme.zone, ordsett);
     } else if (h.kind === 'finding' && ref.finding) {
       const round = await this.rounds.roundOfFinding(client.id, ref.finding);
       const found = round ? (await block(round))?.findings.find((f) => f.id === ref.finding) : null;
@@ -210,6 +216,3 @@ export class InsightService {
     return { id: removed };
   }
 }
-
-const ZONE_WORDS = ['grøn', 'gul', 'oransje', 'raud'];
-const zoneWord = (zone: number) => ZONE_WORDS[zone] ?? '';

@@ -75,14 +75,18 @@
 .rapport-funn, .rapport-forslag { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
 .rapport-funn li::marker, .rapport-forslag li::marker { font-weight: 700; color: var(--accent-text); }
 .rapport-niva { display: inline-block; vertical-align: 1px; margin-left: 4px; font-size: 9pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
-.rapport-niva.high { background: var(--sone-raud-bg); color: #8f2520; }
-.rapport-niva.medium { background: var(--sone-gul-bg); color: #6a440b; }
+/* Eitt språk: the word of the level on its colour; an opportunity is no risk and has its own mark. */
+.rapport-niva.raud { background: var(--sone-raud-bg); color: #8f2520; }
+.rapport-niva.gul { background: var(--sone-gul-bg); color: #6a440b; }
+.rapport-niva.mog { background: var(--blaa-100); color: var(--blaa-700); }
 .rapport-tabell { width: 100%; min-width: 0; border-collapse: collapse; font-size: 9.5pt; }
 .rapport-tabell th, .rapport-tabell td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .rapport-tabell thead th { font-size: 9pt; color: var(--ink-muted); white-space: nowrap; font-weight: 650; }
 .rapport-tabell tbody th { font-weight: 550; color: var(--ink); }
 .rapport-tabell td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kort-tabell { max-width: 128mm; }
+/* Without the row «Poeng» the first column is narrow: the names of the rows stay on one line. */
+.kort-tabell tbody th { white-space: nowrap; }
 .rapport-metode p { color: var(--ink-muted); font-size: 9.5pt; }
 .rapport-kontakt p { font-size: 9.5pt; }
 .rapport-kontakt p + p { margin-top: 0; }

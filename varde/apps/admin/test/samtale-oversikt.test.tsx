@@ -256,7 +256,7 @@ const referat = (status: Referat['status'] = 'done'): Referat => ({
 });
 
 it('writes the referat on two sheets: Manglar before Forbetring, every answer, no own notes', () => {
-  view = mount(<Ark r={referat()} />);
+  view = mount(<Ark r={referat()} ordsett="tilstand" />);
   const [one, two] = [...view.div.querySelectorAll('article.sm-ark')];
   expect(one!.textContent).toContain('Samtale om IT-tryggleik');
   expect(one!.querySelector('h2')!.textContent).toBe('Rekneskap 01');
