@@ -104,6 +104,8 @@ export interface Report {
     /** The fingerprint of the sheet as it would be printed now; sent back with «Eg har lese gjennom». */
     mark: string;
     exported: { by: string | null; at: string } | null;
+    /** 2.29: marked as sent to the client by hand, after an export. */
+    sent?: { by: string | null; at: string } | null;
     rev: number;
   };
   items: ReportItem[];

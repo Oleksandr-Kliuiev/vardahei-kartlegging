@@ -28,12 +28,16 @@ export interface InsightTheme {
   /** Null together when the client's cell of the theme is hidden (n < k): no number leaves. */
   mean: number | null;
   zone: number | null;
+  /** The share of answers with high risk (orange or red), the dashboard's «kritisk andel» (2.28). */
+  critical: number | null;
 }
 export interface InsightFinding {
   /** The saved Finding row: what a highlight of kind `finding` points at. */
   id: string;
   key: string;
   level: 'high' | 'medium';
+  /** An opportunity is no risk: the screens give it its own mark (2.28). */
+  severity: 'risk' | 'opportunity';
   text: string;
   tal: string;
   /** The rule's own action text, as the client report writes «Kva vi føreslår» (a draft in 2.24). */
@@ -47,7 +51,7 @@ export interface RoundBlock {
   closed: string | null;
   template: string;
   respondents: number | null;
-  zone: { mean: number | null; zone: number | null };
+  zone: { mean: number | null; zone: number | null; critical: number | null };
   /** Against the previous comparable round of the same family with this client released. */
   change: { before: number; now: number; round: string } | null;
   themes: InsightTheme[];
@@ -158,6 +162,7 @@ export class RoundInsight {
             label: questionLabel(q, 'nn'),
             mean: shown ? s.mean : null,
             zone: shown ? s.zone : null,
+            critical: shown ? s.critical : null,
           };
         })
       : [];
@@ -168,6 +173,7 @@ export class RoundInsight {
           id,
           key: rule.key,
           level: numbers.level,
+          severity: rule.severity,
           text: text.text,
           tal: text.tal,
           action: text.action,
@@ -181,7 +187,11 @@ export class RoundInsight {
       closed: round.closed_at ? osloDay(round.closed_at) : null,
       template: round.template_version!.template.key,
       respondents: respondents(now.cells, now.defs, content),
-      zone: { mean: stats?.mean ?? null, zone: stats?.zone ?? null },
+      zone: {
+        mean: stats?.mean ?? null,
+        zone: stats?.zone ?? null,
+        critical: stats?.critical ?? null,
+      },
       change:
         cmp && cmp.before.mean !== null && cmp.now.mean !== null
           ? { before: cmp.before.mean, now: cmp.now.mean, round: cmp.round.name }
