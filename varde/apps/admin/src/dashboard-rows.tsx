@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { Employees, Quotes } from './dashboard-models.js';
-import { numberText } from './dashboard-models.js';
-import { Zone } from './dashboard-aggregate.js';
 import { ErrorMessage } from './queries.js';
 import { Fold } from './fold.js';
+import { soneNamn } from './resultat-sprak.js';
+import { poengText, RISK_LABEL } from './sprak.js';
+import { SoneMerke, useSprak } from './sprak-val.js';
 
 const employeesQuery = (query: string) => ({
   queryKey: ['responses', 'employees', query],
@@ -99,6 +100,7 @@ export function EmployeeSection({ query }: { query: string }) {
 function EmployeeRows({ query }: { query: string }) {
   const result = useQuery(employeesQuery(query));
   const data = result.data;
+  const s = useSprak();
   return (
     <>
       <p className="under">
@@ -129,10 +131,10 @@ function EmployeeRows({ query }: { query: string }) {
                     </>
                   ) : (
                     <>
-                      <th>Snittscore</th>
-                      <th>Sone</th>
+                      {s.poeng && <th>Poeng</th>}
+                      <th>{soneNamn(s.ordsett)}</th>
                       <th>{data.previous_round?.name ?? 'Førre runde'}</th>
-                      <th>Oransje og raud</th>
+                      <th>{RISK_LABEL.nn}</th>
                     </>
                   )}
                 </tr>
@@ -159,16 +161,25 @@ function EmployeeRows({ query }: { query: string }) {
                       </>
                     ) : (
                       <>
-                        <td>{numberText(r.mean)}</td>
+                        {s.poeng && <td>{poengText(r.mean)}</td>}
                         <td>
-                          <Zone zone={r.zone} />
+                          <SoneMerke zone={r.zone} />
                         </td>
                         <td>
                           {r.previous ? (
-                            <>
-                              <Zone zone={r.previous.zone} /> {numberText(r.previous.mean)}{' '}
-                              {r.previous.change}
-                            </>
+                            <span className="forre">
+                              <span>
+                                <SoneMerke zone={r.previous.zone} />
+                                {s.poeng && ` ${poengText(r.previous.mean)}`}
+                              </span>
+                              {r.previous.change && (
+                                <small>
+                                  {r.previous.change === 'likt'
+                                    ? 'omtrent likt'
+                                    : `no ${r.previous.change}`}
+                                </small>
+                              )}
+                            </span>
                           ) : (
                             '–'
                           )}

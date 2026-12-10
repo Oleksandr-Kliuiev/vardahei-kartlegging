@@ -47,11 +47,15 @@ test('Funn: an edit updates the live preview and saving shows the next version',
   await expect(line(page, /^Med endringa/)).toContainText(
     counted ? '0 av 6 (0 %)' : '6 av 6 (100 %)',
   );
-  await expect(line(page, /^Med endringa/)).toContainText(counted ? 'Ikkje funn' : 'Høg');
+  await expect(line(page, /^Med endringa/)).toContainText(
+    counted ? 'Ikkje funn' : 'Må følgjast opp',
+  );
   await expect(line(page, /^Versjon/)).toContainText(counted ? '6 av 6' : '0 av 6');
   // A threshold change is previewed too, without saving.
   await page.getByRole('spinbutton', { name: 'Høg frå', exact: true }).fill('100');
-  await expect(line(page, /^Med endringa/)).toContainText(counted ? 'Ikkje funn' : 'Høg');
+  await expect(line(page, /^Med endringa/)).toContainText(
+    counted ? 'Ikkje funn' : 'Må følgjast opp',
+  );
   await page.getByRole('spinbutton', { name: 'Høg frå', exact: true }).fill('30');
   await page
     .getByRole('textbox', { name: 'Funnet, nynorsk' })

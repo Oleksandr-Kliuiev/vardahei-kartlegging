@@ -1,19 +1,20 @@
 // «Før og etter» of a seminar (3.9; Vardestien `semTab === 'etter'`): per question the answers
-// before (grey) and after (blue) for the seminar's clients, the snittscore and kritisk andel where
-// the question has scores, and per client. Numbers come from privacy (class aggregate, k = 3):
+// before (grey) and after (blue) for the seminar's clients, the points (or, with «Ord», only the share
+// of answers with high risk; Eitt språk 10.12) where the question has scores, and per client. Numbers come from privacy (class aggregate, k = 3):
 // a hidden group shows «–». A question or metric that cannot be compared says why, with no
 // numbers. The caveats are always on the screen: who answered, self-selection, comparability, and
 // no claim that the seminar caused the change.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
-import { numberText, percent } from './dashboard-models.js';
+import { percent } from './dashboard-models.js';
 import { ErrorMessage } from './queries.js';
+import { EndringMerke } from './dashboard-comparison.js';
+import { type Endring, poengEndring, risikoEndring } from './resultat-sprak.js';
 import type { SeminarDetail } from './seminar-models.js';
 import { RoundsCard } from './seminar-rounds.js';
 import {
   type BeforeAfter,
-  changeText,
   type Comparable,
   DEGREE,
   HIDDEN_NOTE,
@@ -22,6 +23,8 @@ import {
   svar,
   whereMissing,
 } from './seminar-rounds-models.js';
+import { poengText, RISK_LABEL } from './sprak.js';
+import { useSprak } from './sprak-val.js';
 import { Seg } from './widgets.js';
 
 type Ready = Extract<BeforeAfter, { ready: true }>;
@@ -54,27 +57,61 @@ const quiet = (q: QuestionPair) =>
   (q.before?.n ?? null) === null &&
   (q.after?.n ?? null) === null;
 
+/** « (↑ +31 poeng, betre)» after a pair of numbers, or nothing. */
+const Paren = ({ value }: { value: Endring | null }) =>
+  value && (
+    <>
+      {' ('}
+      <EndringMerke value={value} />)
+    </>
+  );
+
+/** «Poeng 62 → 93 (↑ +31 poeng, betre) · Svar med høg risiko 43 % → 0 % (↓ −43 prosentpoeng, betre)»;
+ * with «Ord» only the share. `label` names the points; `risk` the share. */
 function ScoreLine({
   label,
+  risk = RISK_LABEL.nn,
   score,
   testid,
 }: {
   label: string;
+  risk?: string;
   score: Pick<ScorePair, 'change' | 'critical_change'> & {
     before: { mean: number | null; critical: number | null };
     after: { mean: number | null; critical: number | null };
   };
   testid?: string;
 }) {
+  const s = useSprak();
   const { before, after } = score;
-  if ([before.mean, after.mean, before.critical, after.critical].every((v) => v === null))
-    return null;
+  const shown = s.poeng
+    ? [before.mean, after.mean, before.critical, after.critical]
+    : [before.critical, after.critical];
+  if (shown.every((v) => v === null)) return null;
+  const riskPart = (
+    <>
+      {risk}{' '}
+      <span className="sem-fe-par">
+        {percent(before.critical)} → {percent(after.critical)}
+      </span>
+      <Paren value={risikoEndring(score.critical_change)} />
+    </>
+  );
   return (
     <p className="sem-fe-score" data-testid={testid}>
-      {label} {numberText(before.mean)} → {numberText(after.mean)}
-      {score.change && ` (${changeText(score.change)})`} · Kritisk andel {percent(before.critical)}{' '}
-      → {percent(after.critical)}
-      {score.critical_change && ` (${changeText(score.critical_change, true)})`}
+      {s.poeng ? (
+        <>
+          {label}{' '}
+          <span className="sem-fe-par">
+            {poengText(before.mean)} → {poengText(after.mean)}
+          </span>
+          <Paren value={poengEndring(before.mean, after.mean, score.change)} />
+          {'\u00a0· '}
+          {riskPart}
+        </>
+      ) : (
+        riskPart
+      )}
     </p>
   );
 }
@@ -119,10 +156,7 @@ function Question({ q }: { q: QuestionPair }) {
         </p>
       )}
       {score && score.comparable.degree !== 'incomparable' && score.before && score.after && (
-        <ScoreLine
-          label="Snittscore"
-          score={{ ...score, before: score.before, after: score.after }}
-        />
+        <ScoreLine label="Poeng" score={{ ...score, before: score.before, after: score.after }} />
       )}
       {score && score.comparable.degree !== q.comparable.degree && (
         <Mark comparable={score.comparable} />
@@ -133,12 +167,19 @@ function Question({ q }: { q: QuestionPair }) {
 
 /** All questions with scores together, with what makes them comparable (or why not). */
 function Total({ data }: { data: Ready }) {
+  const { poeng } = useSprak();
   const c = data.total.comparable;
   if (!c) return null;
   if (c.degree === 'incomparable') return <Mark comparable={c} />;
+  const all = 'Alle vurderte spørsmål:';
   return (
     <>
-      <ScoreLine label="Alle spørsmål med poeng: snittscore" score={data.total} testid="fe-samla" />
+      <ScoreLine
+        label={`${all} poeng`}
+        risk={poeng ? 'svar med høg risiko' : `${all} svar med høg risiko`}
+        score={data.total}
+        testid="fe-samla"
+      />
       {c.degree === 'approximate' ? (
         <Mark comparable={c} />
       ) : (
@@ -149,22 +190,32 @@ function Total({ data }: { data: Ready }) {
 }
 
 function Clients({ data }: { data: Ready }) {
+  const s = useSprak();
   const scores = data.total.comparable !== null && data.total.comparable.degree !== 'incomparable';
   return (
     <section className="kort s12 sem-fe-kundar" aria-labelledby="fe-kundar-tittel">
       <div className="kort-hovud">
         <h2 id="fe-kundar-tittel">Per kunde</h2>
-        <p>Lågare snittscore og lågare kritisk andel er betre.</p>
+        <p>
+          {s.poeng
+            ? 'Høgare poeng er betre. Færre svar med høg risiko er betre.'
+            : 'Færre svar med høg risiko er betre.'}
+        </p>
       </div>
-      <div className="kort-innhald tabell-wrap" tabIndex={0} role="region" aria-label="Per kunde, før og etter">
+      <div
+        className="kort-innhald tabell-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Per kunde, før og etter"
+      >
         <table className="kompakt">
           <thead>
             <tr>
               <th scope="col">Kunde</th>
               <th scope="col">Svar før</th>
               <th scope="col">Svar etter</th>
-              {scores && <th scope="col">Snittscore</th>}
-              {scores && <th scope="col">Kritisk andel</th>}
+              {scores && s.poeng && <th scope="col">Poeng</th>}
+              {scores && <th scope="col">{RISK_LABEL.nn}</th>}
             </tr>
           </thead>
           <tbody>
@@ -176,16 +227,16 @@ function Clients({ data }: { data: Ready }) {
                 <th scope="row">{c.name}</th>
                 <td>{c.before.respondents ?? '–'}</td>
                 <td>{c.after.respondents ?? '–'}</td>
-                {scores && (
+                {scores && s.poeng && (
                   <td>
-                    {numberText(c.before.mean)} → {numberText(c.after.mean)}
-                    {c.change && <small> {changeText(c.change)}</small>}
+                    {poengText(c.before.mean)} → {poengText(c.after.mean)}
+                    <CelleEndring value={poengEndring(c.before.mean, c.after.mean, c.change)} />
                   </td>
                 )}
                 {scores && (
                   <td>
                     {percent(c.before.critical)} → {percent(c.after.critical)}
-                    {c.critical_change && <small> {changeText(c.critical_change, true)}</small>}
+                    <CelleEndring value={risikoEndring(c.critical_change)} />
                   </td>
                 )}
               </tr>
@@ -198,6 +249,15 @@ function Clients({ data }: { data: Ready }) {
     </section>
   );
 }
+
+/** The change in a cell of the table per client, small after the numbers. */
+const CelleEndring = ({ value }: { value: Endring | null }) =>
+  value && (
+    <small>
+      {' '}
+      <EndringMerke value={value} />
+    </small>
+  );
 
 /** The tab «Før og etter»: the comparison (s7), «Rundar» (s5), then the table per client (s12). */
 export function BeforeAfterTab({

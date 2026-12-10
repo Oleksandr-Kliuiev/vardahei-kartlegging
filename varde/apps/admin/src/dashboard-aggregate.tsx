@@ -1,15 +1,13 @@
 import type { MouseEvent, ReactNode } from 'react';
 import type { Dashboard, QuestionView, Finding, Bucket } from './dashboard-models.js';
-import { numberText, percent, zoneNames, zoneIds } from './dashboard-models.js';
+import { numberText, percent, zoneIds } from './dashboard-models.js';
 import { Fold } from './fold.js';
+import { poengText, riskText } from './sprak.js';
+import { FunnMerke, SoneMerke, useSprak } from './sprak-val.js';
 
+/** A zone as the word of the portal's set on a tinted pill (Eitt språk, 10.12). */
 export function Zone({ zone }: { zone: number | null }) {
-  return (
-    <span className={`sone ${zone === null ? 'ingen' : zoneIds[zone]}`}>
-      <i aria-hidden="true" />
-      {zone === null ? '–' : zoneNames[zone]}
-    </span>
-  );
+  return <SoneMerke zone={zone} />;
 }
 /** Open the rule editor inside the admin (History API), or in a new tab with a modifier key. */
 function openRule(e: MouseEvent<HTMLAnchorElement>) {
@@ -18,20 +16,9 @@ function openRule(e: MouseEvent<HTMLAnchorElement>) {
   window.history.pushState(null, '', e.currentTarget.getAttribute('href'));
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
-/** The level of a finding: «Høg» or «Middels» for a risk, «Stor» or «Verdt» for an opportunity. */
+/** The level of a finding: the set's word for a risk (high or medium), «Moglegheit» for an opportunity. */
 export function Niva({ finding: f }: { finding: Pick<Finding, 'level' | 'severity'> }) {
-  return (
-    <span className={`niva ${f.level}`}>
-      <i aria-hidden="true" />
-      {f.severity === 'opportunity'
-        ? f.level === 'high'
-          ? 'Stor'
-          : 'Verdt'
-        : f.level === 'high'
-          ? 'Høg'
-          : 'Middels'}
-    </span>
-  );
+  return <FunnMerke finding={f} />;
 }
 /** `follow` adds a line under each finding (the follow-up on the client page, 2.17). */
 export function Findings({
@@ -70,90 +57,6 @@ export function Findings({
     <p className="under">Ingen tydelege funn i dette utvalet.</p>
   );
 }
-export function Zones({ data }: { data: NonNullable<Dashboard['zones']> }) {
-  const header = data.questions;
-  return (
-    <Fold title="Soner">
-      <p className="under">
-        Same modell som i runde 1. Kvart svar har ein farge: grøn 0, gul 1, oransje 2, raud 3
-        poeng. Kritisk andel er delen av svara som er oransje eller raude.
-      </p>
-      <div className="hero">
-        <div>
-          <b className="stor" data-testid="mean-score">
-            {numberText(data.mean)}
-          </b>
-          <div>snittscore av 3</div>
-        </div>
-        <div>
-          <Zone zone={data.zone} />
-          <div>{data.n === null ? '–' : `${data.n} svar`}</div>
-        </div>
-        <div>
-          <b className="stor">{percent(data.critical)}</b>
-          <div>kritisk andel</div>
-        </div>
-        <div>
-          {data.persons.map((p, i) => (
-            <span key={p.id} className={`sone ${p.id}`}>
-              <i />
-              {zoneNames[i]} <b>{p.cell && !p.cell.suppressed ? p.cell.numerator : '–'}</b>
-            </span>
-          ))}
-          <div>tilsette per sone</div>
-        </div>
-      </div>
-      <p className="under">
-        Spørsmål og bedrift: Grøn til 0,5 · Gul 0,5–1,5 · Oransje 1,5–2,5 · Raud over 2,5. Tilsett:
-        Grøn under 1 · Gul 1–2 · Oransje 2–3 · Raud frå 3.
-      </p>
-      <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Snitt per gruppe og spørsmål">
-        <table className="rute">
-          <thead>
-            <tr>
-              <th>Gruppe</th>
-              {header.map((q) => (
-                <th key={q.id} title={q.label}>
-                  {q.label}
-                </th>
-              ))}
-              <th>Samla</th>
-              <th>Kritisk andel</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.grid.map((r) => (
-              <tr key={r.id}>
-                <th scope="row">{r.label}</th>
-                {r.questions.map((q) => (
-                  <td
-                    key={q.id}
-                    className={q.zone === null ? 'ingen' : zoneIds[q.zone]}
-                    title={`${q.label}: ${numberText(q.mean)}, ${percent(q.critical)} kritisk, ${q.n ?? '–'} personar`}
-                  >
-                    {numberText(q.mean, 1)}
-                  </td>
-                ))}
-                <td>{numberText(r.mean, 1)}</td>
-                <td>{percent(r.critical)}</td>
-              </tr>
-            ))}
-            <tr className="sumrad">
-              <th scope="row">Alle</th>
-              {header.map((q) => (
-                <td key={q.id} className={q.zone === null ? 'ingen' : zoneIds[q.zone]}>
-                  {numberText(q.mean, 1)}
-                </td>
-              ))}
-              <td>{numberText(data.mean, 1)}</td>
-              <td>{percent(data.critical)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </Fold>
-  );
-}
 function Ring({
   buckets,
   n,
@@ -168,7 +71,7 @@ function Ring({
   let offset = 0;
   const circumference = 2 * Math.PI * 46;
   return (
-    <svg viewBox="0 0 120 120" role="img" aria-label={`${label}: ${percent(critical)} kritisk`}>
+    <svg viewBox="0 0 120 120" role="img" aria-label={`${label}: ${riskText(critical)}`}>
       <circle cx="60" cy="60" r="46" fill="none" stroke="var(--bar-track)" strokeWidth="18" />
       {buckets
         .slice()
@@ -201,15 +104,19 @@ function Ring({
         {percent(critical)}
       </text>
       <text x="60" y="73" textAnchor="middle" className="midt-under">
-        kritisk
+        høg risiko
       </text>
     </svg>
   );
 }
 export function KeyQuestions({ questions }: { questions: Dashboard['key_questions'] }) {
+  const s = useSprak();
   return (
     <Fold title="Nøkkelspørsmåla">
-      <p className="under">Fargane er sonene frå reknearket. Talet i midten er kritisk andel.</p>
+      <p className="under">
+        Fargane viser risikoen i kvart svar: oransje og raudt er høg risiko. Talet i midten er delen
+        av svara med høg risiko.
+      </p>
       <div className="kaker">
         {questions.map((q) => (
           <article className="kake" key={q.id}>
@@ -236,8 +143,12 @@ export function KeyQuestions({ questions }: { questions: Dashboard['key_question
                 </li>
               ))}
             </ul>
-            <p>
-              {q.n ?? '–'} svar · snittscore {numberText(q.mean)} <Zone zone={q.zone} />
+            <p className="kake-sone">
+              <SoneMerke zone={q.zone} />
+              <span>
+                {s.poeng && q.mean !== null && `${poengText(q.mean)} av 100 · `}
+                {q.n ?? '–'} svar
+              </span>
             </p>
           </article>
         ))}
@@ -309,7 +220,12 @@ export function CommonQuestions({ data }: { data: Dashboard }) {
           </div>
           <h3>Rutineoppgåvene som tek mest tid</h3>
           <p>Timane er eit anslag: kor ofte dei gjer oppgåva × kor lang tid ho tek.</p>
-          <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Rutineoppgåvene som tek mest tid">
+          <div
+            className="tabell-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Rutineoppgåvene som tek mest tid"
+          >
             <table>
               <thead>
                 <tr>

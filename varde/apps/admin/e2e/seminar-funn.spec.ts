@@ -63,7 +63,7 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   await expect(block.locator('h3')).toHaveText(`${NAME} ${kunde.name}`);
   const row = block.locator('.funn li');
   await expect(row).toHaveCount(1);
-  await expect(row.locator('.niva')).toHaveText(/^(Høg|Middels)$/);
+  await expect(row.locator('.vmerke')).toHaveText(/^(Må følgjast opp|Bør rettast)$/);
   await expect(row.locator('.sem-funn-tekst')).toHaveText(/^2 av 6 .*MFA/);
   await expect(row.locator('.chip')).toHaveText('I seminar');
   await expect(block.getByRole('button')).toHaveCount(0);
@@ -98,7 +98,7 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   await page.reload();
   await expect(row.locator('.chip')).toHaveText('Ferdig');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const level = (await row.locator('.niva').boundingBox())!;
+  const level = (await row.locator('.vmerke').boundingBox())!;
   const text = (await row.locator('.sem-funn-tekst').boundingBox())!;
   const chip = (await row.locator('.chip').boundingBox())!;
   expect(text.width).toBeGreaterThan(250);

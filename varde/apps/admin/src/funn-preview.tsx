@@ -8,7 +8,6 @@ import { api } from './api.js';
 import {
   evalPart,
   familyOf,
-  levelName,
   numbers,
   type Outcome,
   type Preview,
@@ -17,6 +16,7 @@ import {
   type RuleDetail,
 } from './funn-models.js';
 import { ErrorMessage, useRounds, useVersions } from './queries.js';
+import { FunnMerke, Merke } from './sprak-val.js';
 
 function useDebounced<T>(value: T, ms: number) {
   const [settled, set] = useState(value);
@@ -56,13 +56,12 @@ function Line({
     <div className={`utfall ${outcome.kind}`} ref={el}>
       <span className="utfall-namn">{label}</span>
       <span className="utfall-tal">{numbers(outcome)}</span>
+      {/* The reader sees the level as the results show it (Eitt språk); the rule's own «high» and
+          «medium» stay in the fields. */}
       {outcome.kind === 'finding' ? (
-        <span className={`niva ${outcome.level}`}>
-          <i aria-hidden="true" />
-          {levelName(severity, outcome.level)}
-        </span>
+        <FunnMerke finding={{ severity, level: outcome.level }} />
       ) : outcome.kind === 'none' ? (
-        <span className="niva ingen">Ikkje funn</span>
+        <Merke cls="ingen">Ikkje funn</Merke>
       ) : null}
     </div>
   );
