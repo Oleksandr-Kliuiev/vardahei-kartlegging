@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { zoneIds, zoneNames, numberText } from './dashboard-models.js';
 import { Icon } from './icons.js';
+import { listText } from './norsk.js';
 import {
   dayText,
   type Highlight,
@@ -34,9 +35,6 @@ import './innsikt.css';
 type Mark = (m: Markable) => Toggle;
 const keyOf = (kind: string, source: string) => `${kind}|${source}`;
 
-/** «Tilsette, dagleg leiar og økonomiansvarleg»: a list in words. */
-const listText = (items: readonly string[]) =>
-  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`;
 
 export function KundeInnsikt({ client }: { client: string }) {
   const insight = useInsight(client);

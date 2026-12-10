@@ -137,6 +137,7 @@ export function RoundClientCard({
   rc,
   round,
   progress,
+  loading = false,
   reportReady = false,
   asked = false,
 }: {
@@ -144,6 +145,8 @@ export function RoundClientCard({
   /** The round the client card belongs to (its report lives on the round page). */
   round: string;
   progress?: Progress | undefined;
+  /** The answers are being fetched: the ring shows «–», not a zero that is not true (09.12). */
+  loading?: boolean;
   /** The round is closed and released snapshots exist for this client (5.1). */
   reportReady?: boolean;
   /** Opened from a deadline on «I dag»: the reminder is ready and the card comes into view. */
@@ -196,8 +199,8 @@ export function RoundClientCard({
       </div>
       <div className="kundekort-midt">
         <Ring
-          value={progress?.responses_total ?? 0}
-          label={`${progress?.responses_total ?? 0} svar`}
+          value={loading ? null : (progress?.responses_total ?? 0)}
+          label={loading ? 'Hentar svar' : `${progress?.responses_total ?? 0} svar`}
         />
         <dl>
           <dt>Siste svar</dt>

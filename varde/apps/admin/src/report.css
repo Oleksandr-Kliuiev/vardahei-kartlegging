@@ -46,23 +46,25 @@
 }
 .rapport-side h1, .rapport-side h2 { color: var(--ink-strong); }
 .rapport-side h2 { font-size: 12.5pt; font-weight: 750; margin: 0 0 4px; }
-.rapport-topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink-muted); font-size: 9pt; }
+/* The lettering of the logo stands on the bottom edge of the image: the line beside it shares that
+   baseline instead of the middle of the image box (09.12). */
+.rapport-topp { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--ink-muted); font-size: 9pt; }
 .rapport-logo { height: 24px; width: auto; display: block; }
 .rapport-tittel { display: grid; gap: 2px; }
-.rapport-kicker { font-family: var(--font-mono); font-size: 8.5pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.rapport-kicker { font-family: var(--font-mono); font-size: 9pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
 .rapport-tittel h1 { font-size: 24pt; line-height: 1.1; letter-spacing: -0.02em; font-weight: 790; }
 .rapport-tittel p:last-child { color: var(--ink-muted); }
 .rapport-tal { display: flex; flex-wrap: wrap; gap: 10px; }
 .rapport-boks { flex: 1 1 110px; display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: 8px; background: var(--graa-100); }
 .rapport-boks > span { font-size: 9pt; color: var(--ink-muted); font-weight: 600; }
 .rapport-boks > b { font-size: 18pt; line-height: 1.15; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
-.rapport-boks > small { color: var(--ink-muted); font-size: 8.5pt; }
+.rapport-boks > small { color: var(--ink-muted); font-size: 9pt; }
 .rapport-boks.sone-gron { background: var(--sone-gron-bg); }
 .rapport-boks.sone-gul { background: var(--sone-gul-bg); }
 .rapport-boks.sone-oransje { background: var(--sone-oransje-bg); }
 .rapport-boks.sone-raud { background: var(--sone-raud-bg); }
 .rapport-boks .rapport-sone { font-size: 16pt; }
-.rapport-sone { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 700; color: var(--ink-strong); }
+.rapport-sone { display: inline-flex; align-items: center; gap: .5em; white-space: nowrap; font-weight: 700; color: var(--ink-strong); }
 .rapport-sone i { width: .62em; height: .62em; border-radius: 50%; flex: none; background: var(--ink-muted); }
 .rapport-sone.gron i { background: var(--sone-gron); }
 .rapport-sone.gul i { background: var(--sone-gul); }
@@ -72,12 +74,12 @@
 .rapport-del { display: grid; gap: 6px; }
 .rapport-funn, .rapport-forslag { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
 .rapport-funn li::marker, .rapport-forslag li::marker { font-weight: 700; color: var(--accent-text); }
-.rapport-niva { display: inline-block; vertical-align: 1px; margin-left: 4px; font-size: 7pt; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+.rapport-niva { display: inline-block; vertical-align: 1px; margin-left: 4px; font-size: 9pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
 .rapport-niva.high { background: var(--sone-raud-bg); color: #8f2520; }
 .rapport-niva.medium { background: var(--sone-gul-bg); color: #6a440b; }
 .rapport-tabell { width: 100%; min-width: 0; border-collapse: collapse; font-size: 9.5pt; }
 .rapport-tabell th, .rapport-tabell td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.rapport-tabell thead th { font-size: 8.5pt; color: var(--ink-muted); white-space: nowrap; font-weight: 650; }
+.rapport-tabell thead th { font-size: 9pt; color: var(--ink-muted); white-space: nowrap; font-weight: 650; }
 .rapport-tabell tbody th { font-weight: 550; color: var(--ink); }
 .rapport-tabell td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kort-tabell { max-width: 128mm; }

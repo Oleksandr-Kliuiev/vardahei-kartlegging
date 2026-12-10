@@ -15,6 +15,9 @@ export const flatNorsk = (s: string) => s.toLocaleLowerCase('nb');
 const ONE_DECIMAL = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 });
 /** «12,5» the way Norwegian writes it, at most one decimal. */
 export const talNorsk = (n: number) => ONE_DECIMAL.format(n);
+/** «Tilsette, dagleg leiar og økonomiansvarleg»: a list in words. */
+export const listText = (items: readonly string[]) =>
+  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`;
 
 const DATE = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Oslo',

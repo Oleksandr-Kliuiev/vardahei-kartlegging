@@ -27,8 +27,9 @@
 .sm-pm-mg { background: var(--sm-mg); color: #ffffff; } .sm-pm-na { background: var(--sm-na); color: #0b0b0b; }
 .sm-ark-rull { overflow-x: auto; }
 .sm-ark-rull:focus-visible { outline-offset: 4px; }
-table.sm-ark-tabell { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 12.5px; color: inherit; }
-table.sm-ark-full { min-width: 620px; }
+/* Wide enough on a phone that «Tiltak» is not a sliver of six lines (09.12): the table scrolls sideways. */
+table.sm-ark-tabell { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 12.5px; color: inherit; }
+table.sm-ark-full { min-width: 760px; }
 .sm-ark-tabell th, .sm-ark-tabell td { padding: 7px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 .sm-ark-tabell th { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); background: var(--sm-ark-soft); white-space: nowrap; }
 .sm-ark-tabell td:first-child { font-variant-numeric: tabular-nums; }

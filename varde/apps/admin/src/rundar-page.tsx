@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from './icons.js';
 import { LaunchForm } from './launch-form.js';
-import type { Round, Version } from './models.js';
+import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
 import { follow, goTo } from './nav.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
 import { ROUND_STATUS, roundWhen, useAnswers } from './runde-page.js';
@@ -22,8 +22,9 @@ function RundeRad({
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const n = round.round_clients.length;
   const svar = round.round_clients.reduce((s, rc) => s + (answers.get(rc.id) ?? 0), 0);
+  const unsent = unsentReports(round).length;
   const facts = [
-    version ? `${version.title ?? version.template.key} · ${version.label}` : '',
+    version ? `${versionTitle(version)} · ${versionNo(version)}` : '',
     `${n} ${n === 1 ? 'kunde' : 'kundar'}`,
     roundWhen(round),
   ].filter(Boolean);
@@ -35,6 +36,11 @@ function RundeRad({
       </span>
       <span className="rad-tal">
         {round.status === 'open' && <small>{svar} svar</small>}
+        {unsent > 0 && (
+          <small data-usende>
+            {unsent === 1 ? '1 rapport ikkje send' : `${unsent} rapportar ikkje sende`}
+          </small>
+        )}
         {round.type === 'post_seminar' && <span className="chip accent">Etter seminar</span>}
         <span className={chip}>{status}</span>
       </span>
