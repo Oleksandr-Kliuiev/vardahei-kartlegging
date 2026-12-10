@@ -97,6 +97,7 @@ let rounds: unknown[] = ROUNDS();
 let talks: unknown[] = TALKS();
 let highlights = [1, 2, 3, 4, 5].map(highlight);
 let sent: unknown = null;
+let exported: unknown = null;
 const fetcher = vi.fn((path: string) => {
   const reads: Record<string, unknown> = {
     '/api/admin/clients': [{ id: C, name: 'ZZ Test AS', slug: 'zz', tags: [], archived_at: null }],
@@ -109,7 +110,7 @@ const fetcher = vi.fn((path: string) => {
       client: { id: C, name: 'ZZ Test AS' },
       report: {
         id: 'r',
-        exported: sent ? { by: 'A', at: '2026-12-08T09:00:00.000Z' } : null,
+        exported: sent ? { by: 'A', at: '2026-12-08T09:00:00.000Z' } : exported,
         sent,
       },
       items: [],
@@ -145,6 +146,7 @@ afterEach(() => {
   talks = TALKS();
   highlights = [1, 2, 3, 4, 5].map(highlight);
   sent = null;
+  exported = null;
 });
 async function open() {
   view = mount(<KundePage id={C} />, true);
@@ -270,6 +272,20 @@ describe('«Til kunden» (2.28)', () => {
     // The card sits first in the right-hand column, before «Funn».
     const side = card.parentElement!;
     expect(side.firstElementChild).toBe(card);
+  });
+
+  it('a client report saved as PDF and not marked as sent waits like the others: «Ikkje sendt», counted', async () => {
+    exported = { by: 'A', at: '2026-12-08T09:00:00.000Z' };
+    await open();
+    expect(rows().at(-1)).toEqual([
+      'Samla kunderapport' + '5 høgdepunkt valde',
+      'Ikkje sendt',
+      'Opne',
+      `/admin/clients/${C}/rapport`,
+    ]);
+    expect(region('Til kunden').querySelector('.kort-hovud')?.textContent).toBe(
+      'Til kunden3 ikkje sende',
+    );
   });
 
   it('says «Sendt» for a client report marked as sent, and opens it', async () => {

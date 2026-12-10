@@ -144,15 +144,19 @@ export function TilKunden({
   const unsent = docs.filter((d) => !d.sent && !d.quiet).sort(newestFirst);
   const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
+  // Saved as PDF and not marked as sent: it waits like the other documents (counted); before the
+  // export it is a draft that is still being written.
+  const samlaVentar = samla !== null && !samla.sent && samla.exported !== null;
+  const ventar = unsent.length + (samlaVentar ? 1 : 0);
   const loading = !ready || (!talks.data && !talks.error);
   const rapport = `/admin/clients/${client}/rapport`;
   return (
     <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
       <div className="kort-hovud">
         <h2 id="kunde-til-kunden">Til kunden</h2>
-        {unsent.length > 0 && (
+        {ventar > 0 && (
           <p className="tnum">
-            {unsent.length} ikkje {unsent.length === 1 ? 'sendt' : 'sende'}
+            {ventar} ikkje {ventar === 1 ? 'sendt' : 'sende'}
           </p>
         )}
       </div>
@@ -174,9 +178,9 @@ export function TilKunden({
               <Rad
                 title="Samla kunderapport"
                 under={`${highlights} høgdepunkt ${highlights === 1 ? 'valt' : 'valde'}`}
-                chip={samla.sent ? 'chip ok' : 'chip'}
-                word={samla.sent ? sentText(samla.sent.at) : 'Utkast'}
-                open={samla.sent ? 'Opne' : 'Hald fram'}
+                chip={samla.sent ? 'chip ok' : samlaVentar ? 'chip warn' : 'chip'}
+                word={samla.sent ? sentText(samla.sent.at) : samlaVentar ? 'Ikkje sendt' : 'Utkast'}
+                open={samla.sent || samlaVentar ? 'Opne' : 'Hald fram'}
                 to={rapport}
               />
             )}
