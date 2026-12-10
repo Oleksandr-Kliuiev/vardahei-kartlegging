@@ -175,6 +175,8 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-lesetekst { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sm-sum-hovud { display: grid; gap: 10px; }
 .sm-sum-hovud h2 { font-size: clamp(24px, 3vw, 30px); line-height: 1.1; font-weight: 790; letter-spacing: -0.024em; margin: 0; overflow-wrap: anywhere; }
+/* The heading and the person's «Vis vurdering som» (2.28): focus mode has no top bar to carry it. */
+.sm-sum-tittel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .sm-meta { font-size: 14px; color: var(--ink-muted); }
 .sm-meta b { color: var(--ink-strong); }
 .sm-forklaring { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-muted); margin: 0; }
@@ -183,7 +185,8 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-sum-flate { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .sm-sum-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 .sm-gruppe + .sm-gruppe { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.sm-gruppe h3 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 720; margin: 0 0 4px; }
+.sm-gruppe h3, .sm-niva-tittel { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 720; margin: 0 0 4px; }
+.sm-niva-tittel { margin-bottom: 10px; }
 .sm-gruppe ul, .sm-plass, .sm-notat, .sm-rundliste, .sm-kundesamtalar { list-style: none; margin: 0; padding: 0; display: grid; }
 .sm-gruppe li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line); }
 .sm-gruppe li:first-child { border-top: 0; }
@@ -209,7 +212,8 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-fe-poeng td, .sm-fe-poeng th { font-size: 15px; }
 @media (max-width: 420px) { .sm-fe-tabell { font-size: 13px; } .sm-fe-rad { gap: 6px; } .sm-fe-rad .sm-mark { width: 16px; height: 16px; font-size: 11px; } }
 .sm-foretter .sm-gruppe { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.sm-fe-steg { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 13px; padding-top: 1px; }
+/* A move under the question's name: mark and word then, the arrow, mark and word now (2.28). */
+.sm-fe-steg { display: inline-flex; flex-wrap: wrap; align-items: center; justify-self: start; gap: 2px 6px; color: var(--ink-muted); font-size: 13px; font-weight: 600; }
 .sm-foretter > .kort-innhald > .muted { margin: 12px 0 0; }
 .kort-hovud h2 .sm-mark { width: 18px; height: 18px; }
 .sm-felt { display: grid; gap: 6px; }

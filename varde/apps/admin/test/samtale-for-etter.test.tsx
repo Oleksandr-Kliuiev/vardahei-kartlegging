@@ -1,6 +1,7 @@
 // Step 3 of Samtalar (3.1, 3.2): each rating button says when it applies, its name stays the word; a
 // repeat conversation shows last time's rating under the question, «Før og etter» on the summary and one
-// line on the client page. Moves follow Manglar < Forbetringspotensial < Ivaretatt only.
+// line on the client page. Moves follow Manglar < Forbetringspotensial < Ivaretatt only. The words are
+// the portal's set (2.28): «Handling» unless the server says otherwise.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForrigeGong, Sporsmalskort } from '../src/samtale-felt.js';
 import { ForEtterLinje, ForOgEtter, movesOf } from '../src/samtale-for-etter.js';
@@ -13,7 +14,7 @@ import type {
   Previous,
   Rating,
 } from '../src/samtale-models.js';
-import { mount } from './support.js';
+import { mount, settle } from './support.js';
 
 const q = (
   id: string,
@@ -109,15 +110,24 @@ const card = (question: GuideQuestion, prev: Previous | null) =>
     true,
   );
 const byId = (id: string | null) => (id ? document.getElementById(id) : null);
+/** What a screen reader hears (without what is hidden from it) and what the eye reads (without the
+ * screen reader's own words). */
+const words = (el: Element, skip: string) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(skip).forEach((x) => x.remove());
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+};
+const spoken = (el: Element) => words(el, '[aria-hidden="true"]');
+const seen = (el: Element) => words(el, '.sr-only');
 
 describe('criteria under the rating buttons (3.1)', () => {
   it('each button names its word, is described by its criterion and keeps its shortcut', () => {
     view = card(N2, null);
     const radios = [...view.div.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     expect(radios.map((b) => byId(b.getAttribute('aria-labelledby'))?.textContent)).toEqual([
-      'Ivaretatt',
-      'Forbetringspotensial',
-      'Manglar',
+      'I orden',
+      'Bør rettast',
+      'Må følgjast opp',
     ]);
     expect(radios.map((b) => byId(b.getAttribute('aria-describedby'))?.textContent)).toEqual([
       'Éin namngitt ansvarleg med stadfortredar.',
@@ -150,9 +160,7 @@ describe('«Førre gong» under the question (3.2)', () => {
   it('names the day and the rating; what the client said and the conclusion open under it', () => {
     view = card(N2, previous);
     const line = view.div.querySelector('details.sm-forre')!;
-    expect(line.querySelector('summary')?.textContent).toBe(
-      'Førre gong (04.05.2026):!Forbetringspotensial',
-    );
+    expect(line.querySelector('summary')?.textContent).toBe('Førre gong (04.05.2026):!Bør rettast');
     expect([...line.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
       'Kunden sa',
       'Konklusjon og tiltak',
@@ -166,7 +174,7 @@ describe('«Førre gong» under the question (3.2)', () => {
   it('a rating alone is a plain line; no answer then, or no previous conversation, is nothing', () => {
     view = card(N3, previous);
     expect(view.div.querySelector('p.sm-forre')?.textContent).toBe(
-      'Førre gong (04.05.2026):✕Manglar',
+      'Førre gong (04.05.2026):✕Må følgjast opp',
     );
     expect(view.div.querySelector('details.sm-forre')).toBeNull();
     view.close();
@@ -178,6 +186,7 @@ describe('«Førre gong» under the question (3.2)', () => {
     view.close();
     view = mount(
       <ForrigeGong day={null} answer={{ rating: null, answer: 'Veit ikkje', action: '' }} />,
+      true,
     );
     expect(view.div.querySelector('summary')?.textContent).toBe('Førre gong:ikkje vurdert');
   });
@@ -220,23 +229,27 @@ describe('«Før og etter» (3.2)', () => {
         score={63}
         kunde={false}
       />,
+      true,
     );
     const rows = [...view.div.querySelectorAll('tr')].map((r) =>
       [...r.children].map((c) => c.textContent),
     );
+    // The counts most urgent first, as on the rest of the summary.
     expect(rows).toEqual([
       ['Vurdering', 'Før', 'Etter'],
       ['Poeng', '33', '63'],
-      ['✓Ivaretatt', '0', '2'],
-      ['!Forbetringspotensial', '2', '1'],
-      ['✕Manglar', '1', '1'],
+      ['✕Må følgjast opp', '1', '1'],
+      ['!Bør rettast', '2', '1'],
+      ['✓I orden', '0', '2'],
       ['·Ikkje aktuelt', '0', '0'],
     ]);
     const groups = [...view.div.querySelectorAll('.sm-gruppe')];
     expect(groups.map((g) => g.querySelector('h3')?.textContent)).toEqual(['Betre 2', 'Verre 1']);
-    expect([...groups[1]!.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      '3Privat e-post!→✕frå Forbetringspotensial til Manglar',
-    ]);
+    // A move says both words, not only the colours: «frå Bør rettast til Må følgjast opp».
+    const move = groups[1]!.querySelector('.sm-fe-steg')!;
+    expect(groups[1]!.querySelector('li b')?.textContent).toBe('Privat e-post');
+    expect(spoken(move)).toBe('frå Bør rettast til Må følgjast opp');
+    expect(seen(move)).toBe('!Bør rettast → ✕Må følgjast opp');
     expect(view.div.textContent).toContain('Samanlikna med samtalen 04.05.2026 i «Vår 2026»');
   });
 
@@ -250,6 +263,7 @@ describe('«Før og etter» (3.2)', () => {
         score={50}
         kunde
       />,
+      true,
     );
     expect(view.div.textContent).not.toContain('Poeng');
     expect(view.div.textContent).toContain('Ingen spørsmål har fått ei anna vurdering enn sist.');
@@ -281,14 +295,114 @@ describe('«Før og etter» (3.2)', () => {
       }),
       row('spring', '2026-05-04', 'done', 58),
     ];
-    view = mount(<ForEtterLinje list={list} />);
+    view = mount(<ForEtterLinje list={list} />, true);
     // The arrow is for the eye; a screen reader hears «til».
     expect(view.div.textContent?.replace(/\s+/g, ' ')).toBe(
       'Før og etter04.05.2026 → til 10.11.2026Poeng 58 → til 71 (+13)5 betre1 verre',
     );
     expect(view.div.querySelector('[aria-hidden="true"]')?.textContent).toBe(' → ');
     view.close();
-    view = mount(<ForEtterLinje list={[list[0]!, list[2]!]} />);
+    view = mount(<ForEtterLinje list={[list[0]!, list[2]!]} />, true);
     expect(view.div.textContent).toBe('');
+  });
+});
+
+describe('Eitt språk: points or words and the set of words of the portal (2.28)', () => {
+  /** The server's answer to `GET /api/admin/sprak`; every other read finds no released survey. */
+  const sprak = (value: object) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              url === '/api/admin/sprak'
+                ? value
+                : { class: 'aggregate', round: null, questions: [] },
+            ),
+          ),
+        ),
+      ),
+    );
+
+  it('the buttons take the words of «Farge», in the same order with the same keys and criteria', async () => {
+    sprak({ ordsett: 'farge' });
+    view = card(N2, previous);
+    await settle();
+    const radios = [...view.div.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((b) => byId(b.getAttribute('aria-labelledby'))?.textContent)).toEqual([
+      'Grøn',
+      'Gul',
+      'Raud',
+    ]);
+    expect(radios.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+      'Alt+1',
+      'Alt+2',
+      'Alt+3',
+    ]);
+    expect(byId(radios[2]!.getAttribute('aria-describedby'))?.textContent).toBe(
+      'Ingen har ansvaret.',
+    );
+    expect(view.div.querySelector('.sm-forre summary')?.textContent).toBe(
+      'Førre gong (04.05.2026):!Gul',
+    );
+  });
+
+  it('«Før og etter» with «Ord» has no points: the counts most urgent first, the moves in words', async () => {
+    sprak({ visning: 'ord', ordsett: 'tilstand' });
+    view = mount(
+      <ForOgEtter
+        previous={previous}
+        questions={[N2, N3, N4, N5]}
+        rating={(id) => (({ N2: 'ivaretatt', N4: 'manglar' })[id] as Rating | undefined) ?? null}
+        counts={counts({ ivaretatt: 1, manglar: 1, none: 2 })}
+        score={50}
+        kunde={false}
+      />,
+      true,
+    );
+    await settle();
+    const rows = [...view.div.querySelectorAll('tbody tr')].map((r) => r.children[0]!.textContent);
+    expect(rows).toEqual(['✕Manglar', '!Forbetringspotensial', '✓Ivaretatt', '·Ikkje aktuelt']);
+    expect(view.div.textContent).not.toContain('Poeng');
+    const [better, worse] = [...view.div.querySelectorAll('.sm-fe-steg')];
+    expect(spoken(better!)).toBe('frå Forbetringspotensial til Ivaretatt');
+    expect(spoken(worse!)).toBe('frå Forbetringspotensial til Manglar');
+  });
+
+  it('the client page line says the most urgent level then and now instead of the points', async () => {
+    sprak({ visning: 'ord' });
+    const done = (
+      id: string,
+      held_on: string,
+      manglar: number,
+      change: ClientInterview['change'] = null,
+    ): ClientInterview => ({
+      id,
+      status: 'done',
+      held_on,
+      done_at: null,
+      round: { id: `r-${id}`, name: id },
+      counts: counts({ manglar, forbetring: 3, ivaretatt: 4 }),
+      score: 40,
+      change,
+    });
+    view = mount(
+      <ForEtterLinje
+        list={[
+          done('autumn', '2026-11-10', 1, {
+            previous: { id: 'spring', held_on: '2026-05-04', score: 30 },
+            better: 2,
+            worse: 0,
+          }),
+          done('spring', '2026-05-04', 3),
+        ]}
+      />,
+      true,
+    );
+    await settle();
+    expect(view.div.textContent?.replace(/\s+/g, ' ')).toBe(
+      'Før og etter04.05.2026 → til 10.11.2026Må følgjast opp 3 → til 12 betre0 verre',
+    );
   });
 });

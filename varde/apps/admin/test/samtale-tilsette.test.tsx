@@ -57,6 +57,8 @@ function server(body: unknown, status = 200) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
+      // The ratings read the portal's words (2.28): the defaults, and not counted as a read here.
+      if (url === '/api/admin/sprak') return Promise.resolve(new Response('{}'));
       urls.push(url);
       return Promise.resolve(new Response(JSON.stringify(body), { status }));
     }),
@@ -196,9 +198,10 @@ it('lists the paired questions on the summary in guide order, with the rating be
   );
   const rows = [...card.querySelectorAll('.sm-lt-liste > li')];
   expect(rows.map((r) => r.querySelector('.sm-nr')!.textContent)).toEqual(['11', '27']);
-  // The rating as everywhere in Samtalar: a glyph in a disc and the word, never the colour alone.
+  // The rating as everywhere in Samtalar: a glyph in a disc and the portal's word, never the colour
+  // alone.
   expect(rows.map((r) => seen(r.querySelector('.sm-lt-vurd')!))).toEqual([
-    '!Forbetringspotensial',
+    '!Bør rettast',
     'Ikkje vurdert',
   ]);
   expect(rows.map((r) => r.querySelector('.sm-mark')!.className)).toEqual([
@@ -206,7 +209,7 @@ it('lists the paired questions on the summary in guide order, with the rating be
     'sm-mark sm-tom',
   ]);
   expect(rows.map((r) => spoken(r.querySelector('.sm-lt-vurd')!))).toEqual([
-    'Vurdering: Forbetringspotensial',
+    'Vurdering: Bør rettast',
     'Vurdering: Ikkje vurdert',
   ]);
   expect(rows.map((r) => r.querySelectorAll('summary').length)).toEqual([2, 1]);

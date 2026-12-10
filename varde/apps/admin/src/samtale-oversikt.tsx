@@ -2,35 +2,46 @@
 // or of every round («Oversikt over alle»), and those going on when asked. Four tiles, every answer on
 // one map (or as a table), the weakest points, the themes, the clients weakest first and the
 // conclusions that recur; the CSV of the same choice. The round and «Ta med pågåande samtalar» live in
-// the address, so back and reload keep them.
+// the address, so back and reload keep them. Eitt språk (2.28): the portal's words for the ratings, and
+// the person's points or words: with «Ord» the most urgent level counts where the points stood.
 import { useRef, useState } from 'react';
 import { Icon } from './icons.js';
 import { follow, goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling, Mark } from './samtale-felt.js';
 import { Kart, SvarTabell, Tips } from './samtale-kart.js';
-import {
-  dmy,
-  type Overview,
-  type Rating,
-  RATING,
-  useInterviewRounds,
-  useOverview,
-} from './samtale-models.js';
-import { lowestFirst, missing, pct, ratedOf, weakest } from './samtale-tal.js';
+import { dmy, type Overview, useInterviewRounds, useOverview } from './samtale-models.js';
+import { useVurdering } from './samtale-sprak.js';
+import { lowestFirst, missing, pct, ratedOf, URGENT, weakest } from './samtale-tal.js';
 import { TiltakIgjen } from './samtale-tiltak-oversikt.js';
 import { Seg } from './widgets.js';
 import './samtale.css';
 import './samtale-oversikt.css';
 
-const SCALE: (Rating | null)[] = ['ivaretatt', 'forbetring', 'manglar', 'ikkje_aktuelt', null];
+/** The legend of the map, most urgent first as the counts of the summary. */
+const SCALE = [...URGENT, 'ikkje_aktuelt', null] as const;
+/** «25 %» of the rated answers that are Manglar, or «–» when none are rated. */
+const share = (m: number | null) => (m === null ? '–' : `${Math.round(m * 100)} %`);
 /** The address of a choice: the round's own tab, or every round, and whether those going on count. */
 const addressOf = (round: string | undefined, inProgress: boolean) =>
   `${round ? `/admin/samtalar/runde/${round}/oversikt` : '/admin/samtalar/oversikt'}${inProgress ? '?pagaande=1' : ''}`;
 
 function Flisar({ o }: { o: Overview }) {
+  const v = useVurdering();
   const t = o.totals;
   const done = pct(t.done, t.conversations);
+  // A level as a tile: how many answers, and their share of the rated ones.
+  const level = (r: 'manglar' | 'forbetring') => (
+    <div className="sm-flis">
+      <span className="sm-flis-namn">{v.word(r)}</span>
+      <span className="sm-flis-tal">
+        {t.counts[r]} <small>svar</small>
+      </span>
+      <span className="sm-flis-under">
+        {pct(t.counts[r], ratedOf(t.counts))} % av vurderte svar
+      </span>
+    </div>
+  );
   return (
     <div className="sm-flisar">
       <div className="sm-flis">
@@ -42,25 +53,22 @@ function Flisar({ o }: { o: Overview }) {
           <i style={{ width: `${done}%` }} />
         </span>
       </div>
-      <div className="sm-flis">
-        <span className="sm-flis-namn">Poeng i snitt</span>
-        <span className="sm-flis-tal">
-          {t.score ?? '–'} <small>av 100</small>
-        </span>
-        <span className="sm-flis-under">
-          Høgare er betre. Eit spørsmål gir 2 poeng for Ivaretatt, 1 for Forbetringspotensial og 0
-          for Manglar.
-        </span>
-      </div>
-      <div className="sm-flis">
-        <span className="sm-flis-namn">Manglar</span>
-        <span className="sm-flis-tal">
-          {t.counts.manglar} <small>svar</small>
-        </span>
-        <span className="sm-flis-under">
-          {pct(t.counts.manglar, ratedOf(t.counts))} % av vurderte svar
-        </span>
-      </div>
+      {/* «Ord» has no points: the most urgent level takes their place, and the next one follows. */}
+      {v.poeng ? (
+        <div className="sm-flis">
+          <span className="sm-flis-namn">Poeng i snitt</span>
+          <span className="sm-flis-tal">
+            {t.score ?? '–'} <small>av 100</small>
+          </span>
+          <span className="sm-flis-under">
+            Høgare er betre. Eit spørsmål gir 2 poeng for «{v.word('ivaretatt')}», 1 for «
+            {v.word('forbetring')}» og 0 for «{v.word('manglar')}».
+          </span>
+        </div>
+      ) : (
+        level('manglar')
+      )}
+      {v.poeng ? level('manglar') : level('forbetring')}
       <div className="sm-flis">
         <span className="sm-flis-namn">Tiltak skrivne</span>
         <span className="sm-flis-tal">{t.actions}</span>
@@ -73,6 +81,7 @@ function Flisar({ o }: { o: Overview }) {
 }
 
 function Kortet({ o }: { o: Overview }) {
+  const v = useVurdering();
   const [order, setOrder] = useState<'svakast' | 'namn'>('svakast');
   const [table, setTable] = useState(false);
   return (
@@ -107,7 +116,7 @@ function Kortet({ o }: { o: Overview }) {
               {SCALE.map((r) => (
                 <span key={r ?? 'none'}>
                   <Mark rating={r} />
-                  {r ? RATING[r].word : 'Ikkje vurdert'}
+                  {v.word(r)}
                 </span>
               ))}
             </p>
@@ -120,13 +129,14 @@ function Kortet({ o }: { o: Overview }) {
 }
 
 function Punkt({ o }: { o: Overview }) {
+  const v = useVurdering();
   const [all, setAll] = useState(false);
   const list = weakest(o.questions);
   return (
     <section className="kort" aria-labelledby="sm-punkt-h">
       <div className="kort-hovud">
         <h2 id="sm-punkt-h">Svakaste punkt</h2>
-        <p>Sortert etter del som manglar</p>
+        <p>Sortert etter delen {v.kritiskSom}</p>
       </div>
       <div className="kort-innhald">
         <div className="sm-wp">
@@ -134,10 +144,9 @@ function Punkt({ o }: { o: Overview }) {
             <span />
             <span>Spørsmål</span>
             <span className="sm-rad-b">Fordeling</span>
-            <span className="sm-rad-v">Manglar</span>
+            <span className="sm-rad-v">Andel</span>
           </div>
           {(all ? list : list.slice(0, 10)).map((q) => {
-            const m = missing(q.counts);
             return (
               <div key={q.id} className="sm-wp-rad">
                 <span className="sm-nr">{q.no}</span>
@@ -145,7 +154,7 @@ function Punkt({ o }: { o: Overview }) {
                   {q.short}
                 </span>
                 <Fordeling counts={q.counts} label={q.short} tips />
-                <span className="sm-rad-v">{m === null ? '–' : `${Math.round(m * 100)} %`}</span>
+                <span className="sm-rad-v">{share(missing(q.counts))}</span>
               </div>
             );
           })}
@@ -161,24 +170,27 @@ function Punkt({ o }: { o: Overview }) {
 }
 
 function Tema({ o }: { o: Overview }) {
+  const v = useVurdering();
   return (
     <section className="kort" aria-labelledby="sm-tema-h">
       <div className="kort-hovud">
         <h2 id="sm-tema-h">Per tema</h2>
-        <p>Svakast øvst</p>
+        <p>{v.poeng ? 'Svakast øvst' : `Svakast øvst, med delen ${v.kritiskSom}`}</p>
       </div>
       <div className="kort-innhald">
         <div className="sm-wp sm-tema">
           <div className="sm-tema-rad sm-rad-hovud">
             <span>Tema</span>
             <span className="sm-rad-b">Fordeling</span>
-            <span className="sm-rad-v">Poeng</span>
+            <span className="sm-rad-v">{v.poeng ? 'Poeng' : 'Andel'}</span>
           </div>
           {lowestFirst(o.sections, (s) => s.title).map((s) => (
             <div key={s.title} className="sm-tema-rad">
               <span className="sm-rad-l">{s.title}</span>
               <Fordeling counts={s.counts} label={s.title} tips />
-              <span className="sm-rad-v">{s.score ?? '–'}</span>
+              <span className="sm-rad-v">
+                {v.poeng ? (s.score ?? '–') : share(missing(s.counts))}
+              </span>
             </div>
           ))}
         </div>
@@ -188,6 +200,8 @@ function Tema({ o }: { o: Overview }) {
 }
 
 function Kundar({ o }: { o: Overview }) {
+  const v = useVurdering();
+  const kritisk = v.word('manglar');
   return (
     <section className="kort" aria-labelledby="sm-kundar-h">
       <div className="kort-hovud">
@@ -202,9 +216,9 @@ function Kundar({ o }: { o: Overview }) {
                 <th>Kunde</th>
                 <th>Runde</th>
                 <th>Dato</th>
-                <th className="r">Poeng</th>
+                {v.poeng && <th className="r">Poeng</th>}
                 <th>Fordeling</th>
-                <th className="r">Manglar</th>
+                <th className="r">{kritisk}</th>
               </tr>
             </thead>
             <tbody>
@@ -225,14 +239,19 @@ function Kundar({ o }: { o: Overview }) {
                   <td data-label="Dato" className="tnum">
                     {dmy(r.held_on)}
                   </td>
-                  <td data-label="Poeng" className="r">
-                    {r.score ?? '–'}
-                  </td>
+                  {v.poeng && (
+                    <td data-label="Poeng" className="r">
+                      {r.score ?? '–'}
+                    </td>
+                  )}
                   <td data-label="Fordeling">
                     <Fordeling counts={r.counts} label={r.client.name} tips />
                   </td>
-                  <td data-label="Manglar" className="r">
-                    {r.counts.manglar}
+                  {/* «Ord»: of how many rated points, as «6 av 23 punkt: må følgjast opp». */}
+                  <td data-label={kritisk} className="r">
+                    {v.poeng || !ratedOf(r.counts)
+                      ? r.counts.manglar
+                      : `${r.counts.manglar} av ${ratedOf(r.counts)}`}
                   </td>
                 </tr>
               ))}

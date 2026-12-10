@@ -1,10 +1,12 @@
 // «Leiar og tilsette» on the summary of a conversation (2.22c, decision 07.11): each question of the
 // guide that has a pair, the rating it got in the conversation and how the client's employees answered
-// in its latest released tryggleik survey. Nothing when the client has no such survey.
+// in its latest released tryggleik survey. Nothing when the client has no such survey. The rating is
+// said with the portal's words (2.28).
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
 import { Mark } from './samtale-felt.js';
-import { type GuideQuestion, RATING, type Rating } from './samtale-models.js';
+import { type GuideQuestion, type Rating } from './samtale-models.js';
+import { useVurdering } from './samtale-sprak.js';
 import { kjelde, Linjer, useTilsette } from './samtale-tilsette.js';
 
 export function LeiarOgTilsette({
@@ -19,6 +21,7 @@ export function LeiarOgTilsette({
   at: (n: number) => string;
 }) {
   const t = useTilsette(interview, client);
+  const v = useVurdering();
   // Only this client's numbers: a screen behind a move draws none of the new client's.
   const data = t.data?.client === client ? t.data : undefined;
   const round = data?.round;
@@ -57,7 +60,7 @@ export function LeiarOgTilsette({
                 <span className="sm-lt-vurd">
                   <Mark rating={x.r} />
                   <span className="sr-only">Vurdering: </span>
-                  {x.r ? RATING[x.r].word : 'Ikkje vurdert'}
+                  {v.word(x.r)}
                 </span>
                 <Linjer lines={x.lines} round={round} />
               </div>

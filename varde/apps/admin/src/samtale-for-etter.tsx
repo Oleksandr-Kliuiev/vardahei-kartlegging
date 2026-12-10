@@ -2,7 +2,8 @@
 // one with the same guide. The summary shows the score and the counts then and now and the questions
 // that moved; the client page has one line for the latest two. Score: Ivaretatt 2, Forbetringspotensial
 // 1, Manglar 0. A move is a step on the scale Manglar < Forbetringspotensial < Ivaretatt; «Ikkje
-// aktuelt» or no rating on either side is none.
+// aktuelt» or no rating on either side is none. Eitt språk (2.28): the words are the portal's set, a move
+// says them both ways, and with «Ord» the count of the most urgent level stands where the score was.
 import { Mark } from './samtale-felt.js';
 import {
   type ClientInterview,
@@ -10,9 +11,10 @@ import {
   dmy,
   type GuideQuestion,
   type Previous,
-  RATING,
   type Rating,
 } from './samtale-models.js';
+import { useVurdering } from './samtale-sprak.js';
+import { URGENT } from './samtale-tal.js';
 
 const RANK: Partial<Record<Rating, number>> = { manglar: 0, forbetring: 1, ivaretatt: 2 };
 
@@ -56,9 +58,12 @@ function Til({ from, to }: { from: number | string; to: number | string }) {
 }
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 
-const ROWS: readonly Rating[] = ['ivaretatt', 'forbetring', 'manglar', 'ikkje_aktuelt'];
+/** The counts most urgent first, as the summary reads them. */
+const ROWS: readonly Rating[] = [...URGENT, 'ikkje_aktuelt'];
 
+/** A move in words beside the marks: «frå ! Bør rettast til ✕ Må følgjast opp», not the colour alone. */
 function Flytt({ title, list }: { title: string; list: readonly Move[] }) {
+  const v = useVurdering();
   if (!list.length) return null;
   return (
     <div className="sm-gruppe">
@@ -71,13 +76,14 @@ function Flytt({ title, list }: { title: string; list: readonly Move[] }) {
             <span className="sm-nr">{m.n + 1}</span>
             <span className="sm-punkt">
               <b>{m.q.short}</b>
-            </span>
-            <span className="sm-fe-steg">
-              <Mark rating={m.from} />
-              <span aria-hidden="true">→</span>
-              <Mark rating={m.to} />
-              <span className="sr-only">
-                frå {RATING[m.from].word} til {RATING[m.to].word}
+              <span className="sm-fe-steg">
+                <span className="sr-only">frå </span>
+                <Mark rating={m.from} />
+                {v.word(m.from)}
+                <span aria-hidden="true"> → </span>
+                <span className="sr-only"> til </span>
+                <Mark rating={m.to} />
+                {v.word(m.to)}
               </span>
             </span>
           </li>
@@ -97,6 +103,7 @@ export function ForOgEtter(p: {
   /** «Vis for kunden»: the score is hidden, as elsewhere on the summary. */
   kunde: boolean;
 }) {
+  const v = useVurdering();
   const prev = p.previous;
   const { better, worse } = movesOf(
     p.questions,
@@ -123,7 +130,7 @@ export function ForOgEtter(p: {
             </tr>
           </thead>
           <tbody>
-            {!p.kunde && (
+            {!p.kunde && v.poeng && (
               <tr className="sm-fe-poeng">
                 <th scope="row">Poeng</th>
                 <td>{prev.score ?? '–'}</td>
@@ -135,7 +142,7 @@ export function ForOgEtter(p: {
                 <th scope="row">
                   <span className="sm-fe-rad">
                     <Mark rating={r} />
-                    {RATING[r].word}
+                    {v.word(r)}
                   </span>
                 </th>
                 <td>{prev.counts[r]}</td>
@@ -154,8 +161,10 @@ export function ForOgEtter(p: {
   );
 }
 
-/** The client page: one line for the latest finished conversation and the previous one with its guide. */
+/** The client page: one line for the latest finished conversation and the previous one with its guide.
+ * With «Ord» the count of the most urgent level then and now stands where the score was. */
 export function ForEtterLinje({ list }: { list: readonly ClientInterview[] }) {
+  const v = useVurdering();
   const latest = list
     .filter((i) => i.status === 'done' && i.change)
     .sort((a, b) => (b.held_on ?? '').localeCompare(a.held_on ?? ''))[0];
@@ -163,16 +172,23 @@ export function ForEtterLinje({ list }: { list: readonly ClientInterview[] }) {
   if (!latest || !change) return null;
   const from = change.previous.score,
     to = latest.score;
+  const then = list.find((i) => i.id === change.previous.id)?.counts.manglar;
   return (
     <p className="sm-kunde-fe">
       <b>Før og etter</b>
       <span>
         <Til from={dmy(change.previous.held_on)} to={dmy(latest.held_on)} />
       </span>
-      <span>
-        Poeng <Til from={from ?? '–'} to={to ?? '–'} />
-        {from !== null && to !== null && ` (${signed(to - from)})`}
-      </span>
+      {v.poeng ? (
+        <span>
+          Poeng <Til from={from ?? '–'} to={to ?? '–'} />
+          {from !== null && to !== null && ` (${signed(to - from)})`}
+        </span>
+      ) : (
+        <span>
+          {v.word('manglar')} <Til from={then ?? '–'} to={latest.counts.manglar} />
+        </span>
+      )}
       <span>
         <b>{change.better}</b> betre
       </span>

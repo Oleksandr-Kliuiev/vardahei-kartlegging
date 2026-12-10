@@ -48,7 +48,8 @@
 .sm-duo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .sm-wp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 14px; }
 .sm-wp-rad { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(80px, 1.1fr) 52px; align-items: center; gap: 4px 10px; }
-.sm-tema-rad { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(70px, 1fr) 40px; align-items: center; gap: 4px 12px; }
+/* The last column holds points or, with «Ord», a share such as «100 %» (2.28). */
+.sm-tema-rad { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(70px, 1fr) 48px; align-items: center; gap: 4px 12px; }
 .sm-rad-hovud > span { padding-bottom: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
 .sm-wp-rad .sm-rad-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-strong); }
 .sm-tema-rad .sm-rad-l { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; color: var(--ink-strong); }
@@ -60,7 +61,7 @@
 @container sm-oversikt (max-width: 480px) {
   .sm-wp-rad { grid-template-columns: 26px minmax(0, 1fr) 52px; grid-template-areas: "n l v" ". b b"; }
   .sm-wp-rad > .sm-nr, .sm-wp-rad > span:first-child { grid-area: n; } .sm-wp-rad > .sm-rad-l { grid-area: l; } .sm-wp-rad > .sm-rad-v { grid-area: v; } .sm-wp-rad > .sm-bar { grid-area: b; }
-  .sm-tema-rad { grid-template-columns: minmax(0, 1fr) 40px; grid-template-areas: "l v" "b b"; }
+  .sm-tema-rad { grid-template-columns: minmax(0, 1fr) 48px; grid-template-areas: "l v" "b b"; }
   .sm-tema-rad > .sm-rad-l, .sm-tema-rad > span:first-child { grid-area: l; } .sm-tema-rad > .sm-rad-v { grid-area: v; } .sm-tema-rad > .sm-bar { grid-area: b; }
   .sm-rad-hovud > .sm-rad-b { display: none; }
 }
