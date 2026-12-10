@@ -3,14 +3,16 @@
 // «Vis for kunden» hides the notes and the score, so the screen can be turned to the client.
 // «Fullfør samtalen» sends what is left, then locks the conversation; «Opne for endring» opens it again.
 // Its bar names the client and leads back to the round; the steps in it lead to the questions (10.11).
-// A repeat conversation adds «Før og etter» against the previous one (3.2).
+// A repeat conversation adds «Før og etter» against the previous one (3.2). Eitt språk (2.28, concept
+// `samtale()`): the score in the person's points or words, the counts most urgent first and the groups
+// under a mark with the portal's word; the bar hides the menu, so the switch sits by the heading.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { follow, goTo, useTitle } from './nav.js';
 import { ErrorMessage } from './queries.js';
-import { Fordeling, Konflikt, Mark, MAX } from './samtale-felt.js';
+import { Fordeling, Konflikt, MAX, Teljing } from './samtale-felt.js';
 import { ForOgEtter } from './samtale-for-etter.js';
 import { type FieldKey, type Lagring, useLagring } from './samtale-lagring.js';
 import { LeiarOgTilsette } from './samtale-leiar-tilsette.js';
@@ -23,14 +25,14 @@ import {
   longDate,
   peopleText,
   plain,
-  RATING,
-  type Rating,
   scoreOf,
   today,
   useInterview,
 } from './samtale-models.js';
 import { Steg, tilRunda, TomSide, Topp, Utlogga, useReopen } from './samtale-page.js';
+import { RatingMerke, SamtaleTal, useVurdering } from './samtale-sprak.js';
 import { PunktTiltak } from './samtale-tiltak.js';
+import { VurderingBrytar } from './sprak-val.js';
 import './samtale.css';
 
 /** The fields of the whole conversation, with the id of their box on this page. */
@@ -125,6 +127,7 @@ export function OppsummeringPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const reopened = useReopen(i, store);
+  const v = useVurdering();
   if (!i || !store) return <TomSide error={q.error} />;
   const questions = i.guide.questions;
   const counts = countOf(questions, store.rating);
@@ -273,8 +276,8 @@ export function OppsummeringPage({ id }: { id: string }) {
         {kunde && (
           <div className="sm-melding sm-info">
             <p>
-              I referatet får kunden òg lese det du har skrive under «Kva seier kunden?». Eigne
-              notat og poeng er skjulte.
+              I referatet får kunden òg lese det du har skrive under «Kva seier kunden?».{' '}
+              {v.poeng ? 'Eigne notat og poeng er skjulte.' : 'Eigne notat er skjulte.'}
             </p>
             <button type="button" className="btn sm" disabled={busy} onClick={() => void preview()}>
               Sjå heile referatet
@@ -285,14 +288,18 @@ export function OppsummeringPage({ id }: { id: string }) {
         <Konfliktar store={store} questions={questions} at={at} />
         <ErrorMessage error={error ?? reopened.error} />
         <section className="sm-sum-hovud" aria-label="Fordeling">
-          <h2>Oppsummering</h2>
+          {/* The client sees neither points nor the switch while the screen is turned to them. */}
+          <div className="sm-sum-tittel">
+            <h2>Oppsummering</h2>
+            {!kunde && <VurderingBrytar />}
+          </div>
           <p className="sm-meta">
             {peopleText(i.interviewees)} · frå Vardahei: {i.interviewers.join(' og ') || '–'} ·{' '}
             {longDate(i.held_on)}
-            {!kunde && score !== null && (
+            {(!kunde || !v.poeng) && score !== null && (
               <>
                 {' '}
-                · poeng <b>{score}</b> av 100
+                · <SamtaleTal counts={counts} score={score} />
                 {/* A score of six answers out of 27 is not the client's score yet, and says so. */}
                 {counts.none > 0 && (
                   <span className="sm-forebels">
@@ -305,16 +312,7 @@ export function OppsummeringPage({ id }: { id: string }) {
           </p>
           <Fordeling counts={counts} tall label="Fordeling av vurderingane" />
           <p className="sm-forklaring">
-            {(['ivaretatt', 'forbetring', 'manglar', 'ikkje_aktuelt'] as Rating[]).map((r) => (
-              <span key={r}>
-                <Mark rating={r} />
-                {RATING[r].word} {counts[r]}
-              </span>
-            ))}
-            <span>
-              <Mark rating={null} />
-              Ikkje vurdert {counts.none}
-            </span>
+            <Teljing counts={counts} />
           </p>
         </section>
         {unrated.length > 0 && !done && (
@@ -356,14 +354,13 @@ export function OppsummeringPage({ id }: { id: string }) {
               <p>{counts.manglar + counts.forbetring} punkt, med tiltaka som går i referatet</p>
             </div>
             <div className="kort-innhald">
-              {(['manglar', 'forbetring'] as Rating[]).map((r) => {
+              {(['manglar', 'forbetring'] as const).map((r) => {
                 const list = items.filter((x) => x.r === r);
                 if (!list.length) return null;
                 return (
                   <div key={r} className="sm-gruppe">
                     <h3>
-                      <Mark rating={r} />
-                      {RATING[r].word} <span className="muted">{list.length}</span>
+                      <RatingMerke rating={r} /> <span className="muted tnum">{list.length}</span>
                     </h3>
                     <ul>
                       {list.map((x) => (
@@ -393,7 +390,7 @@ export function OppsummeringPage({ id }: { id: string }) {
               })}
               {!items.some((x) => x.r === 'manglar' || x.r === 'forbetring') && (
                 <p className="muted">
-                  Ingenting er vurdert som Manglar eller Forbetringspotensial.
+                  Ingenting er vurdert som «{v.word('manglar')}» eller «{v.word('forbetring')}».
                 </p>
               )}
             </div>
@@ -419,12 +416,15 @@ export function OppsummeringPage({ id }: { id: string }) {
           <div className="sm-sum-side">
             <section className="kort">
               <div className="kort-hovud">
-                <h2>
-                  <Mark rating="ivaretatt" />
-                  Dette er på plass <span className="muted">{counts.ivaretatt}</span>
-                </h2>
+                <h2>Dette er på plass</h2>
               </div>
               <div className="kort-innhald">
+                {counts.ivaretatt > 0 && (
+                  <h3 className="sm-niva-tittel">
+                    <RatingMerke rating="ivaretatt" />{' '}
+                    <span className="muted tnum">{counts.ivaretatt}</span>
+                  </h3>
+                )}
                 <ul className="sm-plass">
                   {items
                     .filter((x) => x.r === 'ivaretatt')

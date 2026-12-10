@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportCsv } from '../../src/modules/insight/report-retention.js';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
-import { type ReportView } from './report-support.js';
+import { keepSprak, type ReportView } from './report-support.js';
 import { type Call, caller, publishGuide } from './support.js';
 
 let t: SeminarApp;
@@ -16,6 +16,7 @@ let call: Call;
 let client: string;
 let talk: string;
 let action: { id: string; name: string; description: string };
+let restoreSprak: () => Promise<void>;
 const M = {
   answer: 'ZZSVAR-ordrett',
   note: 'ZZNOTAT-eige',
@@ -45,6 +46,11 @@ const get = async () => {
 beforeAll(async () => {
   t = await seminarApp();
   call = caller(t.app, t.cookie);
+  // The words of «Handling», the portal's default (2.29).
+  restoreSprak = await keepSprak(t.prisma);
+  expect(
+    (await call('PUT', '/api/admin/sprak', { ordsett: 'handling', kunde: 'poeng' })).statusCode,
+  ).toBe(200);
   [client] = (await makeClients(t, ['Rapport samtale'])).map((c) => c.id) as [string];
   const made = await call('POST', '/api/admin/actions', {
     name: `Beredskapsplan ${t.mark}`,
@@ -128,6 +134,7 @@ afterAll(async () => {
   await t.prisma.interview.deleteMany({ where: { round: { name: { contains: t.mark } } } });
   await t.prisma.interviewRound.deleteMany({ where: { name: { contains: t.mark } } });
   await t.prisma.action.deleteMany({ where: { name: { contains: t.mark } } });
+  await restoreSprak();
   await t.close();
 });
 
@@ -147,7 +154,7 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
   });
 
   it('drafts from the rating, «Konklusjon og tiltak» and the chosen catalogue actions only, in both lengths', async () => {
-    const short = `I samtalen med leiinga vart dette vurdert som «Manglar». ${CONCLUSION}`;
+    const short = `I samtalen med leiinga vart dette vurdert som «Må følgjast opp». ${CONCLUSION}`;
     const r1 = await call('POST', `${base()}/items/${(await get()).view.items[0]!.id}/draft`, {
       expect: '',
     });
@@ -165,7 +172,7 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
     expectNoMarkers(r2.body, 'draft (lang)');
     // «Utfyllande» adds what the chosen action is; the guide's criterion stays in the note for Vardahei.
     expect(r2.json<{ comment: string }>().comment).toBe(
-      `I samtalen med leiinga vart dette vurdert som «Manglar». ${CONCLUSION} ${action.name}: ${action.description}`,
+      `I samtalen med leiinga vart dette vurdert som «Må følgjast opp». ${CONCLUSION} ${action.name}: ${action.description}`,
     );
     const all = await call('POST', `${base()}/draft`);
     expectNoMarkers(all.body, 'draft all');

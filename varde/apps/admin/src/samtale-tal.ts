@@ -1,5 +1,7 @@
 // The arithmetic of the overview (2.21) that the page does itself: shares, the weakest first, where the
 // map leaves a gap between themes, what a cell's tip says. The API counts; these only order and word.
+// Eitt språk (2.28): a rating is said in the portal's set of words and a score in the person's points or
+// words; the ratings themselves never change.
 import { byNorsk } from './norsk.js';
 import {
   type Counts,
@@ -8,6 +10,34 @@ import {
   RATING,
   type Rating,
 } from './samtale-models.js';
+import { levelWord, type Ordsett, RATING_LEVEL } from './sprak.js';
+
+/** The scale most urgent first, the order the concept counts in (`teljing()`). */
+export const URGENT = ['manglar', 'forbetring', 'ivaretatt'] as const;
+/** The word of a rating in the set of words: Ivaretatt → ok, Forbetringspotensial → bor, Manglar →
+ * kritisk; «Ikkje aktuelt» stays, and no rating is «Ikkje vurdert». */
+export const ratingWord = (r: Rating | null, ordsett: Ordsett) =>
+  r === null
+    ? 'Ikkje vurdert'
+    : r === 'ikkje_aktuelt'
+      ? RATING.ikkje_aktuelt.word
+      : levelWord(RATING_LEVEL[r], ordsett);
+/** A word inside a sentence: «Må følgjast opp» → «må følgjast opp». */
+export const lita = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** What the most urgent level is, after «delen»: «delen som må følgjast opp», «… som er raud». */
+export const KRITISK_SOM: Record<Ordsett, string> = {
+  handling: 'som må følgjast opp',
+  farge: 'som er raud',
+  tilstand: 'som manglar',
+};
+/** The score of one conversation or many in the person's choice, as the concept's `samtaleTal()`:
+ * «54 av 100», or «6 av 23 punkt: må følgjast opp» (the points rated Manglar of those rated on the
+ * scale). Null before anything is rated. */
+export function talText(c: Counts, score: number | null, poeng: boolean, ordsett: Ordsett) {
+  if (poeng) return score === null ? null : `${score} av 100`;
+  const n = ratedOf(c);
+  return n ? `${c.manglar} av ${n} punkt: ${lita(ratingWord('manglar', ordsett))}` : null;
+}
 
 /** Answers on the scale: Ivaretatt, Forbetringspotensial and Manglar («Ikkje aktuelt» is not one). */
 export const ratedOf = (c: Counts) => c.ivaretatt + c.forbetring + c.manglar;
@@ -56,15 +86,16 @@ export function mapColumns(questions: readonly OverviewQuestion[]) {
   return cols;
 }
 
-/** The word of a rating, or «Ikkje vurdert». */
-export const word = (r: Rating | null) => (r ? RATING[r].word : 'Ikkje vurdert');
-
 /** What the tip of a cell says: the client and the question, the rating, then the conclusion if one is
  * written, else what the client said. Lines are split by «|». */
-export function cellTip(row: OverviewRow, q: OverviewQuestion) {
+export function cellTip(row: OverviewRow, q: OverviewQuestion, ordsett: Ordsett) {
   const cell = row.cells[q.id];
   const said = cell?.action.trim() ? `Tiltak: ${cell.action.trim()}` : (cell?.answer.trim() ?? '');
-  return [`${row.client.name} · ${q.no} ${q.short}`, word(cell?.rating ?? null), said]
+  return [
+    `${row.client.name} · ${q.no} ${q.short}`,
+    ratingWord(cell?.rating ?? null, ordsett),
+    said,
+  ]
     .map((s) => s.replaceAll('|', '/'))
     .join('|');
 }

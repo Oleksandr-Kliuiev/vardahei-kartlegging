@@ -29,6 +29,7 @@ import {
   parseWith,
   RoundInput,
   RoundNameInput,
+  SentInput,
   StartInput,
 } from './interview-input.js';
 import { InterviewReportService } from './interview-report.service.js';
@@ -157,6 +158,15 @@ export class InterviewsController {
   @Post('interviews/:id/reopen')
   reopen(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
     return this.interviews.reopen(id, actor(req));
+  }
+  /** 2.29: the referat went to the client by hand («Merk som sendt»), or the mark is taken back. */
+  @Put('interviews/:id/referat-sent')
+  referatSent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+    @Req() req: AdminRequest,
+  ) {
+    return this.interviews.markReferatSent(id, parseWith(SentInput, body).sent, actor(req));
   }
   @Get('clients/:id/interviews')
   ofClient(@Param('id', ParseUUIDPipe) id: string) {

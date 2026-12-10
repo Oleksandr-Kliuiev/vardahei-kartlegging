@@ -1,7 +1,8 @@
 // One question of a conversation (2.20): the question to read aloud, the client's answer, the rating in
 // three buttons and a quiet «Ikkje aktuelt», the conclusion for the report and an own note for Vardahei.
 // Each button says when the rating applies (3.1); a repeat conversation shows last time's rating (3.2).
-// Shared pieces: the rating mark, the bar of the scale and the line that says what is saved.
+// Shared pieces: the rating mark, the bar of the scale and the line that says what is saved. The words of
+// a rating are the portal's set (Eitt språk, 2.28); the keys and the order of the buttons stay.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
@@ -17,6 +18,8 @@ import {
   type Rating,
   SCALE,
 } from './samtale-models.js';
+import { useVurdering } from './samtale-sprak.js';
+import { lita, URGENT } from './samtale-tal.js';
 import { TilsetteLinjer } from './samtale-tilsette.js';
 import { KatalogTiltak } from './samtale-tiltak.js';
 
@@ -49,7 +52,8 @@ const PARTS = [
 ] as const;
 
 /** One whole split into the parts of the scale; `tall` prints the counts inside the wide parts, `tips`
- * gives each part a tip with its count and share (the overview's tips, 2.21). */
+ * gives each part a tip with its count and share (the overview's tips, 2.21). Its name says the parts in
+ * words, as the concept's `stolpe()`: «8 i orden, 9 bør rettast, 6 må følgjast opp, 1 ikkje aktuelt». */
 export function Fordeling({
   counts,
   tall = false,
@@ -61,9 +65,15 @@ export function Fordeling({
   tips?: boolean;
   label: string;
 }) {
+  const v = useVurdering();
   const total = PARTS.reduce((n, [k]) => n + counts[k], 0);
+  const name = (k: (typeof PARTS)[number][0]) => (k === 'none' ? 'Ikkje vurdert' : v.word(k));
   const words = PARTS.filter(([k]) => counts[k] > 0)
-    .map(([k]) => `${k === 'none' ? 'Ikkje vurdert' : RATING[k].word} ${counts[k]}`)
+    .map(([k]) =>
+      k === 'none'
+        ? `${counts[k]} ${counts[k] === 1 ? 'ikkje vurdert' : 'ikkje vurderte'}`
+        : `${counts[k]} ${lita(name(k))}`,
+    )
     .join(', ');
   return (
     <span
@@ -78,7 +88,7 @@ export function Fordeling({
           style={{ flexGrow: counts[k] }}
           data-tip={
             tips
-              ? `${k === 'none' ? 'Ikkje vurdert' : RATING[k].word}|${counts[k]} av ${total} (${Math.round((counts[k] / total) * 100)} %)`
+              ? `${name(k)}|${counts[k]} av ${total} (${Math.round((counts[k] / total) * 100)} %)`
               : undefined
           }
         >
@@ -86,6 +96,22 @@ export function Fordeling({
         </i>
       ))}
     </span>
+  );
+}
+
+/** The counts under a bar, most urgent first as the concept's `teljing()`, each with the mark of its
+ * colour; «Ikkje aktuelt» and «Ikkje vurdert» last. */
+export function Teljing({ counts }: { counts: Counts }) {
+  const v = useVurdering();
+  return (
+    <>
+      {[...URGENT, 'ikkje_aktuelt' as const, null].map((r) => (
+        <span key={r ?? 'none'}>
+          <Mark rating={r} />
+          {v.word(r)} <b className="tnum">{r ? counts[r] : counts.none}</b>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -163,11 +189,12 @@ export function SaveLine({ store }: { store: Lagring }) {
 /** A field another screen changed while this one had it open: keep mine (what the field shows, typing
  * included) or take theirs. */
 export function Konflikt({ store, field }: { store: Lagring; field: FieldKey }) {
+  const v = useVurdering();
   const c = store.conflicts.get(field);
   if (!c) return null;
   const theirs = field.endsWith(':rating')
     ? c.theirs
-      ? RATING[c.theirs as Rating].word
+      ? v.word(c.theirs as Rating)
       : 'ingen vurdering'
     : c.theirs || 'tomt felt';
   return (
@@ -200,8 +227,8 @@ export function looksSecret(s: string) {
   );
 }
 
-/** «Førre gong (04.05.2026): ! Forbetringspotensial» under the question of a repeat conversation (3.2),
- * with what the client said then and the conclusion behind it; nothing when the question had no answer. */
+/** «Førre gong (04.05.2026): ! Bør rettast» under the question of a repeat conversation (3.2), with
+ * what the client said then and the conclusion behind it; nothing when the question had no answer. */
 export function ForrigeGong({
   day,
   answer,
@@ -209,6 +236,7 @@ export function ForrigeGong({
   day: string | null;
   answer?: PreviousAnswer | undefined;
 }) {
+  const v = useVurdering();
   if (!answer) return null;
   const said = answer.answer.trim(),
     action = answer.action.trim();
@@ -216,7 +244,7 @@ export function ForrigeGong({
     <>
       Førre gong{day ? ` (${dmy(day)})` : ''}:
       <Mark rating={answer.rating} />
-      <b>{answer.rating ? RATING[answer.rating].word : 'ikkje vurdert'}</b>
+      <b>{answer.rating ? v.word(answer.rating) : 'ikkje vurdert'}</b>
     </>
   );
   if (!said && !action) return <p className="sm-forre">{line}</p>;
@@ -259,6 +287,7 @@ export function Sporsmalskort(p: {
   onNext: () => void;
 }) {
   const { q, store, readOnly } = p;
+  const v = useVurdering();
   const id = useId();
   const key = (f: string) => `${q.id}:${f}`;
   const answer = store.text(key('answer'));
@@ -344,6 +373,7 @@ export function Sporsmalskort(p: {
       >
         {SCALE.map((r) => {
           // The criterion (3.1) is a quieter second line: the name stays the word, the line describes it.
+          // The guide's criteria are its own text and keep the words they were written with.
           const criterion = r === 'ikkje_aktuelt' ? null : q.criteria?.[r];
           return (
             <button
@@ -362,7 +392,7 @@ export function Sporsmalskort(p: {
             >
               <Mark rating={r} />
               <span className="sm-val-ord">
-                <span id={`${id}-val-${r}`}>{RATING[r].word}</span>
+                <span id={`${id}-val-${r}`}>{v.word(r)}</span>
                 {criterion && <small id={`${id}-val-${r}-kriterium`}>{criterion}</small>}
               </span>
               <kbd>

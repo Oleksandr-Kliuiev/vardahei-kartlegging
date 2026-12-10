@@ -1,9 +1,10 @@
 // «Innsikt» on the client page (2.23, Kundeinnsikt): the numbers of the latest closed round the client
 // got its result from, and the latest finished conversation, as facts the admin marks as «Høgdepunkt».
 // Everything comes from GET /insight; a hidden group or theme arrives without numbers and stays so.
+// Eitt språk (2.28): the portal's words for levels, zones and ratings, «Moglegheit» for an opportunity,
+// and points (higher is better) or the share of answers with high risk, as the person chose.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { zoneIds, zoneNames, numberText } from './dashboard-models.js';
 import { Icon } from './icons.js';
 import { listText } from './norsk.js';
 import {
@@ -26,18 +27,22 @@ import { Rad, SkjultRad, TemaRad, type Toggle, Valt } from './innsikt-rader.js';
 import { Dialog } from './samtale-start.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling } from './samtale-felt.js';
-import { RATING } from './samtale-models.js';
+import { scoreOf } from './samtale-models.js';
+import { type FindingMark, markClass, markWord, poeng, RATING_LEVEL, riskText } from './sprak.js';
+import { Merke, NivaMerke, useSprak } from './sprak-val.js';
 import { useToast } from './shell.js';
 import './dashboard.css';
 import './samtale.css';
 import './innsikt.css';
 
 type Mark = (m: Markable) => Toggle;
+type Sprak = ReturnType<typeof useSprak>;
 const keyOf = (kind: string, source: string) => `${kind}|${source}`;
-
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 export function KundeInnsikt({ client }: { client: string }) {
   const insight = useInsight(client);
+  const sprak = useSprak();
   const queries = useQueryClient();
   const toast = useToast();
   // The state a fact is going to while its request runs, so the button answers at once.
@@ -97,16 +102,23 @@ export function KundeInnsikt({ client }: { client: string }) {
     ...(data.interview?.questions ?? []).map((q) => keyOf('interview', q.source)),
   ]);
   return (
-    <div className="flate innsikt">
-      <Fliser data={data} />
+    <div className={`flate innsikt ordsett-${sprak.ordsett}`}>
+      <Fliser data={data} s={sprak} />
       <div className="s8 innsikt-kol">
-        <Rundar data={data} mark={mark} />
-        <Samtalar data={data} mark={mark} />
+        <Rundar data={data} mark={mark} s={sprak} />
+        <Samtalar data={data} mark={mark} s={sprak} />
       </div>
       <div className="s4 innsikt-side">
         <Valt
           highlights={data.highlights}
           shown={shown}
+          opportunities={
+            new Set(
+              (data.round?.findings ?? [])
+                .filter((f) => f.severity === 'opportunity')
+                .map((f) => keyOf('finding', f.source)),
+            )
+          }
           onRemove={(h) => void run(keyOf(h.kind, h.source), false, null, h)}
           rapport={`/admin/clients/${client}/rapport`}
         />
@@ -141,30 +153,29 @@ export function KundeInnsikt({ client }: { client: string }) {
 }
 
 /** The three tiles: the zone and its change, the answers, and the latest conversation. */
-function Fliser({ data }: { data: Insight }) {
+function Fliser({ data, s }: { data: Insight; s: Sprak }) {
   const r = data.round,
     t = data.interview;
   const zone = r?.zone.zone ?? null;
   return (
     <>
       <section className="kort s4 talkort">
-        <span className="etikett">Sone i siste runde</span>
+        <span className="etikett">
+          {s.ordsett === 'farge' ? 'Sone i siste runde' : 'Samla vurdering i siste runde'}
+        </span>
         {r && zone !== null ? (
           <>
             <span className="stort innsikt-sone">
-              <span className={`prikk ${zoneIds[zone] ?? 'gul'}`} aria-hidden="true" />
-              {zoneNames[zone]}
+              <span className={`prikk ${s.soneKlasse(zone)}`} aria-hidden="true" />
+              {s.sone(zone)}
             </span>
-            <span className="under">
-              Risikoscore {numberText(r.zone.mean)}
-              {r.change && ` · ${changeText(r.change)}`}
-            </span>
+            <span className="under">{roundLine(r, s)}</span>
           </>
         ) : (
           <>
             <span className="stort">–</span>
             <span className="under">
-              {r ? 'Runden har inga samla sone' : 'Ingen avslutta runde enno'}
+              {r ? 'Runden har inga samla vurdering' : 'Ingen avslutta runde enno'}
             </span>
           </>
         )}
@@ -187,14 +198,7 @@ function Fliser({ data }: { data: Insight }) {
           {t?.held_on ? `Samtale ${dayText(t.held_on, false)}` : 'Samtale'}
         </span>
         {t ? (
-          <>
-            <span className="stort">
-              {t.counts.manglar} <small>manglar</small>
-            </span>
-            <span className="under">
-              {t.counts.forbetring} forbetringspotensial · {t.counts.ivaretatt} ivaretatt
-            </span>
-          </>
+          <SamtaleTal counts={t.counts} s={s} />
         ) : (
           <>
             <span className="stort">–</span>
@@ -206,10 +210,52 @@ function Fliser({ data }: { data: Insight }) {
   );
 }
 
-function changeText(c: NonNullable<InsightRound['change']>) {
-  const before = numberText(c.before);
-  if (before === numberText(c.now)) return `same som i «${c.round}»`;
-  return `${c.now < c.before ? 'ned' : 'opp'} frå ${before} i «${c.round}»`;
+/** «54 av 100 poeng · opp frå 43 i «Vår 2026»», or without points «37 % av svara har høg risiko ·
+ * betre enn i «Vår 2026»». Points: higher is better, so the mean going down is points going up. */
+function roundLine(r: InsightRound, s: Sprak) {
+  const c = r.change;
+  const same = c !== null && poeng(c.before) === poeng(c.now);
+  if (s.poeng) {
+    const now = r.zone.mean === null ? '–' : `${poeng(r.zone.mean)} av 100 poeng`;
+    if (!c) return now;
+    const before = poeng(c.before);
+    return same
+      ? `${now} · same som i «${c.round}»`
+      : `${now} · ${poeng(c.now) > before ? 'opp' : 'ned'} frå ${before} i «${c.round}»`;
+  }
+  const now = riskText(r.zone.critical);
+  if (!c) return now;
+  return `${now} · ${same ? 'same som' : c.now < c.before ? 'betre enn' : 'verre enn'} i «${c.round}»`;
+}
+
+/** The latest conversation: points, or how many of the rated points the most urgent word has, and the
+ * counts of the other words of the set (as «Samtalar» on «Oversikt»). */
+function SamtaleTal({ counts: c, s }: { counts: InsightTalk['counts']; s: Sprak }) {
+  const rated = c.ivaretatt + c.forbetring + c.manglar;
+  const score = scoreOf(c);
+  const word = (level: 'kritisk' | 'bor' | 'ok') => lower(s.ord(level));
+  return s.poeng ? (
+    <>
+      <span className="stort">
+        {score ?? '–'} {score !== null && <small>av 100</small>}
+      </span>
+      <span className="under">
+        {c.manglar} {word('kritisk')} · {c.forbetring} {word('bor')} · {c.ivaretatt} {word('ok')}
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="stort">
+        {c.manglar}{' '}
+        <small>
+          av {rated} punkt: {word('kritisk')}
+        </small>
+      </span>
+      <span className="under">
+        {c.forbetring} {word('bor')} · {c.ivaretatt} {word('ok')}
+      </span>
+    </>
+  );
 }
 
 /** Why there are no numbers yet, or why the numbers shown are not of the newest round. */
@@ -219,7 +265,13 @@ function pendingText(p: NonNullable<Insight['round_pending']>) {
     : `«${p.name}» er avslutta, men resultatet er ikkje publisert for kunden enno.`;
 }
 
-function Rundar({ data, mark }: { data: Insight; mark: Mark }) {
+/** What the numbers of a round mean, in the mode the person chose (the concept's `forklaring`). */
+const forklaring = (s: Sprak) =>
+  s.poeng
+    ? 'Høgare er betre: 100 poeng betyr at alt er i orden.'
+    : 'Ordet seier kvar kunden står, andelen seier kor mykje som har høg risiko.';
+
+function Rundar({ data, mark, s }: { data: Insight; mark: Mark; s: Sprak }) {
   const r = data.round;
   const k = kWord(data.k);
   const hiddenThemes = r?.themes.filter((t) => t.hidden) ?? [];
@@ -236,7 +288,10 @@ function Rundar({ data, mark }: { data: Insight; mark: Mark }) {
             {r.closed && ` · avslutta ${shortDay(r.closed)}`}
           </span>
         )}
-        <p>Samla tal frå publiserte resultat. Grupper under {k} personar blir aldri viste.</p>
+        <p>
+          Samla tal frå publiserte resultat. Grupper under {k} personar blir aldri viste.
+          {r && ` ${forklaring(s)}`}
+        </p>
       </div>
       <div className="kort-innhald">
         {data.round_pending && <p className="innsikt-merknad">{pendingText(data.round_pending)}</p>}
@@ -257,6 +312,7 @@ function Rundar({ data, mark }: { data: Insight; mark: Mark }) {
                       label={t.label}
                       zone={t.zone}
                       mean={t.mean}
+                      critical={t.critical}
                       toggle={mark({
                         kind: 'theme',
                         ref: { round: r.id, theme: t.id },
@@ -289,7 +345,7 @@ function Rundar({ data, mark }: { data: Insight; mark: Mark }) {
                 {r.findings.map((f) => (
                   <Rad
                     key={f.id}
-                    level={f.level}
+                    merke={<FunnMerkeAv finding={f} s={s} />}
                     title={`${f.tal} ${f.text}`}
                     fact={findingFact(f)}
                     toggle={mark({
@@ -326,6 +382,13 @@ function findingFact(f: InsightFinding) {
   return f.share === null ? rule : `${Math.round(f.share * 100)} % av svara · ${rule}`;
 }
 
+/** A finding's mark: its level in the portal's words, or «Moglegheit» for an opportunity. The level the
+ * server gives is already the level («kritisk», «bor»), so the mark is made here, not from raw grades. */
+function FunnMerkeAv({ finding: f, s }: { finding: InsightFinding; s: Sprak }) {
+  const m: FindingMark = f.severity === 'opportunity' ? 'mog' : f.level;
+  return <Merke cls={markClass(m)}>{markWord(m, s.ordsett)}</Merke>;
+}
+
 const byLevel = <T extends { level: (typeof NIVA_REKKJE)[number] }>(a: T, b: T) =>
   NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
 
@@ -337,7 +400,14 @@ const LEGEND = [
   ['none', 'ingen'],
 ] as const;
 
-function Samtalar({ data, mark }: { data: Insight; mark: Mark }) {
+/** A part of the bar in words: a rating in the portal's words; «Ikkje aktuelt» and unrated as they are. */
+function partWord(part: (typeof LEGEND)[number][0], s: Sprak) {
+  if (part === 'none') return 'Ikkje vurdert';
+  if (part === 'ikkje_aktuelt') return 'Ikkje aktuelt';
+  return s.ord(RATING_LEVEL[part]);
+}
+
+function Samtalar({ data, mark, s }: { data: Insight; mark: Mark; s: Sprak }) {
   const t = data.interview;
   return (
     <section className="kort" aria-labelledby="innsikt-samtalar">
@@ -363,18 +433,18 @@ function Samtalar({ data, mark }: { data: Insight; mark: Mark }) {
               {LEGEND.filter(([r]) => t.counts[r] > 0).map(([r, cls]) => (
                 <span key={r}>
                   <i className={`sm-${cls}`} aria-hidden="true" />
-                  {r === 'none' ? 'Ikkje vurdert' : RATING[r].word} {t.counts[r]}
+                  {partWord(r, s)} {t.counts[r]}
                 </span>
               ))}
             </div>
             {t.questions.length ? (
               <ul className="hp-liste">
+                {/* The mark is the rating in the portal's words: no second line repeats it. */}
                 {[...t.questions].sort(byLevel).map((q) => (
                   <Rad
                     key={q.id}
-                    level={q.level}
+                    merke={<NivaMerke level={RATING_LEVEL[q.rating]} />}
                     title={q.text}
-                    fact={`Vurdering: ${RATING[q.rating].word}`}
                     toggle={mark({
                       kind: 'interview',
                       ref: { interview: t.id, question: q.id },

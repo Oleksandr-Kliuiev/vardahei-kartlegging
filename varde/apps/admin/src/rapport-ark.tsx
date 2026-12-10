@@ -1,6 +1,7 @@
 // The A4 sheet of «Rapport» (2.24, the concept's `teiknArk`): what the server composed, drawn as the
 // concept draws it. On screen the texts being typed show at once (`shown`); a block in focus is marked.
 // The printed sheet (`print`) is the one the export returned: approved items only, no draft marks.
+// Eitt språk (2.29): the words and the round's number are the server's, in the portal's setting.
 import { useEffect, useRef } from 'react';
 import logo from './logo.png';
 import type { Sheet, SheetBlock, Shown } from './rapport-models.js';
@@ -75,8 +76,9 @@ export function RapportArk({
               a tile that only says «–» tells the client nothing. */}
           {sheet.tal.zone !== null && (
             <div className="a-boks">
-              <span>Sone i kartlegginga</span>
+              <span>{sheet.tal.zone_label}</span>
               <b>{sheet.tal.zone_word}</b>
+              {sheet.tal.zone_note && <span>{sheet.tal.zone_note}</span>}
             </div>
           )}
           {sheet.tal.respondents !== null && (

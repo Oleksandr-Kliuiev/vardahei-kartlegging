@@ -1,5 +1,7 @@
-// «Rapport» tests (2.24): the shape of GET /report as the tests read it, the numbers of a text, and the
-// cleanup of the fixture clients' reports, highlights and their AuditLog.
+// «Rapport» tests (2.24): the shape of GET /report as the tests read it, the numbers of a text, the
+// cleanup of the fixture clients' reports, highlights and their AuditLog, and the portal's «Eitt språk»
+// setting put back after a test that changes it (2.29).
+import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { clients } from '../support/fixtures.js';
 
@@ -52,7 +54,9 @@ export interface SheetView {
   samandrag: string | null;
   tal: {
     zone: number | null;
+    zone_label: string;
     zone_word: string;
+    zone_note: string | null;
     respondents: number | null;
     follow: number;
   } | null;
@@ -62,6 +66,7 @@ export interface SheetView {
   grunnlag: string | null;
   footer: string[];
   print: boolean;
+  sprak: { ordsett: string; kunde: string };
 }
 export interface ReportView {
   client: { id: string; name: string };
@@ -72,6 +77,7 @@ export interface ReportView {
     read: { by: string; at: string } | null;
     mark: string;
     exported: { by: string; at: string } | null;
+    sent: { by: string; at: string } | null;
     rev: number;
   };
   items: ReportItemView[];
@@ -80,3 +86,24 @@ export interface ReportView {
 
 /** «3», «6», «1,9»: every number a text writes. */
 export const numbersIn = (text: string) => text.match(/\d+(?:,\d+)?/g) ?? [];
+
+/** The portal's words and what the client gets as they are now: the returned function puts them back
+ * and removes the AuditLog of the changes made since. */
+export async function keepSprak(prisma: PrismaService) {
+  const since = new Date();
+  const before = await prisma.appSetting.findUnique({ where: { key: 'sprak' } });
+  return async () => {
+    if (before)
+      await prisma.appSetting.upsert({
+        where: { key: 'sprak' },
+        create: {
+          key: 'sprak',
+          value: before.value as Prisma.InputJsonValue,
+          updated_by: before.updated_by,
+        },
+        update: { value: before.value as Prisma.InputJsonValue, updated_by: before.updated_by },
+      });
+    else await prisma.appSetting.deleteMany({ where: { key: 'sprak' } });
+    await prisma.auditLog.deleteMany({ where: { what: 'settings.sprak', at: { gte: since } } });
+  };
+}

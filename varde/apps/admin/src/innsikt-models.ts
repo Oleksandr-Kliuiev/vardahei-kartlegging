@@ -1,19 +1,16 @@
 // «Innsikt» on the client page (2.23, Kundeinnsikt): the shape the API gives, the words of the concept for
-// levels and sources, and the query and mutations of «Høgdepunkt».
+// sources, and the query and mutations of «Høgdepunkt». The word of a level is the portal's set (Eitt
+// språk, 2.28): `useSprak().ord(level)`, never a fixed word here.
 import { useQuery } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import type { Counts, Rating } from './samtale-models.js';
+import { type Level, LEVELS } from './sprak.js';
 
-export type Level = 'kritisk' | 'bor' | 'ok';
+export type { Level };
 export type Origin = 'runde' | 'samtale' | 'dok';
 
-/** The levels of the concept (`NIVA`), most urgent first. */
-export const NIVA: Record<Level, string> = {
-  kritisk: 'Må følgjast opp',
-  bor: 'Bør rettast',
-  ok: 'I orden',
-};
-export const NIVA_REKKJE: readonly Level[] = ['kritisk', 'bor', 'ok'];
+/** The levels, most urgent first. */
+export const NIVA_REKKJE: readonly Level[] = LEVELS;
 /** Where a highlight comes from (`KJELDE` of the concept). */
 export const KJELDE: Record<Origin, string> = {
   runde: 'Kartlegging blant tilsette',
@@ -29,6 +26,8 @@ export type Theme =
       hidden: false;
       mean: number;
       zone: number;
+      /** The share of answers with high risk (orange or red); absent from an API before 2.28. */
+      critical?: number | null;
       level: Level;
       source: string;
     };
@@ -39,6 +38,8 @@ export interface InsightFinding {
   tal: string;
   share: number | null;
   level: Level;
+  /** An opportunity is no risk: it gets the mark «Moglegheit» (2.28). */
+  severity?: 'risk' | 'opportunity';
   source: string;
 }
 export interface InsightRound {
@@ -47,7 +48,7 @@ export interface InsightRound {
   closed: string | null;
   template: string;
   respondents: number | null;
-  zone: { mean: number | null; zone: number | null };
+  zone: { mean: number | null; zone: number | null; critical?: number | null };
   change: { before: number; now: number; round: string } | null;
   themes: Theme[];
   findings: InsightFinding[];

@@ -1,15 +1,20 @@
 // Client report in the admin (5.1): the A4 sheet shows hidden numbers as «–», the PDF button
 // needs the human check, a new language or client resets it, and the round card links to the
-// report only for a closed round with released snapshots.
+// report only for a closed round with released snapshots. Eitt språk (2.29): the sheet speaks the
+// portal's set of words in its language and gives points or not as «Kunden får» says, whatever the
+// person's own choice.
 import { act, useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findBokmal } from '../../../packages/schema/src/i18n/nn-stoplist.js';
 import { RoundReports } from '../src/report-page.js';
 import type { Round } from '../src/models.js';
-import { ReportSheet } from '../src/report-sheet.js';
+import { ReportSheet, type ReportSprak } from '../src/report-sheet.js';
 import { type ClientReport, TEXTS } from '../src/report-texts.js';
 import { RoundClientCard } from '../src/round-client.js';
 import { button, mount, settle } from './support.js';
+
+const POENG: ReportSprak = { ordsett: 'handling', kunde: 'poeng' };
+const ORD: ReportSprak = { ordsett: 'handling', kunde: 'ord' };
 
 let view: ReturnType<typeof mount> | undefined;
 afterEach(() => {
@@ -24,7 +29,7 @@ const stats = (mean: number | null, critical: number | null, zone: number | null
   critical,
   zone,
 });
-const report = (lang: 'nn' | 'en' = 'nn'): ClientReport => ({
+const report = (lang: 'nn' | 'en' | 'nb' = 'nn'): ClientReport => ({
   class: 'aggregate',
   round_client: 'rc-1',
   round: {
@@ -37,7 +42,7 @@ const report = (lang: 'nn' | 'en' = 'nn'): ClientReport => ({
   client: { name: 'Syntetisk kunde' },
   template: 'tryggleik',
   lang,
-  languages: ['nn', 'en'],
+  languages: ['nn', 'en', 'nb'],
   generated: '2026-10-16',
   contact: {
     name: 'Vardahei IT',
@@ -52,7 +57,7 @@ const report = (lang: 'nn' | 'en' = 'nn'): ClientReport => ({
       key: 'tryggleik.f14',
       level: 'high',
       severity: 'risk',
-      lang,
+      lang: lang === 'en' ? 'en' : 'nn',
       tal: lang === 'en' ? '5 of 12' : '5 av 12',
       text: lang === 'en' ? 'do not use MFA' : 'brukar ikkje MFA',
       action: lang === 'en' ? 'Turn on MFA.' : 'Slå på MFA.',
@@ -73,17 +78,18 @@ const report = (lang: 'nn' | 'en' = 'nn'): ClientReport => ({
 
 describe('A4 sheet', () => {
   it('words with every zone colour, «–» for hidden cells, no controls on the paper', () => {
-    view = mount(<ReportSheet report={report()} />);
+    view = mount(<ReportSheet report={report()} sprak={POENG} />);
     const text = view.div.textContent ?? '';
     expect(text).toContain('IT-tryggleik hos');
     expect(text).toContain('Syntetisk kunde');
     expect(text).toContain('Laga 16. oktober 2026');
     expect(text).toContain('Syntetisk runde · 1.–14. oktober 2026');
-    expect(text).toContain('1,23');
-    expect(text).toContain('31 %');
+    expect(text).toContain('Poeng59av 100');
+    expect(text).toContain('Svar med høg risiko31 %');
     expect(text).toContain('5 av 12');
     expect(text).toContain('Samanlikna med Runde 1 (Forms, januar 2026)');
-    expect(text).toContain('+0,17, verre');
+    // 1,06 → 1,23 of 3 is 65 → 59 of 100: higher is better, so it went down.
+    expect(text).toContain('Poeng6559−6, verre');
     expect(text).toContain('+4 prosentpoeng, verre');
     expect(text).toMatch(/omtrentleg/);
     expect(text).toContain('Spørsmål om rapporten? Ta kontakt med oss.');
@@ -99,10 +105,127 @@ describe('A4 sheet', () => {
       '–',
       '–',
     ]);
-    for (const zone of view.div.querySelectorAll('.rapport-sone.gul'))
-      expect(zone.textContent).toBe('Gul');
+    const zones = view.div.querySelectorAll('.rapport-sone.gul');
+    expect(zones.length).toBeGreaterThan(0);
+    for (const zone of zones) expect(zone.textContent).toBe('Bør rettast');
     expect(view.div.querySelectorAll('button, input, select, a')).toHaveLength(0);
     expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(2);
+  });
+  it('Poeng: points 0–100 where higher is better, the share with high risk, the set’s words', () => {
+    view = mount(<ReportSheet report={report()} sprak={POENG} />);
+    const text = view.div.textContent ?? '';
+    expect(text).toContain('Samla vurderingBør rettast');
+    expect(text).toContain(
+      'Poenga går frå 0 til 100. Høgare er betre: 100 betyr at alle svara er i orden.',
+    );
+    // Question for question: zone word, points, share, the points of the round before.
+    const row = [...view.div.querySelectorAll('tbody tr')].find((r) =>
+      r.textContent?.startsWith('Fokus på sikkerheit'),
+    )!;
+    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual([
+      'Bør rettast',
+      '69',
+      '25 %',
+      '73',
+    ]);
+    expect(view.div.querySelector('.rapport-niva')?.className).toBe('rapport-niva raud');
+    expect(view.div.querySelector('.rapport-niva')?.textContent).toBe('Må følgjast opp');
+    for (const old of ['Snittscore', 'snittscore', 'Kritisk andel', 'av 3', 'Lågare er betre'])
+      expect(text, old).not.toContain(old);
+  });
+  it('Ord: no points anywhere; the word and the share with high risk stand alone', () => {
+    view = mount(<ReportSheet report={report()} sprak={ORD} />);
+    const text = view.div.textContent ?? '';
+    expect(text).not.toMatch(/Poeng|poeng frå|av 100/);
+    expect(text).not.toContain('59');
+    expect(text).toContain('Samla vurderingBør rettast');
+    expect(text).toContain('Svar med høg risiko31 %');
+    expect(text).toContain(
+      'Vurderinga byggjer på svara frå dei tilsette. Andelen viser kor mange svar som har høg risiko.',
+    );
+    const head = [...view.div.querySelectorAll('.rapport-tabell:not(.kort-tabell) thead th')];
+    expect(head.map((th) => th.textContent)).toEqual([
+      'Spørsmål',
+      'Samla vurdering',
+      'Svar med høg risiko',
+      'Førre runde',
+    ]);
+    // The round before as its share, not as points.
+    const row = [...view.div.querySelectorAll('tbody tr')].find((r) =>
+      r.textContent?.startsWith('Fokus på sikkerheit'),
+    )!;
+    expect([...row.querySelectorAll('td')].map((td) => td.textContent)).toEqual([
+      'Bør rettast',
+      '25 %',
+      '20 %',
+    ]);
+    const compare = view.div.querySelector('.kort-tabell tbody')!;
+    expect([...compare.querySelectorAll('th')].map((th) => th.textContent)).toEqual([
+      'Svar med høg risiko',
+      'Samla vurdering',
+    ]);
+  });
+  it('«Farge» keeps the four colours; «Tilstand» says its words; an opportunity is «Moglegheit»', () => {
+    const r = report();
+    const withOpportunity: ClientReport = {
+      ...r,
+      zone: { mean: 2.1, critical: 0.61, zone: 2 },
+      findings: [
+        ...r.findings,
+        { ...r.findings[0]!, key: 'ki.k3', severity: 'opportunity', level: 'high' },
+        { ...r.findings[0]!, key: 'tryggleik.f8', level: 'medium' },
+      ],
+    };
+    view = mount(
+      <ReportSheet report={withOpportunity} sprak={{ ordsett: 'farge', kunde: 'poeng' }} />,
+    );
+    let text = view.div.textContent ?? '';
+    expect(text).toContain('SoneOransje');
+    expect(view.div.querySelector('.rapport-boks.sone-oransje')).not.toBeNull();
+    expect(
+      [...view.div.querySelectorAll('.rapport-niva')].map((n) => [n.className, n.textContent]),
+    ).toEqual([
+      ['rapport-niva raud', 'Raud'],
+      ['rapport-niva mog', 'Moglegheit'],
+      ['rapport-niva gul', 'Gul'],
+    ]);
+    view.close();
+    view = mount(
+      <ReportSheet report={withOpportunity} sprak={{ ordsett: 'tilstand', kunde: 'poeng' }} />,
+    );
+    text = view.div.textContent ?? '';
+    // Orange and yellow are one word with three words, on the yellow colour.
+    expect(text).toContain('Samla vurderingForbetringspotensial');
+    expect(view.div.querySelector('.rapport-boks.sone-gul')).not.toBeNull();
+    expect([...view.div.querySelectorAll('.rapport-niva')].map((n) => n.textContent)).toEqual([
+      'Manglar',
+      'Moglegheit',
+      'Forbetringspotensial',
+    ]);
+  });
+  it('Bokmål and English say the same in their own words', () => {
+    view = mount(<ReportSheet report={report('nb')} sprak={POENG} />);
+    let text = view.div.textContent ?? '';
+    expect(text).toContain('Samlet vurderingBør rettes');
+    expect(text).toContain('Svar med høy risiko31 %');
+    expect(text).toContain('Må følges opp');
+    expect(text).toContain(
+      'Poengene går fra 0 til 100. Høyere er bedre: 100 betyr at alle svarene er i orden.',
+    );
+    view.close();
+    view = mount(<ReportSheet report={report('nb')} sprak={{ ordsett: 'farge', kunde: 'ord' }} />);
+    text = view.div.textContent ?? '';
+    expect(text).toContain('SoneGul');
+    expect(text).toContain('Rød');
+    expect(text).toContain('Andelen viser hvor mange svar som har høy risiko.');
+    view.close();
+    view = mount(<ReportSheet report={report('en')} sprak={POENG} />);
+    text = view.div.textContent ?? '';
+    expect(text).toContain('Overall assessmentShould be fixed');
+    expect(text).toContain('Points59of 100');
+    expect(text).toContain('Answers with high risk31%');
+    expect(text).toContain('Must be followed up');
+    expect(text).toContain('Higher is better');
   });
   it('English sheet and a client below k: no numbers at all', () => {
     const r = report('en');
@@ -116,6 +239,7 @@ describe('A4 sheet', () => {
           findings: [],
           comparison: null,
         }}
+        sprak={POENG}
       />,
     );
     const text = view.div.textContent ?? '';
@@ -131,7 +255,7 @@ describe('A4 sheet', () => {
   });
   it('keeps published results when the total is hidden, and distinguishes a valid round without findings', () => {
     const r = report();
-    view = mount(<ReportSheet report={{ ...r, respondents: null, findings: [] }} />);
+    view = mount(<ReportSheet report={{ ...r, respondents: null, findings: [] }} sprak={POENG} />);
     expect(view.div.textContent).toContain(TEXTS.nn.noFindings);
     expect(view.div.textContent).not.toContain(TEXTS.nn.insufficient.tryggleik);
     expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(2);
@@ -183,7 +307,11 @@ describe('Rapportar page', () => {
       Promise.resolve(
         new Response(
           JSON.stringify(
-            path === '/api/admin/rounds' ? rounds : report(path.endsWith('lang=en') ? 'en' : 'nn'),
+            path === '/api/admin/rounds'
+              ? rounds
+              : path === '/api/admin/sprak'
+                ? {}
+                : report(path.endsWith('lang=en') ? 'en' : 'nn'),
           ),
         ),
       ),
@@ -239,6 +367,62 @@ describe('Rapportar page', () => {
     expect(check().checked).toBe(false);
     expect(button(view.div, 'Lagre som PDF').disabled).toBe(true);
     expect(view.div.querySelector('.rapport-side')?.textContent).toContain('IT security at');
+  });
+
+  it('previews what the client gets, not the person’s own choice, and says so when they differ', async () => {
+    localStorage.removeItem('varde:sprak');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              path === '/api/admin/sprak' ? { kunde: 'ord', visning: 'poeng' } : report(),
+            ),
+          ),
+        ),
+      ),
+    );
+    view = mount(<RoundReports round={rounds[0] as Round} rc="rc-1" />, true);
+    await settle();
+    const sheet = () => view!.div.querySelector('.rapport-ark')?.textContent ?? '';
+    const note = () =>
+      [...view!.div.querySelectorAll('.forklaring')].find((p) =>
+        p.textContent?.startsWith('Slik ser kunden det'),
+      );
+    const check = () => view!.div.querySelector<HTMLInputElement>('.brytar input')!;
+    expect(sheet()).not.toMatch(/Poeng/);
+    expect(sheet()).toContain('Svar med høg risiko31 %');
+    expect(view.div.querySelector('.sjekk')?.textContent).toContain(
+      'Samla vurdering for bedrifta og svar med høg risiko',
+    );
+    expect(note()?.textContent).toContain(
+      'Slik ser kunden det: ordet og kor mange svar som har høg risiko, utan poeng.',
+    );
+    expect(note()?.querySelector('a')?.getAttribute('href')).toBe('/admin/settings');
+    // Another setting is another sheet: the check is taken back.
+    act(() => {
+      check().click();
+    });
+    expect(check().checked).toBe(true);
+    act(() => {
+      view!.client.setQueryData(['sprak'], {
+        ordsett: 'farge',
+        kunde: 'poeng',
+        visning: 'poeng',
+        saved: true,
+      });
+    });
+    await settle();
+    expect(check().checked).toBe(false);
+    expect(sheet()).toContain('Poeng59av 100');
+    expect(sheet()).toContain('SoneGul');
+    expect(view.div.querySelector('.sjekk')?.textContent).toContain(
+      'Sone for bedrifta, poeng og svar med høg risiko',
+    );
+    // The same as the person's own: nothing to explain.
+    expect(note()).toBeUndefined();
+    localStorage.removeItem('varde:sprak');
   });
 });
 

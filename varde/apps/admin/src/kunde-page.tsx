@@ -1,14 +1,15 @@
-// The page of one client (2.17): its rounds over time with the zone of each, the report of each
-// closed round, the findings of its rounds and how each is followed up, its seminars and its
-// contacts — so the client is chosen once, by opening it. The numbers come from the same aggregate
-// API as «Resultat»; the contacts only on request, through privacy.
+// The page of one client (2.17): its rounds over time with the zone of each, what goes to the client
+// («Til kunden», 2.28: the report of each closed round, the referat of each conversation, the client
+// report), the findings of its rounds and how each is followed up, its seminars and its contacts — so
+// the client is chosen once, by opening it. The numbers come from the same aggregate API as «Resultat»;
+// the contacts only on request, through privacy. Eitt språk (2.28): the zone in the portal's words, and
+// points or the share of answers with high risk as the person chose.
 import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { ClientForm } from './clients-form.js';
 import { ArkiverKunde } from './kunde-arkiv.js';
-import { Zone } from './dashboard-aggregate.js';
-import { type Dashboard, numberText } from './dashboard-models.js';
+import type { Dashboard } from './dashboard-models.js';
 import { dashboardQuery } from './dashboard-page.js';
 import { Icon } from './icons.js';
 import { roundsOf } from './kundar-page.js';
@@ -18,6 +19,7 @@ import { KundeKontaktar } from './kunde-kontaktar.js';
 import { KundeRapport } from './kunde-rapport.js';
 import { useInsight } from './innsikt-models.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
+import { TilKunden } from './kunde-til-kunden.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
 import type { Round } from './models.js';
@@ -25,21 +27,13 @@ import { follow, useTitle } from './nav.js';
 import { shortDate } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { Faner } from './widgets.js';
-import { longDate } from './overview.js';
 import { ROUND_STATUS, roundWhen } from './runde-page.js';
 import type { SeminarList } from './seminar-models.js';
+import { poeng, riskText } from './sprak.js';
+import { SoneMerke, useSprak } from './sprak-val.js';
 import './dashboard.css';
 
 const query = (round: string, client: string) => new URLSearchParams({ round, client }).toString();
-
-function Lenkje({ to, children }: { to: string; children: string }) {
-  return (
-    <a className="lenkje" href={to} onClick={(e) => follow(e, to)}>
-      {children}
-      <Icon name="pil" small />
-    </a>
-  );
-}
 
 /** The links from a seminar's findings open the page at «Funn»: `?runde=<id>` on that round,
  * `?funn` on the first one. `tab` is «innsikt» on `/admin/clients/<id>/innsikt` (2.23) and «rapport» on
@@ -185,7 +179,7 @@ export function KundePage({
                 )}
                 <ol className="tidslinje">
                   {[...mine].reverse().map((r) => (
-                    <Steg key={r.id} round={r} client={id} data={result.get(r.id)?.data} />
+                    <Steg key={r.id} round={r} data={result.get(r.id)?.data} />
                   ))}
                 </ol>
               </div>
@@ -193,6 +187,7 @@ export function KundePage({
             <KundeKontaktar key={client.id} client={client} />
           </div>
           <div className="s5 rom-side">
+            <TilKunden client={client.id} rounds={mine} ready={!!rounds.data} highlights={marked} />
             <KundeFunn
               key={`${client.id}:${search}`}
               client={id}
@@ -237,20 +232,13 @@ export function KundePage({
   );
 }
 
-/** One round on the client's timeline: state, zone and number of answers, and the report. */
-function Steg({
-  round,
-  client,
-  data,
-}: {
-  round: Round;
-  client: string;
-  data: Dashboard | undefined;
-}) {
-  const rc = round.round_clients.find((c) => c.client_id === client);
+/** One round on the client's timeline: state, the word of its zone, points or the share of answers
+ * with high risk, and the number of answers. Its report is sent from «Til kunden». */
+function Steg({ round, data }: { round: Round; data: Dashboard | undefined }) {
+  const s = useSprak();
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const zones = data?.zones;
-  const report = `/admin/rounds/${round.id}/rapportar/${rc?.id ?? ''}`;
+  const answers = `${zones?.n ?? '–'} svar`;
   return (
     <li>
       <span className="tid-prikk" aria-hidden="true" />
@@ -269,24 +257,25 @@ function Steg({
           <small>Ingen svar enno.</small>
         ) : zones ? (
           <span className="tid-tal">
-            <Zone zone={zones.zone} />
+            <SoneMerke zone={zones.zone} />
             <small>
-              snitt {numberText(zones.mean)} · {zones.n ?? '–'} svar
+              {s.poeng ? (
+                zones.mean === null ? (
+                  '–'
+                ) : (
+                  <>
+                    <b className="tnum">{poeng(zones.mean)}</b> av 100
+                  </>
+                )
+              ) : (
+                riskText(zones.critical)
+              )}{' '}
+              · {answers}
             </small>
           </span>
+        ) : data ? (
+          <small>Runden har inga samla vurdering.</small>
         ) : null}
-        {rc?.released && ['closed', 'archived'].includes(round.status) && (
-          <span className="tid-tal">
-            <Lenkje to={report}>Rapport frå runden</Lenkje>
-            <small>
-              {rc.report_sent_at
-                ? `Sendt ${longDate(new Date(rc.report_sent_at))}`
-                : rc.report_has_results === false
-                  ? 'For få svar til ei vurdering'
-                  : 'Ikkje merkt som sendt'}
-            </small>
-          </span>
-        )}
       </div>
     </li>
   );

@@ -13,7 +13,13 @@ import {
 } from '@nestjs/common';
 import { AdminSessionGuard, type AdminRequest } from '../auth/admin-session.guard.js';
 import { actor } from './insight.controller.js';
-import { parseApprove, parseExpect, parseItemField, parseReportField } from './report-input.js';
+import {
+  parseApprove,
+  parseExpect,
+  parseItemField,
+  parseReportField,
+  parseSent,
+} from './report-input.js';
 import { ReportDrafts } from './report-drafts.service.js';
 import { ReportService } from './report.service.js';
 
@@ -68,6 +74,11 @@ export class ReportController {
   @HttpCode(200)
   draftAll(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
     return this.drafts.draftAll(id, actor(req));
+  }
+  /** 2.29: the exported report went to the client by hand («Merk som sendt»), or the mark is taken back. */
+  @Put('sent')
+  sent(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: AdminRequest) {
+    return this.report.markSent(id, parseSent(body), actor(req));
   }
   /** «Lagre som PDF»: 409 unless every included comment is approved and the report read through. */
   @Post('export')

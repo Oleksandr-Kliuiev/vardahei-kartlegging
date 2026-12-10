@@ -1,19 +1,13 @@
 // The rows of «Innsikt» (2.23) as the concept draws them (`rad`, `temaRad`, `merkKnapp`, `nivaMerke`):
 // level or zone, the fact with its line of numbers, and «Høgdepunkt»; the hidden row of a group privacy
-// keeps back, which has no button; and the panel «Høgdepunkt» with the counts per level.
-import { zoneIds, zoneNames, numberText } from './dashboard-models.js';
+// keeps back, which has no button; and the panel «Høgdepunkt» with the counts per level. Eitt språk (2.28):
+// the words of the portal's set, and points or the share of answers with high risk as the person chose.
+import type { ReactNode } from 'react';
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
-import { type Highlight, KJELDE, type Level, NIVA, NIVA_REKKJE } from './innsikt-models.js';
-
-export function NivaMerke({ level }: { level: Level }) {
-  return (
-    <span className={`niva ${level}`}>
-      <i aria-hidden="true" />
-      {NIVA[level]}
-    </span>
-  );
-}
+import { type Highlight, KJELDE, NIVA_REKKJE } from './innsikt-models.js';
+import { type FindingMark, markClass, MOGLEGHEIT, poeng, riskText } from './sprak.js';
+import { Merke, useSprak } from './sprak-val.js';
 
 /** «Høgdepunkt»: a toggle; pressed while the fact is marked. */
 export function MerkKnapp({
@@ -50,60 +44,68 @@ export interface Toggle {
   onToggle: () => void;
 }
 
-/** A fact: its level, the text and a line of numbers, and the toggle. */
+/** A fact: its mark (a level, or «Moglegheit»), the text and a line of numbers, and the toggle. */
 export function Rad({
-  level,
+  merke,
   title,
   fact,
   toggle,
 }: {
-  level: Level;
+  merke: ReactNode;
   title: string;
-  fact: string;
+  fact?: string;
   toggle: Toggle;
 }) {
   return (
     <li className="hp">
-      <NivaMerke level={level} />
+      {merke}
       <div className="hp-tekst">
         <b>{title}</b>
-        <small>{fact}</small>
+        {fact && <small>{fact}</small>}
       </div>
       <MerkKnapp title={title} {...toggle} />
     </li>
   );
 }
 
-/** A theme of the round: zone (word beside the colour), name, «1,9 av 3» and the bar. */
+/** A theme of the round: the word of its zone beside the colour, the name, and «54 av 100» with a bar
+ * that grows as it gets better, or without points the share of answers with high risk. */
 export function TemaRad({
   label,
   zone,
   mean,
+  critical,
   toggle,
 }: {
   label: string;
   zone: number;
   mean: number;
+  critical: number | null | undefined;
   toggle: Toggle;
 }) {
-  const id = zoneIds[zone] ?? 'gul';
-  const score = numberText(mean, 1);
+  const s = useSprak();
+  const word = s.sone(zone);
+  const cls = s.soneKlasse(zone);
+  const points = poeng(mean);
   return (
     <li className="hp">
-      <span className={`sone ${id}`}>
-        <i aria-hidden="true" />
-        {zoneNames[zone]}
-      </span>
+      <Merke cls={cls}>{word}</Merke>
       <div className="hp-tekst">
         <div className="tema-linje">
           <b>{label}</b>
-          <span>{score} av 3</span>
+          <span>{s.poeng ? `${points} av 100` : riskText(critical)}</span>
         </div>
-        <div className="stolpe" role="img" aria-label={`Risikoscore ${score} av 3`}>
-          <span className={id} style={{ width: `${Math.round((mean / 3) * 100)}%` }} />
-        </div>
+        {/* The number stands beside it in words: the bar is only for the eye. */}
+        {s.poeng && (
+          <div className="stolpe" aria-hidden="true">
+            <span className={cls} style={{ width: `${points}%` }} />
+          </div>
+        )}
       </div>
-      <MerkKnapp title={`${label}: ${(zoneNames[zone] ?? '').toLowerCase()} sone`} {...toggle} />
+      <MerkKnapp
+        title={`${label}: ${word.toLowerCase()}${s.ordsett === 'farge' ? ' sone' : ''}`}
+        {...toggle}
+      />
     </li>
   );
 }
@@ -125,25 +127,31 @@ export function SkjultRad({ title, reason }: { title: string; reason: string }) 
   );
 }
 
-const byLevel = (a: Highlight, b: Highlight) =>
-  NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
+const RANK: readonly FindingMark[] = [...NIVA_REKKJE, 'mog'];
 
 /** The panel «Høgdepunkt»: how many and of which level, and the list with where each comes from. A
  * highlight whose fact is not on the page (an older round, a source gone) can be taken away here. */
 export function Valt({
   highlights,
   shown,
+  opportunities,
   onRemove,
   rapport,
 }: {
   highlights: readonly Highlight[];
   shown: ReadonlySet<string>;
+  /** The findings on the page that are opportunities («kind|source»): no level, «Moglegheit» (2.28). */
+  opportunities: ReadonlySet<string>;
   onRemove: (h: Highlight) => void;
   /** The address of «Rapport» (2.24): «Bygg rapporten». */
   rapport: string;
 }) {
-  const list = [...highlights].sort(byLevel);
-  const count = (n: Level) => list.filter((h) => h.level === n).length;
+  const s = useSprak();
+  const markOf = (h: Highlight): FindingMark =>
+    opportunities.has(`${h.kind}|${h.source}`) ? 'mog' : h.level;
+  const list = [...highlights].sort((a, b) => RANK.indexOf(markOf(a)) - RANK.indexOf(markOf(b)));
+  const count = (n: FindingMark) => list.filter((h) => markOf(h) === n).length;
+  const wordOf = (n: FindingMark) => (n === 'mog' ? MOGLEGHEIT.nn : s.ord(n));
   return (
     <aside className="kort valt" aria-labelledby="innsikt-valt">
       <div className="kort-hovud">
@@ -154,20 +162,26 @@ export function Valt({
         {list.length ? (
           <>
             <div className="valt-tal">
-              {NIVA_REKKJE.filter(count).map((n) => (
-                <span key={n} className={`niva ${n}`}>
-                  <i aria-hidden="true" />
-                  {count(n)} {NIVA[n].toLowerCase()}
-                </span>
+              {RANK.filter(count).map((n) => (
+                <Merke key={n} cls={markClass(n)}>
+                  {count(n)}{' '}
+                  {n === 'mog'
+                    ? count(n) === 1
+                      ? 'moglegheit'
+                      : 'moglegheiter'
+                    : s.ord(n).toLowerCase()}
+                </Merke>
               ))}
             </div>
             <ul className="valt-liste">
               {list.map((h) => (
                 <li key={h.id}>
-                  <i className={h.level} aria-hidden="true" />
+                  <i className={markOf(h)} aria-hidden="true" />
                   <span>
                     {h.title ?? <span className="muted">Kjelda er ikkje tilgjengeleg lenger</span>}
-                    <small>{KJELDE[h.origin]}</small>
+                    <small>
+                      {wordOf(markOf(h))} · {KJELDE[h.origin]}
+                    </small>
                   </span>
                   {!shown.has(`${h.kind}|${h.source}`) && (
                     <button

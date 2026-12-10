@@ -1,7 +1,8 @@
 // The page of one round of conversations (10.11, variant B), laid out like the page of a round in
 // «Rundar»: «Kundar» to find the client at the table and start or go on, «Oversikt» across its finished
 // conversations, «Innstillingar» for the name, the end of the round and its deletion. The round is
-// chosen once, by opening it; nothing on these tabs asks for it again.
+// chosen once, by opening it; nothing on these tabs asks for it again. A finished conversation shows its
+// points, or with «Ord» how many points must be followed up, in the portal's words (2.28).
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
@@ -25,7 +26,9 @@ import {
   useInterviewRounds,
 } from './samtale-models.js';
 import { OversiktPage } from './samtale-oversikt.js';
+import { useVurdering } from './samtale-sprak.js';
 import { Dialog, StartSamtale } from './samtale-start.js';
+import { talText } from './samtale-tal.js';
 import { useToast } from './shell.js';
 import { Faner, HoldButton, Seg, useModal } from './widgets.js';
 import './samtale.css';
@@ -141,6 +144,7 @@ function Kundar({
   const opener = useRef<HTMLElement | null>(null);
   useModal(panel !== null, opener, '.sm-rundeside > :not(.sm-skuff, .sm-slor, .sm-dlg-slor)');
   const me = queries.getQueryData<{ name: string | null }>(['session'])?.name ?? null;
+  const v = useVurdering();
   const rows = useMemo(() => sorted(view?.interviews ?? []), [view]);
   const isOpen = summary.status === 'open';
   const total = view?.guide.question_count ?? 0;
@@ -168,6 +172,8 @@ function Kundar({
         ? ''
         : [
             r.status === 'in_progress' ? `${rated(r.counts)} av ${total} vurderte` : '',
+            // «Ord» has no points column: the words stand under the name.
+            r.status === 'done' && !v.poeng ? talText(r.counts, r.score, false, v.ordsett) : '',
             peopleText(r.interviewees),
           ]
             .filter(Boolean)
@@ -193,7 +199,7 @@ function Kundar({
           )}
         </span>
         <span className="sm-kunderad-poeng tnum">
-          {r.status === 'done' && r.score !== null && (
+          {r.status === 'done' && v.poeng && r.score !== null && (
             <>
               <span className="sr-only">Poeng </span>
               <b>{r.score}</b>
@@ -287,7 +293,7 @@ function Kundar({
             <span>Status</span>
             <span>Fordeling</span>
             <span>Dato</span>
-            <span>Poeng</span>
+            <span>{v.poeng ? 'Poeng' : ''}</span>
             <span />
           </div>
           {shown.length ? (

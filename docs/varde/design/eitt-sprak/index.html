@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varde: eitt språk</title>
+<meta name="claude:search" content="Clickable concept demo for the Varde admin portal by Vardahei IT: one scale and one set of words for how serious something is, across survey rounds, interviews and the documents a client receives. Switch between today and the proposal, between points and words, and between three vocabularies. Norwegian Nynorsk interface, example data only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400..700&family=Atkinson+Hyperlegible+Next:ital,wght@0,300..800;1,400..500&display=swap">
+<style>
+/* Vardestien-tokens, same som i kundeinnsikt/index.html */
+:root {
+  --blaa-50: #eff8fe; --blaa-100: #dceffa; --blaa-200: #b8def4; --blaa-300: #8dc7e7; --blaa-400: #64abd1; --blaa-600: #236e91; --blaa-700: #185977; --blaa-800: #10455e;
+  --graa-50: #f9fafb; --graa-100: #f1f3f4; --graa-200: #e4e6e9; --graa-300: #d2d4d7; --graa-500: #87898c; --graa-600: #6b6e70; --graa-800: #3f3f42; --graa-900: #242729; --graa-950: #15171a;
+  --bg: var(--graa-100); --bg-sunken: #e8ebed; --surface: #ffffff; --surface-2: var(--graa-50); --surface-hover: #f4f6f7;
+  --ink-strong: var(--graa-900); --ink: var(--graa-800); --ink-muted: #63666a; --line: var(--graa-200); --line-strong: var(--graa-500);
+  --accent: var(--blaa-600); --accent-hover: var(--blaa-700); --on-accent: #ffffff; --accent-soft: var(--blaa-50); --accent-soft-2: var(--blaa-100); --accent-text: var(--blaa-600); --focus: var(--blaa-600);
+  --success-bg: #edf9f1; --success-fg: #176540; --success-line: #84d2a5;
+  --warning-bg: #fff5ea; --warning-fg: #6a440b; --warning-line: #fdbc6f;
+  --danger-bg: #fff2f0; --danger-fg: #9e2320; --danger-line: #f19f95;
+  --ai-bg: #f8f5fd; --ai-fg: #624581; --ai-line: #cdb4eb; --ai-solid: #7b5a9f;
+  --live: #1f8a57;
+  --sone-gron: #2c8a5a; --sone-gron-bg: #e3f4ea; --sone-gul: #e2ad12; --sone-gul-bg: #fdf3d3; --sone-oransje: #d9661f; --sone-oransje-bg: #fde6d6; --sone-raud: #b8322c; --sone-raud-bg: #fbe0dd;
+  --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-full: 999px;
+  --shadow-1: 0 1px 2px rgba(21, 23, 26, .06), 0 1px 1px rgba(21, 23, 26, .04);
+  --shadow-3: 0 22px 48px -12px rgba(16, 69, 94, .28), 0 6px 14px rgba(21, 23, 26, .08);
+  --t-quick: 160ms; --t-base: 240ms;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: var(--graa-950); --bg-sunken: #101214; --surface: #1c1e21; --surface-2: #212427; --surface-hover: #26292c;
+  --ink-strong: var(--graa-100); --ink: var(--graa-300); --ink-muted: #9c9fa1; --line: #2e3134; --line-strong: var(--graa-600);
+  --accent: var(--blaa-400); --accent-hover: var(--blaa-300); --on-accent: var(--graa-950); --accent-soft: #0b2a39; --accent-soft-2: #10384b; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
+  --success-bg: #112d1e; --success-fg: #84d2a5; --success-line: #176540;
+  --warning-bg: #37250e; --warning-fg: #fdbc6f; --warning-line: #895709;
+  --danger-bg: #3f1916; --danger-fg: #f19f95; --danger-line: #9e2320;
+  --ai-bg: #2c203a; --ai-fg: #cdb4eb; --ai-line: #624581; --ai-solid: #9674bb;
+  --live: #4fd08c;
+  --sone-gron: #57b884; --sone-gron-bg: #12301f; --sone-gul: #f0c64a; --sone-gul-bg: #3a2f0c; --sone-oransje: #ef8448; --sone-oransje-bg: #3e200f; --sone-raud: #e66f64; --sone-raud-bg: #3f1916;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5); --shadow-3: 0 24px 56px -12px rgba(0, 0, 0, .8), 0 6px 14px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: var(--graa-950); --bg-sunken: #101214; --surface: #1c1e21; --surface-2: #212427; --surface-hover: #26292c;
+  --ink-strong: var(--graa-100); --ink: var(--graa-300); --ink-muted: #9c9fa1; --line: #2e3134; --line-strong: var(--graa-600);
+  --accent: var(--blaa-400); --accent-hover: var(--blaa-300); --on-accent: var(--graa-950); --accent-soft: #0b2a39; --accent-soft-2: #10384b; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
+  --success-bg: #112d1e; --success-fg: #84d2a5; --success-line: #176540;
+  --warning-bg: #37250e; --warning-fg: #fdbc6f; --warning-line: #895709;
+  --danger-bg: #3f1916; --danger-fg: #f19f95; --danger-line: #9e2320;
+  --ai-bg: #2c203a; --ai-fg: #cdb4eb; --ai-line: #624581; --ai-solid: #9674bb;
+  --live: #4fd08c;
+  --sone-gron: #57b884; --sone-gron-bg: #12301f; --sone-gul: #f0c64a; --sone-gul-bg: #3a2f0c; --sone-oransje: #ef8448; --sone-oransje-bg: #3e200f; --sone-raud: #e66f64; --sone-raud-bg: #3f1916;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5); --shadow-3: 0 24px 56px -12px rgba(0, 0, 0, .8), 0 6px 14px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14.5px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { color: var(--ink-strong); text-wrap: balance; margin: 0; }
+p { text-wrap: pretty; margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.icon { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icon.sm { width: 16px; height: 16px; }
+.muted { color: var(--ink-muted); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+
+:root { --stolpe-gron: #1f7d50; --stolpe-gul: #e2ad12; --stolpe-raud: #b8322c; --stolpe-graa: #a9acaf; --paa-stolpe: #ffffff; --paa-graa: #15171a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --stolpe-gron: #57b884; --stolpe-gul: #f0c64a; --stolpe-raud: #e66f64; --stolpe-graa: #5a5e62; --paa-stolpe: #15171a; --paa-graa: #ffffff; } }
+:root[data-theme="dark"] { --stolpe-gron: #57b884; --stolpe-gul: #f0c64a; --stolpe-raud: #e66f64; --stolpe-graa: #5a5e62; --paa-stolpe: #15171a; --paa-graa: #ffffff; }
+
+.side { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; display: grid; gap: 24px; }
+.topp { display: grid; gap: 8px; }
+.topp h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+.topp p { max-width: 68ch; font-size: 16px; }
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+
+/* Styrelinja */
+.styr { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
+.val { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; }
+.val legend { padding: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-md); background: var(--bg-sunken); }
+.seg label { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.seg label:hover { color: var(--ink-strong); }
+.val[disabled] { opacity: .45; }
+.val[disabled] label, .val[disabled] input { cursor: not-allowed; }
+.raad { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: var(--r-full); background: var(--accent-soft-2); color: var(--accent-text); }
+.tema-knapp { margin-left: auto; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
+.tema-knapp:hover { background: var(--surface-hover); }
+
+/* Status: kva som er på skjermane no */
+.status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.status > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 4px; align-content: start; }
+.status b { font-size: 26px; line-height: 1.1; color: var(--ink-strong); }
+.status .kva { font-weight: 700; color: var(--ink-strong); }
+.status small { font-size: 13.5px; color: var(--ink-muted); }
+.status.darleg b { color: var(--danger-fg); }
+.status.bra b { color: var(--success-fg); }
+
+/* Skjerm = ei ramme rundt eit utsnitt av portalen */
+.skjerm { display: grid; gap: 12px; }
+.skjerm > header { display: grid; gap: 2px; }
+.skjerm > header h2 { font-size: 20px; }
+.skjerm > header p { color: var(--ink-muted); max-width: 72ch; }
+.ramme-topp { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.vekslar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vekslar-namn { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.seg.liten { background: var(--surface-2); border: 1px solid var(--line); }
+.seg.liten label { min-height: 32px; padding: 4px 12px; font-size: 13.5px; }
+.ramme { background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-xl); padding: 16px; display: grid; gap: 16px; }
+.sti { font-size: 13px; color: var(--ink-muted); }
+.sti b { color: var(--ink-strong); }
+.faner { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); justify-self: start; }
+.faner span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-weight: 600; }
+.faner .paa { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
+.tel { font-size: 12px; font-weight: 700; min-width: 20px; padding: 1px 6px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); text-align: center; }
+.to-kol { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.tre-kol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.stabel { display: grid; gap: 16px; min-width: 0; }
+.kort { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; display: grid; gap: 12px; min-width: 0; box-shadow: var(--shadow-1); }
+.kort h3 { font-size: 16px; }
+.kort h4 { font-size: 14.5px; }
+.rad { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.under { color: var(--ink-muted); font-size: 13.5px; }
+.ny { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-2); }
+.ny-merke { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); }
+.stad { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--danger-fg); color: var(--surface); flex: none; }
+
+/* Nivå-merke: prikk + ord, aldri berre farge */
+.niva { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-full); font-size: 13px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; }
+.niva i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.niva.gron { background: var(--sone-gron-bg); } .niva.gron i { background: var(--sone-gron); }
+.niva.gul { background: var(--sone-gul-bg); } .niva.gul i { background: var(--sone-gul); }
+.niva.oransje { background: var(--sone-oransje-bg); } .niva.oransje i { background: var(--sone-oransje); }
+.niva.raud { background: var(--sone-raud-bg); } .niva.raud i { background: var(--sone-raud); }
+.niva.mog { background: var(--accent-soft-2); } .niva.mog i { background: var(--accent); }
+.niva.graa { background: var(--bg-sunken); } .niva.graa i { background: var(--line-strong); }
+.merke { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--r-full); font-size: 13px; font-weight: 700; }
+.merke.ok { background: var(--success-bg); color: var(--success-fg); }
+.merke.vent { background: var(--warning-bg); color: var(--warning-fg); }
+.merke.roleg { background: var(--bg-sunken); color: var(--ink); }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: var(--r-full); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-strong); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.btn.hovud { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lenkje { color: var(--accent-text); font-weight: 700; }
+
+/* Samtalestolpe */
+.stolpe-rad { display: flex; gap: 2px; height: 28px; border-radius: 6px; overflow: hidden; }
+.stolpe-rad span { display: flex; align-items: center; padding: 0 8px; font-size: 12.5px; font-weight: 700; color: var(--paa-stolpe); min-width: 24px; }
+.stolpe-rad .gron { background: var(--stolpe-gron); }
+.stolpe-rad .gul { background: var(--stolpe-gul); color: #15171a; }
+.stolpe-rad .raud { background: var(--stolpe-raud); }
+.stolpe-rad .graa { background: var(--stolpe-graa); color: var(--paa-graa); }
+.tal-linje { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; color: var(--ink-muted); }
+.tal-linje b { color: var(--ink-strong); }
+
+/* Tidslinje */
+.tid { display: grid; gap: 16px; }
+.tid > li { display: grid; gap: 6px; padding-left: 20px; border-left: 2px solid var(--line); }
+.tid .namn { font-weight: 700; color: var(--ink-strong); }
+
+/* Funn og dokumentliste */
+.liste { display: grid; }
+.liste > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--line); align-items: start; }
+.liste > li:first-child { border-top: 0; padding-top: 0; }
+.liste > li:last-child { padding-bottom: 0; }
+.dok > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.dok .kva { font-weight: 700; color: var(--ink-strong); }
+.dok .handling { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+/* Resultat */
+.hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hero > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; display: grid; gap: 4px; align-content: start; justify-items: start; }
+.stor { font-size: 34px; line-height: 1.1; color: var(--ink-strong); }
+.stor.ord { font-size: 24px; line-height: 1.25; }
+.tema > li > .niva { justify-self: start; }
+.tema > li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; }
+.tema-linje { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; }
+.tema-linje b { color: var(--ink-strong); }
+.tema-linje span { font-size: 13.5px; color: var(--ink-muted); }
+.maal { height: 8px; border-radius: 4px; background: var(--bg-sunken); overflow: hidden; margin-top: 6px; }
+.maal span { display: block; height: 100%; border-radius: 4px; }
+.maal .gron { background: var(--sone-gron); } .maal .gul { background: var(--sone-gul); } .maal .oransje { background: var(--sone-oransje); } .maal .raud { background: var(--sone-raud); }
+.retning { font-size: 12px; color: var(--ink-muted); display: flex; justify-content: space-between; margin-top: 2px; }
+
+/* Samtale */
+.knapperad { display: flex; flex-wrap: wrap; gap: 8px; }
+.vurd { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 700; color: var(--ink-strong); }
+.vurd kbd { font: 600 12px var(--font-mono); padding: 1px 6px; border-radius: 4px; background: var(--bg-sunken); color: var(--ink-muted); }
+.gruppe { display: grid; gap: 6px; }
+.gruppe h4 { display: flex; align-items: center; gap: 8px; }
+.gruppe h4 small { font-weight: 400; color: var(--ink-muted); font-size: 13.5px; }
+.gruppe ul { display: grid; gap: 2px; padding-left: 4px; }
+.gruppe li { padding: 4px 0; }
+
+/* Ark: det kunden får. Alltid kvitt papir. */
+.ark { background: #ffffff; color: #242729; border: 1px solid #d2d4d7; border-radius: 6px; padding: 20px; display: grid; gap: 12px; align-content: start; min-width: 0; box-shadow: var(--shadow-1); }
+.ark h3 { color: #15171a; font-size: 17px; }
+.ark .kicker, .ark .under { color: #5a5d61; }
+.ark .boksar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ark .boks { border: 1px solid #d2d4d7; border-radius: 6px; padding: 8px 10px; display: grid; gap: 2px; align-content: space-between; justify-items: start; }
+.ark .boks small { font-size: 12px; color: #5a5d61; }
+.ark .boks b { font-size: 18px; color: #15171a; min-height: 28px; display: flex; align-items: center; gap: 4px; }
+.ark .boks b.ord { font-size: 14.5px; }
+.ark ul { display: grid; gap: 8px; }
+.ark li { display: grid; gap: 4px; justify-items: start; }
+.ark .niva { color: #15171a; }
+.ark .niva.gron { background: #e3f4ea; } .ark .niva.gron i { background: #2c8a5a; }
+.ark .niva.gul { background: #fdf3d3; } .ark .niva.gul i { background: #e2ad12; }
+.ark .niva.oransje { background: #fde6d6; } .ark .niva.oransje i { background: #d9661f; }
+.ark .niva.raud { background: #fbe0dd; } .ark .niva.raud i { background: #b8322c; }
+.ark-namn { font-weight: 700; color: var(--ink-strong); display: flex; align-items: center; gap: 8px; }
+.ark-kol { display: grid; gap: 8px; min-width: 0; align-content: start; }
+
+/* Omsetjing */
+.tabell-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; }
+th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+thead th { border-top: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+td:first-child { color: var(--ink-muted); }
+.innst { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; }
+.innst .vald { font-weight: 700; color: var(--ink-strong); }
+
+@media (max-width: 900px) {
+  .to-kol, .tre-kol { grid-template-columns: minmax(0, 1fr); }
+  .styr { position: static; }
+}
+@media (max-width: 620px) {
+  .side { padding: 20px 12px 56px; }
+  .topp h1 { font-size: 24px; }
+  .status, .hero { grid-template-columns: minmax(0, 1fr); }
+  .ramme { padding: 10px; border-radius: var(--r-lg); }
+  .kort { padding: 16px; }
+  .tema > li { grid-template-columns: minmax(0, 1fr); }
+  .tema > li > .niva { justify-self: start; }
+  .tema-linje { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .dok > li { grid-template-columns: minmax(0, 1fr); }
+  .dok .handling { justify-content: flex-start; }
+  .tema-knapp { margin-left: 0; }
+  .innst { grid-template-columns: minmax(0, 1fr); }
+  table { min-width: 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  tr { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+  tbody tr:first-child { border-top: 0; padding-top: 0; }
+  td { padding: 0; border: 0; }
+  td:first-child { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  td:nth-child(3)::before { content: "→ "; color: var(--ink-muted); }
+}
+</style>
+</head>
+<body>
+<main class="side">
+  <header class="topp">
+    <span class="kicker">Varde · framlegg til godkjenning · desember 2026</span>
+    <h1>Eitt språk i Varde</h1>
+    <p>Den som arbeider med rundar, samtalar og rapportar same dagen, møter i dag ulike tal og ulike ord for det same. Her er dei same skjermane før og etter. Byt mellom «I dag» og «Framlegg», og prøv ordsetta. Poeng eller ord vel du oppe til høgre på kvar skjerm, slik det blir i Varde. Døme-data, ingen verkelege kundar.</p>
+  </header>
+
+  <form class="styr" id="styr" aria-label="Kva demoen viser">
+    <fieldset class="val">
+      <legend>Visning</legend>
+      <div class="seg">
+        <label><input type="radio" name="vis" value="idag">I dag</label>
+        <label><input type="radio" name="vis" value="framlegg" checked>Framlegg</label>
+      </div>
+    </fieldset>
+    <fieldset class="val" id="val-ord">
+      <legend>Ordbruk</legend>
+      <div class="seg">
+        <label><input type="radio" name="ord" value="handling" checked>Handling <span class="raad">tilrådd</span></label>
+        <label><input type="radio" name="ord" value="sone">Farge</label>
+        <label><input type="radio" name="ord" value="tilstand">Tilstand</label>
+      </div>
+    </fieldset>
+    <button type="button" class="tema-knapp" id="tema">Mørk / lys</button>
+  </form>
+
+  <section class="status" id="status" aria-live="polite"></section>
+
+  <section class="skjerm">
+    <header>
+      <h2>1. Kundesida</h2>
+      <p id="t-kunde"></p>
+    </header>
+    <div class="ramme" id="s-kunde"></div>
+  </section>
+
+  <section class="skjerm">
+    <header>
+      <h2>2. Resultat av ein runde</h2>
+      <p id="t-resultat"></p>
+    </header>
+    <div class="ramme" id="s-resultat"></div>
+  </section>
+
+  <section class="skjerm">
+    <header>
+      <h2>3. Oppsummering av ein samtale</h2>
+      <p id="t-samtale"></p>
+    </header>
+    <div class="ramme" id="s-samtale"></div>
+  </section>
+
+  <section class="skjerm">
+    <header>
+      <h2>4. Det kunden får</h2>
+      <p id="t-ark"></p>
+    </header>
+    <div class="ramme" id="s-ark"></div>
+  </section>
+
+  <section class="skjerm">
+    <header>
+      <h2>5. Omsetjing og innstilling</h2>
+      <p>Ingen svar eller vurderingar blir endra. Det er berre visninga som blir den same overalt. Omsetjinga under finst alt i «Innsikt» (godkjend 8. desember); framlegget er å bruke henne på alle skjermar.</p>
+    </header>
+    <div class="ramme" id="s-oms"></div>
+  </section>
+</main>
+
+<script>
+const S = { vis: 'framlegg', skala: 'poeng', kunde: 'poeng', ord: 'handling' };
+// Poeng or Ord is one person's choice and is remembered (in Varde: on the user, here: in this browser).
+try { const lagra = localStorage.getItem('varde-eitt-sprak-skala'); if (lagra === 'poeng' || lagra === 'sone') S.skala = lagra; } catch {}
+const ORD = {
+  handling: { ok: 'I orden', bor: 'Bør rettast', kritisk: 'Må følgjast opp' },
+  sone: { ok: 'Grøn', bor: 'Gul', kritisk: 'Raud' },
+  tilstand: { ok: 'Ivaretatt', bor: 'Forbetringspotensial', kritisk: 'Manglar' },
+};
+const ORD_NAMN = { handling: 'Handling', sone: 'Farge', tilstand: 'Tilstand' };
+const SKALA_NAMN = { poeng: 'Poeng 0–100', sone: 'Ord og andel' };
+const SONE = ['Grøn', 'Gul', 'Oransje', 'Raud'];
+const SONE_ID = ['gron', 'gul', 'oransje', 'raud'];
+const SONE_NIVA = ['ok', 'bor', 'bor', 'kritisk'];
+const NIVA_ID = { ok: 'gron', bor: 'gul', kritisk: 'raud' };
+const SAMTALE_ORD = ORD.tilstand;
+
+// Døme-data
+const RUNDE = { namn: 'Runde 2 IT-tryggleik', snitt: 1.23, sone: 1, kritisk: 37, svar: 18 };
+const TEMA = [
+  { namn: 'Svindelforsøk på e-post og telefon', snitt: 2.6, sone: 3, kritisk: 78 },
+  { namn: 'Rutinar ved ei IT-hending', snitt: 2.1, sone: 2, kritisk: 61 },
+  { namn: 'Fokus på IT-tryggleik i kvardagen', snitt: 1.2, sone: 1, kritisk: 33 },
+  { namn: 'Deling av filer', snitt: 0.9, sone: 1, kritisk: 22 },
+  { namn: 'Sterke passord', snitt: 0.4, sone: 0, kritisk: 6 },
+];
+const FUNN = [
+  { tekst: '<b>11 av 18</b> veit ikkje kven dei skal varsle ved ei IT-hending', grad: 'high', slag: 'risiko' },
+  { tekst: '<b>6 av 18</b> har delt passord med ein kollega', grad: 'medium', slag: 'risiko' },
+  { tekst: '<b>≈ 34 timar i veka</b> går til rutineoppgåver som kan forenklast', grad: 'high', slag: 'moglegheit' },
+];
+const SAMTALE = { ok: 8, bor: 9, kritisk: 6, ikkje: 1, ope: 3, poeng: 54 };
+const PUNKT = {
+  kritisk: ['Delte passord', 'Test av tilbakeføring', 'Phishing-trening'],
+  bor: ['Kven har IT-ansvaret', 'Oppdatering av PC og mobil', 'Privat e-post'],
+  ok: ['Sterke passord', 'Årleg tryggleikssjekk', 'Deling av filer'],
+};
+
+const idag = () => S.vis === 'idag';
+const tal = (x, d = 2) => x.toFixed(d).replace('.', ',');
+const poengAv = (snitt) => Math.round(100 * (1 - snitt / 3));
+const lita = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+const pille = (farge, ord) => `<span class="niva ${farge}"><i aria-hidden="true"></i>${ord}</span>`;
+
+/** Sona til ein runde eller eit tema. */
+function soneMerke(z) {
+  if (idag() || S.ord === 'sone') return pille(SONE_ID[z], SONE[z]);
+  const n = SONE_NIVA[z];
+  return pille(NIVA_ID[n], ORD[S.ord][n]);
+}
+function soneOrd(z) {
+  return idag() || S.ord === 'sone' ? SONE[z] : ORD[S.ord][SONE_NIVA[z]];
+}
+/** Vurderinga av eit punkt i ein samtale. */
+const samtaleOrd = (n) => (idag() ? SAMTALE_ORD[n] : ORD[S.ord][n]);
+const samtaleMerke = (n) => pille(NIVA_ID[n], samtaleOrd(n));
+/** Nivået til eit funn. */
+function funnMerke(f) {
+  if (idag()) {
+    const ord = f.slag === 'moglegheit' ? (f.grad === 'high' ? 'Stor' : 'Verdt') : f.grad === 'high' ? 'Høg' : 'Middels';
+    return pille(f.grad === 'high' ? 'raud' : 'gul', ord);
+  }
+  if (f.slag === 'moglegheit') return pille('mog', 'Moglegheit');
+  const n = f.grad === 'high' ? 'kritisk' : 'bor';
+  return pille(NIVA_ID[n], ORD[S.ord][n]);
+}
+/** Talet til ein runde eller eit tema, kort. */
+function rundeTal(r) {
+  if (idag()) return `snitt ${tal(r.snitt)}`;
+  if (S.skala === 'poeng') return `<b class="tnum">${poengAv(r.snitt)}</b> av 100`;
+  return `${r.kritisk} % av svara har høg risiko`;
+}
+function samtaleTal() {
+  const vurderte = SAMTALE.ok + SAMTALE.bor + SAMTALE.kritisk;
+  if (idag()) return `Poeng <b class="tnum">${SAMTALE.poeng}</b> av 100`;
+  if (S.skala === 'poeng') return `<b class="tnum">${SAMTALE.poeng}</b> av 100`;
+  return `<b class="tnum">${SAMTALE.kritisk}</b> av ${vurderte} punkt: ${lita(samtaleOrd('kritisk'))}`;
+}
+const forklaring = () =>
+  idag()
+    ? 'Kvart svar har ein farge: grøn 0, gul 1, oransje 2, raud 3 poeng. Kritisk andel er delen av svara som er oransje eller raude.'
+    : S.skala === 'poeng'
+      ? 'Høgare er betre: 100 poeng betyr at alt er i orden. Same skala i rundar og samtalar.'
+      : 'Ingen poeng: ordet seier kvar kunden står, andelen seier kor mykje som har høg risiko.';
+
+function stolpe() {
+  const s = SAMTALE;
+  return `<div class="stolpe-rad" role="img" aria-label="${s.ok} ${lita(samtaleOrd('ok'))}, ${s.bor} ${lita(samtaleOrd('bor'))}, ${s.kritisk} ${lita(samtaleOrd('kritisk'))}, ${s.ikkje} ikkje aktuelt, ${s.ope} ikkje vurderte">
+    <span class="gron tnum" style="flex:${s.ok}">${s.ok}</span><span class="gul tnum" style="flex:${s.bor}">${s.bor}</span><span class="raud tnum" style="flex:${s.kritisk}">${s.kritisk}</span><span class="graa tnum" style="flex:${s.ikkje + s.ope}">${s.ikkje + s.ope}</span></div>`;
+}
+const teljing = () =>
+  `<span>${samtaleOrd('kritisk')} <b class="tnum">${SAMTALE.kritisk}</b></span><span>${samtaleOrd('bor')} <b class="tnum">${SAMTALE.bor}</b></span><span>${samtaleOrd('ok')} <b class="tnum">${SAMTALE.ok}</b></span>`;
+const VAL_NAMN = { poeng: 'Poeng', sone: 'Ord' };
+/** The product switch «Poeng | Ord»: one person's view on every screen, or the setting for client documents. */
+function vekslar(felt, ramme, merke) {
+  if (idag()) return '';
+  const val = ['poeng', 'sone'].map((v) => `<label><input type="radio" name="${felt}-${ramme}" data-felt="${felt}" value="${v}"${S[felt] === v ? ' checked' : ''}>${VAL_NAMN[v]}</label>`).join('');
+  return `<div class="vekslar" role="radiogroup" aria-label="${merke}"><span class="vekslar-namn" aria-hidden="true">${merke}</span><div class="seg liten">${val}</div></div>`;
+}
+const toppRad = (sti, felt, ramme, merke) => `<div class="ramme-topp">${sti}${vekslar(felt, ramme, merke)}</div>`;
+const stad = (n) => (idag() ? `<span class="stad" title="Noko til kunden, stad ${n}">${n}</span>` : '');
+
+function status() {
+  const d = idag();
+  const ordsett = d
+    ? ['4', 'ordsett', 'Gul og Raud, Høg og Stor, Manglar, Må følgjast opp']
+    : ['1', 'ordsett', Object.values(ORD[S.ord]).join(' · ') + (S.ord === 'sone' ? ' (og Oransje i rundar)' : '')];
+  const skala = d
+    ? ['2', 'skalaer, motsett retning', '«snitt 1,23 av 3» der lågare er betre, og «poeng 54 av 100» der høgare er betre']
+    : ['1', 'skala, poeng eller ord', 'Kvar vel sjølv: poeng av 100 eller berre ord. Ordet for nivået står alltid der.'];
+  const stader = d
+    ? ['3', 'stader å sende frå', 'Lenkje i «Over tid», knapp i «Samtalar», eiga fane']
+    : ['1', 'stad å sende frå', 'Kortet «Til kunden» på kundesida, med same status for alt'];
+  const el = document.getElementById('status');
+  el.className = `status ${d ? 'darleg' : 'bra'}`;
+  el.innerHTML = [ordsett, skala, stader].map(([n, kva, meir]) => `<div><b class="tnum">${n}</b><span class="kva">${kva}</span><small>${meir}</small></div>`).join('');
+}
+
+function kunde() {
+  const d = idag();
+  document.getElementById('t-kunde').textContent = d
+    ? 'På éin skjerm: poeng av 100, snitt av 3, og orda Gul, Høg, Stor og Manglar. Det som skal til kunden, ligg tre stader (raude tal).'
+    : 'Same ord og same tal i alle kort. «Poeng» eller «Ord» oppe til høgre gjeld alle skjermane og blir hugsa. Det som skal til kunden, er samla i eitt kort.';
+  const tilKunden = `<section class="kort ny">
+      <div class="rad"><h3>Til kunden</h3><span class="ny-merke">Nytt</span><span class="under">2 ikkje sende</span></div>
+      <ul class="liste dok">
+        <li><div><div class="kva">Rapport frå runden</div><div class="under">${RUNDE.namn} · avslutta 9. desember</div></div><div class="handling"><span class="merke vent">Ikkje sendt</span><span class="btn">Opne</span></div></li>
+        <li><div><div class="kva">Samtalereferat</div><div class="under">Samtale med dagleg leiar · 9. desember</div></div><div class="handling"><span class="merke vent">Ikkje sendt</span><span class="btn">Opne</span></div></li>
+        <li><div><div class="kva">Rapport frå runden</div><div class="under">KI runde 1 · avslutta 2. desember</div></div><div class="handling"><span class="merke ok">Sendt 4. des.</span><span class="btn">Opne</span></div></li>
+        <li><div><div class="kva">Samla kunderapport</div><div class="under">5 høgdepunkt valde</div></div><div class="handling"><span class="merke roleg">Utkast</span><span class="btn">Hald fram</span></div></li>
+      </ul>
+    </section>`;
+  document.getElementById('s-kunde').innerHTML = `
+    ${toppRad('<div class="sti">Kundar / <b>Døme AS</b></div>', 'skala', 's-kunde', 'Vis vurdering som')}
+    <div class="faner"><span class="paa">Oversikt</span><span>Innsikt</span><span>Samla kunderapport <span class="tel">5</span>${stad(3)}</span></div>
+    <div class="to-kol">
+      <div class="stabel">
+        <section class="kort">
+          <h3>Samtalar</h3>
+          <div class="rad"><b>Haust 2026</b><span class="under tnum">09.12.2026</span><span class="merke ok">✓ Fullført</span></div>
+          ${stolpe()}
+          <div class="tal-linje"><span>${samtaleTal()}</span>${teljing()}</div>
+          <div class="rad"><span class="btn hovud">Opne samtalen</span>${d ? `<span class="btn">Samtalereferat</span>${stad(2)}` : ''}</div>
+        </section>
+        <section class="kort">
+          <h3>Over tid</h3>
+          <ul class="tid">
+            <li><div class="rad"><span class="namn">${RUNDE.namn}</span><span class="merke roleg">Avslutta</span></div>
+              <div class="rad">${soneMerke(RUNDE.sone)}<span class="under">${rundeTal(RUNDE)} · ${RUNDE.svar} svar</span></div>
+              ${d ? `<div class="rad"><span class="lenkje">Rapport frå runden →</span><span class="under">Ikkje merkt som sendt</span>${stad(1)}</div>` : ''}</li>
+            <li><div class="rad"><span class="namn">KI runde 1</span><span class="merke roleg">Avslutta</span></div>
+              <div class="under">Runden har inga samla vurdering · 12 svar</div>
+              ${d ? `<div class="rad"><span class="lenkje">Rapport frå runden →</span><span class="under">Merkt som sendt 4. desember</span></div>` : ''}</li>
+          </ul>
+        </section>
+      </div>
+      <div class="stabel">
+        ${d ? '' : tilKunden}
+        <section class="kort">
+          <h3>Funn</h3>
+          <ul class="liste">${FUNN.map((f) => `<li>${funnMerke(f)}<span>${f.tekst}</span></li>`).join('')}</ul>
+        </section>
+      </div>
+    </div>`;
+}
+
+function resultat() {
+  const d = idag();
+  document.getElementById('t-resultat').textContent = d
+    ? 'Lågt tal er bra her. I samtalane er høgt tal bra. Stolpen veks når det blir verre.'
+    : S.skala === 'poeng'
+      ? 'Snittet er rekna om til poeng av 100. Stolpen veks når det blir betre, som i samtalane.'
+      : 'Ingen poeng. Ordet og andelen svar med høg risiko står åleine.';
+  const visTal = d || S.skala !== 'sone';
+  const hovud = !visTal
+    ? `<div><b class="stor ord">${soneOrd(RUNDE.sone)}</b><span class="under">samla vurdering</span></div>`
+    : d
+      ? `<div><b class="stor tnum">${tal(RUNDE.snitt)}</b><span class="under">snittscore av 3</span></div>`
+      : `<div><b class="stor tnum">${poengAv(RUNDE.snitt)}</b><span class="under">poeng av 100</span></div>`;
+  const rad = (t) => {
+    const poeng = !d && S.skala === 'poeng';
+    const breidd = poeng ? poengAv(t.snitt) : Math.round((t.snitt / 3) * 100);
+    const farge = d || S.ord === 'sone' ? SONE_ID[t.sone] : NIVA_ID[SONE_NIVA[t.sone]];
+    const maal = visTal
+      ? `<div class="maal" role="img" aria-label="${poeng ? `${poengAv(t.snitt)} av 100 poeng` : `Risikoscore ${tal(t.snitt, 1)} av 3`}"><span class="${farge}" style="width:${breidd}%"></span></div>`
+      : '';
+    const talTekst = d ? `${tal(t.snitt, 1)} av 3` : S.skala === 'poeng' ? `${poengAv(t.snitt)} av 100` : `${t.kritisk} % av svara har høg risiko`;
+    return `<li>${soneMerke(t.sone)}<div><div class="tema-linje"><b>${t.namn}</b><span class="tnum">${talTekst}</span></div>${maal}</div></li>`;
+  };
+  document.getElementById('s-resultat').innerHTML = `
+    ${toppRad(`<div class="sti">Rundar / <b>${RUNDE.namn}</b> / Resultat · kunde: Døme AS</div>`, 'skala', 's-resultat', 'Vis vurdering som')}
+    <section class="kort">
+      <h3>${d ? 'Soner' : 'Samla vurdering'}</h3>
+      <p class="under">${forklaring()}</p>
+      <div class="hero">
+        ${hovud}
+        ${visTal ? `<div>${soneMerke(RUNDE.sone)}<span class="under tnum">${RUNDE.svar} svar</span></div>` : `<div><b class="stor tnum">${RUNDE.svar}</b><span class="under">svar</span></div>`}
+        <div><b class="stor tnum">${RUNDE.kritisk} %</b><span class="under">${d ? 'kritisk andel' : 'av svara har høg risiko'}</span></div>
+      </div>
+      <span class="kicker">Tema</span>
+      <ul class="tema">${TEMA.map(rad).join('')}</ul>
+    </section>`;
+}
+
+function samtale() {
+  const d = idag();
+  document.getElementById('t-samtale').textContent = d
+    ? 'Eigne ord for det same som «Må følgjast opp» i Innsikt og «Raud» i rundane.'
+    : S.ord === 'tilstand'
+      ? 'Orda blir som i dag. Rundar og funn brukar dei same.'
+      : 'Knappane i samtalen, oppsummeringa og referatet brukar dei same orda som resten av Varde. Kriteria i guiden må lesast over på nytt.';
+  const gruppe = (n, tittel) => `<div class="gruppe"><h4>${samtaleMerke(n)}<small class="tnum">${SAMTALE[n]}</small></h4><ul>${PUNKT[n].map((p) => `<li>${p}</li>`).join('')}<li class="under">… og ${SAMTALE[n] - PUNKT[n].length} til</li></ul></div>`;
+  document.getElementById('s-samtale').innerHTML = `
+    ${toppRad('<div class="sti">Samtalar / Haust 2026 / <b>Døme AS</b> / Oppsummering</div>', 'skala', 's-samtale', 'Vis vurdering som')}
+    <section class="kort">
+      <div class="rad"><h3>Oppsummering</h3><span class="under">dagleg leiar · 9. desember · ${samtaleTal()}</span></div>
+      ${stolpe()}
+      <div class="tal-linje">${teljing()}<span>Ikkje aktuelt <b class="tnum">${SAMTALE.ikkje}</b></span><span>Ikkje vurdert <b class="tnum">${SAMTALE.ope}</b></span></div>
+    </section>
+    <div class="to-kol">
+      <section class="kort">
+        <h3>Dette bør de sjå på</h3>
+        ${gruppe('kritisk')}${gruppe('bor')}
+      </section>
+      <div class="stabel">
+        <section class="kort"><h3>Dette er på plass</h3>${gruppe('ok')}</section>
+        <section class="kort">
+          <h3>Knappane under kvart spørsmål</h3>
+          <div class="knapperad">
+            <span class="vurd"><kbd>1</kbd>✓ ${samtaleOrd('ok')}</span><span class="vurd"><kbd>2</kbd>! ${samtaleOrd('bor')}</span><span class="vurd"><kbd>3</kbd>✕ ${samtaleOrd('kritisk')}</span><span class="vurd"><kbd>0</kbd>· Ikkje aktuelt</span>
+          </div>
+        </section>
+      </div>
+    </div>`;
+}
+
+function ark() {
+  const d = idag();
+  document.getElementById('t-ark').textContent = d
+    ? 'Same kunde, tre dokument, tre språk: fargar og snitt av 3, så Manglar, så Må følgjast opp.'
+    : 'Tre dokument, eitt språk. Om kunden får poeng eller berre ord, er éi innstilling for alle dokument, same kva du sjølv ser.';
+  const visTal = d || S.kunde !== 'sone';
+  const talBoks = !visTal
+    ? ''
+    : d
+      ? `<div class="boks"><small>Snittscore</small><b class="tnum">${tal(RUNDE.snitt)} <small>av 3</small></b></div>`
+      : `<div class="boks"><small>Poeng</small><b class="tnum">${poengAv(RUNDE.snitt)} <small>av 100</small></b></div>`;
+  const skalaTekst = d
+    ? 'Kvart svar gir 0–3 poeng: grøn 0, gul 1, oransje 2 og raud 3. Snittscoren er gjennomsnittet av poenga, og kritisk andel er delen av svara som er oransje eller raude. Lågare er betre.'
+    : S.kunde === 'poeng'
+      ? 'Poenga går frå 0 til 100. Høgare er betre: 100 betyr at alle svara er i orden.'
+      : 'Vurderinga byggjer på svara frå dei tilsette. Andelen viser kor mange svar som har høg risiko.';
+  const samla = [
+    ['kritisk', 'Delte passord', 'Samtale med leiinga'],
+    ['kritisk', '11 av 18 veit ikkje kven dei skal varsle ved ei IT-hending', 'Kartlegging blant tilsette'],
+    ['bor', 'Kven har IT-ansvaret', 'Samtale med leiinga'],
+    ['ok', 'Sterke passord', 'Kartlegging blant tilsette'],
+  ];
+  const samlaOrd = (n) => (d ? ORD.handling[n] : ORD[S.ord][n]);
+  const o = (n) => lita(samlaOrd(n));
+  document.getElementById('s-ark').innerHTML = `
+    ${d ? '' : toppRad('<div class="sti">Innstillingar / <b>Dokument til kunden</b></div>', 'kunde', 's-ark', 'Kunden får')}
+    <div class="tre-kol">
+      <div class="ark-kol"><div class="ark-namn">Rapport frå runden</div>
+        <div class="ark"><span class="kicker">IT-tryggleik hos</span><h3>Døme AS</h3>
+          <div class="boksar">
+            <div class="boks"><small>${d || S.ord === 'sone' ? 'Sone' : 'Samla vurdering'}</small><b class="ord">${soneMerke(RUNDE.sone)}</b></div>
+            ${talBoks}
+            <div class="boks"><small>${d ? 'Kritisk andel' : 'Svar med høg risiko'}</small><b class="tnum">${RUNDE.kritisk} %</b></div>
+            <div class="boks"><small>Svar</small><b class="tnum">${RUNDE.svar}</b></div>
+          </div>
+          <p class="under">${skalaTekst}</p>
+        </div></div>
+      <div class="ark-kol"><div class="ark-namn">Samtalereferat</div>
+        <div class="ark"><span class="kicker">Samtale med dagleg leiar</span><h3>Døme AS · 9. desember</h3>
+          <p class="under">${samtaleOrd('ok')}: ${SAMTALE.ok} · ${samtaleOrd('bor')}: ${SAMTALE.bor} · ${samtaleOrd('kritisk')}: ${SAMTALE.kritisk}</p>
+          <ul>
+            <li>${samtaleMerke('kritisk')}<span>Delte passord</span></li>
+            <li>${samtaleMerke('bor')}<span>Kven har IT-ansvaret</span></li>
+            <li>${samtaleMerke('ok')}<span>Sterke passord</span></li>
+          </ul>
+        </div></div>
+      <div class="ark-kol"><div class="ark-namn">Samla kunderapport</div>
+        <div class="ark"><span class="kicker">IT-status hos</span><h3>Døme AS</h3>
+          <p class="under">${S.ord === 'handling' || d ? '2 punkt må følgjast opp, 1 bør rettast, og 1 er i orden.' : `2 punkt: ${o('kritisk')}, 1: ${o('bor')}, 1: ${o('ok')}.`}</p>
+          <ul>${samla.map(([n, tekst, kjelde]) => `<li>${pille(NIVA_ID[n], samlaOrd(n))}<span>${tekst}</span><span class="under">${kjelde}</span></li>`).join('')}</ul>
+        </div></div>
+    </div>`;
+}
+
+function oms() {
+  // The translation is the proposal itself, so it reads the same in both views.
+  const til = (n) => pille(NIVA_ID[n], ORD[S.ord][n]);
+  const soneTil = (z) => (S.ord === 'sone' ? pille(SONE_ID[z], SONE[z]) : til(SONE_NIVA[z]));
+  const rader = [
+    ['Runde, sone', pille('gron', 'Grøn'), soneTil(0)],
+    ['Runde, sone', pille('gul', 'Gul'), soneTil(1)],
+    ['Runde, sone', pille('oransje', 'Oransje'), soneTil(2)],
+    ['Runde, sone', pille('raud', 'Raud'), soneTil(3)],
+    ['Funn, risiko', pille('gul', 'Middels'), til('bor')],
+    ['Funn, risiko', pille('raud', 'Høg'), til('kritisk')],
+    ['Funn, moglegheit', pille('raud', 'Stor') + ' ' + pille('gul', 'Verdt'), pille('mog', 'Moglegheit')],
+    ['Samtale', pille('gron', 'Ivaretatt'), til('ok')],
+    ['Samtale', pille('gul', 'Forbetringspotensial'), til('bor')],
+    ['Samtale', pille('raud', 'Manglar'), til('kritisk')],
+    ['Runde, tal', 'Snitt 1,23 av 3 · lågare er betre', `Poeng: <b class="tnum">${poengAv(1.23)}</b> av 100, rekna som 100 × (1 − snitt / 3). Ord: «37 % av svara har høg risiko»`],
+    ['Samtale, tal', 'Poeng 54 av 100 · høgare er betre', `Poeng: <b class="tnum">54</b> av 100, uendra. Ord: «6 av 23 punkt: ${lita(ORD[S.ord].kritisk)}»`],
+  ];
+  document.getElementById('s-oms').innerHTML = `
+    <section class="kort">
+      <h3>Slik blir det som finst i dag, omsett</h3>
+      <div class="tabell-wrap" tabindex="0" role="region" aria-label="Omsetjing frå dagens ord og tal">
+        <table><thead><tr><th>Kvar</th><th>I dag</th><th>Framlegg</th></tr></thead>
+        <tbody>${rader.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
+      </div>
+      <p class="under">Ei moglegheit er ikkje ein risiko, så ho får eit eige merke i staden for eit alvorsnivå. Oransje og gul sone blir same ord når ordsettet har tre steg.</p>
+    </section>
+    <section class="kort">
+      <div class="rad"><h3>Kven vel?</h3><span class="ny-merke">Nytt</span></div>
+      <p class="under">Poeng eller ord vel kvar person sjølv, med brytaren oppe til høgre på skjermane. Valet blir hugsa og gjeld alle skjermane. Det er trygt fordi ordet for nivået alltid står der: poenga kjem i tillegg og erstattar ikkje ordet.</p>
+      <p class="under">Orda for nivå og det kunden får, blir valt éin gong under «Innstillingar». Elles ville to kollegaer og kunden lese ulike ord for det same.</p>
+      <div class="innst">
+        <span>Vis vurdering som <span class="under">· kvar person</span></span><span class="vald">${SKALA_NAMN[S.skala]}</span>
+        <span>Dokument til kunden <span class="under">· Innstillingar</span></span><span class="vald">${SKALA_NAMN[S.kunde]}</span>
+        <span>Ord for kor alvorleg noko er <span class="under">· Innstillingar</span></span><span class="vald">${ORD_NAMN[S.ord]}: ${Object.values(ORD[S.ord]).join(' · ')}</span></div>
+    </section>`;
+}
+
+function teikn() {
+  document.getElementById('val-ord').disabled = idag();
+  status(); kunde(); resultat(); samtale(); ark(); oms();
+}
+document.getElementById('styr').addEventListener('change', (e) => {
+  if (e.target.name in S) { S[e.target.name] = e.target.value; teikn(); }
+});
+// The switches inside the screens: one choice, so every screen follows; focus stays on the switch used.
+document.addEventListener('change', (e) => {
+  const felt = e.target.dataset && e.target.dataset.felt;
+  if (!felt) return;
+  const ramme = e.target.closest('.ramme').id;
+  S[felt] = e.target.value;
+  if (felt === 'skala') { try { localStorage.setItem('varde-eitt-sprak-skala', S.skala); } catch {} }
+  teikn();
+  const att = document.querySelector(`#${ramme} input[data-felt="${felt}"][value="${S[felt]}"]`);
+  if (att) att.focus();
+});
+document.getElementById('tema').addEventListener('click', () => {
+  const rot = document.documentElement;
+  const mork = rot.dataset.theme ? rot.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  rot.dataset.theme = mork ? 'light' : 'dark';
+});
+teikn();
+</script>
+</body>
+</html>

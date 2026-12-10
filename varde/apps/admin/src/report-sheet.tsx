@@ -1,30 +1,40 @@
 // The A4 pages of the client report (5.1): only what the API gives from released aggregate
 // cells and saved aggregate findings. Hidden numbers stay «–»; zones always carry their word.
 // Page 1 is the summary (as the Vardestien mockup), page 2 the questions one by one.
+// Eitt språk (2.29): the words of the portal's set and the numbers the portal gives the client
+// («Kunden får»: points 0–100, or the word and the share with high risk), never the person's own choice.
 import logo from './logo.png';
 import {
   type ClientReport,
   type ReportLang,
   type ReportTexts,
   TEXTS,
-  ZONE_IDS,
   changeText,
   dayText,
-  decimal,
   hasReportResults,
   percent,
   periodText,
+  poengChange,
+  poengOf,
+  reportMarkWord,
+  reportZoneWord,
 } from './report-texts.js';
+import { findingMark, markClass, type Sprak, zoneClass } from './sprak.js';
 
-function Zone({ level, t }: { level: number | null; t: ReportTexts }) {
+/** What the client gets: the portal's set of words and points or not («Kunden får»). */
+export type ReportSprak = Pick<Sprak, 'ordsett' | 'kunde'>;
+
+function Zone({ level, s, lang }: { level: number | null; s: ReportSprak; lang: ReportLang }) {
   if (level === null) return <span className="rapport-sone">–</span>;
   return (
-    <span className={`rapport-sone ${ZONE_IDS[level] ?? ''}`}>
+    <span className={`rapport-sone ${zoneClass(level, s.ordsett)}`}>
       <i aria-hidden="true" />
-      {t.zones[level]}
+      {reportZoneWord(level, s.ordsett, lang)}
     </span>
   );
 }
+/** «Sone» with the four colours of «Farge», else «Samla vurdering». */
+const zoneLabel = (t: ReportTexts, s: ReportSprak) => (s.ordsett === 'farge' ? t.zone : t.overall);
 
 const Fjell = () => (
   <svg className="rapport-fjell" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
@@ -39,7 +49,15 @@ const Fjell = () => (
   </svg>
 );
 
-function Comparison({ c, lang }: { c: NonNullable<ClientReport['comparison']>; lang: ReportLang }) {
+function Comparison({
+  c,
+  lang,
+  s,
+}: {
+  c: NonNullable<ClientReport['comparison']>;
+  lang: ReportLang;
+  s: ReportSprak;
+}) {
   const t = TEXTS[lang];
   const count = (n: number | null) => (n === null ? '–' : String(n));
   return (
@@ -55,12 +73,14 @@ function Comparison({ c, lang }: { c: NonNullable<ClientReport['comparison']>; l
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <th scope="row">{t.mean}</th>
-            <td>{decimal(c.before.mean, lang)}</td>
-            <td>{decimal(c.now.mean, lang)}</td>
-            <td>{changeText(c.change.mean, lang)}</td>
-          </tr>
+          {s.kunde === 'poeng' && (
+            <tr>
+              <th scope="row">{t.poeng}</th>
+              <td>{poengOf(c.before.mean)}</td>
+              <td>{poengOf(c.now.mean)}</td>
+              <td>{poengChange(c.before.mean, c.now.mean, c.change.mean, lang)}</td>
+            </tr>
+          )}
           <tr>
             <th scope="row">{t.critical}</th>
             <td>{percent(c.before.critical, lang)}</td>
@@ -68,12 +88,12 @@ function Comparison({ c, lang }: { c: NonNullable<ClientReport['comparison']>; l
             <td>{changeText(c.change.critical, lang, true)}</td>
           </tr>
           <tr>
-            <th scope="row">{t.zone}</th>
+            <th scope="row">{zoneLabel(t, s)}</th>
             <td>
-              <Zone level={c.before.zone} t={t} />
+              <Zone level={c.before.zone} s={s} lang={lang} />
             </td>
             <td>
-              <Zone level={c.now.zone} t={t} />
+              <Zone level={c.now.zone} s={s} lang={lang} />
             </td>
             <td />
           </tr>
@@ -86,9 +106,10 @@ function Comparison({ c, lang }: { c: NonNullable<ClientReport['comparison']>; l
   );
 }
 
-function Questions({ report, t }: { report: ClientReport; t: ReportTexts }) {
+function Questions({ report, t, s }: { report: ClientReport; t: ReportTexts; s: ReportSprak }) {
   const lang = report.lang;
   const previous = report.questions.some((q) => q.before !== null);
+  const poeng = s.kunde === 'poeng';
   return (
     <section className="rapport-del">
       <h2>{t.questions}</h2>
@@ -96,8 +117,8 @@ function Questions({ report, t }: { report: ClientReport; t: ReportTexts }) {
         <thead>
           <tr>
             <th scope="col">{t.question}</th>
-            <th scope="col">{t.zone}</th>
-            <th scope="col">{t.mean}</th>
+            <th scope="col">{zoneLabel(t, s)}</th>
+            {poeng && <th scope="col">{t.poeng}</th>}
             <th scope="col">{t.critical}</th>
             {previous && <th scope="col">{t.previous}</th>}
           </tr>
@@ -107,11 +128,13 @@ function Questions({ report, t }: { report: ClientReport; t: ReportTexts }) {
             <tr key={q.id}>
               <th scope="row">{q.label}</th>
               <td>
-                <Zone level={q.zone} t={t} />
+                <Zone level={q.zone} s={s} lang={lang} />
               </td>
-              <td>{decimal(q.mean, lang)}</td>
+              {poeng && <td>{poengOf(q.mean)}</td>}
               <td>{percent(q.critical, lang)}</td>
-              {previous && <td>{decimal(q.before?.mean, lang)}</td>}
+              {previous && (
+                <td>{poeng ? poengOf(q.before?.mean) : percent(q.before?.critical, lang)}</td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -136,7 +159,7 @@ function ContactBlock({ report, t }: { report: ClientReport; t: ReportTexts }) {
   );
 }
 
-export function ReportSheet({ report }: { report: ClientReport }) {
+export function ReportSheet({ report, sprak: s }: { report: ClientReport; sprak: ReportSprak }) {
   const lang = report.lang;
   const t = TEXTS[lang];
   const kicker =
@@ -144,7 +167,7 @@ export function ReportSheet({ report }: { report: ClientReport }) {
       ? t.kicker[report.template]
       : t.kicker.other;
   const zone = report.zone;
-  const zoneId = zone?.zone == null ? 'ingen' : ZONE_IDS[zone.zone];
+  const zoneId = zone?.zone == null ? 'ingen' : zoneClass(zone.zone, s.ordsett);
   const hasResults = hasReportResults(report);
   const detail = hasResults && report.questions.length > 0;
   return (
@@ -168,16 +191,18 @@ export function ReportSheet({ report }: { report: ClientReport }) {
             {zone && (
               <>
                 <div className={`rapport-boks sone-${zoneId}`}>
-                  <span>{t.zone}</span>
+                  <span>{zoneLabel(t, s)}</span>
                   <b>
-                    <Zone level={zone.zone} t={t} />
+                    <Zone level={zone.zone} s={s} lang={lang} />
                   </b>
                 </div>
-                <div className="rapport-boks">
-                  <span>{t.mean}</span>
-                  <b>{decimal(zone.mean, lang)}</b>
-                  {zone.mean !== null && <small>{t.of3}</small>}
-                </div>
+                {s.kunde === 'poeng' && (
+                  <div className="rapport-boks">
+                    <span>{t.poeng}</span>
+                    <b>{poengOf(zone.mean)}</b>
+                    {zone.mean !== null && <small>{t.of100}</small>}
+                  </div>
+                )}
                 <div className="rapport-boks">
                   <span>{t.critical}</span>
                   <b>{percent(zone.critical, lang)}</b>
@@ -197,19 +222,22 @@ export function ReportSheet({ report }: { report: ClientReport }) {
           </section>
         ) : (
           <>
-            {zone?.mean != null && <p className="rapport-merk">{t.scale}</p>}
+            {zone?.mean != null && <p className="rapport-merk">{t.scale[s.kunde]}</p>}
             <section className="rapport-del">
               <h2>{report.template === 'tryggleik' ? t.findings.tryggleik : t.findings.other}</h2>
               {report.findings.length ? (
                 <ol className="rapport-funn">
-                  {report.findings.map((f) => (
-                    <li key={f.key} lang={f.lang}>
-                      <b>{f.tal}</b> {f.text}{' '}
-                      <span className={`rapport-niva ${f.level}`}>
-                        {t.level[f.severity][f.level]}
-                      </span>
-                    </li>
-                  ))}
+                  {report.findings.map((f) => {
+                    const m = findingMark(f);
+                    return (
+                      <li key={f.key} lang={f.lang}>
+                        <b>{f.tal}</b> {f.text}{' '}
+                        <span className={`rapport-niva ${markClass(m)}`} lang={lang}>
+                          {reportMarkWord(m, s.ordsett, lang)}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ol>
               ) : (
                 <p>{t.noFindings}</p>
@@ -227,7 +255,7 @@ export function ReportSheet({ report }: { report: ClientReport }) {
                 </ol>
               </section>
             )}
-            {report.comparison && <Comparison c={report.comparison} lang={lang} />}
+            {report.comparison && <Comparison c={report.comparison} lang={lang} s={s} />}
           </>
         )}
         <section className="rapport-del rapport-metode">
@@ -245,7 +273,7 @@ export function ReportSheet({ report }: { report: ClientReport }) {
               {report.client.name} · {report.round.name}
             </span>
           </header>
-          <Questions report={report} t={t} />
+          <Questions report={report} t={t} s={s} />
           <Fjell />
         </article>
       )}

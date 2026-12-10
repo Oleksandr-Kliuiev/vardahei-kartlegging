@@ -22,6 +22,7 @@ import {
   useInterview,
   useInterviewRound,
 } from './samtale-models.js';
+import { useVurdering } from './samtale-sprak.js';
 import { StartSamtale } from './samtale-start.js';
 import { useModal } from './widgets.js';
 import './samtale.css';
@@ -236,7 +237,10 @@ export function Topp(p: {
   );
 }
 
-type Tast = Pick<globalThis.KeyboardEvent, 'altKey' | 'metaKey' | 'ctrlKey' | 'code' | 'preventDefault'>;
+type Tast = Pick<
+  globalThis.KeyboardEvent,
+  'altKey' | 'metaKey' | 'ctrlKey' | 'code' | 'preventDefault'
+>;
 
 /** The ⌥-keys with the focus nowhere (after a click beside the card): the page still rates and moves. */
 function Kroppstastar({ onKey }: { onKey: (e: Tast) => void }) {
@@ -271,6 +275,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   }, [questions, search]);
   const { reopen, error } = useReopen(i, store);
   const minutes = useMinutes(i?.started_at ?? null, i?.status === 'in_progress');
+  const v = useVurdering();
 
   if (!i || !store) return <TomSide error={q.error} />;
   if (i.status === 'planned')
@@ -326,9 +331,13 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
     // An action chosen from the catalogue counts as taken up too (acceptance of 2.22b).
     const written = ['answer', 'action', 'actions'].some((f) => store.text(`${q.id}:${f}`).trim());
     const conflict = FIELDS.some((f) => store.conflicts.has(`${q.id}:${f}`));
+    // The rating in the portal's words, so a screen reader hears what the mark shows (2.28).
     const state =
-      (rating ? '' : written ? ', skrive, ikkje vurdert' : ', ikkje teke opp') +
-      (conflict ? ', endra på ein annan skjerm' : '');
+      (rating
+        ? `, ${v.word(rating).toLowerCase()}`
+        : written
+          ? ', skrive, ikkje vurdert'
+          : ', ikkje teke opp') + (conflict ? ', endra på ein annan skjerm' : '');
     return (
       <button
         key={q.id}
@@ -351,7 +360,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
             <span />
           ))}
         <Mark rating={rating} written={written} />
-        {!compact && <span className="sr-only">{rating ? `, ${rating}` : state}</span>}
+        {!compact && <span className="sr-only">{state}</span>}
       </button>
     );
   };

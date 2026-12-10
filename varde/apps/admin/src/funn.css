@@ -62,13 +62,7 @@
 .utfall-namn { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
 .utfall-tal { min-width: 0; font-weight: 700; color: var(--ink-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .utfall.hidden .utfall-tal, .utfall.empty .utfall-tal { font-weight: 500; color: var(--ink-muted); }
-.utfall .niva { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
-.utfall .niva i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.utfall .niva.high { color: var(--danger-fg); }
-.utfall .niva.high i { background: var(--danger-fg); }
-.utfall .niva.medium { color: var(--warning-fg); }
-.utfall .niva.medium i { background: var(--warning-fg); }
-.utfall .niva.ingen { color: var(--ink-muted); font-weight: 600; }
+.utfall .vmerke { justify-self: end; }
 .terskel { position: relative; height: 10px; margin: 2px 0; border-radius: 999px; background: var(--bg-sunken); }
 .terskel-middels, .terskel-hog { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 999px 999px 0; transition: left var(--t-spring) var(--ease-fjor); }
 .terskel-middels { left: calc(var(--m) * 100%); background: color-mix(in oklab, var(--warning-fg) 32%, transparent); }

@@ -90,9 +90,12 @@ const ready = (questions: QuestionPair[]): BeforeAfter => ({
 });
 
 let body: BeforeAfter;
+/** The person's «Poeng | Ord» and the portal's words (Eitt språk); `{}` is the default. */
+let sprak: object = {};
 let view: ReturnType<typeof mount> | undefined;
 const json = (b: unknown) => Promise.resolve(new Response(JSON.stringify(b)));
 const fetcher = vi.fn((path: string) => {
+  if (path === '/api/admin/sprak') return json(sprak);
   if (path.includes('/before-after')) return json(body);
   if (path.endsWith('/rounds'))
     return json({
@@ -106,6 +109,7 @@ const fetcher = vi.fn((path: string) => {
   return json({ ok: true });
 });
 beforeEach(() => {
+  sprak = {};
   fetcher.mockClear();
   vi.stubGlobal('fetch', fetcher);
 });
@@ -113,6 +117,7 @@ afterEach(() => {
   view?.close();
   view = undefined;
   vi.unstubAllGlobals();
+  localStorage.removeItem('varde:sprak');
 });
 const tab = async () => {
   view = mount(<BeforeAfterTab seminar={seminar} onLive={() => {}} />, true);
@@ -175,13 +180,27 @@ describe('«Før og etter»', () => {
     const bars = rows[0]!.querySelectorAll<HTMLElement>('.sem-to-band span');
     expect([bars[0]!.className, bars[0]!.style.transform]).toEqual(['for', 'scaleX(0.4)']);
     expect([bars[1]!.className, bars[1]!.style.transform]).toEqual(['etter', 'scaleX(0.8)']);
-    expect(div.querySelector('[data-testid="fe-samla"]')?.textContent).toBe(
-      'Alle spørsmål med poeng: snittscore 0,86 → 0,10 (−0,76, betre) · Kritisk andel 21 % → 0 % (−21 poeng, betre)',
+    // Points out of 100 (higher is better) and the share of high risk (lower is better): the
+    // arrow follows the number, the word says which way is better.
+    expect(
+      div.querySelector('[data-testid="fe-samla"]')?.textContent?.replace(/\u00a0/g, ' '),
+    ).toBe(
+      'Alle vurderte spørsmål: poeng 71 → 97 (↑ +26 poeng, betre) · svar med høg risiko 21 % → 0 % (↓ −21 prosentpoeng, betre)',
     );
     expect(div.textContent).toContain('Same spørsmål og same utrekning i begge undersøkingane.');
-    expect(div.querySelector('[data-testid="fe-F12"] .sem-fe-score')?.textContent).toBe(
-      'Snittscore 1,14 → 0,20 (−0,94, betre) · Kritisk andel 43 % → 0 % (−43 poeng, betre)',
+    expect(
+      div
+        .querySelector('[data-testid="fe-F12"] .sem-fe-score')
+        ?.textContent?.replace(/\u00a0/g, ' '),
+    ).toBe(
+      'Poeng 62 → 93 (↑ +31 poeng, betre) · Svar med høg risiko 43 % → 0 % (↓ −43 prosentpoeng, betre)',
     );
+    const changes = [...div.querySelectorAll('[data-testid="fe-F12"] .endring')];
+    expect(changes.map((c) => c.className)).toEqual(['endring betre', 'endring betre']);
+    expect(changes.every((c) => c.querySelector('[aria-hidden="true"]')?.textContent?.trim())).toBe(
+      true,
+    );
+    expect(div.textContent).not.toMatch(/snitt|kritisk/i);
     expect(div.textContent).toContain('Ikkje med i samanlikninga: Kviknes (svarte berre før).');
     expect(div.textContent).toContain('Berre i undersøkinga etter: Kva lærte du?.');
     // Per client: a hidden «etter» is «–», no change.
@@ -190,9 +209,49 @@ describe('«Før og etter»', () => {
       'Daco',
       '4',
       '–',
-      '0,63 → –',
+      '79 → –',
       '25 % → –',
     ]);
+    expect(
+      [...div.querySelectorAll('.sem-fe-kundar thead th')].map((th) => th.textContent),
+    ).toEqual(['Kunde', 'Svar før', 'Svar etter', 'Poeng', 'Svar med høg risiko']);
+    expect(div.querySelector('.sem-fe-kundar .kort-hovud p')?.textContent).toBe(
+      'Høgare poeng er betre. Færre svar med høg risiko er betre.',
+    );
+    expect(findBokmal(div.textContent ?? '')).toEqual([]);
+  });
+
+  it('with «Ord»: no points anywhere, the share of high risk and its change in words', async () => {
+    sprak = { visning: 'ord' };
+    body = ready([
+      q({
+        score: {
+          comparable: { degree: 'comparable', note: 'x' },
+          before: { mean: 1.14, critical: 0.43 },
+          after: { mean: 1.3, critical: 0.5 },
+          change: { delta: 0.16, kind: 'verre' },
+          critical_change: { delta: 7, kind: 'verre' },
+        },
+      }),
+    ]);
+    const div = await tab();
+    await settle();
+    expect(
+      div.querySelector('[data-testid="fe-samla"]')?.textContent?.replace(/\u00a0/g, ' '),
+    ).toBe('Alle vurderte spørsmål: svar med høg risiko 21 % → 0 % (↓ −21 prosentpoeng, betre)');
+    expect(
+      div
+        .querySelector('[data-testid="fe-F12"] .sem-fe-score')
+        ?.textContent?.replace(/\u00a0/g, ' '),
+    ).toBe('Svar med høg risiko 43 % → 50 % (↑ +7 prosentpoeng, verre)');
+    expect(div.querySelector('[data-testid="fe-F12"] .endring')?.className).toBe('endring verre');
+    expect(
+      [...div.querySelectorAll('.sem-fe-kundar thead th')].map((th) => th.textContent),
+    ).toEqual(['Kunde', 'Svar før', 'Svar etter', 'Svar med høg risiko']);
+    expect(div.querySelector('.sem-fe-kundar .kort-hovud p')?.textContent).toBe(
+      'Færre svar med høg risiko er betre.',
+    );
+    expect(div.textContent).not.toMatch(/\bpoeng\b|av 100|snitt|kritisk/i);
     expect(findBokmal(div.textContent ?? '')).toEqual([]);
   });
 

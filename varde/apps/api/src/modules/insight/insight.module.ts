@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { EventsCoreModule } from '../events/events-core.module.js';
 import { InterviewsModule } from '../interviews/interviews.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
+import { SurveysCoreModule } from '../surveys/surveys-core.module.js';
 import { InsightController } from './insight.controller.js';
 import { InsightService } from './insight.service.js';
 import { ReportController } from './report.controller.js';
@@ -12,9 +13,10 @@ import { ReportService } from './report.service.js';
 
 /** Kundeinnsikt (2.23): the client's facts and its highlights; (2.24) the report built from them. Round numbers through the reports
  * module (the client's own released cells, as the client report), conversations through the
- * interviews module; the module itself reads neither cells nor conversation tables. */
+ * interviews module; the module itself reads neither cells nor conversation tables. The portal's words
+ * and what the client gets (Eitt språk, 2.29) through the surveys core module. */
 @Module({
-  imports: [ReportsModule, InterviewsModule, EventsCoreModule],
+  imports: [ReportsModule, InterviewsModule, EventsCoreModule, SurveysCoreModule],
   providers: [InsightService, ReportService, ReportDrafts, ReportStore, ReportSources],
   controllers: [InsightController, ReportController],
 })

@@ -3,17 +3,27 @@
 // what is in place and what was agreed; the second every question with what they told, the rating and
 // the conclusion. Never a note: the API does not give them. While not finished it is a draft.
 // Printing follows the client report (5.1, report.css): only the sheets, always light, one per page;
-// the browser saves the PDF and Vardahei sends it. Varde sends nothing.
+// the browser saves the PDF and Vardahei sends it. Varde sends nothing: «Merk som sendt» records that it
+// went (2.29), on the screen only. A rating is said in the portal's set of words (Eitt språk), the one
+// the client gets whatever the person sees; the referat has the counts, never points.
 import { useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import logo from './logo.png';
 import { follow } from './nav.js';
+import { longDate } from './overview.js';
 import { ErrorMessage } from './queries.js';
 import { peopleText, RATING, type Rating, type Referat, useReferat } from './samtale-models.js';
 import { ReferatTiltak } from './samtale-tiltak-oversikt.js';
+import { levelWord, type Ordsett, RATING_LEVEL } from './sprak.js';
+import { useSprak } from './sprak-val.js';
 import './report.css';
 import './samtale.css';
 import './samtale-referat.css';
+
+/** The referat with its mark «Sendt» (2.29: `referat_sent_at` of GET …/referat). */
+type SentReferat = Referat & { referat_sent_at?: string | null };
 
 const MONTHS = [
   'januar',
@@ -38,17 +48,20 @@ export const fullDate = (iso: string | null) => {
 /** « · » between the parts of a line: a line may break after the dot, never before it. */
 const DOT = '\u00a0· ';
 
-/** A rating on paper: its glyph in a disc, the word beside it. */
+/** A rating on paper: its glyph in a disc, the word of the portal's set beside it. */
 const Pm = ({ r }: { r: Rating }) => (
   <span className={`sm-pm sm-pm-${RATING[r].cls}`} aria-hidden="true">
     {RATING[r].glyph}
   </span>
 );
-const Vurdering = ({ r }: { r: Rating | null }) =>
+/** «Ikkje aktuelt» has no level and keeps its word. */
+const word = (r: Rating, ordsett: Ordsett) =>
+  r === 'ikkje_aktuelt' ? RATING[r].word : levelWord(RATING_LEVEL[r], ordsett);
+const Vurdering = ({ r, ordsett }: { r: Rating | null; ordsett: Ordsett }) =>
   r ? (
     <span className="sm-ark-v">
       <Pm r={r} />
-      {RATING[r].word}
+      {word(r, ordsett)}
     </span>
   ) : (
     <>–</>
@@ -77,7 +90,7 @@ function Topp({
   );
 }
 
-export function Ark({ r }: { r: Referat }) {
+export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
   const fix = [
     ...r.questions.filter((q) => q.rating === 'manglar'),
     ...r.questions.filter((q) => q.rating === 'forbetring'),
@@ -95,7 +108,7 @@ export function Ark({ r }: { r: Referat }) {
           {(['ivaretatt', 'forbetring', 'manglar'] as const).map((k) => (
             <span key={k}>
               <Pm r={k} />
-              {RATING[k].word}: {r.counts[k]}
+              {word(k, ordsett)}: {r.counts[k]}
             </span>
           ))}
           {r.counts.ikkje_aktuelt > 0 && (
@@ -135,7 +148,7 @@ export function Ark({ r }: { r: Referat }) {
                       <td>{q.no}</td>
                       <td>{q.short}</td>
                       <td>
-                        <Vurdering r={q.rating} />
+                        <Vurdering r={q.rating} ordsett={ordsett} />
                       </td>
                       <td className="sm-ark-tekst">
                         <ReferatTiltak action={q.action} catalog={q.catalog} />
@@ -146,7 +159,10 @@ export function Ark({ r }: { r: Referat }) {
               </table>
             </div>
           ) : (
-            <p>Ingen punkt er vurderte som Manglar eller Forbetringspotensial.</p>
+            <p>
+              Ingen punkt er vurderte som «{word('manglar', ordsett)}» eller «
+              {word('forbetring', ordsett)}».
+            </p>
           )}
         </section>
         <section className="sm-ark-del">
@@ -189,7 +205,7 @@ export function Ark({ r }: { r: Referat }) {
                   <td>{q.short}</td>
                   <td className="sm-ark-tekst">{q.answer}</td>
                   <td>
-                    <Vurdering r={q.rating} />
+                    <Vurdering r={q.rating} ordsett={ordsett} />
                   </td>
                   <td className="sm-ark-tekst">
                     <ReferatTiltak action={q.action} catalog={q.catalog} />
@@ -208,9 +224,59 @@ export function Ark({ r }: { r: Referat }) {
   );
 }
 
+/** «Merk som sendt» and «Angre» for a finished conversation: Varde sends nothing, it records that the
+ * referat went to the client by hand (2.29). On the screen only, never on paper. */
+function ReferatSendt({ r }: { r: SentReferat }) {
+  const queries = useQueryClient();
+  const mark = useMutation({
+    mutationFn: (sent: boolean) =>
+      mutate<{ referat_sent_at: string | null }>(
+        `/api/admin/interviews/${r.id}/referat-sent`,
+        'PUT',
+        {
+          sent,
+        },
+      ),
+    onSuccess: (out) => {
+      // The referat is read once per visit (each read is in AuditLog): the mark is put in, not read again.
+      queries.setQueryData<SentReferat>(['samtalar', 'referat', r.id], (old) =>
+        old ? { ...old, referat_sent_at: out.referat_sent_at } : old,
+      );
+      void queries.invalidateQueries({ queryKey: ['samtalar', 'client', r.client.id] });
+    },
+  });
+  const at = r.referat_sent_at ?? null;
+  if (r.status !== 'done' && !at) return null;
+  // One button in both states, so the focus stays on it when the mark changes.
+  return (
+    <>
+      <div className={`sm-melding ${at ? 'sm-ok' : 'sm-info'} sm-sendt`}>
+        <span aria-live="polite">
+          <Icon name={at ? 'hake' : 'info'} small />
+          {at
+            ? `Sendt ${longDate(new Date(at))}`
+            : 'Ikkje sendt. Når kunden har fått referatet, merkar du det her.'}
+        </span>
+        <button
+          type="button"
+          className="btn"
+          aria-label={at ? 'Angre at referatet er sendt' : undefined}
+          onClick={() => {
+            if (!mark.isPending) mark.mutate(!at);
+          }}
+        >
+          {at ? 'Angre' : 'Merk som sendt'}
+        </button>
+      </div>
+      <ErrorMessage error={mark.error} />
+    </>
+  );
+}
+
 export function ReferatPage({ id }: { id: string }) {
   const q = useReferat(id);
-  const r = q.data;
+  const r: SentReferat | undefined = q.data;
+  const { ordsett } = useSprak();
   // The title becomes the suggested name of the PDF, as for the client report.
   useEffect(() => {
     if (!r) return;
@@ -252,6 +318,7 @@ export function ReferatPage({ id }: { id: string }) {
         </div>
       </div>
       <ErrorMessage error={q.error} />
+      {r && <ReferatSendt r={r} />}
       {r && r.status !== 'done' && (
         <div className="sm-melding sm-info sm-utkast" role="note">
           <span>
@@ -273,7 +340,7 @@ export function ReferatPage({ id }: { id: string }) {
           </p>
         </div>
       )}
-      {r && <Ark r={r} />}
+      {r && <Ark r={r} ordsett={ordsett} />}
     </div>
   );
 }

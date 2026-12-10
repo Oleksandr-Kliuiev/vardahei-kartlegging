@@ -3,13 +3,13 @@
 // and a theme with the exact texts of the portal in both lengths and no number outside the released
 // result, «Godkjenn», editing after approval (a draft again, the read-through mark gone), every refusal of
 // the export and its AuditLog, the note «Til oss» never on the sheet, and a theme privacy hides that can be
-// neither drafted nor included.
+// neither drafted nor included. The portal's words are «Handling» and the client gets points (2.29).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RoundInsight } from '../../src/modules/reports/round-insight.js';
 import { dashboardFixture, type DashboardFixture } from '../dashboard/fixture.js';
 import { clients } from '../support/fixtures.js';
 import { type Call, caller } from './support.js';
-import { cleanReports, type ReportView, numbersIn } from './report-support.js';
+import { cleanReports, keepSprak, type ReportView, numbersIn } from './report-support.js';
 
 let f: DashboardFixture;
 let call: Call;
@@ -17,6 +17,7 @@ let other: Record<string, string>;
 let daco: { id: string; slug: string; name: string };
 let linkCreated: string | null = null;
 let actionId: string | null = null;
+let restoreSprak: () => Promise<void>;
 const mark = `zzrapport${Date.now().toString(36)}`;
 
 const block = async (round: string, slug: string) => {
@@ -52,6 +53,9 @@ beforeAll(async () => {
   f = await dashboardFixture();
   await clean();
   call = caller(f.app, f.cookie);
+  restoreSprak = await keepSprak(f.prisma);
+  const sprak = await call('PUT', '/api/admin/sprak', { ordsett: 'handling', kunde: 'poeng' });
+  expect(sprak.statusCode, sprak.body).toBe(200);
   const second = await f.store.create({
     oid: 'test:rapport-second',
     name: 'Andre admin',
@@ -94,14 +98,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await clean();
+  await restoreSprak();
   if (linkCreated) await f.prisma.findingRuleAction.delete({ where: { rule_key: linkCreated } });
   if (actionId) await f.prisma.action.delete({ where: { id: actionId } });
   await f.close();
 });
 
 const itemOf = (r: ReportView, kind: string) => r.items.find((i) => i.kind === kind)!;
-const ZONE = ['grøn', 'gul', 'oransje', 'raud'];
-const decimal = (x: number) => x.toFixed(1).replace('.', ',');
+/** A zone in the words of «Handling» (Gul and Oransje are one word), and points 0–100. */
+const WORD = ['I orden', 'Bør rettast', 'Bør rettast', 'Må følgjast opp'];
+const poeng = (mean: number) => Math.round(100 * (1 - mean / 3));
 /** The concept's zone sentences (after `TEMA`), and the red one new in 2.24. */
 const THEME_TEXT = [
   [
@@ -254,7 +260,8 @@ describe('the report of a client (2.24)', () => {
     expect(itemOf(await get(), 'finding')).toMatchObject({ from: 'mal', status: 'utkast' });
 
     const z = theme.zone!;
-    const s = `På området «${theme.label}» ligg svara i ${ZONE[z]} sone, med risikoscore ${decimal(theme.mean!)} av 3.`;
+    const s = `På området «${theme.label}» er vurderinga «${WORD[z]}», med ${poeng(theme.mean!)} av 100 poeng.`;
+    expect(th.title).toBe(`${theme.label}: ${WORD[z]!.toLowerCase()}`);
     const t1 = (await draft(th.id, '')).json<{ comment: string; action: string; note: string }>();
     expect(t1.comment).toBe(`${s} ${THEME_TEXT[z]![0]}`);
     expect(t1.note).toBe('Henta frå publiserte samla tal. Ingen svar per person.');
@@ -277,8 +284,8 @@ describe('the report of a client (2.24)', () => {
           finding.action,
           link.action.description,
           theme.label,
-          decimal(theme.mean!),
-          '3',
+          String(poeng(theme.mean!)),
+          '100',
         ].join(' '),
       ),
     );
@@ -357,6 +364,8 @@ describe('the report of a client (2.24)', () => {
     );
     expect((await exportIt()).statusCode).toBe(409);
     expect(await message()).toBe('Ingen høgdepunkt er med i rapporten enno.');
+    // 2.29: nothing to mark as sent before it is saved as PDF.
+    expect((await call('PUT', `${base()}/sent`, { sent: true })).statusCode).toBe(409);
     expect((await markRead()).statusCode).toBe(409);
     expect((await put(fi.id, { field: 'included', value: true, expect: false })).statusCode).toBe(
       200,
@@ -402,6 +411,26 @@ describe('the report of a client (2.24)', () => {
     expect(details.items).toBe(2);
     expect(JSON.stringify(logs[0])).not.toContain(c);
     expect((await get()).report.exported).toMatchObject({ by: 'Syntetisk admin' });
+  });
+
+  it('«Merk som sendt» after the export; «Angre» takes it back; both in AuditLog (2.29)', async () => {
+    const sent = (body: unknown) => call('PUT', `${base()}/sent`, body);
+    expect((await sent({ sent: 'ja' })).statusCode).toBe(400);
+    const res = await sent({ sent: true });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await get()).report.sent).toMatchObject({ by: 'Syntetisk admin' });
+    expect((await sent({ sent: false })).statusCode).toBe(200);
+    expect((await get()).report.sent).toBeNull();
+    expect((await sent({ sent: false })).statusCode).toBe(200);
+    const whats = (
+      await f.prisma.auditLog.findMany({
+        where: { what: { startsWith: 'insight.report.' }, target: `client:${daco.id}` },
+      })
+    ).map((l) => l.what);
+    expect(whats.filter((w) => w.endsWith('sent')).sort()).toEqual([
+      'insight.report.sent',
+      'insight.report.unsent',
+    ]);
   });
 
   it('never puts the note «Til oss» on the sheet: not in the view, not in the export', async () => {

@@ -1,7 +1,8 @@
 // «Rapport» on the client page (2.24, Kundeinnsikt), as the concept draws it (`teiknRapport`): the builder
 // on the left (sections with a tick, a card per highlight, «klar»), the live A4 sheet on the right. The
 // server composes the sheet and keeps every field; the screen shows what is being typed at once. «Lagre
-// som PDF» asks the server first (export: the gate, AuditLog) and prints only the sheet it returns.
+// som PDF» asks the server first (export: the gate, AuditLog) and prints only the sheet it returns; the
+// exported report is marked as sent by hand (2.29). Levels in the portal's words (Eitt språk, 2.28).
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,7 @@ import { Icon } from './icons.js';
 import { follow, goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { RapportArk } from './rapport-ark.js';
+import { Klar } from './rapport-klar.js';
 import { RapportKort } from './rapport-kort.js';
 import { Dialog } from './samtale-start.js';
 import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
@@ -28,6 +30,7 @@ import {
 } from './rapport-models.js';
 import { innsiktKey, NIVA_REKKJE } from './innsikt-models.js';
 import { useToast } from './shell.js';
+import { useSprak } from './sprak-val.js';
 import './dashboard.css';
 import './samtale.css';
 import './innsikt.css';
@@ -67,10 +70,13 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const store = useRapportLagring(report.data);
   const queries = useQueryClient();
   const toast = useToast();
+  const sprak = useSprak();
   const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(null);
   const [printed, setPrinted] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
+  // «Merk som sendt» / «Angre» on its way.
+  const [marking, setMarking] = useState(false);
   const [preview, setPreview] = useState(false);
   // The read-through mark as ticked, until the server's answer is read back.
   const [reading, setReading] = useState<boolean | null>(null);
@@ -195,6 +201,17 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
     await refresh();
     setReading(null);
   }
+  // 409 before an export: the server says why, in its own words.
+  async function markSent(sent: boolean) {
+    setMarking(true);
+    try {
+      await mutate(`${base}/sent`, 'PUT', { sent });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
+    }
+    await refresh();
+    setMarking(false);
+  }
   async function pdf() {
     setBusy(true);
     try {
@@ -232,10 +249,16 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   ).filter(([, l]) => l.length);
   // As the sheet lists them: in the report, with a due and an action line.
   const tiltak = funn.filter((h) => h.included && h.available && h.due && h.action.trim()).length;
+  // The default set reads as a sentence; another set names its words.
+  const own = sprak.ordsett !== 'handling';
   const under = (s: Section, text: string) =>
     s === 'tiltak'
       ? `${tiltak} tiltak, ${tiltak === 1 ? 'sortert' : 'sorterte'} etter kor mykje det hastar.`
-      : text;
+      : s === 'funn' && own
+        ? `Det som er merkt «${sprak.ord('kritisk')}» eller «${sprak.ord('bor')}», samla per område.`
+        : s === 'bra' && own
+          ? `Det som er merkt «${sprak.ord('ok')}». Kunden skal sjå det òg.`
+          : text;
   const none = <p className="muted">Ingen høgdepunkt av denne typen er valde.</p>;
 
   return (
@@ -340,6 +363,12 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
             gate={gate}
             read={read}
             busy={busy}
+            sending={{
+              exported: !!data.report.exported,
+              sent: data.report.sent ?? null,
+              busy: marking,
+              onSent: (v) => void markSent(v),
+            }}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
             onNext={nextField}
@@ -389,87 +418,5 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
         {printed && <RapportArk sheet={printed} />}
       </div>
     </>
-  );
-}
-
-/** The concept's `teiknKlar`: three lines, «Eg har lese gjennom rapporten», «Lagre som PDF». */
-function Klar({
-  gate,
-  read,
-  busy,
-  onRead,
-  onPdf,
-  onNext,
-}: {
-  gate: ReturnType<typeof klar>;
-  read: boolean;
-  busy: boolean;
-  onRead: (v: boolean) => void;
-  onPdf: () => void;
-  onNext: () => void;
-}) {
-  const line = (ok: boolean, text: string) => (
-    <li key={text}>
-      <span className={ok ? 'ok' : 'mangel'}>
-        <Icon name={ok ? 'hake' : 'varsel'} small />
-      </span>
-      <span>{text}</span>
-    </li>
-  );
-  return (
-    <section className="kort klar" aria-label="Klar til sending">
-      <div className="kort-innhald">
-        <ul className="sjekk">
-          {line(gate.count > 0, `${gate.count} høgdepunkt er med i rapporten`)}
-          {gate.count > 0 &&
-            line(
-              !gate.missing,
-              gate.missing ? `${gate.missing} manglar kommentar` : 'Alle har kommentar',
-            )}
-          {gate.count > 0 &&
-            line(
-              !gate.drafts,
-              gate.drafts
-                ? `${gate.drafts} utkast er ikkje ${gate.drafts === 1 ? 'godkjent' : 'godkjende'}`
-                : 'Ingen utkast ventar',
-            )}
-        </ul>
-        <div className="klar-rad">
-          <label className="hake">
-            <input
-              type="checkbox"
-              checked={read}
-              disabled={!gate.ready || busy}
-              onChange={(e) => onRead(e.target.checked)}
-            />
-            <span>Eg har lese gjennom rapporten</span>
-          </label>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!gate.ready || !read || busy}
-            onClick={onPdf}
-          >
-            <Icon name="ned" small />
-            Lagre som PDF
-          </button>
-        </div>
-        {!(gate.ready && read) && (
-          <p className="muted klar-hint">
-            {gate.ready ? (
-              'Hak av at du har lese gjennom, så kan du lagre.'
-            ) : (
-              <button type="button" className="linkbtn" onClick={onNext}>
-                {!gate.count
-                  ? 'Vel minst eitt høgdepunkt'
-                  : gate.missing
-                    ? 'Gå til den første kommentaren som manglar'
-                    : 'Gå til det første utkastet'}
-              </button>
-            )}
-          </p>
-        )}
-      </div>
-    </section>
   );
 }

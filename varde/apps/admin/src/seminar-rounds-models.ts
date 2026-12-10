@@ -177,16 +177,6 @@ export const svar = (n: number | null) => (n === null ? 'talet er skjult' : `${n
 export const HIDDEN_NOTE =
   'Grupper med færre enn tre svar, og grupper som kan røpe ei lita gruppe, blir ikkje viste.';
 
-/** «−0,94, betre» or «−43 poeng, betre»; «likt» within the rounding of the dashboard. */
-export function changeText(c: Change, points = false): string {
-  if (!c) return '';
-  if (c.kind === 'likt') return 'likt';
-  const size = points
-    ? `${Math.abs(c.delta)} poeng`
-    : Math.abs(c.delta).toFixed(2).replace('.', ',');
-  return `${c.delta > 0 ? '+' : '−'}${size}, ${c.kind}`;
-}
-
 /** Where a client of the seminar is missing: «berre før», «berre etter» or «ingen svar». */
 export const whereMissing = (c: { before: boolean; after: boolean }) =>
   c.before ? 'svarte berre før' : c.after ? 'svarte berre etter' : 'har ikkje svart';

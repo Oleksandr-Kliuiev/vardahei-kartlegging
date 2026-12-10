@@ -209,12 +209,12 @@ test('seminar with clients → /s → live with three phones → survey after �
     'aria-label',
     'Ja: før 29 %, etter 67 %',
   );
-  await expect(f12.locator('.sem-fe-score')).toContainText('Snittscore 1,14 → 0,33');
+  await expect(f12.locator('.sem-fe-score')).toContainText('Poeng 62 → 89');
   await expect(page.locator('.sem-fe-kundar tbody tr')).toHaveCount(3);
   await expect(page.locator('.sem-fe-kundar tbody tr').first()).toContainText(
     'Alle kundane på seminaret',
   );
-  await expect(page.getByTestId('fe-samla')).toContainText('snittscore 0,86 → 0,17');
+  await expect(page.getByTestId('fe-samla')).toContainText('poeng 71 → 94');
   await expect(page.locator('.sem-fe-innhald')).toContainText(
     'Same spørsmål og same utrekning i begge undersøkingane.',
   );

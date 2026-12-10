@@ -191,6 +191,7 @@
 .sem-fe-tal b { font-size: 13.5px; color: var(--ink-strong); }
 .sem-fe-n { margin-top: 0; }
 .sem-fe-score { font-size: 13.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sem-fe-par { white-space: nowrap; }
 .sem-merke { margin: 0; padding: 8px 10px; border-radius: var(--r-md); font-size: 13px; border: 1px dashed var(--line-strong); background: var(--surface-2); color: var(--ink); }
 .sem-merke.approximate { border-style: solid; background: var(--warning-bg); border-color: var(--warning-line); }
 .sem-fe-kundar .tabell-wrap { overflow-x: auto; }

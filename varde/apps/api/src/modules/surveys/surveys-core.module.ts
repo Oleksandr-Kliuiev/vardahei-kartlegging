@@ -4,10 +4,11 @@ import { Module } from '@nestjs/common';
 import { PublishService } from './publish.service.js';
 import { SeedTemplatesService } from './seed-templates.js';
 import { SettingsService } from './settings.service.js';
+import { SprakService } from './sprak.service.js';
 
 /** Providers of template versions without HTTP (CLI, rounds core). */
 @Module({
-  providers: [PublishService, SeedTemplatesService, EditorService, SettingsService, CommentsService],
-  exports: [PublishService, SeedTemplatesService, EditorService, SettingsService, CommentsService],
+  providers: [PublishService, SeedTemplatesService, EditorService, SettingsService, SprakService, CommentsService],
+  exports: [PublishService, SeedTemplatesService, EditorService, SettingsService, SprakService, CommentsService],
 })
 export class SurveysCoreModule {}

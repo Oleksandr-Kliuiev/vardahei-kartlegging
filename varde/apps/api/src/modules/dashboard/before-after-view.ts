@@ -235,10 +235,12 @@ export class BeforeAfterView {
             metricLink(cb, ca),
             keys(b, mb) === keys(a, ma)
               ? SAME
-              : incomparable('Snittscoren byggjer på ulike spørsmål i dei to undersøkingane.'),
+              : incomparable(
+                  'Den samla vurderinga byggjer på ulike spørsmål i dei to undersøkingane.',
+                ),
             altered.length
               ? incomparable(
-                  `Spørsmål ${altered.map((q) => q.label).join(', ')} kan ikkje samanliknast, så heller ikkje snittscoren for alle.`,
+                  `Spørsmål ${altered.map((q) => q.label).join(', ')} kan ikkje samanliknast, så heller ikkje den samla vurderinga for alle.`,
                 )
               : SAME,
           )

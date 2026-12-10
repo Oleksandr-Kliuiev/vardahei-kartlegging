@@ -87,7 +87,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   const answer = page.getByLabel('Kva seier kunden?');
   await answer.fill('Ingen definert ansvarleg, men det går naturleg til dagleg leiar.');
   await page.keyboard.press('Alt+Digit2');
-  await expect(page.getByRole('radio', { name: /Forbetringspotensial/ })).toHaveAttribute(
+  await expect(page.getByRole('radio', { name: /Bør rettast/ })).toHaveAttribute(
     'aria-checked',
     'true',
   );
@@ -138,7 +138,7 @@ test('a conversation at the table is saved field by field, through a reload and 
     'Peik ut ein IT-ansvarleg og ein stadfortredar.',
   );
   await expect(page.getByLabel('Eige notat')).toHaveValue('Kandidat for beredskapspakken.');
-  await expect(page.getByRole('radio', { name: /Forbetringspotensial/ })).toHaveAttribute(
+  await expect(page.getByRole('radio', { name: /Bør rettast/ })).toHaveAttribute(
     'aria-checked',
     'true',
   );
@@ -160,7 +160,7 @@ test('a conversation at the table is saved field by field, through a reload and 
     note: 'Kandidat for beredskapspakken.',
   });
 
-  // ⌥↓ goes to the next question; ⌥3 rates it Manglar.
+  // ⌥↓ goes to the next question; ⌥3 rates it Manglar, said «Må følgjast opp» (2.28).
   await page.getByLabel('Kva seier kunden?').focus();
   await expect(page.getByLabel('Kva seier kunden?')).toHaveAccessibleDescription(
     'Kjem med i referatet til kunden',
@@ -168,7 +168,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.locator('.sm-q')).toContainText('informerte');
   await page.keyboard.press('Alt+Digit3');
-  await expect(page.getByRole('radio', { name: /Manglar/ })).toHaveAttribute(
+  await expect(page.getByRole('radio', { name: /Må følgjast opp/ })).toHaveAttribute(
     'aria-checked',
     'true',
   );
@@ -224,7 +224,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     page.getByRole('link', {
-      name: 'Syntetisk admin kunde, 1 Kven har IT-ansvaret: forbetringspotensial',
+      name: 'Syntetisk admin kunde, 1 Kven har IT-ansvaret: bør rettast',
     }),
   ).toBeVisible();
   await expect(
@@ -239,13 +239,23 @@ test('a conversation at the table is saved field by field, through a reload and 
   expect(csv).toContain('Peik ut ein IT-ansvarleg og ein stadfortredar.');
   expect(csv).not.toContain('Kandidat for beredskapspakken.');
 
-  // The client page lists the conversation, with the way to its referat.
+  // The client page lists the conversation; its referat is in «Til kunden», not yet sent (2.28).
   await page.goto(`/admin/clients/${s.client}`);
   const block = page.getByRole('region', { name: 'Samtalar' });
   await expect(block.getByText(`Haust ${s.mark}`)).toBeVisible();
   await expect(block.getByText(/Fullført/)).toBeVisible();
-  await block.getByRole('link', { name: `Samtalereferat, Haust ${s.mark}` }).click();
+  const tilKunden = page.getByRole('region', { name: 'Til kunden' });
+  const referat = tilKunden.getByRole('link', {
+    name: new RegExp(`^Opne: samtalereferat, Haust ${s.mark} · `),
+  });
+  await expect(referat.locator('xpath=..')).toContainText('Ikkje sendt');
+  await referat.click();
   await expect(page.locator('article.sm-ark').first()).toContainText('Syntetisk admin kunde');
+  // 2.29: marked as sent on the referat page, «Til kunden» says so.
+  await page.getByRole('button', { name: 'Merk som sendt' }).click();
+  await expect(page.getByRole('button', { name: 'Angre' })).toBeVisible();
+  await page.goto(`/admin/clients/${s.client}`);
+  await expect(referat.locator('xpath=..')).toContainText(/Sendt \d/);
 });
 
 test('two screens on one field: the later save stops, nothing typed is lost, the person chooses', async ({
@@ -425,24 +435,22 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   await put(spring, 'N3', { field: 'rating', value: 'manglar', expect: null });
   await api(`/api/admin/interviews/${spring}/done`);
 
-  // In autumn: each button says when it applies; its name stays the word.
+  // In autumn: each button says when it applies; its name stays the word of the portal's set (2.28).
   const autumn = await conversation('Gjenteke haust', '2026-11-10');
   await page.goto(`/admin/samtalar/${autumn}`);
-  const ivaretatt = page.getByRole('radio', { name: 'Ivaretatt', exact: true });
+  const ivaretatt = page.getByRole('radio', { name: 'I orden', exact: true });
   await expect(ivaretatt).toContainText(
     'Éin namngitt ansvarleg med stadfortredar, og dei tilsette veit kven det er.',
   );
   await expect(ivaretatt).toHaveAccessibleDescription(
     'Éin namngitt ansvarleg med stadfortredar, og dei tilsette veit kven det er.',
   );
-  await expect(page.getByRole('radio', { name: 'Manglar', exact: true })).toContainText(
+  await expect(page.getByRole('radio', { name: 'Må følgjast opp', exact: true })).toContainText(
     'Ingen har ansvaret, eller ingen veit kven som har det.',
   );
   // Last time's rating under the question; what the client said then opens under it.
   const before = page.locator('.sm-forre');
-  await expect(before.locator('summary')).toHaveText(
-    /^Førre gong \(04\.05\.2026\):.*Forbetringspotensial$/,
-  );
+  await expect(before.locator('summary')).toHaveText(/^Førre gong \(04\.05\.2026\):.*Bør rettast$/);
   await expect(page.getByText('Dagleg leiar tek det.')).toBeHidden();
   await before.locator('summary').click();
   await expect(page.getByText('Dagleg leiar tek det.')).toBeVisible();
@@ -450,11 +458,14 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   await page.keyboard.press('Alt+Digit1');
   await expect(ivaretatt).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(page.locator('.sm-forre')).toHaveText(/^Førre gong \(04\.05\.2026\):.*Manglar$/);
+  await expect(page.locator('.sm-forre')).toHaveText(
+    /^Førre gong \(04\.05\.2026\):.*Må følgjast opp$/,
+  );
   await page.keyboard.press('Alt+Digit2');
-  await expect(
-    page.getByRole('radio', { name: 'Forbetringspotensial', exact: true }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Bør rettast', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.locator('.sm-q')).toContainText('privat e-post');
   await expect(page.locator('.sm-forre')).toHaveCount(0);
@@ -467,8 +478,8 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   await expect(card.getByRole('row', { name: /^Poeng/ })).toContainText('25');
   await expect(card.getByRole('heading', { name: 'Betre 2' })).toBeVisible();
   await expect(card.getByRole('listitem')).toHaveText([
-    /^1Kven har IT-ansvaret.*frå Forbetringspotensial til Ivaretatt$/,
-    /^2Informasjon om endringar.*frå Manglar til Forbetringspotensial$/,
+    /^1Kven har IT-ansvaret.*frå.*Bør rettast.*til.*I orden$/,
+    /^2Informasjon om endringar.*frå.*Må følgjast opp.*til.*Bør rettast$/,
   ]);
   await page.getByRole('button', { name: 'Vis for kunden' }).click();
   await expect(card.getByRole('row', { name: /^Poeng/ })).toHaveCount(0);
