@@ -10,7 +10,7 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "check": "pnpm -r lint && pnpm -r test && pnpm -r build",
+    "check": "pnpm -r lint && pnpm -r --no-bail test && pnpm -r build",
     "ci:local": "bash infra/ops/local-ci.sh -C",
     "ai:preflight": "bash tools/invariants/ai-preflight.sh",
     "format": "prettier --write .",
