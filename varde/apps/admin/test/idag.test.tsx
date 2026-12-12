@@ -1,5 +1,6 @@
 // «I dag», the journal areas and «Hald fram» (2.17): what waits and in which order, what is left
 // out, calendar days to a deadline, and the place in the workshop kept in this browser.
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
@@ -9,7 +10,57 @@ import { areaOf } from '../src/logg.js';
 import type { Progress, Round } from '../src/models.js';
 import { daysTo } from '../src/overview.js';
 import type { SurveySummary } from '../src/survey-models.js';
-import { mount, settle } from './support.js';
+import { button, mount, pending, settle } from './support.js';
+
+it.each(['contacts', 'archive', 'error'])(
+  'shows no false empty queue while waiting for %s',
+  async (source) => {
+    const response = pending();
+    let failed = source === 'error';
+    const archive = '/api/admin/cutover/reminder';
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === (source === 'archive' ? archive : '/api/admin/seminars')) {
+        await response.wait;
+        if (failed)
+          return new Response(JSON.stringify({ message: 'Prøv om litt' }), { status: 500 });
+        return new Response(
+          JSON.stringify(
+            source === 'archive'
+              ? { delete_by: '2026-12-09', overdue: true }
+              : { seminars: [], contacts_to_review: 1 },
+          ),
+        );
+      }
+      return new Response(path === archive ? 'null' : path === '/api/admin/seminars' ? '{}' : '[]');
+    });
+    const view = mount(<IdagPage />, true);
+    try {
+      await settle();
+      const check = () => {
+        expect(view.div.textContent).not.toContain('Ingenting ventar');
+        expect(view.div.querySelector('.idag-ventar .idag-tal')).toBeNull();
+        expect(view.div.querySelector('.idag-ventar .tom')).toBeNull();
+      };
+      check();
+      response.release();
+      await settle();
+      if (failed) {
+        check();
+        expect(view.div.querySelector('[role="alert"]')?.textContent).toContain('ufullstendig');
+        failed = false;
+        act(() => button(view.div, 'Prøv igjen').click());
+        await settle();
+      }
+      expect(view.div.querySelector('.idag-ventar .idag-tal')?.textContent).toBe('1');
+      expect(view.div.textContent).toContain(
+        source === 'archive' ? 'Arkivet frå kartlegging' : 'Éin kontakt ventar',
+      );
+    } finally {
+      view.close();
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 const NOW = new Date('2026-10-17T15:00:00').getTime();
 const day = (n: number) => {

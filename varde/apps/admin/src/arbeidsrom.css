@@ -144,5 +144,26 @@
   .rad-lenkje:has(.rad-profil) > .rad-tal { padding-left:44px; }
   .rad-lenkje .rad-tal > small { text-align:start; }
   .side .faner a { min-height:39px; padding-inline:12px; }
+  /* All five client pages stay visible, including the document queue on the right.
+     The single-row sliding thumb gives way to a pressed tab in the two-row grid. */
+  .side[data-rom="bygg"] > .faner {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px;
+    width:100%; overflow:visible;
+  }
+  .side[data-rom="bygg"] > .faner .seg-thumb { display:none; }
+  .side[data-rom="bygg"] > .faner a {
+    grid-column:span 2; justify-content:center; min-width:0; min-height:42px;
+    font-size:13.5px; white-space:normal; text-align:center; padding-inline:4px;
+    transition:color var(--t-base),background-color var(--t-base);
+  }
+  .side[data-rom="bygg"] > .faner a:has(.fane-tal),
+  .side[data-rom="bygg"] > .faner a[href$="/rapport"] { grid-column:span 4; }
+  .side[data-rom="bygg"] > .faner a[aria-current] {
+    background:var(--surface); box-shadow:var(--shadow-1),var(--edge);
+  }
   .side .finn-felt { width:100%; }
+}
+@media (max-width: 379px) {
+  .side[data-rom="bygg"] > .faner a .icon { display:none; }
+  .side[data-rom="bygg"] > .faner a { font-size:13px; gap:4px; }
 }

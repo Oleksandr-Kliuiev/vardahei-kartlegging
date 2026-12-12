@@ -3,7 +3,6 @@
 // referat of each finished conversation, and «Samla kunderapport» last; what is not sent first, newest
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
 import { useState } from 'react';
-import { ErrorMessage } from './queries.js';
 import { Seg } from './widgets.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
@@ -125,6 +124,8 @@ export function TilKunden({
   client,
   rounds,
   ready,
+  sourceError,
+  retrySources,
   highlights,
   full = false,
 }: {
@@ -132,8 +133,10 @@ export function TilKunden({
   client: string;
   /** The client's rounds, as the page has them. */
   rounds: readonly Round[];
-  /** The rounds have been read (else nothing can be said yet). */
+  /** Both rounds and the insight that decides whether to fetch a report. */
   ready: boolean;
+  sourceError: Error | null;
+  retrySources: () => void;
   /** The number of highlights («Innsikt»): a client report is only there to send with some. */
   highlights: number;
 }) {
@@ -154,7 +157,8 @@ export function TilKunden({
   // export it is a draft that is still being written.
   const samlaVentar = samla !== null && !samla.sent && samla.exported !== null;
   const ventar = unsent.length + (samlaVentar ? 1 : 0);
-  const loading = !ready || (!talks.data && !talks.error);
+  const error = sourceError ?? talks.error ?? (highlights > 0 ? report.error : null);
+  const complete = ready && talks.isSuccess && (!highlights || report.isSuccess);
   const shown =
     filter === 'waiting'
       ? unsent
@@ -167,7 +171,7 @@ export function TilKunden({
     <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
       <div className="kort-hovud">
         <h2 id="kunde-til-kunden">Til kunden</h2>
-        {ventar > 0 && (
+        {complete && ventar > 0 && (
           <p className="tnum">
             {ventar} ikkje {ventar === 1 ? 'sendt' : 'sende'}
           </p>
@@ -180,20 +184,41 @@ export function TilKunden({
               Varde sender ingenting. Når du har sendt eit dokument, kan du merke det som sendt på
               sida for dokumentet.
             </p>
-            <ErrorMessage error={talks.error ?? report.error} />
             {(docs.length > 0 || samla || filter !== 'all') && (
               <Seg
                 label="Dokumentstatus"
                 value={filter}
                 options={[
                   ['all', 'Alle'],
-                  ['waiting', `Ventar ${ventar}`],
+                  ['waiting', complete ? `Ventar ${ventar}` : 'Ventar'],
                   ['sent', 'Sende'],
                 ]}
                 onChange={setFilter}
               />
             )}
           </>
+        )}
+        {error ? (
+          <p role="alert">
+            Dokumentlista kan vere ufullstendig. {error.message}{' '}
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                retrySources();
+                if (talks.isError) void talks.refetch();
+                if (highlights && report.isError) void report.refetch();
+              }}
+            >
+              Prøv igjen
+            </button>
+          </p>
+        ) : (
+          !complete && (
+            <p className="under" role="status">
+              Hentar dokument …
+            </p>
+          )
         )}
         {shown.length || (showReport && samla) ? (
           <ul className="dok-liste">
@@ -219,12 +244,8 @@ export function TilKunden({
               />
             )}
           </ul>
-        ) : filter !== 'all' ? (
+        ) : !complete ? null : filter !== 'all' ? (
           <p className="tom">Ingen dokument med denne statusen.</p>
-        ) : loading ? (
-          <p className="under" role="status">
-            Hentar …
-          </p>
         ) : (
           <p className="under">
             Ingenting å sende enno. Rapporten frå ei runde og referatet frå ein samtale kjem hit når

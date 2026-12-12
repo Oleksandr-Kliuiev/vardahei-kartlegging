@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import type { Dashboard, QuestionView, Finding, Bucket } from './dashboard-models.js';
 import { numberText, percent, zoneIds } from './dashboard-models.js';
+import { follow as followLink } from './nav.js';
 import { Fold } from './fold.js';
 import { poengText, riskText } from './sprak.js';
 import { FunnMerke, SoneMerke, useSprak } from './sprak-val.js';
@@ -11,10 +12,7 @@ export function Zone({ zone }: { zone: number | null }) {
 }
 /** Open the rule editor inside the admin (History API), or in a new tab with a modifier key. */
 function openRule(e: MouseEvent<HTMLAnchorElement>) {
-  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  window.history.pushState(null, '', e.currentTarget.getAttribute('href'));
-  window.dispatchEvent(new PopStateEvent('popstate'));
+  followLink(e, e.currentTarget.href);
 }
 /** The level of a finding: the set's word for a risk (high or medium), «Moglegheit» for an opportunity. */
 export function Niva({ finding: f }: { finding: Pick<Finding, 'level' | 'severity'> }) {

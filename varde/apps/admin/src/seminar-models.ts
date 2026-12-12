@@ -1,5 +1,6 @@
 // Shapes of the seminar admin API (3a) and small helpers of the seminar pages.
 import type { MouseEvent } from 'react';
+import { follow, goTo } from './nav.js';
 
 export type SeminarLang = 'nn' | 'en';
 export interface SeminarCounts {
@@ -121,18 +122,16 @@ export function names(list: readonly string[]): string {
 
 /** «Gasta 11 · Daco 7 · andre 2» */
 export const perCompany = (c: SeminarCounts) =>
-  [...c.companies.map((x) => `${x.company} ${x.n}`), ...(c.other ? [`andre ${c.other}`] : [])].join(' · ');
+  [...c.companies.map((x) => `${x.company} ${x.n}`), ...(c.other ? [`andre ${c.other}`] : [])].join(
+    ' · ',
+  );
 
 export const registered = (n: number) => `${n} påmeld${n === 1 ? '' : 'e'}`;
 
 /** In-app navigation without a page load: the shell follows popstate (App.tsx). */
 export function go(event: MouseEvent<HTMLAnchorElement> | null, href: string) {
-  if (event) {
-    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-  }
-  window.history.pushState(null, '', href);
-  window.dispatchEvent(new PopStateEvent('popstate'));
+  if (event) follow(event, href);
+  else goTo(href);
 }
 
 /** Copies to the clipboard and says so; without a clipboard it says how to copy by hand. */

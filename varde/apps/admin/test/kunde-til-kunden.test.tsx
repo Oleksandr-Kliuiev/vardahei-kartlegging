@@ -5,7 +5,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KundePage } from '../src/kunde-page.js';
-import { button, mount, settle } from './support.js';
+import { button, mount, pending, settle } from './support.js';
 
 const C = 'c1';
 const counts = { ivaretatt: 8, forbetring: 9, manglar: 6, ikkje_aktuelt: 1, none: 3 };
@@ -222,6 +222,41 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
 });
 
 describe('«Til kunden» (2.28)', () => {
+  it.each(['insight', 'report', 'error'])(
+    'does not announce an empty list during a pending or failed %s',
+    async (source) => {
+      rounds = [];
+      talks = [];
+      exported = { at: '2026-12-08T09:00:00.000Z', by: 'A' };
+      const gate = pending();
+      let failed = source === 'error';
+      vi.stubGlobal('fetch', async (path: string) => {
+        if (path.endsWith(source === 'insight' ? '/insight' : '/report')) {
+          await gate.wait;
+          if (failed)
+            return new Response(JSON.stringify({ message: 'Feil ved henting' }), { status: 500 });
+        }
+        return fetcher(path);
+      });
+      view = mount(<KundePage id={C} tab="til-kunden" />, true);
+      for (let i = 0; i < 4; i++) await settle();
+      const card = region('Til kunden');
+      expect(card.textContent).toContain('Hentar dokument');
+      expect(card.textContent).not.toContain('Ingenting å sende');
+      gate.release();
+      await settle();
+      await settle();
+      if (failed) {
+        expect(card.textContent).not.toContain('Ingenting å sende');
+        expect(card.textContent).toContain('ufullstendig');
+        failed = false;
+        act(() => button(card, 'Prøv igjen').click());
+        await settle();
+      }
+      expect(rows().map((r) => r[1])).toEqual(['Ikkje sendt']);
+    },
+  );
+
   it('filters waiting and sent documents separately from drafts and older unmarked reports', async () => {
     view = mount(<KundePage id={C} tab="til-kunden" />, true);
     for (let i = 0; i < 5; i++) await settle();

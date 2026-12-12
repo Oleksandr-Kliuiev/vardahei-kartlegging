@@ -88,13 +88,24 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
       ).toBeVisible();
     }
     await fits(page, 390);
+    const actions = page.locator('details.kunde-handlingar');
+    await expect(actions.locator('summary')).toBeVisible();
+    const remove = page.getByRole('button', { name: 'Slett kunden', exact: true });
+    await expect(remove).toBeHidden();
+    if (label === 'Oversikt') {
+      await actions.locator('summary').click();
+      await expect(remove).toBeVisible();
+      await actions.locator('summary').click();
+    }
     await expect(tab).toBeInViewport({ ratio: 0.95 });
     await page.screenshot({
       path: info.outputPath(`client-${label}-390.png`),
       animations: 'disabled',
     });
     await fits(page, 320);
-    await expect(tab).toBeInViewport({ ratio: 0.95 });
+    for (const link of await tabs.getByRole('link').all())
+      await expect(link).toBeInViewport({ ratio: 0.95 });
+    expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await fits(page, 1360);
     await page.screenshot({ path: info.outputPath(`client-${label}.png`), animations: 'disabled' });
   }

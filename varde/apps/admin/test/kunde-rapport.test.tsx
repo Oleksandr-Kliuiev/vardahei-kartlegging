@@ -300,23 +300,28 @@ describe('the builder', () => {
     const div = await open();
     const again = () =>
       [...div.querySelectorAll('button')].filter((b) => b.textContent === 'Skriv på nytt');
-    await act(async () => {
-      again()[1]!.click();
-      await new Promise((r) => setTimeout(r, 20));
+    // Each draft request waits for the store to flush any pending field writes.
+    const drafts = () => sent.filter((s) => s.url.endsWith('/draft'));
+    act(() => again()[1]!.click());
+    await vi.waitFor(async () => {
+      await settle();
+      expect(drafts()).toHaveLength(1);
+      expect(drafts()[0]?.url).toMatch(/\/items\/i2\/draft$/);
     });
-    expect(sent.map((s) => s.url).filter((u) => u.endsWith('/draft'))).toHaveLength(1);
-    expect(sent.at(-1)?.url).toMatch(/\/items\/i2\/draft$/);
     act(() => again()[0]!.click());
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Skrive over kommentaren?');
-    expect(sent.map((s) => s.url).filter((u) => u.endsWith('/draft'))).toHaveLength(1);
-    await act(async () => {
+    expect(drafts()).toHaveLength(1);
+    act(() => {
       [...dialog.querySelectorAll('button')]
         .find((b) => b.textContent === 'Skriv forslag')!
         .click();
-      await new Promise((r) => setTimeout(r, 20));
     });
-    expect(sent.at(-1)?.url).toMatch(/\/items\/i1\/draft$/);
+    await vi.waitFor(async () => {
+      await settle();
+      expect(drafts()).toHaveLength(2);
+      expect(drafts()[1]?.url).toMatch(/\/items\/i1\/draft$/);
+    });
   });
 
   it('says when the source has changed since an approval, and counts the comment as a draft', async () => {

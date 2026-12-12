@@ -2,10 +2,12 @@
 // Postgres from DATABASE_URL (migrated), with a client certificate generated for this run.
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import type { FullConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { clientCertificate, MockOidc } from '../../api/test/support/mock-oidc.js';
 
@@ -26,7 +28,43 @@ async function waitForHealth(url: string, api: ChildProcess): Promise<void> {
   throw new Error(`api did not become healthy: ${url}`);
 }
 
-export default async function globalSetup(): Promise<() => Promise<void>> {
+// WebKit needs HTTPS for the Secure session cookie. Keep the regular API and
+// mock issuer, terminating TLS only on loopback with a fresh test certificate.
+async function localHttps(port: number) {
+  const cert = clientCertificate();
+  const tls = createHttpsServer(
+    { key: readFileSync(cert.keyFile), cert: readFileSync(cert.certFile) },
+    (req, res) => {
+      const upstream = request(
+        {
+          hostname: '127.0.0.1',
+          port: API_PORT,
+          method: req.method,
+          path: req.url,
+          headers: req.headers,
+        },
+        (reply) => {
+          res.writeHead(reply.statusCode ?? 502, reply.headers);
+          reply.pipe(res);
+        },
+      );
+      upstream.on('error', () => {
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
+      });
+      res.on('close', () => upstream.destroy());
+      req.pipe(upstream);
+    },
+  );
+  rmSync(cert.dir, { recursive: true, force: true });
+  await new Promise<void>((done, reject) => {
+    tls.once('error', reject);
+    tls.listen(port, '127.0.0.1', done);
+  });
+  return tls;
+}
+
+export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL (migrated) is required for e2e');
   const workspace = fileURLToPath(new URL('../../..', import.meta.url));
   for (const args of [
@@ -40,7 +78,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const cert = clientCertificate();
   const mock = new MockOidc(cert.certFile);
   await mock.start();
-  const publicUrl = `http://127.0.0.1:${API_PORT}`;
+  const apiUrl = `http://127.0.0.1:${API_PORT}`;
+  const publicUrl = config.projects[0]?.use.baseURL ?? apiUrl;
+  const origin = new URL(publicUrl);
+  const tls = origin.protocol === 'https:' ? await localHttps(Number(origin.port)) : null;
+  const health = `${apiUrl}/health`;
   const sessionSecret = randomBytes(32).toString('hex');
   const start = () =>
     spawn(process.execPath, [API_MAIN], {
@@ -60,7 +102,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       },
     });
   let api = start();
-  await waitForHealth(`${publicUrl}/health`, api);
+  await waitForHealth(health, api);
   process.env.MOCK_OIDC_ORIGIN = mock.origin;
   // Restart the child abruptly to exercise real EventSource reconnection and preserve fixtures.
   const control = createServer((request, response) => {
@@ -77,7 +119,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       api.kill('SIGKILL');
       await exited;
       api = start();
-      await waitForHealth(`${publicUrl}/health`, api);
+      await waitForHealth(health, api);
       response.writeHead(204).end();
     })().catch(() => {
       response.writeHead(500).end();
@@ -85,6 +127,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   });
   await new Promise<void>((done) => control.listen(3101, '127.0.0.1', done));
   return async () => {
+    tls?.close();
+    tls?.closeAllConnections();
     await new Promise<void>((done) =>
       control.close(() => {
         done();

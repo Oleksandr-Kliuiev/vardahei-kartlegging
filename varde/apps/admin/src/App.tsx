@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
@@ -6,6 +6,7 @@ import { Utsyn } from './utsyn.js';
 import { api } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
+import { goTo, follow, watchNavigation, mayLeave, leaveAfterLogout } from './nav.js';
 import { resolve } from './routes.js';
 import { Palette, Sidebar, Toasts, Topbar, sectionOf } from './shell.js';
 import './rom.css';
@@ -68,15 +69,14 @@ function Shell({ name }: { name: string | null }) {
   const [palette, setPalette] = useState(false);
   const main = useRef<HTMLElement>(null);
   // A layout effect, so the listener is there before any page's effect moves an old address on.
-  useLayoutEffect(() => {
-    const pop = () => {
-      setWhere(where());
-    };
-    window.addEventListener('popstate', pop);
-    return () => {
-      window.removeEventListener('popstate', pop);
-    };
-  }, []);
+  useLayoutEffect(
+    () =>
+      watchNavigation(() => {
+        setWhere(where());
+        setMenu(false);
+      }),
+    [],
+  );
   // ⌘K / Ctrl+K opens the palette from anywhere; Esc closes the menu on narrow screens.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -124,20 +124,11 @@ function Shell({ name }: { name: string | null }) {
     if (window.history.length > 1) window.history.back();
     else goTo('/admin');
   };
-  const goTo = (to: string) => {
-    window.history.pushState(null, '', to);
-    setWhere(where());
-    setMenu(false);
-  };
-  function navigate(event: MouseEvent<HTMLAnchorElement>, to: string) {
-    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    goTo(to);
-  }
   async function logout() {
+    if (!mayLeave()) return;
     await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
     client.clear();
-    window.location.assign('/');
+    leaveAfterLogout();
   }
   const section = sectionOf(path);
   const page = resolve(path, search);
@@ -157,7 +148,7 @@ function Shell({ name }: { name: string | null }) {
       {!focus && (
         <Sidebar
           path={path}
-          go={navigate}
+          go={follow}
           name={name}
           connected={connected}
           open={menu}
@@ -198,7 +189,15 @@ function Shell({ name }: { name: string | null }) {
               </div>
             </div>
           )}
-          {page.element}
+          <Suspense
+            fallback={
+              <p className="under" role="status">
+                Hentar sida …
+              </p>
+            }
+          >
+            {page.element}
+          </Suspense>
         </main>
       </div>
       <Palette open={palette} onClose={() => setPalette(false)} go={goTo} />

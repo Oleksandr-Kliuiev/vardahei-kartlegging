@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FindingsPage } from '../src/funn-page.js';
 import { Toasts } from '../src/shell.js';
-import { button, mount, settle } from './support.js';
+import { button, mount, pending, settle } from './support.js';
 
 const rule = {
   key: 'tryggleik.f12',
@@ -163,3 +163,151 @@ it('previews only outcome fields after a pause, and saves as the next version', 
   expect(previews()).toHaveLength(3);
   expect(button(view.div, 'Lagre som versjon 3').disabled).toBe(true);
 });
+
+async function editor(options: { rejectSave?: boolean; failSecond?: boolean } = {}) {
+  const post = pending(),
+    second = pending();
+  let latest = detail;
+  const saves: { base_version: number; rule: typeof rule }[] = [];
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path === '/api/admin/rounds')
+      return json(
+        ['r1', 'r2'].map((id) => ({
+          id,
+          name: id,
+          status: 'open',
+          template_version_id: 'v',
+          round_clients: ['a', 'b'].map((client_id) => ({
+            client_id,
+            client: { name: client_id },
+          })),
+        })),
+      );
+    if (path === '/api/admin/versions') return json([{ id: 'v', template: { key: 'tryggleik' } }]);
+    if (path.startsWith('/api/admin/finding-rules?'))
+      return json([
+        {
+          key: rule.key,
+          version: latest.rule.version,
+          versions: latest.rule.version,
+          rule: latest.rule,
+          questions: detail.questions,
+        },
+      ]);
+    if (path.endsWith('/' + rule.key)) return json(latest);
+    if (path.endsWith('/' + rule.key + '/versions')) {
+      const request = JSON.parse(init?.body as string) as {
+        base_version: number;
+        rule: typeof rule;
+      };
+      saves.push(request);
+      await post.wait;
+      if (options.rejectSave) return json({ message: 'Nyare versjon' }, 409);
+      latest = { ...detail, rule: { ...request.rule, version: latest.rule.version + 1 } };
+      return json({ version: latest.rule.version });
+    }
+    if (path.endsWith('/preview')) {
+      const { client, round } = JSON.parse(init?.body as string) as {
+        client: string;
+        round: string;
+      };
+      if (client === 'b' || round === 'r2') {
+        await second.wait;
+        if (options.failSecond) return json({ message: 'Feil ved henting' }, 500);
+      }
+      const o = outcome((client === 'a' ? 5 : client === 'b' ? 2 : round === 'r2' ? 3 : 4) / 12);
+      return json({
+        round: { id: round, name: round, status: 'open' },
+        client: client === 'alle' ? null : client,
+        source: 'live',
+        fixed_version: 1,
+        audited: false,
+        current: { version: latest.rule.version, outcome: o },
+        draft: { outcome: o },
+      });
+    }
+    return json([]);
+  });
+  view = mount(
+    <Toasts>
+      <FindingsPage />
+    </Toasts>,
+    true,
+  );
+  const div = view.div;
+  const text = () =>
+    div.querySelector<HTMLTextAreaElement>('textarea[aria-label="Funnet, nynorsk"]')!;
+  const select = (index: number, value: string) =>
+    act(() => {
+      const field = div.querySelectorAll<HTMLSelectElement>('.forhand-val select')[index]!;
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  await settle();
+  await settle();
+  await settle();
+  expect(div.querySelector('.samanlikning')?.textContent).toContain('4 av 12');
+  return { div, text, select, post, second, saves };
+}
+
+it('saves only the submitted text, keeping later edits based on the acknowledged version', async () => {
+  const { div, text, post, saves } = await editor();
+  input(text(), 'Første utgåve');
+  act(() => button(div, 'Lagre som versjon 2').click());
+  await settle();
+  input(text(), 'Vidare arbeid');
+  post.release();
+  await settle();
+  await settle();
+  expect(text().value).toBe('Vidare arbeid');
+  expect(div.querySelector('.merkelappar')!.textContent).toBe('Versjon 2Ikkje lagra');
+  act(() => button(div, 'Lagre som versjon 3').click());
+  await settle();
+  await settle();
+  expect(saves.map((s) => [s.base_version, s.rule.text.nn])).toEqual([
+    [1, 'Første utgåve'],
+    [2, 'Vidare arbeid'],
+  ]);
+  expect(div.querySelector('.merkelappar')!.textContent).toBe('Versjon 3');
+});
+
+it('a version conflict never discards text, including on cancelling the reload', async () => {
+  const { div, text, post } = await editor({ rejectSave: true });
+  input(text(), 'Første utgåve');
+  act(() => button(div, 'Lagre som versjon 2').click());
+  input(text(), 'Vidare arbeid');
+  post.release();
+  await settle();
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  act(() => button(div, 'Hent nyaste versjon').click());
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(text().value).toBe('Vidare arbeid');
+  expect(div.textContent).toContain('Ikkje lagra');
+});
+
+it.each(['client', 'round', 'failure'])(
+  'hides earlier figures and scale across a change of %s',
+  async (kind) => {
+    const { div, select, second } = await editor({ failSecond: kind === 'failure' });
+    select(1, 'a');
+    await settle();
+    expect(div.querySelector('.samanlikning')?.textContent).toContain('5 av 12');
+    if (kind === 'round') select(0, 'r2');
+    else select(1, 'b');
+    await settle();
+    expect(div.querySelector('.samanlikning')).toBeNull();
+    expect(div.textContent).toContain('Hentar tal');
+    second.release();
+    await settle();
+    await settle();
+    if (kind === 'failure') {
+      expect(div.textContent).toContain('Feil ved henting');
+      expect(div.querySelector('.samanlikning')).toBeNull();
+    } else
+      expect(div.querySelector('.samanlikning')?.textContent).toContain(
+        kind === 'client' ? '2 av 12' : '3 av 12',
+      );
+  },
+);

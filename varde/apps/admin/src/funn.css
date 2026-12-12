@@ -22,6 +22,7 @@
 
 /* Redigeringa: når ho blir rulla fram, skal topplinja ikkje dekkje tittelen */
 .funn-redigering { scroll-margin-top: 76px; }
+#funn-tittel { scroll-margin-top: 92px; }
 .funn-redigering .kort-hovud h2 { min-width: 0; overflow-wrap: anywhere; flex-wrap: wrap; }
 .merkelappar { display: flex; flex-wrap: wrap; gap: 6px; }
 .felt-grid { display: grid; gap: 18px; }

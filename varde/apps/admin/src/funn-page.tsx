@@ -2,7 +2,7 @@
 // then a rule; edit it beside a live preview and save it as a new version.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { reduced } from '@varde/ui/motion';
+import { mayLeave } from './nav.js';
 import { api } from './api.js';
 import { RuleEditor } from './funn-editor.js';
 import { Tiltakskatalog } from './funn-tiltak.js';
@@ -29,7 +29,6 @@ const CHANNELS = [
   ['aggregate', 'Felles del'],
   ['leader', 'Leiar'],
 ] as const;
-const LEAVE = 'Du har endringar som ikkje er lagra. Vil du gå vidare utan å lagre?';
 
 export function FindingsPage() {
   // «Regelen har ein nyare versjon» in the dashboard links here with ?rule=<key>.
@@ -45,10 +44,7 @@ export function FindingsPage() {
     (scope: PreviewScope) => setScopes((all) => ({ ...all, [family]: scope })),
     [family],
   );
-  const dirty = useRef(false);
-  const onDirty = useCallback((d: boolean) => {
-    dirty.current = d;
-  }, []);
+  const [jump, setJump] = useState(0);
   const list = useQuery({
     queryKey: ['findings', 'rules', family, channel],
     queryFn: () =>
@@ -74,16 +70,11 @@ export function FindingsPage() {
         ),
       )
     : rules;
-  const leave = () => !dirty.current || window.confirm(LEAVE);
   function choose(key: string) {
-    if (key === selected || !leave()) return;
+    if (key !== selected && !mayLeave()) return;
     setSelected(key);
-    if (window.matchMedia?.('(max-width: 860px)').matches)
-      requestAnimationFrame(() =>
-        document
-          .getElementById('funn-redigering')
-          ?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }),
-      );
+    // Tapping the highlighted row again should also reach the form on a phone.
+    if (window.matchMedia?.('(max-width: 860px)').matches) setJump((n) => n + 1);
   }
   return (
     <>
@@ -93,10 +84,11 @@ export function FindingsPage() {
           value={family}
           options={FAMILIES}
           onChange={(v) => {
-            if (v !== family && leave()) {
+            if (v !== family && mayLeave()) {
               asked.current = null;
               setFind('');
               setFamily(v);
+              setJump(0);
               setSelected(null);
             }
           }}
@@ -106,10 +98,11 @@ export function FindingsPage() {
           value={channel}
           options={CHANNELS}
           onChange={(v) => {
-            if (v !== channel && leave()) {
+            if (v !== channel && mayLeave()) {
               asked.current = null;
               setFind('');
               setChannel(v);
+              setJump(0);
               setSelected(null);
             }
           }}
@@ -170,7 +163,7 @@ export function FindingsPage() {
             <RuleEditor
               key={selected}
               ruleKey={selected}
-              onDirty={onDirty}
+              jump={jump}
               scope={scopes[family] ?? { round: '', client: 'alle' }}
               onScope={onScope}
             />

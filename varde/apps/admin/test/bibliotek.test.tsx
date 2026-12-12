@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SettingsPage } from '../src/settings-page.js';
 import { Toasts } from '../src/shell.js';
 import { SurveysPage } from '../src/surveys-page.js';
-import { mount, settle } from './support.js';
+import { mount, pending, settle } from './support.js';
 
 let view: ReturnType<typeof mount> | undefined;
 afterEach(() => {
@@ -233,6 +233,64 @@ it('«Innstillingar» shows where the defaults come from and saves them', async 
     sender: defaults.sender,
   });
   expect(view.div.textContent).toContain('Nye skjema byrjar med dette.');
+});
+
+it('settings keep edits made while a previous save is on the way and warn on reload', async () => {
+  const post = pending();
+  const names: string[] = [];
+  const defaults = {
+    saved: false,
+    contact: {
+      name: 'Avsendar',
+      phone: '12345678',
+      email: 'test@example.invalid',
+      hours: { nn: '9-16' },
+    },
+    sender: { nn: 'Firma' },
+  };
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path !== '/api/admin/settings') return new Response('{}');
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(init.body as string) as typeof defaults;
+      names.push(body.contact.name);
+      await post.wait;
+      return new Response(JSON.stringify({ ...body, saved: true }));
+    }
+    return new Response(JSON.stringify(defaults));
+  });
+  view = mount(
+    <Toasts>
+      <SettingsPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  const name = view.div.querySelector<HTMLInputElement>('.inn-skjema input[type="text"]')!;
+  const change = (v: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, v);
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const reload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const submit = () =>
+    act(() => {
+      view!.div
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  expect(reload()).toBe(true);
+  change('A');
+  submit();
+  change('B');
+  post.release();
+  await settle();
+  expect(name.value).toBe('B');
+  expect(reload()).toBe(false);
+  expect(view.div.textContent).toContain('Ikkje lagra');
+  submit();
+  await settle();
+  expect(names).toEqual(['A', 'B']);
+  expect(reload()).toBe(true);
 });
 
 it('«Endre namn» renames a survey in Varde without a new version and says what respondents read', async () => {

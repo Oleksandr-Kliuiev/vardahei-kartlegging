@@ -119,7 +119,11 @@ it('lists the open rounds before the closed ones, each a link to its own page', 
 it('heads the page with the round, not with a chooser', async () => {
   const div = await page();
   expect(div.querySelector('h1')?.textContent).toBe('Kartkegging');
-  expect(div.querySelector('.sidetittel p')?.textContent).toContain('27 spørsmål');
+  // The question count comes from the separate list of guides.
+  await vi.waitFor(async () => {
+    await settle();
+    expect(div.querySelector('.sidetittel p')?.textContent).toContain('27 spørsmål');
+  });
   const tabs = [...div.querySelectorAll('nav[aria-label="Samtalerunda"] a')];
   expect(tabs.map((a) => a.textContent)).toEqual(['Kundar', 'Oversikt', 'Innstillingar']);
   expect(tabs[0]!.getAttribute('aria-current')).toBe('page');

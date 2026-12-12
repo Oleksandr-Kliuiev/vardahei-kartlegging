@@ -11,7 +11,7 @@ import type { Progress, Round } from './models.js';
 import { follow, useTitle } from './nav.js';
 import { daysTo, Ingress, longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
-import { ErrorMessage, useRounds } from './queries.js';
+import { useRounds } from './queries.js';
 import type { SeminarList } from './seminar-models.js';
 import type { SurveySummary } from './survey-models.js';
 
@@ -269,16 +269,16 @@ export function IdagPage() {
   );
   const name = useQueryClient().getQueryData<{ name: string | null }>(['session'])?.name ?? null;
   const loading = progress.some((p) => p.isLoading);
-  const loaded = rounds.data && surveys.data && !loading;
-  const items = loaded
-    ? todos({
-        rounds: rounds.data ?? [],
-        progress: byClient,
-        surveys: Array.isArray(surveys.data) ? surveys.data : [],
-        contacts: seminars.data?.contacts_to_review ?? 0,
-        reminder: typeof reminder.data?.delete_by === 'string' ? reminder.data : null,
-      })
-    : [];
+  const sources = [rounds, surveys, seminars, reminder, ...progress];
+  const failed = sources.filter((source) => source.isError);
+  const loaded = sources.every((source) => source.isSuccess);
+  const items = todos({
+    rounds: rounds.data ?? [],
+    progress: byClient,
+    surveys: Array.isArray(surveys.data) ? surveys.data : [],
+    contacts: seminars.data?.contacts_to_review ?? 0,
+    reminder: typeof reminder.data?.delete_by === 'string' ? reminder.data : null,
+  });
   return (
     <>
       <div className="sidetittel idag-hovud">
@@ -286,11 +286,13 @@ export function IdagPage() {
         <Ingress
           name={name}
           text={
-            !loaded
-              ? 'Hentar det som ventar …'
-              : items.length
-                ? 'Dette ventar på deg.'
-                : 'Ingenting ventar på deg no.'
+            failed.length
+              ? 'Vi fekk ikkje henta heile lista.'
+              : !loaded
+                ? 'Hentar det som ventar …'
+                : items.length
+                  ? 'Dette ventar på deg.'
+                  : 'Ingenting ventar på deg no.'
           }
         />
         {selected && (
@@ -304,9 +306,18 @@ export function IdagPage() {
           </a>
         )}
       </div>
-      <ErrorMessage
-        error={rounds.error ?? surveys.error ?? progress.find((p) => p.error)?.error ?? null}
-      />
+      {failed.length > 0 && (
+        <div role="alert">
+          Lista kan vere ufullstendig. {failed[0]?.error?.message}{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => failed.forEach((source) => void source.refetch())}
+          >
+            Prøv igjen
+          </button>
+        </div>
+      )}
       {rounds.data && (
         <RoundHero
           rounds={open}
@@ -326,6 +337,11 @@ export function IdagPage() {
             {loaded && <span className="idag-tal">{items.length}</span>}
           </div>
           <div className="kort-innhald">
+            {!loaded && !failed.length && (
+              <p className="under" role="status">
+                Hentar resten av lista …
+              </p>
+            )}
             {loaded && items.length === 0 && (
               <p className="tom">
                 Ingen fristar, utkast eller rapportar ventar. Nye ting dukkar opp her.

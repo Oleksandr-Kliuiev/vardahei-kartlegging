@@ -4,7 +4,7 @@
 // the client is chosen once, by opening it. The numbers come from the same aggregate API as «Resultat»;
 // the contacts only on request, through privacy. Eitt språk (2.28): the zone in the portal's words, and
 // points or the share of answers with high risk as the person chose.
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { ClientForm } from './clients-form.js';
@@ -34,6 +34,13 @@ import { poeng, riskText } from './sprak.js';
 import { SoneMerke, useSprak } from './sprak-val.js';
 import './dashboard.css';
 
+const phone = () => window.matchMedia?.('(max-width: 640px)');
+function watchWidth(onChange: () => void) {
+  const screen = phone();
+  screen?.addEventListener('change', onChange);
+  return () => screen?.removeEventListener('change', onChange);
+}
+
 const query = (round: string, client: string) => new URLSearchParams({ round, client }).toString();
 
 /** The links from a seminar's findings open the page at «Funn»: `?runde=<id>` on that round,
@@ -48,6 +55,7 @@ export function KundePage({
   tab?: string | undefined;
   search?: string;
 }) {
+  const compact = useSyncExternalStore(watchWidth, () => phone()?.matches ?? false);
   const clients = useClients(),
     rounds = useRounds();
   const params = new URLSearchParams(search);
@@ -71,6 +79,17 @@ export function KundePage({
   const insight = useInsight(id);
   // A page of the client may load before (or without) the insight: no count then.
   const marked = insight.data?.highlights?.length ?? 0;
+  const documents = {
+    client: id,
+    rounds: mine,
+    highlights: marked,
+    ready: rounds.isSuccess && insight.isSuccess,
+    sourceError: rounds.error ?? insight.error,
+    retrySources: () => {
+      if (rounds.isError) void rounds.refetch();
+      if (insight.isError) void insight.refetch();
+    },
+  };
   const back = (
     <a className="rom-tilbake" href="/admin/clients" onClick={(e) => follow(e, '/admin/clients')}>
       <Icon name="tilbake" small />
@@ -124,8 +143,8 @@ export function KundePage({
             </div>
           </div>
           {!editing &&
-            (rapport ? (
-              <details className="kunde-handlingar">
+            (rapport || compact ? (
+              <details key={tab ?? 'oversikt'} className="kunde-handlingar">
                 <summary className="btn">
                   Kundehandlingar
                   <Icon name="chev" small />
@@ -195,16 +214,7 @@ export function KundePage({
       {tab === 'samtalar' ? (
         <KundeSamtalar client={client.id} full />
       ) : tab === 'til-kunden' ? (
-        <>
-          <ErrorMessage error={rounds.error ?? insight.error} />
-          <TilKunden
-            client={client.id}
-            rounds={mine}
-            ready={!!rounds.data}
-            highlights={marked}
-            full
-          />
-        </>
+        <TilKunden {...documents} full />
       ) : innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
       ) : rapport ? (
@@ -232,7 +242,7 @@ export function KundePage({
             <KundeKontaktar key={client.id} client={client} />
           </div>
           <div className="s5 rom-side">
-            <TilKunden client={client.id} rounds={mine} ready={!!rounds.data} highlights={marked} />
+            <TilKunden {...documents} />
             <KundeFunn
               key={`${client.id}:${search}`}
               client={id}

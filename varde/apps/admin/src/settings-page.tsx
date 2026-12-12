@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { ErrorMessage } from './queries.js';
+import { useDraftGuard } from './nav.js';
 import { useToast } from './shell.js';
 import { DisplaySettings } from './motion-choice.js';
 import { SprakInnstilling } from './sprak-innstilling.js';
@@ -40,12 +41,22 @@ function DefaultsForm() {
     queryKey: ['settings'],
     queryFn: () => api<Defaults>('/api/admin/settings'),
   });
+  const [saved, setSaved] = useState<Defaults | null>(null);
   const [value, setValue] = useState<Defaults | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   useEffect(() => {
-    if (settings.data && !value) setValue(settings.data);
+    if (settings.data && !value) {
+      setValue(settings.data);
+      setSaved(settings.data);
+    }
   }, [settings.data]);
+  const dirty =
+    !!value &&
+    !!saved &&
+    (JSON.stringify(value.contact) !== JSON.stringify(saved.contact) ||
+      JSON.stringify(value.sender) !== JSON.stringify(saved.sender));
+  useDraftGuard(dirty || busy);
   if (!value)
     return (
       <>
@@ -60,12 +71,13 @@ function DefaultsForm() {
     setValue({ ...value, contact: { ...value.contact, [k]: v } });
   function save(e: FormEvent) {
     e.preventDefault();
-    if (!value) return;
+    if (!value || busy) return;
     setBusy(true);
     setError(null);
     mutate<Defaults>('/api/admin/settings', 'PUT', { contact: value.contact, sender: value.sender })
       .then((next) => {
-        setValue(next);
+        setSaved(next);
+        setValue((current) => (current === value ? next : current));
         queries.setQueryData(['settings'], next);
         toast('Innstillingane er lagra. Nye skjema får dei frå no.');
       })
@@ -77,7 +89,7 @@ function DefaultsForm() {
       <form className="del inn-skjema" onSubmit={save} aria-labelledby="inn-tittel">
         <h2 id="inn-tittel">Kontakt og avsendar i nye skjema</h2>
         <p className="inn-hint">
-          {value.saved
+          {saved?.saved
             ? 'Nye skjema byrjar med dette. Skjema som finst, endrar seg ikkje.'
             : 'Henta frå det nyaste kundeskjemaet. Lagre for at nye skjema skal byrje med dette.'}
         </p>
@@ -119,6 +131,11 @@ function DefaultsForm() {
         </fieldset>
         <ErrorMessage error={error} />
         <div className="knappar">
+          {dirty && (
+            <span className="chip warn" role="status">
+              Ikkje lagra
+            </span>
+          )}
           <button type="submit" className="btn primary" disabled={busy}>
             Lagre innstillingane
           </button>
