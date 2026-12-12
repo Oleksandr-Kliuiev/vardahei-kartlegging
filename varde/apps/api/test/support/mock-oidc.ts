@@ -25,6 +25,7 @@ export interface Scenario {
   expired?: boolean;
   foreignKey?: boolean;
   name?: string;
+  oid?: string;
 }
 
 /** Test client key + self-signed certificate generated on the fly (never committed). */
@@ -213,7 +214,7 @@ export class MockOidc {
     const s = grant.scenario;
     const now = Math.floor(Date.now() / 1000);
     const claims: Record<string, unknown> = {
-      oid: 'oid-1',
+      oid: s.oid ?? 'oid-1',
       name: s.name ?? 'Test Admin',
       nonce: s.nonce ?? grant.nonce,
     };

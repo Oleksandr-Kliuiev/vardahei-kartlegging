@@ -1,4 +1,10 @@
-import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
+import {
+  drafts,
+  prepareRecovery,
+  onSessionChange,
+  sessionSignal,
+  sessionHeader,
+} from './draft-session.js';
 // Saving a conversation (2.20): every field goes to the server on its own, a short pause after the last
 // key, one request at a time, naming the value it replaces (409 when another screen changed it). Until
 // the server has a change, it is kept in this browser with the value it was written on, so a lost
@@ -295,7 +301,8 @@ export class Lagring {
         this.writeBackup();
         return;
       } else if ('auth' in sent) {
-        // Not saved, but kept in the copy: another tab may send it after signing in.
+        // Only this tab and the same identity can resume after reauthentication.
+        prepareRecovery();
         this.remember(key, value);
         this.state = { kind: 'auth' };
         this.writeBackup();

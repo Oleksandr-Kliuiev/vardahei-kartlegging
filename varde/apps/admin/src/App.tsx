@@ -4,7 +4,12 @@ import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Utsyn } from './utsyn.js';
 import { clearFormDrafts, DraftScope } from './form-draft.js';
-import { activateSession, clearSession, hasUnsavedDrafts } from './draft-session.js';
+import {
+  activateSession,
+  clearSession,
+  hasUnsavedDrafts,
+  recoveryHeader,
+} from './draft-session.js';
 import { api, endSession } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
@@ -240,16 +245,28 @@ function notifyTabs(scope: string) {
   channel.close();
 }
 
-function Workspace({ scope, name }: { scope: string; name: string | null }) {
+interface Login {
+  name: string | null;
+  draftScope?: string;
+  draftProof?: string | null;
+  resumeScope?: string | null;
+}
+
+function Workspace({ login }: { login: Login }) {
+  const { draftScope: scope = '', name, draftProof, resumeScope } = login;
   const [client] = useState(createQueryClient);
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    activateSession(scope);
+    // The isolated query cache still needs the name for I dag and Start samtale.
+    client.setQueryData(['session'], { name });
+  }, [client, name]);
+  useLayoutEffect(() => {
+    activateSession(scope, draftProof, resumeScope);
     clearFormDrafts(scope);
     notifyTabs(scope);
     setReady(true);
-    return () => client.clear();
-  }, [client, scope]);
+  }, [client, scope, draftProof, resumeScope]);
+  useLayoutEffect(() => () => client.clear(), [client]);
   if (!ready) return null;
   return (
     <QueryClientProvider client={client}>
@@ -266,7 +283,7 @@ function Session() {
   const [forbidden, setForbidden] = useState(false);
   const me = useQuery({
     queryKey: ['session'],
-    queryFn: () => api<{ name: string | null; draftScope?: string }>('/auth/me'),
+    queryFn: () => api<Login>('/auth/me', { headers: recoveryHeader() }),
   });
   useEffect(() => {
     const deny = () => {
@@ -308,9 +325,7 @@ function Session() {
         <p>Hentar innlogging …</p>
       </main>
     );
-  return (
-    <Workspace key={me.data.draftScope} scope={me.data.draftScope ?? ''} name={me.data.name} />
-  );
+  return <Workspace key={me.data.draftScope} login={me.data} />;
 }
 
 export function App() {

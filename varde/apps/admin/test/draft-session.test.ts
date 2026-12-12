@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { activateSession, clearSession, drafts, hasUnsavedDrafts } from '../src/draft-session.js';
+import {
+  activateSession,
+  clearSession,
+  drafts,
+  hasUnsavedDrafts,
+  prepareRecovery,
+  recoveryHeader,
+} from '../src/draft-session.js';
 import { rapportStore } from '../src/rapport-lagring.js';
 import { storeOf } from '../src/samtale-lagring.js';
 
@@ -56,6 +63,38 @@ it('stops pending retries, clears memory and isolates all three editors on login
   expect(storeOf('demo')).not.toBe(talk);
   expect(sessionStorage.length).toBe(0);
   expect(hasUnsavedDrafts()).toBe(false);
+});
+
+it('carries only editor text through one verified renewal, without extending its expiry', () => {
+  const from = '1'.repeat(32);
+  const proof = '2'.repeat(64);
+  activateSession(from, proof);
+  drafts.setItem(slot, 'private');
+  drafts.setItem('varde:hald-fram', 'location');
+  vi.advanceTimersByTime(7 * 3600 * 1000);
+  prepareRecovery();
+  expect(recoveryHeader()).toEqual({ 'X-Varde-Resume': from + '.' + proof });
+  activateSession('renewed', 'new', from);
+  expect(recoveryHeader()).toEqual({});
+  expect(drafts.getItem(slot)).toBe('private');
+  expect(drafts.getItem('varde:hald-fram')).toBeNull();
+  vi.advanceTimersByTime(3600 * 1000);
+  expect(drafts.getItem(slot)).toBeNull();
+});
+
+it('never carries a draft across an unverified login or an explicit sign-out', () => {
+  const from = 'a'.repeat(32);
+  const proof = 'b'.repeat(64);
+  for (const logout of [false, true]) {
+    activateSession(from, proof);
+    drafts.setItem(slot, 'private');
+    prepareRecovery();
+    if (logout) clearSession();
+    activateSession('renewed', null, logout ? from : null);
+    expect(recoveryHeader()).toEqual({});
+    expect(drafts.getItem(slot)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  }
 });
 
 it('a deleted document highlight cannot be resubmitted from the report queue', async () => {

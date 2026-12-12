@@ -85,8 +85,8 @@ export function Utlogga({ store }: { store: Lagring }) {
   return (
     <div className="sm-melding sm-varsel" role="alert">
       <span>
-        Du er logga ut. Det du har skrive, ligg trygt på denne maskina og blir lagra når du har
-        logga inn igjen.
+        Du er logga ut. Hald denne fana open og logg inn igjen med same konto for å halde fram.
+        Kopier teksten først dersom nettlesaren ikkje tillèt lokal lagring.
       </span>
       {/* Read at the click: the question may have changed since this was drawn. */}
       <a

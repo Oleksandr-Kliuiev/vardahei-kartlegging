@@ -1,3 +1,4 @@
+import { reauthenticate } from './api.js';
 import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
 // Saving the report (2.24) as conversations are saved (samtale-lagring.ts): every field goes to the server
 // on its own — texts a short pause after the last key, choices at once — one request at a time, naming
@@ -48,6 +49,7 @@ export function serverValues(r: Report): Record<Key, Value> {
 
 type Sent =
   | { ok: true }
+  | { auth: true }
   | { conflict: true; current: Value; by: string | null }
   | { offline: true }
   | { error: string; invalid: boolean };
@@ -238,6 +240,14 @@ export class RapportLagring {
           this.local.set(key, sent.current);
           failed = 'Ein annan skjerm endra dette samtidig. Det som står no, er lagra.';
         } else this.conflicts.set(key, { theirs: sent.current, by: sent.by });
+      } else if ('auth' in sent) {
+        this.state = {
+          kind: 'error',
+          message: 'Logg inn igjen med same konto for å lagre teksten.',
+        };
+        this.writeBackup();
+        reauthenticate();
+        return;
       } else if ('offline' in sent) {
         this.state = { kind: 'offline' };
         this.retry = window.setTimeout(() => void this.run(), RETRY);
@@ -281,6 +291,7 @@ export class RapportLagring {
       return { offline: true };
     }
     if (response.ok) return { ok: true };
+    if (response.status === 401) return { auth: true };
     const body = (await response.json().catch(() => null)) as {
       message?: unknown;
       current?: Value;

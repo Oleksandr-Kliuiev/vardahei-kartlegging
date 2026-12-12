@@ -1,4 +1,4 @@
-import { sessionHeader } from './draft-session.js';
+import { prepareRecovery, sessionHeader, sessionSignal } from './draft-session.js';
 
 export class ApiError extends Error {
   constructor(
@@ -33,7 +33,14 @@ export async function endSession(): Promise<boolean> {
   }
 }
 
+export function reauthenticate() {
+  if (signingOut) return;
+  prepareRecovery();
+  window.location.assign(loginUrl());
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const session = sessionSignal();
   const response = await fetch(path, {
     ...init,
     credentials: 'same-origin',
@@ -43,8 +50,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
-  if (response.status === 401 && !signingOut) window.location.assign(loginUrl());
-  if (response.status === 403) window.dispatchEvent(new Event('varde:forbidden'));
+  if (response.status === 401 && !session.aborted) reauthenticate();
+  if (response.status === 403 && !session.aborted)
+    window.dispatchEvent(new Event('varde:forbidden'));
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
     throw new ApiError(

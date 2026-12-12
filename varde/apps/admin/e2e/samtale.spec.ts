@@ -352,11 +352,14 @@ test('the wrong client is corrected in «Endre»; a session that ran out comes b
   // Typed at the wrong client's table.
   await page.goto(`/admin/samtalar/${id}?q=N5`);
   const answer = page.getByLabel('Kva seier kunden?');
+  const firstSave = page.waitForResponse(
+    (r) => r.url().endsWith(`/interviews/${id}/answers/N5`) && r.request().method() === 'PUT' && r.ok(),
+  );
   await answer.fill('Berre Dropbox.');
+  await firstSave;
   await expect(saved(page)).toBeVisible();
 
   // The session runs out in the middle of a sentence: nothing is lost, and signing in comes back here.
-  await page.waitForLoadState('networkidle');
   await context.clearCookies();
   await answer.fill('Berre Dropbox og Teams.');
   const out = page.getByRole('alert').filter({ hasText: 'Du er logga ut' });

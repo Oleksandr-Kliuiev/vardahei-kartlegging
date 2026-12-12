@@ -23,10 +23,10 @@ export interface State {
   connections: number;
 }
 
-export async function scenario(groups = [ADMIN_GROUP]) {
+export async function scenario(groups = [ADMIN_GROUP], oid?: string) {
   const response = await fetch(`${process.env.MOCK_OIDC_ORIGIN}/__scenario`, {
     method: 'POST',
-    body: JSON.stringify({ groups }),
+    body: JSON.stringify({ groups, oid }),
   });
   expect(response.status).toBe(204);
 }

@@ -1,6 +1,9 @@
 // Drafts live in one tab, for one authenticated session. The scope is a server-derived
 // opaque label, never a cookie. A stale tab cannot submit work under a different login.
 const prefix = 'varde:edit:1:';
+const resumeKey = 'varde:resume:1';
+const editor = /^varde:(rapport|samtale|verkstad):/;
+let proof = '';
 const life = 8 * 60 * 60 * 1000;
 const legacy = /^varde:(?:(?:rapport|samtale|verkstad|merke):|hald-fram$)/;
 let scope = '';
@@ -42,7 +45,28 @@ export const drafts = {
   },
 };
 
-export function activateSession(next: string) {
+// Only a 401 arms the next sign-in in this tab. The server verifies the proof
+// against the new identity before a draft may move into its new session.
+export function prepareRecovery() {
+  try {
+    if (scope && proof) sessionStorage.setItem(resumeKey, scope + '.' + proof);
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
+export function recoveryHeader(): Record<string, string> {
+  try {
+    const claim = sessionStorage.getItem(resumeKey);
+    if (claim && /^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(claim)) return { 'X-Varde-Resume': claim };
+  } catch {
+    /* Storage is optional. */
+  }
+  return {};
+}
+
+export function activateSession(next: string, nextProof?: string | null, resume?: string | null) {
+  proof = nextProof ?? '';
   if (scope !== next) {
     lifetime.abort();
     for (const dispose of cleanups) dispose();
@@ -50,11 +74,22 @@ export function activateSession(next: string) {
     scope = next;
   }
   try {
-    for (let i = sessionStorage.length - 1; i >= 0; i--) {
-      const name = sessionStorage.key(i);
-      if (!name?.startsWith(prefix)) continue;
-      if (!scope || !name.startsWith(key(''))) sessionStorage.removeItem(name);
-      else drafts.getItem(name.slice(key('').length));
+    const claim = sessionStorage.getItem(resumeKey);
+    sessionStorage.removeItem(resumeKey);
+    const prior = scope && resume && claim?.startsWith(resume + '.') ? prefix + resume + ':' : null;
+    for (const name of Object.keys(sessionStorage)) {
+      if (!name.startsWith(prefix)) continue;
+      if (scope && name.startsWith(key(''))) {
+        drafts.getItem(name.slice(key('').length));
+        continue;
+      }
+      const slot = prior && name.startsWith(prior) ? name.slice(prior.length) : '';
+      const raw = editor.test(slot) ? sessionStorage.getItem(name) : null;
+      sessionStorage.removeItem(name);
+      if (raw && !sessionStorage.getItem(key(slot))) {
+        sessionStorage.setItem(key(slot), raw);
+        drafts.getItem(slot); // Preserve the original expiry and check for damage.
+      }
     }
   } catch {
     /* Recovery is optional. */
@@ -68,10 +103,10 @@ export function hasUnsavedDrafts() {
       const name = sessionStorage.key(i);
       if (!name?.startsWith(key(''))) continue;
       const slot = name.slice(key('').length);
-      if (/^varde:(rapport|samtale|verkstad):/.test(slot) && drafts.getItem(slot)) return true;
+      if (editor.test(slot) && drafts.getItem(slot)) return true;
     }
     for (let i = 0; i < localStorage.length; i++)
-      if (/^varde:(rapport|samtale|verkstad):/.test(localStorage.key(i) ?? '')) return true;
+      if (editor.test(localStorage.key(i) ?? '')) return true;
   } catch {
     /* Private windows can have no storage. */
   }
