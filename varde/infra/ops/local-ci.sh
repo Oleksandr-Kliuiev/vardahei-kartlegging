@@ -54,14 +54,17 @@ step() {
   if "$@" > "$f" 2>&1; then PASS=$((PASS + 1)); echo "ok   $name ($((SECONDS - t0)) s)"
   else FAIL=$((FAIL + 1)); FAILED+=("$name"); echo "FAIL $name ($((SECONDS - t0)) s) → $f"; fi
 }
-mkdb() { docker exec "$PG" psql -U varde -d postgres -qc "drop database if exists $1" -c "create database $1" > /dev/null; }
+mkdb() { docker exec "$PG" psql -v ON_ERROR_STOP=1 -U varde -d postgres -qc "drop database if exists $1" -c "create database $1" > /dev/null || exit 2; }
 
 echo "HEAD $SHA, node $(node -v), docker $(docker version -f '{{.Server.Version}}' 2> /dev/null), ports pg $PGP app $APP_PORT, logs $LOG"
 if [ "$CURRENT" = 0 ]; then git -C "$SRC" worktree add -q --detach "$WT" HEAD || exit 2; fi
 cd "$WT/varde" || exit 2
 docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=varde -e POSTGRES_PASSWORD=varde-ci \
   -e POSTGRES_DB=varde_ci postgres:17.6-bookworm > /dev/null || exit 2
-for _ in $(seq 1 60); do docker exec "$PG" pg_isready -U varde -d varde_ci > /dev/null 2>&1 && break; sleep 1; done
+# The image's init server accepts socket connections, then shuts down.
+# Only the final server listens on TCP.
+for _ in $(seq 1 60); do docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci > /dev/null 2>&1 && break; sleep 1; done
+docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci >/dev/null || { echo 'PostgreSQL did not start'; exit 2; }
 
 # job check
 step "pdf reader" pdftotext -v

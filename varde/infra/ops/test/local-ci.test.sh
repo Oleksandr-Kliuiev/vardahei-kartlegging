@@ -8,6 +8,7 @@ WF="$ROOT/.github/workflows/varde.yml"
 CI="$HERE/../local-ci.sh"
 fail=0
 bash -n "$CI"
+grep -qF 'pg_isready -h 127.0.0.1' "$CI" || { echo 'FAIL must wait for the final TCP server'; exit 1; }
 # one-line commands; install of browsers/system packages and the pnpm setup differ on purpose
 while IFS= read -r cmd; do
   case "$cmd" in

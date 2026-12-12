@@ -203,7 +203,10 @@ describe('the builder', () => {
   });
   const open = async () => {
     view = mount(<KundeRapport client={C} innsikt={`/admin/clients/${C}/innsikt`} />, true);
-    await settle();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(view?.div.querySelector('.klar, .tom')).not.toBeNull();
+    });
     return view.div;
   };
   const pdf = (div: HTMLElement) =>
@@ -263,9 +266,10 @@ describe('the builder', () => {
     expect(pdf(div).disabled).toBe(true);
     expect(div.textContent).toContain('Hak av at du har lese gjennom, så kan du lagre.');
     const read = div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!;
-    await act(async () => {
-      read.click();
-      await new Promise((r) => setTimeout(r, 20));
+    act(() => read.click());
+    await vi.waitFor(async () => {
+      await settle();
+      expect(sent.at(-1)?.body).toMatchObject({ field: 'read' });
     });
     expect(sent.at(-1)?.body).toEqual({
       field: 'read',
