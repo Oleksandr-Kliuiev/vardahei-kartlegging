@@ -1,3 +1,4 @@
+import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
 // Saving the report (2.24) as conversations are saved (samtale-lagring.ts): every field goes to the server
 // on its own — texts a short pause after the last key, choices at once — one request at a time, naming
 // the value it replaces (409 with the current value when another screen changed it). A text the server
@@ -52,6 +53,7 @@ type Sent =
   | { error: string; invalid: boolean };
 
 export class RapportLagring {
+  private readonly session = sessionSignal();
   private server = new Map<Key, Value>();
   private local = new Map<Key, Value>();
   private timers = new Map<Key, number>();
@@ -68,6 +70,16 @@ export class RapportLagring {
   onSaved: () => void = () => undefined;
 
   constructor(readonly client: string) {}
+
+  dispose() {
+    window.clearTimeout(this.retry);
+    for (const timer of this.timers.values()) window.clearTimeout(timer);
+    this.queue.length = 0;
+    this.local.clear();
+    this.server.clear();
+    this.conflicts.clear();
+    this.listeners.clear();
+  }
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -91,6 +103,18 @@ export class RapportLagring {
   /** The server's values: taken for every field with nothing waiting; the first time, what this
    * browser kept from an earlier visit goes out again (or waits for a choice when it changed since). */
   sync(values: Record<Key, Value>) {
+    if (this.session.aborted) return;
+    // A removed source also removes its pending edits. A late reply cannot restore them.
+    for (const key of this.server.keys()) {
+      if (Object.hasOwn(values, key)) continue;
+      window.clearTimeout(this.timers.get(key));
+      this.timers.delete(key);
+      this.local.delete(key);
+      this.server.delete(key);
+      this.conflicts.delete(key);
+      this.queue = this.queue.filter((waiting) => waiting !== key);
+      this.writeBackup();
+    }
     for (const [k, v] of Object.entries(values)) {
       if (this.busy(k) && this.loaded) continue;
       this.server.set(k, v);
@@ -107,7 +131,7 @@ export class RapportLagring {
         else this.conflicts.set(key, { theirs: now, by: null });
       }
       this.writeBackup();
-      void this.run();
+      if (this.queue.length) void this.run();
     }
     // Read while rendering: the new snapshot is seen by this render, no listener is told mid-render.
     this.version += 1;
@@ -124,6 +148,7 @@ export class RapportLagring {
   saved = (key: Key) => this.server.get(key) ?? null;
 
   set(key: Key, raw: Value) {
+    if (this.session.aborted || !this.server.has(key)) return;
     const value = typeof raw === 'string' ? clean(raw) : raw;
     if (this.value(key) === value) return;
     if (this.conflicts.get(key)?.rejected) this.conflicts.delete(key);
@@ -185,7 +210,7 @@ export class RapportLagring {
     window.clearTimeout(this.retry);
     let failed: string | null = null;
     let saved = false;
-    while (this.queue.length) {
+    while (this.queue.length && !this.session.aborted) {
       const key = this.queue[0]!;
       const value = this.local.get(key) ?? null;
       const expect = this.server.get(key) ?? null;
@@ -198,6 +223,8 @@ export class RapportLagring {
       this.bump();
       const sent = await this.send(key, value, expect);
       this.inflight = null;
+      if (this.session.aborted) return;
+      if (!this.server.has(key)) continue;
       if ('ok' in sent) {
         this.server.set(key, value);
         saved = true;
@@ -245,8 +272,9 @@ export class RapportLagring {
     try {
       response = await fetch(url, {
         method: 'PUT',
+        signal: this.session,
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...sessionHeader() },
         body: JSON.stringify({ field: parts.at(-1), value, expect }),
       });
     } catch {
@@ -268,14 +296,15 @@ export class RapportLagring {
   }
 
   private writeBackup() {
+    if (this.session.aborted) return;
     try {
       const kept: Record<Key, { value: Value; expect: Value }> = {};
       for (const [k, v] of this.local)
         if (isText(k) && v !== (this.server.get(k) ?? null))
           kept[k] = { value: v, expect: this.server.get(k) ?? null };
       if (Object.keys(kept).length)
-        localStorage.setItem(backupKey(this.client), JSON.stringify({ kept }));
-      else localStorage.removeItem(backupKey(this.client));
+        drafts.setItem(backupKey(this.client), JSON.stringify({ kept }));
+      else drafts.removeItem(backupKey(this.client));
     } catch {
       /* Storage may be full or off; the text is still on screen and the queue keeps trying. */
     }
@@ -284,7 +313,7 @@ export class RapportLagring {
 
 function readBackup(client: string): Record<Key, { value: Value; expect: Value }> {
   try {
-    const raw = localStorage.getItem(backupKey(client));
+    const raw = drafts.getItem(backupKey(client));
     if (!raw) return {};
     return (JSON.parse(raw) as { kept?: Record<Key, { value: Value; expect: Value }> }).kept ?? {};
   } catch {
@@ -294,6 +323,10 @@ function readBackup(client: string): Record<Key, { value: Value; expect: Value }
 
 // One store per client's report for the whole visit, so a save on its way is not lost on a tab change.
 const stores = new Map<string, RapportLagring>();
+onSessionChange(() => {
+  for (const store of stores.values()) store.dispose();
+  stores.clear();
+});
 export const rapportStore = (client: string) => {
   let s = stores.get(client);
   if (!s) stores.set(client, (s = new RapportLagring(client)));

@@ -106,7 +106,7 @@ export const shown: { view: ReturnType<typeof mount> | undefined } = { view: und
 export function workshopTests() {
   beforeEach(() => {
     const data = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
+    vi.stubGlobal('sessionStorage', {
       getItem: (k: string) => data.get(k) ?? null,
       setItem: (k: string, v: string) => void data.set(k, v),
       removeItem: (k: string) => void data.delete(k),

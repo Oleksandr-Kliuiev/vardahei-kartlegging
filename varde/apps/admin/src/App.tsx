@@ -4,6 +4,7 @@ import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Utsyn } from './utsyn.js';
 import { clearFormDrafts, DraftScope } from './form-draft.js';
+import { activateSession, clearSession, hasUnsavedDrafts } from './draft-session.js';
 import { api, endSession } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
@@ -128,6 +129,13 @@ function Shell({ name }: { name: string | null }) {
   };
   async function logout() {
     if (!mayLeave()) return;
+    if (
+      hasUnsavedDrafts() &&
+      !window.confirm(
+        'Det finst endringar som ikkje er lagra på tenaren. Loggar du ut, blir dei lokale kopiane sletta. Logge ut likevel?',
+      )
+    )
+      return;
     try {
       if (!(await endSession())) return;
     } catch {
@@ -135,6 +143,8 @@ function Shell({ name }: { name: string | null }) {
       return;
     }
     clearFormDrafts();
+    clearSession();
+    notifyTabs('');
     client.clear();
     leaveAfterLogout();
   }
@@ -213,6 +223,35 @@ function Shell({ name }: { name: string | null }) {
   );
 }
 
+function notifyTabs(scope: string) {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel('varde:login');
+  channel.postMessage(scope);
+  channel.close();
+}
+
+function Workspace({ scope, name }: { scope: string; name: string | null }) {
+  const [client] = useState(createQueryClient);
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    activateSession(scope);
+    clearFormDrafts(scope);
+    notifyTabs(scope);
+    setReady(true);
+    return () => client.clear();
+  }, [client, scope]);
+  if (!ready) return null;
+  return (
+    <QueryClientProvider client={client}>
+      <Toasts>
+        <DraftScope.Provider value={scope}>
+          <Shell name={name} />
+        </DraftScope.Provider>
+      </Toasts>
+    </QueryClientProvider>
+  );
+}
+
 function Session() {
   const [forbidden, setForbidden] = useState(false);
   const me = useQuery({
@@ -221,16 +260,29 @@ function Session() {
   });
   useEffect(() => {
     const deny = () => {
+      activateSession('');
+      clearFormDrafts();
       setForbidden(true);
     };
+    const channel =
+      typeof BroadcastChannel !== 'undefined' && me.data?.draftScope
+        ? new BroadcastChannel('varde:login')
+        : null;
+    if (channel)
+      channel.onmessage = (event) => {
+        if (event.data !== me.data?.draftScope) deny();
+      };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', restore);
     window.addEventListener('varde:forbidden', deny);
     return () => {
+      channel?.close();
+      window.removeEventListener('pageshow', restore);
       window.removeEventListener('varde:forbidden', deny);
     };
-  }, []);
-  useLayoutEffect(() => {
-    if (me.data || forbidden) clearFormDrafts(forbidden ? undefined : me.data?.draftScope);
-  }, [me.data, forbidden]);
+  }, [me.data?.draftScope]);
   if (forbidden)
     return (
       <main className="ark">
@@ -247,11 +299,7 @@ function Session() {
       </main>
     );
   return (
-    <Toasts>
-      <DraftScope.Provider value={me.data.draftScope ?? ''}>
-        <Shell key={me.data.draftScope} name={me.data.name} />
-      </DraftScope.Provider>
-    </Toasts>
+    <Workspace key={me.data.draftScope} scope={me.data.draftScope ?? ''} name={me.data.name} />
   );
 }
 

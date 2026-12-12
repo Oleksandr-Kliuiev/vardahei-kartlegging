@@ -127,7 +127,17 @@ describe('Entra login (0.7)', () => {
     });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ name: 'Test Admin', via: 'entra' });
-    expect(me.json<{ draftScope:string }>().draftScope).toMatch(/^[a-f0-9]{32}$/);
+    const { draftScope } = me.json<{ draftScope: string }>();
+    expect(draftScope).toMatch(/^[a-f0-9]{32}$/);
+    function withScope(scope: string) {
+      return t.app.getHttpAdapter().getInstance().inject({
+        method: 'GET',
+        url: '/auth/me',
+        headers: { 'x-varde-scope': scope, cookie: cookie.split(';')[0]! },
+      });
+    }
+    expect((await withScope(draftScope)).statusCode).toBe(200);
+    expect((await withScope('a different login')).statusCode).toBe(403);
   });
 
   it('not a member → 403 with a short Nynorsk text', async () => {

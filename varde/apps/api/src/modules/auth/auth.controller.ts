@@ -1,10 +1,9 @@
 // /auth/login, /auth/callback, /auth/logout, /auth/me (task 0.7, ADR-008).
-import { createHash } from 'node:crypto';
 import { Controller, Get, Inject, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { EntraSettings } from '../../config/auth-config.js';
 import { sessionTtlSeconds } from '../../config/auth-config.js';
-import { type AdminRequest, AdminSessionGuard } from './admin-session.guard.js';
+import { type AdminRequest, AdminSessionGuard, draftScope } from './admin-session.guard.js';
 import { ENTRA_SETTINGS, OIDC_CLIENT } from './auth.tokens.js';
 import { OIDC_COOKIE, oidcCookie } from './cookies.js';
 import { type IdClaims, isAdmin, type OidcClient } from './oidc.client.js';
@@ -104,10 +103,11 @@ export class AuthController {
   } {
     const s = request.adminSession;
     if (s === undefined) throw new Error('guard did not attach a session');
-    const draftScope = createHash('sha256')
-      .update('form-draft:' + s.sid)
-      .digest('hex')
-      .slice(0, 32);
-    return { name: s.name, via: s.via, expiresAt: s.expiresAt.toISOString(), draftScope };
+    return {
+      name: s.name,
+      via: s.via,
+      expiresAt: s.expiresAt.toISOString(),
+      draftScope: draftScope(s),
+    };
   }
 }

@@ -1,3 +1,4 @@
+import { drafts, onSessionChange, sessionSignal } from './draft-session.js';
 // Autosave of a workshop draft (2.15, decision 17.10): every change is saved after a short pause with the
 // hash it was loaded with, so another tab's save is never overwritten silently (409). Saves run one at a
 // time. Nothing typed is lost: while a save fails, or when the workshop is left before the pause is over,
@@ -27,7 +28,7 @@ export interface Backup {
 }
 export function readBackup(id: string): Backup | null {
   try {
-    const raw = localStorage.getItem(backupKey(id));
+    const raw = drafts.getItem(backupKey(id));
     return raw ? (JSON.parse(raw) as Backup) : null;
   } catch {
     return null;
@@ -35,7 +36,7 @@ export function readBackup(id: string): Backup | null {
 }
 export function dropBackup(id: string) {
   try {
-    localStorage.removeItem(backupKey(id));
+    drafts.removeItem(backupKey(id));
   } catch {
     /* Nothing to drop. */
   }
@@ -43,7 +44,7 @@ export function dropBackup(id: string) {
 function keepBackup(id: string, content: TemplateContent, hash: string) {
   try {
     const kept: Backup = { content, at: new Date().toISOString(), hash };
-    localStorage.setItem(backupKey(id), JSON.stringify(kept));
+    drafts.setItem(backupKey(id), JSON.stringify(kept));
   } catch {
     /* Storage may be full or off; the draft is still on screen. */
   }
@@ -52,6 +53,7 @@ function keepBackup(id: string, content: TemplateContent, hash: string) {
 // Saves still on their way, by version: opening the version again waits for them, so it never starts
 // from what the server had before the last save.
 const pending = new Map<string, Promise<unknown>>();
+onSessionChange(() => pending.clear());
 export const savesOf = (id: string) => pending.get(id);
 
 const DELAY = 700;
@@ -62,6 +64,7 @@ export function useAutosave(
   onSaved: (v: EditorVersion) => void,
   enabled: boolean,
 ) {
+  const session = useRef(sessionSignal()).current;
   const [state, setState] = useState<SaveState>({ kind: 'saved', at: null });
   const last = useRef(saved),
     latest = useRef(content),
@@ -89,6 +92,7 @@ export function useAutosave(
   const run = useCallback(async (): Promise<EditorVersion | null> => {
     // One save at a time, with the hash the previous one returned.
     while (busy.current) await busy.current;
+    if (session.aborted) return null;
     if (!dirty()) {
       if (!conflict.current) {
         dropBackup(last.current.id);
@@ -105,6 +109,7 @@ export function useAutosave(
           content_hash: base.content_hash,
           content: sending,
         });
+        if (session.aborted) return null;
         last.current = v;
         onSaved(v);
         dropBackup(v.id);
@@ -114,6 +119,7 @@ export function useAutosave(
         if (more) later();
         return v;
       } catch (e) {
+        if (session.aborted) return null;
         keepBackup(base.id, latest.current, base.content_hash);
         const message = e instanceof Error ? e.message : 'Kunne ikkje lagre.';
         if (e instanceof ApiError && e.status === 409) {
@@ -135,7 +141,7 @@ export function useAutosave(
     if (busy.current === work) busy.current = null;
     if (pending.get(base.id) === work) pending.delete(base.id);
     return result;
-  }, [onSaved]);
+  }, [onSaved, session]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -156,7 +162,7 @@ export function useAutosave(
     () => () => {
       clearTimeout(timer.current);
       clearTimeout(retry.current);
-      if (!on.current || !dirty()) return;
+      if (session.aborted || !on.current || !dirty()) return;
       keepBackup(last.current.id, latest.current, last.current.content_hash);
       if (!conflict.current) void run();
     },
@@ -165,7 +171,7 @@ export function useAutosave(
   // Leaving the page with unsaved work keeps it in this browser and asks the browser to warn.
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => {
-      if (!enabled || !dirty()) return;
+      if (session.aborted || !enabled || !dirty()) return;
       keepBackup(last.current.id, latest.current, last.current.content_hash);
       e.preventDefault();
     };

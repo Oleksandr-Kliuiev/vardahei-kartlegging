@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { activateSession, drafts } from '../src/draft-session.js';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { RapportLagring } from '../src/rapport-lagring.js';
 
 const field = 'i:item:comment';
@@ -14,9 +15,10 @@ async function open() {
   return store;
 }
 
+beforeEach(() => activateSession("synthetic"));
 afterEach(() => {
   vi.unstubAllGlobals();
-  localStorage.removeItem(backup);
+  drafts.removeItem(backup);
 });
 
 describe('report drafts when following source links', () => {
@@ -36,7 +38,7 @@ describe('report drafts when following source links', () => {
     reloaded.set(field, 'Retta');
     expect(await reloaded.flush()).toBe(true);
     expect(reloaded.saved(field)).toBe('Retta');
-    expect(localStorage.getItem(backup)).toBeNull();
+    expect(drafts.getItem(backup)).toBeNull();
   });
 
   it('does not navigate away from a newer edit while an earlier save is in flight', async () => {

@@ -1,3 +1,4 @@
+import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
 // Saving a conversation (2.20): every field goes to the server on its own, a short pause after the last
 // key, one request at a time, naming the value it replaces (409 when another screen changed it). Until
 // the server has a change, it is kept in this browser with the value it was written on, so a lost
@@ -90,6 +91,7 @@ type Sent =
   | { error: string; locked?: boolean; server?: boolean };
 
 export class Lagring {
+  private readonly session = sessionSignal();
   private server = new Map<FieldKey, Value>();
   private local = new Map<FieldKey, Value>();
   private timers = new Map<FieldKey, number>();
@@ -120,6 +122,17 @@ export class Lagring {
   conflicts = new Map<FieldKey, Conflict>();
 
   constructor(readonly id: string) {}
+
+  dispose() {
+    window.clearTimeout(this.retry);
+    window.clearTimeout(this.failTimer);
+    for (const timer of this.timers.values()) window.clearTimeout(timer);
+    this.queue.length = 0;
+    this.local.clear();
+    this.server.clear();
+    this.conflicts.clear();
+    this.listeners.clear();
+  }
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -152,7 +165,7 @@ export class Lagring {
     }
     this.writeBackup();
     this.bump();
-    void this.run();
+    if (this.queue.length) void this.run();
   }
 
   value(key: FieldKey): Value {
@@ -240,7 +253,7 @@ export class Lagring {
   private async drain(): Promise<void> {
     window.clearTimeout(this.retry);
     let failed: string | null = null;
-    while (this.queue.length) {
+    while (this.queue.length && !this.session.aborted) {
       const key = this.queue[0]!;
       const value = this.local.get(key) ?? null;
       const expect = this.server.get(key) ?? empty(key);
@@ -257,6 +270,7 @@ export class Lagring {
       this.bump();
       const sent = await this.send(key, value, expect);
       this.inflight = null;
+      if (this.session.aborted) return;
       if ('ok' in sent) {
         this.maybe.delete(key);
         this.server.set(key, value);
@@ -325,18 +339,21 @@ export class Lagring {
       : `/api/admin/interviews/${this.id}/answers/${encodeURIComponent(questionOf(key))}`;
     let response: Response;
     const stop = new AbortController();
+    const abort = () => stop.abort();
+    this.session.addEventListener('abort', abort, { once: true });
     const timer = window.setTimeout(() => stop.abort(), TIMEOUT);
     try {
       response = await fetch(url, {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...sessionHeader() },
         body: JSON.stringify({ field: fieldOf(key), value, expect }),
         signal: stop.signal,
       });
     } catch {
       return { offline: true };
     } finally {
+      this.session.removeEventListener('abort', abort);
       window.clearTimeout(timer);
     }
     if (response.ok) return { ok: true };
@@ -374,6 +391,7 @@ export class Lagring {
   }
 
   private writeBackup() {
+    if (this.session.aborted) return;
     try {
       const kept = readBackup(this.id);
       for (const key of this.local.keys()) {
@@ -388,11 +406,8 @@ export class Lagring {
         }
       }
       if (Object.keys(kept).length)
-        localStorage.setItem(
-          backupKey(this.id),
-          JSON.stringify({ at: new Date().toISOString(), kept }),
-        );
-      else localStorage.removeItem(backupKey(this.id));
+        drafts.setItem(backupKey(this.id), JSON.stringify({ at: new Date().toISOString(), kept }));
+      else drafts.removeItem(backupKey(this.id));
     } catch {
       /* Storage may be full or off; the text is still on screen and the queue keeps trying. */
     }
@@ -401,7 +416,7 @@ export class Lagring {
 
 function readBackup(id: string): Record<FieldKey, Kept> {
   try {
-    const raw = localStorage.getItem(backupKey(id));
+    const raw = drafts.getItem(backupKey(id));
     if (!raw) return {};
     return (JSON.parse(raw) as { kept?: Record<FieldKey, Kept> }).kept ?? {};
   } catch {
@@ -418,6 +433,10 @@ export const placeOf = (id: string, key: FieldKey) =>
 // One store per conversation for the whole visit: the questions and the summary share it, and a save
 // still on its way when the page changes is not lost.
 const stores = new Map<string, Lagring>();
+onSessionChange(() => {
+  for (const store of stores.values()) store.dispose();
+  stores.clear();
+});
 export const storeOf = (id: string) => {
   let s = stores.get(id);
   if (!s) stores.set(id, (s = new Lagring(id)));

@@ -261,7 +261,7 @@ export function Meldingar(p: {
         <div className="vk-melding vk-varsel" role="status">
           <Icon name="info" small />
           <span>
-            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} i denne nettlesaren.
+            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} i denne fana.
             {p.backupOutdated &&
               ' Utkastet er lagra på nytt sidan då; du får velje før noko blir skrive over.'}
           </span>

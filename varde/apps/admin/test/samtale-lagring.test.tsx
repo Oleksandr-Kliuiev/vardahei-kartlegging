@@ -1,3 +1,4 @@
+import { activateSession, drafts } from '../src/draft-session.js';
 // 2.20 the autosave of a conversation (samtale-lagring.ts) against a fake server with compare-and-set:
 // nothing typed is lost (in flight, offline, signed out, two tabs, a reload) and nothing is saved over
 // another screen's change unless the person chose it. Started from the acceptance review's probe.
@@ -79,7 +80,7 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 30; i++) await vi.advanceTimersByTimeAsync(0);
 };
 const backup = () =>
-  (JSON.parse(localStorage.getItem(BK) ?? '{"kept":{}}') as { kept: Record<string, { value: V }> })
+  (JSON.parse(drafts.getItem(BK) ?? '{"kept":{}}') as { kept: Record<string, { value: V }> })
     .kept;
 const open = (s: FakeServer) => {
   const store = new Lagring(ID);
@@ -90,7 +91,8 @@ const open = (s: FakeServer) => {
 let s: FakeServer;
 beforeEach(() => {
   vi.useFakeTimers();
-  localStorage.clear();
+  sessionStorage.clear();
+  activateSession("synthetic");
   s = new FakeServer();
   vi.stubGlobal('fetch', s.fetch);
 });
@@ -111,7 +113,7 @@ describe('the autosave of a conversation', () => {
     s.release();
     await settle();
     expect(s.values.get('N2:answer')).toBe('Hei der');
-    expect(localStorage.getItem(BK)).toBeNull();
+    expect(drafts.getItem(BK)).toBeNull();
   });
 
   it('offline: the change is kept in the browser and sent by the retry when the network is back', async () => {
@@ -228,7 +230,7 @@ describe('the autosave of a conversation', () => {
   });
 
   it('a reload with a copy written on an older value: mine on screen, a conflict, never «Lagra»', async () => {
-    localStorage.setItem(
+    drafts.setItem(
       BK,
       JSON.stringify({ kept: { ':summary': { value: 'Mitt inntrykk', expect: '' } } }),
     );
@@ -393,7 +395,7 @@ describe('the autosave after the second review', () => {
   });
 
   it('a conflict after a reload, typing on, «Behald mitt»: the newest text goes and the copy clears', async () => {
-    localStorage.setItem(
+    drafts.setItem(
       BK,
       JSON.stringify({ kept: { 'N2:answer': { value: 'Mitt', expect: '' } } }),
     );
@@ -406,7 +408,7 @@ describe('the autosave after the second review', () => {
     a.resolve('N2:answer', 'mine');
     await settle();
     expect(s.values.get('N2:answer')).toBe('Mitt og meir');
-    expect(localStorage.getItem(BK)).toBeNull();
+    expect(drafts.getItem(BK)).toBeNull();
   });
 
   it('a refused field stays named on the save line after others are saved, and goes again when changed', async () => {

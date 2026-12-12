@@ -1,3 +1,4 @@
+import { activateSession, drafts } from '../src/draft-session.js';
 // «I dag», the journal areas and «Hald fram» (2.17): what waits and in which order, what is left
 // out, calendar days to a deadline, and the place in the workshop kept in this browser.
 import { act } from 'react';
@@ -318,26 +319,21 @@ describe('«I dag»', () => {
 });
 
 describe('«Hald fram»', () => {
-  const store = new Map<string, string>();
   beforeEach(() => {
-    store.clear();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    });
+    sessionStorage.clear();
+    activateSession('synthetic');
   });
   afterEach(() => vi.unstubAllGlobals());
   const content = { questions: [{ id: 'F5' }] } as unknown as TemplateContent;
   it('starts the same version on the node left last time, if it is still there', () => {
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F5', at: '' }));
+    drafts.setItem('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F5', at: '' }));
     expect(lastNode('v1', content)).toBe('F5');
     expect(lastNode('v2', content)).toBeNull();
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F9', at: '' }));
+    drafts.setItem('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F9', at: '' }));
     expect(lastNode('v1', content)).toBeNull();
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: ':slutt', at: '' }));
+    drafts.setItem('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: ':slutt', at: '' }));
     expect(lastNode('v1', content)).toBe(':slutt');
-    store.set('varde:hald-fram', '{not json');
+    drafts.setItem('varde:hald-fram', '{not json');
     expect(lastNode('v1', content)).toBeNull();
   });
   it('names the place and the time in words', () => {
