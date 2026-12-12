@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
+import { DisplaySettings } from './motion-choice.js';
 import { SprakInnstilling } from './sprak-innstilling.js';
 import './bibliotek.css';
 
@@ -25,6 +26,14 @@ const FIELDS = [
 ] as const;
 
 export function SettingsPage() {
+  return (
+    <>
+      <DisplaySettings />
+      <DefaultsForm />
+    </>
+  );
+}
+function DefaultsForm() {
   const queries = useQueryClient();
   const toast = useToast();
   const settings = useQuery({

@@ -176,7 +176,11 @@ export function RundePage({
   const valt = round.round_clients.find(
     (c) =>
       c.id ===
-      (fane === 'rapportar' ? rc : fane === 'resultat' ? new URLSearchParams(search).get('kunde') : ''),
+      (fane === 'rapportar'
+        ? rc
+        : fane === 'resultat'
+          ? new URLSearchParams(search).get('kunde')
+          : ''),
   );
   const resultat = (c: string | undefined) => `${base}/resultat${c ? `?kunde=${c}` : ''}`;
   const href: Record<Tab, string> = {
@@ -205,7 +209,28 @@ export function RundePage({
       </div>
       <Faner
         label="Runden"
-        items={TABS.map(([k, text]) => [href[k], text] as const)}
+        items={TABS.map(
+          ([k, text]) =>
+            [
+              href[k],
+              <>
+                <Icon
+                  small
+                  name={
+                    (
+                      {
+                        framdrift: 'flagg',
+                        utsending: 'send',
+                        resultat: 'graf',
+                        rapportar: 'dok',
+                      } as const
+                    )[k]
+                  }
+                />
+                {text}
+              </>,
+            ] as const,
+        )}
         current={href[fane]}
       />
       {fane === 'framdrift' &&
@@ -215,6 +240,26 @@ export function RundePage({
             <p className="under">
               Runden er ikkje opna enno. Opne kundane under «Utsending», så kjem framdrifta her.
             </p>
+            <div className="handlingar">
+              <a
+                className="btn primary"
+                href={href.utsending}
+                onClick={(e) => follow(e, href.utsending)}
+              >
+                Sjå utsending <Icon name="pil" small />
+              </a>
+              {round.template_version_id && (
+                <a
+                  className="btn"
+                  target="_blank"
+                  rel="noopener"
+                  href={`/r?preview=${encodeURIComponent(round.template_version_id)}`}
+                >
+                  <Icon name="start" small />
+                  Prøv skjema<span className="sr-only"> i ny fane</span>
+                </a>
+              )}
+            </div>
           </section>
         ) : (
           <ProgressRound round={round} />

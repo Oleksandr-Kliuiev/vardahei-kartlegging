@@ -25,6 +25,19 @@
 .personvern .meir ul { margin: 0 16px 16px 64px; padding: 0; display: grid; gap: 10px; font-size: 15px; }
 .helsing { margin-top: 10px; color: var(--ink-muted); font-style: italic; }
 
+.brev .personvern { background:linear-gradient(140deg,var(--surface),var(--accent-soft)); }
+.brev .personvern .merke { background:var(--accent-soft-2); }
+.brev .fakta { padding:16px 0; border-block:1px solid var(--line); }
+.skjerm:is(.intro,.slutt,.oversyn,.mellom) h1 { letter-spacing:-.035em; font-weight:720; }
+.skjerm .seksjon-knapp { transition:background var(--t-quick); }
+.skjerm .seksjon-knapp[aria-expanded=true] { background:var(--accent-soft); }
+.skjerm .seksjon-svar dd { border-bottom:1px solid var(--line); padding-bottom:10px; }
+.skjerm .slutt, .skjerm.slutt .steg { font-variant-numeric:tabular-nums; }
+.slutt .steg .gjort .nr { background:var(--success-bg); color:var(--success-fg); }
+.slutt .kontakt, .slutt .fasit { background:var(--surface-hover); }
+.slutt .steg li.no .nr { box-shadow:0 0 0 4px var(--accent-soft); }
+.slutt .tips article { border-left:4px solid var(--accent); }
+
 /* Leiardelen: to vegar, tydeleg kva som skjer */
 .mellom h1, .oversyn h1, .slutt h1 { font-size: clamp(1.8rem, 6.4vw, 2.4rem); line-height: 1.1; font-weight: 780; letter-spacing: -0.02em; margin: 10px 0 14px; }
 .aerleg { display: grid; grid-template-columns: 22px 1fr; gap: 12px; margin-top: 18px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-line); font-size: 15.5px; }

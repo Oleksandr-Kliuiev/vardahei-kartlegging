@@ -1,6 +1,7 @@
 // «Seminar» (3a, Vardestien «Seminar»): the list of seminars with registrations per company, a new
 // seminar, how many contacts wait for the yearly check (under «Personvern»), and one seminar.
 import { useState } from 'react';
+import { Seg } from './widgets.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { Icon } from './icons.js';
@@ -109,7 +110,15 @@ function SeminarListPage() {
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const [creating, setCreating] = useState(false);
+  const [period, show] = useState<'all' | 'planned' | 'done'>('all');
   const seminars = Array.isArray(list.data?.seminars) ? list.data.seminars : [];
+  const planned = seminars.filter((s) => s.status === 'planned');
+  const visible =
+    period === 'all'
+      ? seminars
+      : period === 'planned'
+        ? planned
+        : seminars.filter((s) => s.status !== 'planned');
   return (
     <div className="flate">
       {creating && (
@@ -142,8 +151,23 @@ function SeminarListPage() {
         <div className="kort-innhald">
           <ErrorMessage error={list.error} />
           {list.isSuccess && seminars.length === 0 && <p className="tom">Ingen seminar enno.</p>}
+          {(seminars.length > 1 || period !== 'all') && (
+            <Seg
+              label="Seminarstatus"
+              value={period}
+              options={[
+                ['all', 'Alle'],
+                ['planned', `Planlagde ${planned.length}`],
+                ['done', `Gjennomførte ${seminars.length - planned.length}`],
+              ]}
+              onChange={show}
+            />
+          )}
+          {seminars.length > 0 && !visible.length && (
+            <p className="tom">Ingen seminar med denne statusen.</p>
+          )}
           <ul className="sem-liste">
-            {seminars.map((s) => (
+            {visible.map((s) => (
               <li key={s.id}>
                 <SeminarRow s={s} />
               </li>

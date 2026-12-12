@@ -1,5 +1,5 @@
 // Placeholder home page of Varde (decision of 13.10): server-rendered HTML in Nynorsk, no SPA,
-// no external requests. Visual language of kartlegging: palette, dark theme, Atkinson
+// no external requests. Varde palette, dark theme, Atkinson
 // Hyperlegible (used when installed, else a system fallback — no font CDN), narrow column,
 // logo, mountain with tent and campfire at the summit. No respondent data.
 import { createHash } from 'node:crypto';
@@ -7,18 +7,18 @@ import { LOGO_PNG_BASE64 } from './logo.js';
 
 const STYLE = `
 :root {
-  --bg: #eef2f4; --surface: #f9fbfc; --ink: #1e2a31; --muted: #5d6a71; --line: #c6d1d7;
-  --accent: #176e91; --accent-ink: #ffffff; --accent-soft: #dcebf2;
-  --fjell: #dde6eb; --fjell-bak: #e6edf1; --sno: #ffffff;
+  --bg: #f4f7fa; --surface: #fff; --ink: #182f43; --muted: #53697b; --line: #dbe5ed;
+  --accent: #236e91; --accent-ink: #ffffff; --accent-soft: #dcebf2;
+  --fjell: #42758b; --fjell-bak: #8fb6c9; --sno: #ffffff; --sky: #b5ddef; --sol: #ffbc51; --vandr: #142f45;
   --telt: #e08a2c; --telt-skugge: #bf6f1d; --eld-1: #e2572b; --eld-2: #f39a2b;
   --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --r: 10px; --logo-filter: none;
+  --r: 13px; --logo-filter: none;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #10191e; --surface: #17242b; --ink: #e3eaee; --muted: #9aabb3; --line: #2c3d46;
+    --bg: #0d1b26; --surface: #172936; --ink: #d5e3ee; --muted: #adc2d1; --line: #304858;
     --accent: #5fb0d3; --accent-ink: #08161d; --accent-soft: #183544;
-    --fjell: #1b2a32; --fjell-bak: #15222a; --sno: #c7d6dd;
+    --fjell: #113447; --fjell-bak: #465a6d; --sno: #c7d6dd; --sky: #173450; --sol: #f5fcff; --vandr:#fcdbac;
     --telt: #e8973c; --telt-skugge: #c47726;
     --logo-filter: brightness(1.45) saturate(.9); color-scheme: dark;
   }
@@ -29,7 +29,20 @@ body {
   background: var(--bg); color: var(--ink); font-family: var(--font);
   font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 36rem; margin: 0 auto; padding: 14px 18px 64px; }
+.wrap { max-width: 38rem; margin: auto; padding: clamp(20px,7vh,68px) 16px 56px; }
+header { padding-inline:4px; }
+main { --inset:clamp(20px,5vw,36px); overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:0 var(--inset) 24px; box-shadow:0 12px 42px -26px #12384866; }
+main .fjell { width:calc(100% + 2 * var(--inset)); margin:0 calc(-1 * var(--inset)) 26px; background:linear-gradient(var(--sky),var(--surface)); }
+.fjell .sol { fill:var(--sol); }
+.fjell .tur { fill:var(--vandr); }
+.fjell .sekk { fill:var(--telt); }
+@media(prefers-reduced-motion:no-preference){
+  .sol { animation:solopp 1.5s cubic-bezier(.2,0,0,1) backwards; }
+  @keyframes solopp { from { opacity:.3; transform:translateY(36px); } }
+  .knapp { transition:transform .22s,box-shadow .22s; }
+  .knapp:hover { transform:translateY(-2px); box-shadow:0 5px 10px -6px var(--accent); }
+  .knapp:active { transform:scale(.98); }
+}
 .logo { display: block; height: 26px; width: auto; filter: var(--logo-filter); }
 main { margin-top: 26px; }
 .fjell { display: block; width: 100%; height: auto; margin: 8px 0 22px; }
@@ -37,7 +50,7 @@ main { margin-top: 26px; }
 .fjell .sno { fill: var(--sno); } .fjell .telt { fill: var(--telt); }
 .fjell .telt-skugge { fill: var(--telt-skugge); }
 .fjell .eld-1 { fill: var(--eld-1); } .fjell .eld-2 { fill: var(--eld-2); }
-.fjell .tur { fill: var(--muted); } .fjell .sekk { fill: var(--accent); }
+
 h1 { font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.1; margin: 0 0 10px; letter-spacing: -.01em; }
 .merke {
   display: inline-block; background: var(--accent-soft); color: var(--ink); border-radius: 6px;
@@ -56,9 +69,12 @@ form { margin: 0; }
 `;
 
 const MOUNTAIN = `<svg class="fjell" viewBox="0 0 360 120" aria-hidden="true" focusable="false">
+<circle class="sol" cx="116" cy="52" r="22"/>
+<path d="M48 39q4-3 10 2 3-6 8-6m12-12q5-1 9 3 2-5 8-6" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"/>
 <path class="bak" d="M0 120 L70 58 L118 86 L186 34 L250 74 L300 50 L360 92 L360 120 Z"/>
 <path class="fram" d="M0 120 L96 78 L150 92 L198 40 L240 40 L290 84 L360 104 L360 120 Z"/>
 <path class="sno" d="M198 40 L188 51 L197 49 L205 54 L213 48 L222 53 L231 47 L240 40 Z"/>
+<path class="sno" d="M49 77 70 58 88 69 75 66 69 71 67 67ZM277 61 300 50 325 67 302 56 296 60 294 57Z"/>
 <path class="telt" d="M202 40 L213 22 L224 40 Z"/><path class="telt-skugge" d="M213 22 L218.5 40 L224 40 Z"/>
 <path class="eld-1" d="M232 40 C228 34 232 30 234 25 C236 30 240 34 236 40 Z"/>
 <path class="eld-2" d="M233 40 C232 37 233.5 34 234 32 C235.5 35 236 37 235 40 Z"/>

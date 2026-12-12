@@ -15,6 +15,8 @@ import {
   plain,
   summary,
 } from './funn-models.js';
+import { Finn } from './rom-element.js';
+import { flatNorsk } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 import { Seg } from './widgets.js';
 import './funn.css';
@@ -36,6 +38,7 @@ export function FindingsPage() {
     asked.current ? familyOf(asked.current) : 'tryggleik',
   );
   const [channel, setChannel] = useState<Channel>('aggregate');
+  const [find, setFind] = useState('');
   const [selected, setSelected] = useState<string | null>(asked.current);
   const [scopes, setScopes] = useState<Partial<Record<Family, PreviewScope>>>({});
   const onScope = useCallback(
@@ -62,6 +65,15 @@ export function FindingsPage() {
     asked.current = null;
     setSelected(rules[0]?.key ?? null);
   }, [list.data]);
+  // Filtering leaves unsaved edits in place. Only choosing another rule can change the editor.
+  const term = flatNorsk(find.trim());
+  const visible = term
+    ? rules.filter((s) =>
+        [s.key, ...s.questions.map((q) => q.id), plain(s.rule.text.nn), summary(s.rule)].some(
+          (value) => flatNorsk(value).includes(term),
+        ),
+      )
+    : rules;
   const leave = () => !dirty.current || window.confirm(LEAVE);
   function choose(key: string) {
     if (key === selected || !leave()) return;
@@ -75,10 +87,6 @@ export function FindingsPage() {
   }
   return (
     <>
-      <p className="ingress funn-ingress">
-        Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon,
-        og du ser med ein gong kva ho gjer med tala i ein runde.
-      </p>
       <div className="funn-filter">
         <Seg
           label="Skjema"
@@ -87,6 +95,7 @@ export function FindingsPage() {
           onChange={(v) => {
             if (v !== family && leave()) {
               asked.current = null;
+              setFind('');
               setFamily(v);
               setSelected(null);
             }
@@ -99,6 +108,7 @@ export function FindingsPage() {
           onChange={(v) => {
             if (v !== channel && leave()) {
               asked.current = null;
+              setFind('');
               setChannel(v);
               setSelected(null);
             }
@@ -110,10 +120,31 @@ export function FindingsPage() {
         <section className="kort funn-liste" aria-labelledby="reglar-tittel">
           <div className="kort-hovud">
             <h2 id="reglar-tittel">Reglar</h2>
-            <span className="muted">{list.data ? `${rules.length} i alt` : 'Hentar …'}</span>
+            <span className="muted">
+              {list.data
+                ? term
+                  ? `${visible.length} av ${rules.length}`
+                  : `${rules.length} i alt`
+                : 'Hentar …'}
+            </span>
           </div>
+          <Finn>
+            <input
+              type="search"
+              className="input"
+              aria-label="Finn regel"
+              placeholder="Finn regel"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
+          {term && !visible.length && (
+            <p className="tom" role="status">
+              Ingen reglar passar.
+            </p>
+          )}
           <ul className="regel-liste">
-            {rules.map((s) => (
+            {visible.map((s) => (
               <li key={s.key}>
                 <button
                   type="button"

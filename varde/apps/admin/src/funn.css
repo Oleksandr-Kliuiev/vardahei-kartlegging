@@ -1,6 +1,8 @@
 /* Funn (2.5): reglane til venstre, redigeringa i midten og førehandsvisinga ved sida av, så verknaden
    av ei endring alltid er synleg. Same kort, brikker og segment som resten av admin; alle fargar er tokens. */
-.funn-ingress { margin-top: -14px; }
+.side .funn-liste .finn-felt { width:auto; margin:12px 12px 2px; flex:none; }
+.funn-liste .regel-rad[aria-current=true] { box-shadow:inset 3px 0 var(--accent); }
+.funn-arbeid .funn-redigering { animation:vis-rad var(--t-base) var(--ease-sti); }
 .funn-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; }
 .funn-flate { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .funn-arbeid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; min-width: 0; }

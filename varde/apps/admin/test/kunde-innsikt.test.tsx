@@ -163,7 +163,7 @@ async function press(b: HTMLButtonElement) {
 }
 
 describe('the client page: «Innsikt» (2.23)', () => {
-  it('has the tabs «Oversikt» and «Innsikt», each its own address', async () => {
+  it('keeps each of the five client views at its own address', async () => {
     await open();
     const tabs = [
       ...view!.div.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Kundesider"] a'),
@@ -171,7 +171,9 @@ describe('the client page: «Innsikt» (2.23)', () => {
     expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Oversikt', `/admin/clients/${C}`],
       ['Innsikt', `/admin/clients/${C}/innsikt`],
+      ['Samtale', `/admin/clients/${C}/samtalar`],
       ['Samla kunderapport', `/admin/clients/${C}/rapport`],
+      ['Til kunden', `/admin/clients/${C}/til-kunden`],
     ]);
     expect(tabs[1]!.getAttribute('aria-current')).toBe('page');
     expect(region('Over tid')).toBeUndefined();

@@ -131,7 +131,11 @@ export function resolve(path: string, search: string): Page {
         <Faner label="Skjema" items={SKJEMA_FANER} current={path} />
         <FindingsPage />
       </>,
-      { title: 'Funn-reglar' },
+      {
+        title: 'Funn-reglar',
+        intro:
+          'Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon, og du ser med ein gong kva ho gjer med tala i ein runde.',
+      },
     );
   if (path === '/admin/surveys/papirkorg')
     return page(
@@ -159,8 +163,8 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />);
-  // A client has «Oversikt», «Innsikt» (2.23) and «Rapport» (2.24), each with its own address.
-  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|rapport))?`);
+  // Deep links to the client's overview, findings, conversations, report and documents.
+  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|samtalar|rapport|til-kunden))?`);
   if (client)
     return page(
       <KundePage key={client[1]} id={client[1]!} tab={client[2]} search={search} />,

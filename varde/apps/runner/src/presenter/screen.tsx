@@ -102,6 +102,11 @@ export function BigScreen({ snapshot, lang }: { snapshot: LiveSnapshot; lang: Sc
   const shown = c?.result;
   return (
     <section class="storskjerm" aria-label={st(lang, 'tittel')} data-state={state ?? 'none'}>
+      {c && snapshot.total > 0 && (
+        <div class="p-steg" aria-hidden="true">
+          <i style={{ transform: `scaleX(${c.no / snapshot.total})` }} />
+        </div>
+      )}
       <div class="hovud">
         {c ? (
           <>
@@ -179,6 +184,10 @@ export function BigScreen({ snapshot, lang }: { snapshot: LiveSnapshot; lang: Sc
         <path
           class="bak"
           d="M0,40 L0,26 L40,18 L80,24 L130,8 L175,20 L220,6 L265,18 L310,10 L355,20 L400,12 L400,40Z"
+        />
+        <path
+          class="sno"
+          d="M100 17.6 130 8 156 15 131 12 124 14 122 12ZM196 13.4 220 6 245 12.7 222 10 219 12 213 10Z"
         />
         <path
           class="fram"

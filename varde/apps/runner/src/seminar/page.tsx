@@ -2,7 +2,10 @@
 // place and the registration form; after registering «Du er påmeld» with a calendar file; after
 // the seminar its material. Languages are those of the seminar, nynorsk first. The first view is
 // shown at rest; «Du er påmeld» rises in (useEnter).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState, useLayoutEffect } from 'preact/hooks';
+import { drawFjord } from '@varde/ui/fjord';
+import '@varde/ui/fjord.css';
+import { Display } from '../display.js';
 import { ContactCard, VARDAHEI_CONTACT } from '../contact.js';
 import { CairnMark, Icon } from '../icons.js';
 import logo from '../logo.png';
@@ -18,7 +21,8 @@ type View =
   | { kind: 'ready'; seminar: PublicSeminar };
 type Props = { seminar: PublicSeminar; lang: SemLang };
 
-const pick = (value: Partial<Record<SemLang, string>>, lang: SemLang) => value[lang] ?? value.nn ?? '';
+const pick = (value: Partial<Record<SemLang, string>>, lang: SemLang) =>
+  value[lang] ?? value.nn ?? '';
 const hostOf = (url: string) => {
   try {
     return new URL(url).hostname;
@@ -27,14 +31,22 @@ const hostOf = (url: string) => {
   }
 };
 
-/** Layers of hills under the top line, in the colours of the landscape tokens. */
 function Hills() {
+  const scene = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    const view = scene.current!;
+    const art = drawFjord(view, 'survey');
+    return () => art.remove();
+  }, []);
   return (
-    <svg class="sem-fjell" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path class="bak" d="M0,48 L0,30 L40,22 L80,28 L130,12 L175,24 L220,9 L265,22 L310,14 L355,24 L400,16 L400,48Z" />
-      <path class="midt" d="M0,48 L0,36 L50,30 L95,38 L150,26 L200,34 L245,24 L300,34 L350,28 L400,32 L400,48Z" />
-      <path class="fram" d="M0,48 L0,42 L60,38 L120,44 L180,36 L240,42 L300,38 L360,44 L400,40 L400,48Z" />
-    </svg>
+    <svg
+      class="sem-fjell"
+      ref={scene}
+      viewBox="300 16 820 268"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      focusable="false"
+    />
   );
 }
 
@@ -60,7 +72,11 @@ function Facts({ seminar, lang }: Props) {
         <li>
           <Icon name="folk" />
           <span>
-            {t('forKundar')} {list(seminar.clients.map((c) => c.name), lang)}
+            {t('forKundar')}{' '}
+            {list(
+              seminar.clients.map((c) => c.name),
+              lang,
+            )}
           </span>
         </li>
       )}
@@ -160,7 +176,10 @@ function Problem({ status, replaced, lang }: { status: number; replaced: boolean
       ? ['byttTittel', 'byttTekst']
       : ['ugyldigTittel', 'ugyldigTekst'];
   return (
-    <div class="skjerm tilstand" data-state={offline ? 'offline' : replaced ? 'revoked' : 'invalid'}>
+    <div
+      class="skjerm tilstand"
+      data-state={offline ? 'offline' : replaced ? 'revoked' : 'invalid'}
+    >
       <div class="ikon anim">
         <Icon name={offline ? 'varsel' : 'lenke'} />
       </div>
@@ -210,10 +229,16 @@ export function SeminarPage() {
         <span class="logo-plate">
           <img class="logo" src={logo} alt="Vardahei IT" width={120} height={24} />
         </span>
+        <Display lang={lang} />
         {seminar && seminar.languages.length > 1 && (
           <div class="seg sprak" role="group" aria-label={st(lang, 'sprak')}>
             {seminar.languages.map((l) => (
-              <button type="button" id={`sprak-${l}`} aria-pressed={lang === l} onClick={() => setLang(l)}>
+              <button
+                type="button"
+                id={`sprak-${l}`}
+                aria-pressed={lang === l}
+                onClick={() => setLang(l)}
+              >
                 {NAMES[l]}
               </button>
             ))}
@@ -232,7 +257,9 @@ export function SeminarPage() {
             </p>
           </div>
         )}
-        {view.kind === 'error' && <Problem status={view.status} replaced={view.replaced} lang={lang} />}
+        {view.kind === 'error' && (
+          <Problem status={view.status} replaced={view.replaced} lang={lang} />
+        )}
         {seminar && done && <Registered seminar={seminar} lang={lang} code={code} />}
         {seminar && !done && seminar.phase === 'open' && (
           <div class="skjerm sem-open" data-step="open">
@@ -244,7 +271,12 @@ export function SeminarPage() {
               {pick(seminar.topic, lang)}
             </h1>
             <Facts seminar={seminar} lang={lang} />
-            <RegistrationForm seminar={seminar} code={code} lang={lang} onDone={() => setDone(true)} />
+            <RegistrationForm
+              seminar={seminar}
+              code={code}
+              lang={lang}
+              onDone={() => setDone(true)}
+            />
           </div>
         )}
         {seminar && !done && seminar.phase === 'held' && <Held seminar={seminar} lang={lang} />}

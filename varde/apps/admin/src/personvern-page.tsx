@@ -4,6 +4,7 @@ import { DeletionPage } from './deletion-page.js';
 import { ExportPage } from './export-page.js';
 import { KontaktSjekk } from './kontaktar.js';
 import { Logg } from './logg.js';
+import { Icon, type IconName } from './icons.js';
 import { Faner } from './widgets.js';
 
 export const PERSONVERN = [
@@ -13,6 +14,12 @@ export const PERSONVERN = [
   ['logg', 'Logg'],
 ] as const;
 type Tab = (typeof PERSONVERN)[number][0];
+const symbols: Record<Tab, IconName> = {
+  eksport: 'ned',
+  sletting: 'slett',
+  kontaktar: 'folk',
+  logg: 'klokke',
+};
 export const personvernTab = (tab: string | undefined): Tab =>
   PERSONVERN.find(([k]) => k === tab)?.[0] ?? 'eksport';
 
@@ -22,13 +29,24 @@ export function PersonvernPage({ tab }: { tab: string | undefined }) {
     <>
       <Faner
         label="Personvern"
-        items={PERSONVERN.map(([k, text]) => [`/admin/personvern/${k}`, text] as const)}
+        items={PERSONVERN.map(
+          ([k, text]) =>
+            [
+              `/admin/personvern/${k}`,
+              <>
+                <Icon name={symbols[k]} small />
+                {text}
+              </>,
+            ] as const,
+        )}
         current={`/admin/personvern/${fane}`}
       />
-      {fane === 'eksport' && <ExportPage />}
-      {fane === 'sletting' && <DeletionPage />}
-      {fane === 'kontaktar' && <KontaktSjekk />}
-      {fane === 'logg' && <Logg title="Logg" filter />}
+      <div key={fane} className="vern-fane" data-vern={fane}>
+        {fane === 'eksport' && <ExportPage />}
+        {fane === 'sletting' && <DeletionPage />}
+        {fane === 'kontaktar' && <KontaktSjekk />}
+        {fane === 'logg' && <Logg title="Logg" filter />}
+      </div>
     </>
   );
 }

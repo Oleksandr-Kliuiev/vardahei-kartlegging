@@ -11,6 +11,7 @@ import { ClientForm } from './clients-form.js';
 import { ArkiverKunde } from './kunde-arkiv.js';
 import type { Dashboard } from './dashboard-models.js';
 import { dashboardQuery } from './dashboard-page.js';
+import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { roundsOf } from './kundar-page.js';
 import { KundeFunn } from './kunde-funn.js';
@@ -53,6 +54,7 @@ export function KundePage({
   const asked = params.get('runde');
   const toFunn = asked !== null || params.has('funn');
   const seminars = useQuery({
+    enabled: !tab,
     queryKey: ['seminars', 'list'],
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
@@ -61,7 +63,7 @@ export function KundePage({
   const mine = roundsOf(rounds.data, id);
   const answered = mine.filter((r) => r.has_data);
   const results = useQueries({
-    queries: answered.map((r) => dashboardQuery(query(r.id, id))),
+    queries: tab ? [] : answered.map((r) => dashboardQuery(query(r.id, id))),
   });
   const result = new Map(answered.map((r, i) => [r.id, results[i]]));
   const [editing, setEditing] = useState(false);
@@ -103,20 +105,23 @@ export function KundePage({
       <div className="rom-topp">
         {back}
         <div className="sidetittel">
-          <div>
-            <h1>{client.name}</h1>
-            <p>
-              {client.archived_at !== null && (
-                <>
-                  <span className="chip">Arkivert</span>
-                  {' · '}
-                </>
-              )}
-              {mine.length} {mine.length === 1 ? 'runde' : 'rundar'}
-            </p>
-            {/* The tags sort the cohorts of a campaign, so the client's own page has to show which
+          <div className="rad-profil">
+            <Monogram name={client.name} />
+            <div>
+              <h1>{client.name}</h1>
+              <p>
+                {client.archived_at !== null && (
+                  <>
+                    <span className="chip">Arkivert</span>
+                    {' · '}
+                  </>
+                )}
+                {mine.length} {mine.length === 1 ? 'runde' : 'rundar'}
+              </p>
+              {/* The tags sort the cohorts of a campaign, so the client's own page has to show which
                 ones he carries — not only the form that sets them. */}
-            <Merkelappar tags={client.tags} />
+              <Merkelappar tags={client.tags} />
+            </div>
           </div>
           {!editing &&
             (rapport ? (
@@ -143,11 +148,31 @@ export function KundePage({
       <Faner
         label="Kundesider"
         items={[
-          [base, 'Oversikt'],
-          [`${base}/innsikt`, 'Innsikt'],
+          [
+            base,
+            <>
+              <Icon name="bygg" small />
+              Oversikt
+            </>,
+          ],
+          [
+            `${base}/innsikt`,
+            <>
+              <Icon name="graf" small />
+              Innsikt
+            </>,
+          ],
+          [
+            `${base}/samtalar`,
+            <>
+              <Icon name="prat" small />
+              Samtale
+            </>,
+          ],
           [
             `${base}/rapport`,
             <>
+              <Icon name="dok" small />
               Samla kunderapport
               {marked > 0 && (
                 <span className="fane-tal">
@@ -157,10 +182,30 @@ export function KundePage({
               )}
             </>,
           ],
+          [
+            `${base}/til-kunden`,
+            <>
+              <Icon name="send" small />
+              Til kunden
+            </>,
+          ],
         ]}
-        current={innsikt ? `${base}/innsikt` : rapport ? `${base}/rapport` : base}
+        current={tab ? `${base}/${tab}` : base}
       />
-      {innsikt ? (
+      {tab === 'samtalar' ? (
+        <KundeSamtalar client={client.id} full />
+      ) : tab === 'til-kunden' ? (
+        <>
+          <ErrorMessage error={rounds.error ?? insight.error} />
+          <TilKunden
+            client={client.id}
+            rounds={mine}
+            ready={!!rounds.data}
+            highlights={marked}
+            full
+          />
+        </>
+      ) : innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
       ) : rapport ? (
         <KundeRapport key={client.id} client={client.id} innsikt={`${base}/innsikt`} />

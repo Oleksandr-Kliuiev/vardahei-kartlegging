@@ -1,6 +1,10 @@
 // «Framdrift» of one round (the round page, 2.17): key numbers, the trail per client, the table and
 // where people stop. Only aggregates from the progress API (ADR-021).
 import { useQuery } from '@tanstack/react-query';
+import { FjordTrail } from './fjord-trail.js';
+import { Icon } from './icons.js';
+import { follow } from './nav.js';
+import { deadlineText, nextDeadline } from './runde-frist.js';
 import { api } from './api.js';
 import type { Cell, Progress, Round } from './models.js';
 import { listText } from './norsk.js';
@@ -22,6 +26,10 @@ export function ProgressRound({ round }: { round: Round }) {
   // A closed round (09.12): nobody is answering, so the live columns and the stops of the last day
   // have nothing to say; the page keeps what stays true.
   const done = isDone(round);
+  const deadline = nextDeadline(round);
+  const distribution = `/admin/rounds/${round.id}/utsending`;
+  const loaded = !!progress.data && clients.length === round.round_clients.length;
+  const reached = loaded ? clients.filter((c) => c.responses_total > 0).length : null;
   const name = (p: Progress) =>
     round.round_clients.find((rc) => rc.id === p.round_client_id)?.client.name ?? '';
   // One card per client with something to show; the others share one line instead of a card each
@@ -32,7 +40,50 @@ export function ProgressRound({ round }: { round: Round }) {
   const quiet = clients.filter((p) => !shown.includes(p));
   return (
     <>
-      <Kpis clients={clients} loading={progress.isLoading} round={round} />
+      {!done && (
+        <div className="runde-land">
+          <section className="fjell" aria-labelledby="runde-sti">
+            <FjordTrail reached={reached} count={round.round_clients.length} />
+            <div className="fjell-info">
+              <div className="fjell-fakta">
+                <span>
+                  <Icon name="kalender" small />
+                  {deadline ? deadlineText(deadline) : 'Ingen frist'}
+                </span>
+              </div>
+              <h2 id="runde-sti">
+                {!round.round_clients.length
+                  ? 'Ingen kundar enno'
+                  : reached === null
+                    ? 'Kundar med svar'
+                    : `${reached} av ${round.round_clients.length} ${round.round_clients.length === 1 ? 'kunde' : 'kundar'} med svar`}
+              </h2>
+              <div className="fjell-handling">
+                <a
+                  href={distribution}
+                  className="btn primary"
+                  onClick={(e) => follow(e, distribution)}
+                >
+                  Sjå utsending
+                  <Icon name="pil" small />
+                </a>
+                {round.template_version_id && (
+                  <a
+                    className="btn"
+                    href={`/r?preview=${encodeURIComponent(round.template_version_id)}`}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <Icon name="start" small />
+                    Prøv skjema<span className="sr-only"> i ny fane</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+      <Kpis clients={clients} loading={!loaded} round={round} />
       <div className="flate">
         <ClientTrails round={round} clients={clients} />
       </div>

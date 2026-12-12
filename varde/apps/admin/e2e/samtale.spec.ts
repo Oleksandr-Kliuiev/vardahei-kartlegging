@@ -37,7 +37,7 @@ async function publishedGuide(page: Page, title: string) {
 
 test('a conversation at the table is saved field by field, through a reload and a lost network', async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(120_000);
   await login(page);
   const s = await state(page);
@@ -83,6 +83,7 @@ test('a conversation at the table is saved field by field, through a reload and 
     page.getByRole('navigation', { name: 'Samtalen' }).getByRole('link', { name: 'Spørsmål' }),
   ).toHaveAttribute('aria-current', 'step');
 
+  await page.screenshot({ path: info.outputPath('samtale.png'), animations: 'disabled' });
   // Question 1: what the client says, the rating by keyboard while typing, the conclusion.
   const answer = page.getByLabel('Kva seier kunden?');
   await answer.fill('Ingen definert ansvarleg, men det går naturleg til dagleg leiar.');
@@ -212,6 +213,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(sheets.first()).toContainText('God merksemd i leiinga.');
   await expect(sheets.last()).toContainText('Skrive medan nettet var borte.');
   await expect(sheets.last()).toContainText('Eigne notat frå Vardahei er ikkje med.');
+  await page.screenshot({ path: info.outputPath('referat.png'), animations: 'disabled' });
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
   await expect(page.getByText(/^Utkast:/)).toHaveCount(0);
 

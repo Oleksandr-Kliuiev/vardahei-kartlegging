@@ -136,9 +136,11 @@ function useThumb(selector: string, chosen: string) {
     thumb = useRef<HTMLSpanElement>(null),
     placed = useRef(false);
   useLayoutEffect(() => {
+    const row = box.current;
+    if (!row) return;
     const place = () => {
       const t = thumb.current,
-        on = box.current?.querySelector<HTMLElement>(selector);
+        on = row.querySelector<HTMLElement>(selector);
       if (!t) return;
       t.style.opacity = on ? '1' : '0';
       if (!on) return;
@@ -150,21 +152,20 @@ function useThumb(selector: string, chosen: string) {
         t.style.transition = '';
         placed.current = true;
       }
+      // Keep the chosen tab visible on phones and when the window gets narrower.
+      if (row.scrollWidth > row.clientWidth) {
+        const left = on.offsetLeft,
+          right = left + on.offsetWidth;
+        if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 24);
+        else if (right > row.scrollLeft + row.clientWidth)
+          row.scrollLeft = right - row.clientWidth + 24;
+      }
     };
     place();
-    // A row that scrolls sideways (a phone, long round names) shows the chosen item (2.21).
-    const row = box.current,
-      on = row?.querySelector<HTMLElement>(selector);
-    if (row && on && row.scrollWidth > row.clientWidth) {
-      const left = on.offsetLeft,
-        right = left + on.offsetWidth;
-      if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 24);
-      else if (right > row.scrollLeft + row.clientWidth)
-        row.scrollLeft = right - row.clientWidth + 24;
-    }
-    if (typeof ResizeObserver === 'undefined' || !box.current) return;
+    if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(place);
-    watch.observe(box.current);
+    watch.observe(row);
+    for (const item of row.querySelectorAll('a,button')) watch.observe(item);
     return () => watch.disconnect();
   }, [chosen]);
   return { box, thumb };

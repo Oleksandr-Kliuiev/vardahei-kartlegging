@@ -2,9 +2,10 @@
 // følgjast opp» and the counts in the portal's words, «Over tid» with the zone as a word and points or the
 // share of answers with high risk, and the new card «Til kunden»: every document to the client with one
 // state, what is not sent first, «Samla kunderapport» last, and a calm line when there is nothing.
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KundePage } from '../src/kunde-page.js';
-import { mount, settle } from './support.js';
+import { button, mount, settle } from './support.js';
 
 const C = 'c1';
 const counts = { ivaretatt: 8, forbetring: 9, manglar: 6, ikkje_aktuelt: 1, none: 3 };
@@ -221,6 +222,19 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
 });
 
 describe('«Til kunden» (2.28)', () => {
+  it('filters waiting and sent documents separately from drafts and older unmarked reports', async () => {
+    view = mount(<KundePage id={C} tab="til-kunden" />, true);
+    for (let i = 0; i < 5; i++) await settle();
+    const card = region('Til kunden');
+    const original = rows();
+    act(() => button(card, 'Ventar 2').click());
+    expect(rows().map((row) => row[1])).toEqual(['Ikkje sendt', 'Ikkje sendt']);
+    act(() => button(card, 'Sende').click());
+    expect(rows().map((row) => row[1])).toEqual(['Sendt 4. des.', 'Sendt 6. mai']);
+    act(() => button(card, 'Alle').click());
+    expect(rows()).toEqual(original);
+  });
+
   it('lists what goes to the client: not sent first, newest first, then sent, the client report last', async () => {
     await open();
     const card = region('Til kunden');

@@ -1,0 +1,170 @@
+// Check the shared visual shell against server-rendered fixtures, with and without motion.
+import { expect, test, type Page } from '@playwright/test';
+import { login, menu, state } from './support.js';
+
+async function fits(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 882 });
+  await expect
+    .configure({ soft: true })
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+      message: `${new URL(page.url()).pathname} must fit a ${width}px viewport`,
+      timeout: 2200,
+    })
+    .toBe(width);
+}
+
+test('section titles, tools and the client workspace fit desktop and narrow phones', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await login(page);
+  const s = await state(page);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const sections = [
+    'surveys',
+    'surveys/funn',
+    'surveys/papirkorg',
+    'rounds',
+    'clients',
+    'seminars',
+    'samtalar',
+    'personvern',
+    'personvern/sletting',
+    'personvern/kontaktar',
+    'personvern/logg',
+    'settings',
+  ];
+  for (const path of sections) {
+    await page.goto(`/admin/${path}`);
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('.utsyn')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('.utsyn .seglar')).toHaveCSS('animation-name', 'none');
+    const ready: Record<string, string> = {
+      surveys: '.bib-kort',
+      'surveys/funn': '.regel-rad',
+      rounds: '.rad-lenkje',
+      clients: '.rad-lenkje',
+      settings: '#inn-tittel',
+      'personvern/sletting': '.sletting-forhand',
+      seminars: 'main .sem-kontaktar',
+    };
+    if (ready[path]) await expect(page.locator(ready[path]).first()).toBeVisible();
+    for (const width of [1440, 390, 320]) {
+      await fits(page, width);
+      if (
+        width !== 320 &&
+        [
+          'clients',
+          'rounds',
+          'surveys',
+          'surveys/funn',
+          'settings',
+          'personvern',
+          'samtalar',
+          'seminars',
+        ].includes(path)
+      )
+        await page.screenshot({
+          path: info.outputPath(`${path.replace('/', '-')}-${width}.png`),
+          animations: 'disabled',
+        });
+    }
+  }
+  await fits(page, 1360);
+  await page.goto(`/admin/clients/${s.kunde.client}`);
+  const tabs = page.getByRole('navigation', { name: 'Kundesider' });
+  for (const label of ['Oversikt', 'Samtale', 'Til kunden', 'Innsikt', 'Samla kunderapport']) {
+    const tab = tabs.getByRole('link', { name: label });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('main .kort').first()).toBeVisible();
+    if (label === 'Samtale' || label === 'Til kunden') {
+      await page.reload();
+      await expect(tab).toHaveAttribute('aria-current', 'page');
+      await expect(
+        page.getByRole('heading', { name: label === 'Samtale' ? 'Samtalar' : label, exact: true }),
+      ).toBeVisible();
+    }
+    await fits(page, 390);
+    await expect(tab).toBeInViewport({ ratio: 0.95 });
+    await page.screenshot({
+      path: info.outputPath(`client-${label}-390.png`),
+      animations: 'disabled',
+    });
+    await fits(page, 320);
+    await expect(tab).toBeInViewport({ ratio: 0.95 });
+    await fits(page, 1360);
+    await page.screenshot({ path: info.outputPath(`client-${label}.png`), animations: 'disabled' });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('display preferences stay in sync with the toolbar, including reload and replay', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await login(page);
+  await menu(page, 'Innstillingar');
+  const top = page.getByRole('group', { name: 'Tema', exact: true });
+  const colours = page.getByRole('group', { name: 'Fargetema' });
+  const motion = page.getByRole('group', { name: 'Fart på rørsla' });
+  const replay = page.getByRole('button', { name: 'Spel av på nytt' });
+  await colours.getByRole('button', { name: 'Mørk' }).click();
+  await expect(top.getByRole('button', { name: 'Mørk' })).toHaveAttribute('aria-pressed', 'true');
+  await motion.getByRole('button', { name: 'Sakte film (4×)' }).click();
+  const toolbar = page.getByRole('combobox', { name: 'Rørsle', exact: true });
+  await expect(toolbar).toHaveValue('slow');
+  await replay.click();
+  await expect(page.locator('.inn-spor i')).toHaveCSS('animation-duration', '3.6s');
+  await toolbar.selectOption('reduced');
+  await expect(replay).toBeDisabled();
+  await expect(motion.getByRole('button', { name: 'Utan rørsle' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.reload();
+  await expect(replay).toBeDisabled();
+  await expect(colours.getByRole('button', { name: 'Mørk' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.screenshot({ path: info.outputPath('tema.png') });
+  await top.getByRole('button', { name: 'Lys' }).click();
+  await expect(colours.getByRole('button', { name: 'Lys' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await motion.getByRole('button', { name: 'Som systemet' }).click();
+  await expect(replay).toBeEnabled();
+});
+
+test('survey filters, safe preview, finding search and conversation guide shortcut', async ({
+  page,
+}) => {
+  await login(page);
+  await menu(page, 'Skjema');
+  const filters = page.getByRole('group', { name: 'Skjemastatus' });
+  await filters.getByRole('button', { name: /Publiserte/ }).click();
+  await expect(page.locator('.bib-kort').first()).toBeVisible();
+  const preview = page.locator('.bib-prove').first();
+  await expect(preview).toHaveAttribute('href', /^\/r\?preview=/);
+  await expect(preview).toHaveAttribute('rel', 'noopener');
+  await filters.getByRole('button', { name: /Med utkast/ }).click();
+  await expect(page.locator('.bib-kort:not(.har-utkast)')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Funn-reglar' }).click();
+  const current = page.locator('.regel-rad[aria-current="true"]');
+  await expect(current).toBeVisible();
+  const text = await current.innerText();
+  const search = page.getByRole('searchbox', { name: 'Finn regel' });
+  await search.fill('Ingen regel med denne teksten');
+  await expect(page.locator('.regel-rad')).toHaveCount(0);
+  await expect(page.locator('#funn-redigering')).toBeVisible();
+  await search.fill('');
+  expect(await current.innerText()).toBe(text);
+  await menu(page, 'Samtalar');
+  await page.getByRole('link', { name: 'Lag ein samtaleguide' }).click();
+  await expect(page.getByRole('radio', { name: /Samtale med nøkkelpersonar/ })).toBeChecked();
+});

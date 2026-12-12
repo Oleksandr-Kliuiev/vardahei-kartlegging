@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
+import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { Tilstand } from './kunde-samtalar.js';
 import { follow, goTo, useTitle } from './nav.js';
@@ -104,6 +105,11 @@ export function SamtaleRundePage({
           <div>
             <h1>{summary.name}</h1>
             <p>{facts.join(' · ')}</p>
+            {summary.counts.total > 0 && (
+              <span className="sm-maalar" aria-hidden="true">
+                <i style={{ width: `${(summary.counts.done * 100) / summary.counts.total}%` }} />
+              </span>
+            )}
           </div>
           <span className="handlingar">
             <span className={chip}>{status}</span>
@@ -181,7 +187,7 @@ function Kundar({
     return (
       <li key={r.id} className="sm-kunderad">
         <span className="sm-rundnamn">
-          <b>{r.client.name}</b>
+          <b className="rad-profil"><Monogram name={r.client.name} />{r.client.name}</b>
           {meta && <span>{meta}</span>}
         </span>
         <span className="sm-kunderad-status">

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'r
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
+import { Utsyn } from './utsyn.js';
 import { api } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
@@ -182,9 +183,15 @@ function Shell({ name }: { name: string | null }) {
           />
         )}
         {vurdering && !focus && <VurderingBrytar className="vurdering-smal" />}
-        <main className={page.wide ? 'side side-vid' : 'side'} id="innhald" ref={main}>
+        <main
+          className={page.wide ? 'side side-vid' : 'side'}
+          id="innhald"
+          data-rom={section?.icon}
+          ref={main}
+        >
           {page.heading && (
-            <div className="sidetittel">
+            <div className="sidetittel rom-utsyn">
+              {section && <Utsyn key={section.icon} kind={section.icon} />}
               <div>
                 <h1>{page.heading.title}</h1>
                 {page.heading.intro && <p>{page.heading.intro}</p>}

@@ -108,6 +108,7 @@ export function DeletionPage() {
   }
   return (
     <section className="del smal">
+      <h2>Vel kva som skal slettast</h2>
       <p>Sletting tek bort svar og fritekst. Publiserte samla tal blir verande.</p>
       <fieldset disabled={busy} onChange={changed}>
         <label>

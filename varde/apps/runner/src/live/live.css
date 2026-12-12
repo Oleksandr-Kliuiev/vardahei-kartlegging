@@ -1,5 +1,12 @@
 /* Live-spørsmål på mobilen (3.6): same kolonne og skjermar som spørjeskjemaet; meldingane mellom
    spørsmåla står stille og tydelege, og ein liten merknad seier at svaret er anonymt. */
+.live .live-melding { display:grid; justify-items:start; gap:4px; padding-block:24px 12px; }
+.live .live-melding .eyebrow {
+  max-width:100%; overflow-wrap:anywhere; background:var(--accent-soft); color:var(--accent-text);
+  border-radius:10px; padding:7px 11px; letter-spacing:.035em;
+}
+.live .live-anonym { display:flex; gap:8px; align-items:baseline; }
+.live .live-anonym::before { content:''; display:inline-block; width:8px; height:8px; flex:none; border-radius:50%; background:var(--live); }
 .live-melding h1 {
   font-size: clamp(1.8rem, 6.4vw, 2.4rem);
   line-height: 1.1;

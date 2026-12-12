@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { ADMIN_GROUP } from './global-setup.js';
 
-test('home: login link without a session, name and logout after login', async ({ page }) => {
+test('home: login link without a session, name and logout after login', async ({ page }, info) => {
   const res = await fetch(`${process.env.MOCK_OIDC_ORIGIN}/__scenario`, {
     method: 'POST',
     body: JSON.stringify({ groups: [ADMIN_GROUP] }),
@@ -16,11 +16,20 @@ test('home: login link without a session, name and logout after login', async ({
     }
   });
 
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Varde' })).toBeVisible();
   await expect(page.getByText('Under arbeid')).toBeVisible();
-  // The inline style passes the CSP hash: the kartlegging background is applied.
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(238, 242, 244)');
+  // Both Varde palettes are applied through the hashed inline style.
+  const background = page.locator('body');
+  const sun = page.locator('.fjell .sol');
+  await expect(background).toHaveCSS('background-color', 'rgb(244, 247, 250)');
+  await expect(sun).toHaveCSS('animation-name', 'solopp');
+  await page.screenshot({ path: info.outputPath('login-light.png'), animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(background).toHaveCSS('background-color', 'rgb(13, 27, 38)');
+  await expect(sun).toHaveCSS('animation-name', 'none');
+  await page.screenshot({ path: info.outputPath('login-dark.png') });
   const login = page.getByRole('link', { name: 'Logg inn med Microsoft' });
   await expect(login).toHaveAttribute('href', '/auth/login');
   expect(external).toEqual([]);

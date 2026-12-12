@@ -322,6 +322,7 @@ function Comparison({
   client: string;
   onClient: (c: string) => void;
 }) {
+  const [emphasis, setEmphasis] = useState<'both' | 'before' | 'after'>('both');
   const source = (s: 'released' | 'live') => (s === 'released' ? 'publiserte tal' : 'levande tal');
   return (
     <>
@@ -347,11 +348,25 @@ function Comparison({
             Etter: {svar(data.total.after.respondents)} ({source(data.rounds.after.source)}).
           </p>
           <Total data={data} />
-          {data.questions
-            .filter((q) => !quiet(q))
-            .map((q) => (
-              <Question key={q.id} q={q} />
-            ))}
+          {data.questions.some((q) => !quiet(q) && q.before && q.after) && (
+            <Seg
+              label="Framhev svarfordeling"
+              value={emphasis}
+              onChange={setEmphasis}
+              options={[
+                ['both', 'Begge'],
+                ['before', 'Før'],
+                ['after', 'Etter'],
+              ]}
+            />
+          )}
+          <div className="sem-fordeling" data-vekt={emphasis}>
+            {data.questions
+              .filter((q) => !quiet(q))
+              .map((q) => (
+                <Question key={q.id} q={q} />
+              ))}
+          </div>
           {data.questions.some(quiet) && (
             <p className="forklaring" data-testid="fe-utan-tal">
               For få svar til å vise tal:{' '}

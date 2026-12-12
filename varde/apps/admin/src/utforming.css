@@ -1,0 +1,57 @@
+/* Personal display preferences are independent of the portal defaults saved below. */
+.inn-vising { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr)); gap:16px; }
+.inn-vising > section { padding:20px; display:grid; align-content:start; gap:16px; grid-template-columns:minmax(0,1fr); }
+.inn-vising .seg { justify-self:start; }
+.inn-vising h2 { margin:0; }
+.inn-tema { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.inn-tema button { background:none; border:1px solid var(--line); border-radius:13px; padding:6px 6px 10px; color:var(--ink); min-width:0; font-size:13px; font-weight:600; transition:background-color var(--t-quick),border-color var(--t-quick); }
+.inn-tema button > span:last-child { display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap; }
+.inn-tema button[aria-pressed="true"] { color:var(--accent-text); background:var(--accent-soft); border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.inn-prove {
+  position:relative; display:grid; grid-template-columns:26% 1fr; gap:6px; margin-bottom:10px; height:78px;
+  padding:7px; border-radius:8px; overflow:hidden; background:#e4eef3;
+}
+.inn-prove i { border-radius:5px; background:#fff; }
+.inn-prove i:first-child { grid-row:span 2; }
+.inn-prove i:nth-child(2) { background:linear-gradient(150deg,#ffc273 23%,#b0dfe9 24% 57%,#246682 58% 72%,#203f57 73%); }
+.inn-prove.dark { background:#0b1827; }
+.inn-prove.dark i { background-color:#253b50; }
+.inn-prove.dark i:nth-child(2) { filter:brightness(.73) hue-rotate(22deg); }
+.inn-prove.system::after { content:""; background:#09182a; position:absolute; inset:0; clip-path:polygon(100% 0,100% 100%,0 100%); opacity:.68; }
+.inn-test { display:flex; align-items:center; gap:28px; }
+.inn-spor { flex:1; height:6px; background:var(--bg-sunken); position:relative; border-radius:99px; margin:14px 0; }
+.inn-spor i { position:absolute; inset:0; border-radius:inherit; background:var(--accent); transform-origin:left; animation:band-inn var(--t-walk) var(--ease-gang); }
+.inn-spor span { position:absolute; top:50%; left:100%; transform:translate(-50%,-50%); border-radius:50%; width:32px; height:32px; display:grid; place-items:center; background:var(--accent); color:var(--on-accent); animation:prove-inn var(--t-walk) var(--ease-gang); }
+@keyframes prove-inn { from { left:0; } }
+.side .inn-skjema { max-width:none; grid-template-columns:minmax(0,1fr); }
+.side .inn-gruppe { border-top:1px solid var(--line); padding-top:12px; }
+.side .inn-gruppe legend { font-size:15px; padding-right:12px; }
+.side .inn-skjema h2 { letter-spacing:-.02em; }
+@media (max-width:580px) {
+  .inn-vising > section { padding:15px; }
+  .inn-tema { gap:5px; }
+  .inn-tema button { font-size:12px; padding:4px 4px 8px; }
+  .inn-tema button .icon { display:none; }
+  .inn-prove { height:56px; gap:3px; padding:4px; }
+  .inn-vising .seg button { white-space:normal; flex:1; font-size:12px; padding:5px 8px; }
+}
+
+/* Privacy separates data selection, downloads and deletion. */
+.vern-fane { min-width:0; }
+.vern-fane > .del { margin-top:0; max-width:none; padding:clamp(16px,2vw,26px); }
+.vern-fane > .del > h2 { margin-bottom:9px; }
+.vern-fane > .del > p:first-of-type { color:var(--ink-muted); margin-block:0 18px; }
+.vern-fane > .del > label, .eksport-val > label { max-width:100%; min-width:0; }
+.vern-fane :is(select,input,textarea) { max-width:100%; min-width:0; }
+.vern-fane[data-vern="sletting"] > .del > h2 { color:var(--danger-fg); }
+.vern-fane[data-vern="sletting"] > .del { max-width:760px; border-top:3px solid var(--danger-line); }
+.eksport-val { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); }
+.eksport-val > label { display:grid; gap:8px; font-size:14px; font-weight:650; }
+.eksport-val select { width:100%; min-height:42px; }
+.vern-fane[data-vern="eksport"] .handlingar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:10px; margin:18px 0; }
+.vern-fane[data-vern="eksport"] .knapp { display:flex; gap:10px; align-items:center; white-space:normal; min-height:52px; text-decoration:none; font-weight:650; background:var(--accent-soft); color:var(--accent-text); border:1px solid var(--line); border-radius:12px; }
+.vern-fane .knapp .icon { flex:none; }
+.vern-fane .knapp:hover { border-color:var(--accent); }
+.vern-fane .arkiv,.vern-fane .handover { margin-top:20px; padding-top:20px; border-top:1px solid var(--line); }
+.vern-fane .logg > li:hover { background:var(--surface-hover); }
+.vern-fane .logg > li { transition:background var(--t-quick); }

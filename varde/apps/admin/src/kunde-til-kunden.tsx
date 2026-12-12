@@ -2,6 +2,9 @@
 // the client, in one place and with one state. A row per document: the report of each closed round, the
 // referat of each finished conversation, and «Samla kunderapport» last; what is not sent first, newest
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
+import { useState } from 'react';
+import { ErrorMessage } from './queries.js';
+import { Seg } from './widgets.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { shortDay } from './innsikt-models.js';
@@ -123,7 +126,9 @@ export function TilKunden({
   rounds,
   ready,
   highlights,
+  full = false,
 }: {
+  full?: boolean;
   client: string;
   /** The client's rounds, as the page has them. */
   rounds: readonly Round[];
@@ -132,6 +137,7 @@ export function TilKunden({
   /** The number of highlights («Innsikt»): a client report is only there to send with some. */
   highlights: number;
 }) {
+  const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
   const talks = useClientInterviews(client);
   // The builder's own query: read only when there is a report to speak of (a read makes its row).
   const report = useQuery({
@@ -149,6 +155,13 @@ export function TilKunden({
   const samlaVentar = samla !== null && !samla.sent && samla.exported !== null;
   const ventar = unsent.length + (samlaVentar ? 1 : 0);
   const loading = !ready || (!talks.data && !talks.error);
+  const shown =
+    filter === 'waiting'
+      ? unsent
+      : filter === 'sent'
+        ? sent.filter((d) => d.sent)
+        : [...unsent, ...sent];
+  const showReport = filter === 'all' || (filter === 'waiting' ? samlaVentar : !!samla?.sent);
   const rapport = `/admin/clients/${client}/rapport`;
   return (
     <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
@@ -161,9 +174,30 @@ export function TilKunden({
         )}
       </div>
       <div className="kort-innhald">
-        {docs.length || samla ? (
+        {full && (
+          <>
+            <p className="under">
+              Varde sender ingenting. Når du har sendt eit dokument, kan du merke det som sendt på
+              sida for dokumentet.
+            </p>
+            <ErrorMessage error={talks.error ?? report.error} />
+            {(docs.length > 0 || samla || filter !== 'all') && (
+              <Seg
+                label="Dokumentstatus"
+                value={filter}
+                options={[
+                  ['all', 'Alle'],
+                  ['waiting', `Ventar ${ventar}`],
+                  ['sent', 'Sende'],
+                ]}
+                onChange={setFilter}
+              />
+            )}
+          </>
+        )}
+        {shown.length || (showReport && samla) ? (
           <ul className="dok-liste">
-            {[...unsent, ...sent].map((d) => (
+            {shown.map((d) => (
               <Rad
                 key={d.key}
                 title={d.title}
@@ -174,7 +208,7 @@ export function TilKunden({
                 to={d.to}
               />
             ))}
-            {samla && (
+            {showReport && samla && (
               <Rad
                 title="Samla kunderapport"
                 under={`${highlights} høgdepunkt ${highlights === 1 ? 'valt' : 'valde'}`}
@@ -185,6 +219,8 @@ export function TilKunden({
               />
             )}
           </ul>
+        ) : filter !== 'all' ? (
+          <p className="tom">Ingen dokument med denne statusen.</p>
         ) : loading ? (
           <p className="under" role="status">
             Hentar …

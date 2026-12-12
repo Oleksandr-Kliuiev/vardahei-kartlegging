@@ -1,10 +1,16 @@
-/* Påmeldingssida for seminar (Vardestien): éi smal kolonne som spørjeskjemaet, åsar under topplina,
-   skjema i eit kort. Tokens, knappar og fakta-lista kjem frå @varde/ui og runner. */
-.sem-fjell { display: block; width: 100%; max-width: var(--landskap); height: 44px; margin: 2px auto 0; }
-.sem-fjell .bak { fill: var(--as-bak); }
-.sem-fjell .midt { fill: var(--as-midt); }
-.sem-fjell .fram { fill: var(--as-fram); }
-
+/* Same visual frame as the survey, without displaying a question trail. */
+.sem-fjell { display:block; width:100%; max-width:var(--landskap); height:clamp(134px,20vw,232px); margin:12px auto 0; border-radius:20px 20px 0 0; background:var(--accent-soft); }
+.sem-fjell + .app.sem {
+  max-width:var(--landskap); background:var(--surface); margin-bottom:30px; border-radius:0 0 20px 20px;
+  padding:8px max(18px,(min(100%,var(--landskap)) - var(--kolonne)) / 2 + 20px) calc(40px + env(safe-area-inset-bottom,0px));
+  box-shadow:var(--shadow-1),var(--edge);
+}
+.app.sem .sem-skjema { background:var(--surface-hover); }
+.app.sem .sem-felt:focus-within > :is(legend,label[for]) { color:var(--accent-text); }
+.app.sem .sem-ok { box-shadow:0 0 0 7px var(--success-bg); }
+.sem-materiell a .icon { transition:translate var(--t-base) var(--ease-fjor); }
+.sem-materiell a:hover .icon { translate:0 2px; }
+@media(max-width:540px){.sem-fjell { border-radius:0; } .app.sem .sem-skjema { padding:16px 14px; }}
 .app.sem { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .sem h1 { font-size: clamp(2rem, 7.4vw, 2.75rem); line-height: 1.06; font-weight: 800; letter-spacing: -0.024em; margin: 10px 0 18px; overflow-wrap: anywhere; }
 .sem .tilstand h1 { font-size: clamp(1.8rem, 6.4vw, 2.4rem); }

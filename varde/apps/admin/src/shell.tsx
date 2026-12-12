@@ -12,8 +12,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { MotionChoice } from './motion-choice.js';
-import { animate, ease, setTheme, viewTransition } from '@varde/ui/motion';
+import { MotionChoice, ThemeSwitch } from './motion-choice.js';
+import { animate, ease } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
@@ -31,7 +31,7 @@ export interface Section {
   /** Has pages below its URL (`/admin/rounds/<round>`). */
   sub?: boolean;
 }
-/** Five places for the work and two below (decision 1 of 17.10): each object has its own page. */
+/** Six workspaces and two sections below. Each object has its own page. */
 export const SECTIONS: Section[] = [
   { url: '/admin', label: 'I dag', icon: 'heim' },
   {
@@ -87,7 +87,7 @@ export const SECTIONS: Section[] = [
     label: 'Innstillingar',
     icon: 'tannhjul',
     bottom: true,
-    intro: 'Nye skjema byrjar med desse opplysningane. Skjema som finst, endrar seg ikkje.',
+    intro: 'Vel korleis Varde skal sjå ut på denne eininga, og kva nye skjema skal starte med.',
   },
 ];
 
@@ -160,51 +160,6 @@ export function Toasts({ children }: { children: ReactNode }) {
         ))}
       </div>
     </ToastContext.Provider>
-  );
-}
-
-/* ---------- Theme ---------- */
-type Theme = 'system' | 'light' | 'dark';
-const THEME_KEY = 'varde:tema';
-export function storedTheme(): Theme {
-  try {
-    const t = localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : 'system';
-  } catch {
-    return 'system';
-  }
-}
-function ThemeSwitch() {
-  const [theme, set] = useState<Theme>(storedTheme);
-  const choose = (t: Theme) => {
-    set(t);
-    void viewTransition(() => setTheme(t));
-    try {
-      localStorage.setItem(THEME_KEY, t);
-    } catch {
-      /* Theme still applies for this visit. */
-    }
-  };
-  const options: [Theme, IconName, string][] = [
-    ['system', 'skjerm', 'Som systemet'],
-    ['light', 'sol', 'Lys'],
-    ['dark', 'mane', 'Mørk'],
-  ];
-  return (
-    <div className="seg tema" role="group" aria-label="Tema">
-      {options.map(([t, icon, label]) => (
-        <button
-          key={t}
-          type="button"
-          aria-pressed={theme === t}
-          aria-label={label}
-          title={label}
-          onClick={() => choose(t)}
-        >
-          <Icon name={icon} small />
-        </button>
-      ))}
-    </div>
   );
 }
 

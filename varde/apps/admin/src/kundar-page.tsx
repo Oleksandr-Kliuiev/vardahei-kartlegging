@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClientForm } from './clients-form.js';
+import { Monogram, Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LeggTilFleire } from './kundar-bolk.js';
 import { Merkelappar, tagsOf } from './merkelappar.js';
@@ -29,10 +30,13 @@ function KundeRad({ client, rounds }: { client: Client; rounds: Round[] }) {
   ];
   return (
     <a className="rad-lenkje" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-hovud">
-        <b>{client.name}</b>
-        <small>{facts.join(' · ')}</small>
-        <Merkelappar tags={client.tags} />
+      <span className="rad-profil">
+        <Monogram name={client.name} />
+        <span className="rad-hovud">
+          <b>{client.name}</b>
+          <small>{facts.join(' · ')}</small>
+          <Merkelappar tags={client.tags} />
+        </span>
       </span>
       <span className="rad-tal">
         {newest && <small>{newest.name}</small>}
@@ -89,14 +93,16 @@ export function KundarPage() {
       </div>
       {(all.length > 1 || arkiverte > 0) && (
         <div className="kundar-verktoy">
-          <input
-            className="input kundar-sok"
-            type="search"
-            placeholder="Finn kunde"
-            aria-label="Finn kunde"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-          />
+          <Finn>
+            <input
+              className="input kundar-sok"
+              type="search"
+              placeholder="Finn kunde"
+              aria-label="Finn kunde"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
           {tags.length > 0 && (
             <div className="seg kval-merke" role="group" aria-label="Merkelappar">
               <button type="button" aria-pressed={tag === null} onClick={() => setTag(null)}>
@@ -158,6 +164,7 @@ export function KundarPage() {
       {making === 'fleire' && <LeggTilFleire known={all} onClose={() => setMaking(null)} />}
       <ErrorMessage error={clients.error ?? rounds.error} />
       <section className="del rad-liste" aria-label="Alle kundar">
+        <h2>{arkiv ? 'Arkiverte kundar' : filtered ? 'Søkjeresultat' : 'Alle kundar'}</h2>
         {clients.data && list.length === 0 && (
           <p className="under">
             {all.length > 0

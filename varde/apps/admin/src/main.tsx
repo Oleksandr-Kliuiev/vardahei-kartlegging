@@ -7,9 +7,12 @@ import '@varde/ui/base.css';
 import './style.css';
 import './shell.css';
 import { App } from './App.js';
-import { storedMotion } from './motion-choice.js';
-import { storedTheme } from './shell.js';
+import { storedMotion, storedTheme } from './motion-choice.js';
 
+import './arbeidsrom.css';
+import './arbeidsflyt.css';
+import './utforming.css';
+import './overgangar.css';
 // The chosen theme applies before the first paint, so a dark-mode user never sees a light flash.
 setTheme(storedTheme());
 setMotion(storedMotion());

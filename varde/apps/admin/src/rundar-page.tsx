@@ -2,6 +2,7 @@
 // its own page with «Framdrift», «Utsending», «Resultat» and «Rapportar».
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
@@ -36,19 +37,24 @@ function RundeRad({
   ].filter(Boolean);
   return (
     <a className="rad-lenkje" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-hovud">
-        <b>{round.name}</b>
-        <small>{facts.join(' · ')}</small>
-        {open && ready && n > 0 && (
-          <span className="rundar-spor">
-            <span className="svar-stolpe" aria-hidden="true">
-              <i style={{ transform: `scaleX(${reached / n})` }} />
+      <span className="rad-profil">
+        <span className="rad-symbol" data-farge={round.status} aria-hidden="true">
+          <Icon name={open ? 'flagg' : round.status === 'draft' ? 'blyant' : 'hake'} />
+        </span>
+        <span className="rad-hovud">
+          <b>{round.name}</b>
+          <small>{facts.join(' · ')}</small>
+          {open && ready && n > 0 && (
+            <span className="rundar-spor">
+              <span className="svar-stolpe" aria-hidden="true">
+                <i style={{ transform: `scaleX(${reached / n})` }} />
+              </span>
+              <small>
+                {reached} av {n} {n === 1 ? 'kunde' : 'kundar'} med svar
+              </small>
             </span>
-            <small>
-              {reached} av {n} {n === 1 ? 'kunde' : 'kundar'} med svar
-            </small>
-          </span>
-        )}
+          )}
+        </span>
       </span>
       <span className="rad-tal">
         {deadline && (
@@ -117,14 +123,16 @@ export function RundarPage() {
     <>
       <div className="bib-topp">
         <div className="rundar-sok">
-          <input
-            className="input"
-            type="search"
-            placeholder="Søk etter runde, skjema eller kunde"
-            aria-label="Søk etter runde, skjema eller kunde"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
+          <Finn>
+            <input
+              className="input"
+              type="search"
+              placeholder="Søk etter runde, skjema eller kunde"
+              aria-label="Søk etter runde, skjema eller kunde"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </Finn>
           <p className="bib-tal" role="status">
             {rounds.data
               ? term

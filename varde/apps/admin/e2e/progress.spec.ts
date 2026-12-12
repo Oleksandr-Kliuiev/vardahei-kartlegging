@@ -17,7 +17,7 @@ test('runner events and submissions agree with progress counts, day and median',
   await expect(page.locator('tbody td').nth(2)).toHaveText('3');
   await expect(page.locator('[data-question="4"]')).toHaveText('Spørsmål 4: 3 avbrote');
   await info.attach('progress', {
-    body: await page.screenshot({ fullPage: true }),
+    body: await page.screenshot({ path: info.outputPath('framdrift.png'), fullPage: true }),
     contentType: 'image/png',
   });
 });
