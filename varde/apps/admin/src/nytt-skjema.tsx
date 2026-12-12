@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon, type IconName } from './icons.js';
-import { goTo, mayLeave, useDraftGuard } from './nav.js';
+import { goTo, mayLeave } from './nav.js';
+import { useFormDraft } from './form-draft.js';
 import { ErrorMessage } from './queries.js';
 import type { EditorVersion, SurveySummary } from './survey-models.js';
 
@@ -53,28 +54,30 @@ export function NyttSkjema({
   onClose: () => void;
 }) {
   const queries = useQueryClient();
-  const [start, setStart] = useState<Start>(
-    copyFrom ? 'copy' : interview ? 'interview' : 'client_survey',
-  );
-  const [initials, setInitials] = useState(true);
-  const [english, setEnglish] = useState(false);
-  const [withRole, setWithRole] = useState(true);
   const copies = surveys.filter((s) => s.versions.some((v) => v.status === 'published'));
-  const [copyOf, setCopyOf] = useState(copyFrom ?? copies[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const source = copies.find((s) => s.id === copyOf);
-  const [title, setTitle] = useState<string | null>(null);
-  const [origin] = useState({ start, copyOf });
-  const savedForm = useDraftGuard(
-    busy ||
-      !!title?.trim() ||
-      start !== origin.start ||
-      (start === 'copy' && origin.copyOf !== copyOf) ||
-      !initials ||
-      english ||
-      !withRole,
+  const draft = useFormDraft(
+    copyFrom ? 'copy-' + copyFrom : interview ? 'interview' : 'survey',
+    {
+      start: copyFrom ? 'copy' : interview ? 'interview' : 'client_survey',
+      initials: true,
+      english: false,
+      withRole: true,
+      copyOf: copyFrom ?? copies[0]?.id ?? '',
+      title: null as string | null,
+    },
+    busy,
+    (v) => STARTS.some((s) => s.id === v.start),
   );
+  const { start, initials, english, withRole, copyOf, title } = draft.value;
+  const setTitle = draft.field('title'),
+    setStart = draft.field('start'),
+    setInitials = draft.field('initials'),
+    setEnglish = draft.field('english'),
+    setWithRole = draft.field('withRole'),
+    setCopyOf = draft.field('copyOf');
+  const source = copies.find((s) => s.id === copyOf);
   function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const field = new FormData(e.currentTarget).get('title');
@@ -102,7 +105,7 @@ export function NyttSkjema({
       .then((v) => {
         void queries.invalidateQueries({ queryKey: ['surveys'] });
         setTitle(null);
-        savedForm();
+        draft.finish();
         goTo(`/admin/surveys/${v.id}`);
       })
       .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
@@ -111,6 +114,7 @@ export function NyttSkjema({
   return (
     <section className="del bib-ny" aria-labelledby="bib-ny-tittel">
       <h2 id="bib-ny-tittel">Nytt skjema</h2>
+      {draft.notice}
       <form onSubmit={create}>
         <fieldset className="bib-startar">
           <legend>Kva slags skjema?</legend>
@@ -213,7 +217,10 @@ export function NyttSkjema({
             className="btn"
             disabled={busy}
             onClick={() => {
-              if (mayLeave()) onClose();
+              if (mayLeave()) {
+                draft.finish();
+                onClose();
+              }
             }}
           >
             Avbryt

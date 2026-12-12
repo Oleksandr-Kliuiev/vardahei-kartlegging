@@ -6,7 +6,8 @@ import { Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
-import { useListState } from './list-state.js';
+import { useFormSlot } from './form-draft.js';
+import { useListPosition, useListState } from './list-state.js';
 import { follow, goTo, mayLeave } from './nav.js';
 import { flatNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
@@ -87,6 +88,8 @@ export function RundarPage() {
   const queries = useQueryClient();
   // «Start ein runde med v3» (the workshop) and «Start ein runde» («I dag») open the wizard.
   const [asked] = useState(() => new URLSearchParams(window.location.search).get('ny'));
+  const slot = useFormSlot('round');
+  useListPosition(!!rounds.data);
   const [making, setMaking] = useState(asked !== null);
   const list = rounds.data ?? [];
   const answers = useAnswers(list);
@@ -145,7 +148,7 @@ export function RundarPage() {
         {!making && (
           <button type="button" className="btn primary" onClick={() => setMaking(true)}>
             <Icon name="pluss" small />
-            Start ein runde
+            {slot.has() ? 'Hald fram med runden' : 'Start ein runde'}
           </button>
         )}
       </div>
@@ -166,7 +169,10 @@ export function RundarPage() {
             type="button"
             className="btn"
             onClick={() => {
-              if (mayLeave()) setMaking(false);
+              if (mayLeave()) {
+                slot.discard();
+                setMaking(false);
+              }
             }}
           >
             Avbryt

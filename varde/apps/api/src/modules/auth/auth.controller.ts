@@ -1,4 +1,5 @@
 // /auth/login, /auth/callback, /auth/logout, /auth/me (task 0.7, ADR-008).
+import { createHash } from 'node:crypto';
 import { Controller, Get, Inject, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { EntraSettings } from '../../config/auth-config.js';
@@ -95,9 +96,18 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AdminSessionGuard)
-  me(@Req() request: AdminRequest): { name: string | null; via: string; expiresAt: string } {
+  me(@Req() request: AdminRequest): {
+    name: string | null;
+    via: string;
+    expiresAt: string;
+    draftScope: string;
+  } {
     const s = request.adminSession;
     if (s === undefined) throw new Error('guard did not attach a session');
-    return { name: s.name, via: s.via, expiresAt: s.expiresAt.toISOString() };
+    const draftScope = createHash('sha256')
+      .update('form-draft:' + s.sid)
+      .digest('hex')
+      .slice(0, 32);
+    return { name: s.name, via: s.via, expiresAt: s.expiresAt.toISOString(), draftScope };
   }
 }

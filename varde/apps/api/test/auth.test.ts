@@ -127,6 +127,7 @@ describe('Entra login (0.7)', () => {
     });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ name: 'Test Admin', via: 'entra' });
+    expect(me.json<{ draftScope:string }>().draftScope).toMatch(/^[a-f0-9]{32}$/);
   });
 
   it('not a member → 403 with a short Nynorsk text', async () => {

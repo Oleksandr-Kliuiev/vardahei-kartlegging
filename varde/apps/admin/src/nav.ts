@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 
 const drafts = new Set<symbol>();
+const recoverable = new Set<symbol>();
 const approved = new WeakSet<PopStateEvent>();
 const leaveText = 'Du har endringar som ikkje er lagra. Vil du gå vidare utan å lagre?';
 
@@ -11,25 +12,34 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 
 /** Only dirty forms need the browser prompt (including when leaving this site). */
-export function useDraftGuard(dirty: boolean) {
+export function useDraftGuard(dirty: boolean, kept = false) {
   const [key] = useState(() => Symbol());
   function release() {
     drafts.delete(key);
+    recoverable.delete(key);
     if (!drafts.size) window.removeEventListener('beforeunload', beforeUnload);
   }
   useLayoutEffect(() => {
     if (!dirty) return;
     drafts.add(key);
+    if (kept) recoverable.add(key);
     window.addEventListener('beforeunload', beforeUnload);
     return release;
-  }, [dirty, key]);
+  }, [dirty, key, kept]);
   // A successful create may navigate before React has unmounted this form.
   // Release only this guard. A second editor still gets its own prompt.
   return release;
 }
 
 export function mayLeave() {
-  return !drafts.size || window.confirm(leaveText);
+  return (
+    !drafts.size ||
+    window.confirm(
+      recoverable.size === drafts.size
+        ? 'Du har eit utkast i denne fana. Ved avbrot eller utlogging blir det sletta. Vil du gå vidare?'
+        : leaveText,
+    )
+  );
 }
 
 const step = () => {
@@ -84,6 +94,7 @@ function move(href: string, replace: boolean) {
 export function leaveAfterLogout() {
   // The user already approved leaving before the sign-out request.
   drafts.clear();
+  recoverable.clear();
   window.location.assign('/');
 }
 

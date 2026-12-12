@@ -9,7 +9,8 @@ import { LeggTilFleire } from './kundar-bolk.js';
 import { Merkelappar, tagsOf } from './merkelappar.js';
 import { flatNorsk } from './norsk.js';
 import type { Client, Round } from './models.js';
-import { useListState } from './list-state.js';
+import { useFormSlot } from './form-draft.js';
+import { useListPosition, useListState } from './list-state.js';
 import { follow, goTo, mayLeave } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { ROUND_STATUS } from './runde-page.js';
@@ -55,6 +56,9 @@ export function KundarPage() {
     rounds = useRounds();
   const queries = useQueryClient();
   const [making, setMaking] = useState<'ein' | 'fleire' | null>(null);
+  const slot = useFormSlot('client'),
+    batch = useFormSlot('batch');
+  useListPosition(!!clients.data);
   const [find, setFind] = useListState('client-search', '');
   const [tag, setTag] = useListState<string | null>('tag', null);
   const [arkiv, setArkiv] = useListState('archived', false);
@@ -83,11 +87,11 @@ export function KundarPage() {
           <div className="bib-topp-handlingar">
             <button type="button" className="btn" onClick={() => setMaking('fleire')}>
               <Icon name="pluss" small />
-              Legg til fleire
+              {batch.has() ? 'Hald fram med kundelista' : 'Legg til fleire'}
             </button>
             <button type="button" className="btn primary" onClick={() => setMaking('ein')}>
               <Icon name="pluss" small />
-              Ny kunde
+              {slot.has() ? 'Hald fram med kunden' : 'Ny kunde'}
             </button>
           </div>
         )}
@@ -161,7 +165,10 @@ export function KundarPage() {
             type="button"
             className="btn"
             onClick={() => {
-              if (mayLeave()) setMaking(null);
+              if (mayLeave()) {
+                slot.discard();
+                setMaking(null);
+              }
             }}
           >
             Avbryt

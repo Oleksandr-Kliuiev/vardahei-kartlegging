@@ -8,7 +8,8 @@ import { Finn } from './rom-element.js';
 import { NyttSkjema } from './nytt-skjema.js';
 import { Icon } from './icons.js';
 import { Seg } from './widgets.js';
-import { useListState } from './list-state.js';
+import { useFormSlot } from './form-draft.js';
+import { useListPosition, useListState } from './list-state.js';
 import { follow, goTo, mayLeave } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
@@ -40,6 +41,8 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
     () =>
       view === 'skjema' && new URLSearchParams(window.location.search).get('ny') === 'interview',
   );
+  const slot = useFormSlot('survey');
+  useListPosition(!!surveys.data);
   const [making, setMaking] = useState(interview);
   const [copyOf, setCopyOf] = useState<string | null>(null);
   const [find, setFind] = useListState('survey-search', '');
@@ -97,7 +100,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               {!making && (
                 <button type="button" className="btn primary" onClick={() => setMaking(true)}>
                   <Icon name="pluss" small />
-                  Nytt skjema
+                  {slot.has() ? 'Hald fram med skjemaet' : 'Nytt skjema'}
                 </button>
               )}
             </>

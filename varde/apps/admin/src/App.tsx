@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tan
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Utsyn } from './utsyn.js';
+import { clearFormDrafts, DraftScope } from './form-draft.js';
 import { api, endSession } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
@@ -133,6 +134,7 @@ function Shell({ name }: { name: string | null }) {
       toast('Kunne ikkje logge ut. Prøv igjen.');
       return;
     }
+    clearFormDrafts();
     client.clear();
     leaveAfterLogout();
   }
@@ -215,7 +217,7 @@ function Session() {
   const [forbidden, setForbidden] = useState(false);
   const me = useQuery({
     queryKey: ['session'],
-    queryFn: () => api<{ name: string | null }>('/auth/me'),
+    queryFn: () => api<{ name: string | null; draftScope?: string }>('/auth/me'),
   });
   useEffect(() => {
     const deny = () => {
@@ -226,6 +228,9 @@ function Session() {
       window.removeEventListener('varde:forbidden', deny);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (me.data || forbidden) clearFormDrafts(forbidden ? undefined : me.data?.draftScope);
+  }, [me.data, forbidden]);
   if (forbidden)
     return (
       <main className="ark">
@@ -243,7 +248,9 @@ function Session() {
     );
   return (
     <Toasts>
-      <Shell name={me.data.name} />
+      <DraftScope.Provider value={me.data.draftScope ?? ''}>
+        <Shell key={me.data.draftScope} name={me.data.name} />
+      </DraftScope.Provider>
     </Toasts>
   );
 }

@@ -1,7 +1,8 @@
 // «Legg til fleire kundar» (wave A): a campaign of 48 clients was 48 forms, or a script against the
 // API. Here the list is pasted, read back in words before anything is written, and names that are
 // already clients are left alone — so running it twice adds nothing twice.
-import { mayLeave, useDraftGuard } from './nav.js';
+import { mayLeave } from './nav.js';
+import { useFormDraft } from './form-draft.js';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
@@ -67,10 +68,10 @@ export function LeggTilFleire({
 }) {
   const queries = useQueryClient();
   const toast = useToast();
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  useDraftGuard(!!text.trim() || busy);
+  const draft = useFormDraft('batch', { text: '' }, busy);
+  const { text } = draft.value;
   const { nye, finst, repeated } = framsyn(text, known);
   async function save() {
     setBusy(true);
@@ -85,6 +86,7 @@ export function LeggTilFleire({
       toast(
         `${done.created.length} ${done.created.length === 1 ? 'kunde er lagd' : 'kundar er lagde'} til.`,
       );
+      draft.finish();
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e : new Error('Kundane blei ikkje lagde til.'));
@@ -94,13 +96,14 @@ export function LeggTilFleire({
   return (
     <section className="del rom-ny bolk" aria-labelledby="bolk-tittel">
       <h2 id="bolk-tittel">Legg til fleire kundar</h2>
+      {draft.notice}
       <label className="field">
         <span>Eitt namn per linje</span>
         <textarea
           className="input bolk-felt"
           value={text}
           aria-describedby="bolk-hjelp"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => draft.field('text')(e.target.value)}
         />
       </label>
       <p className="forklaring" id="bolk-hjelp">
@@ -153,7 +156,10 @@ export function LeggTilFleire({
           className="btn"
           disabled={busy}
           onClick={() => {
-            if (mayLeave()) onClose();
+            if (mayLeave()) {
+              draft.finish();
+              onClose();
+            }
           }}
         >
           Avbryt

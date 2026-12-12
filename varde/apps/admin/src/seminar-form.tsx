@@ -2,7 +2,8 @@
 // times in Norwegian time, place, format and the clients it is for.
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { mayLeave, useDraftGuard } from './nav.js';
+import { mayLeave } from './nav.js';
+import { useFormDraft } from './form-draft.js';
 import { mutate } from './api.js';
 import { Kundeval } from './kundeval.js';
 import { ErrorMessage, useClients } from './queries.js';
@@ -22,13 +23,17 @@ export function SeminarForm({
 }) {
   const clients = useClients();
   const queries = useQueryClient();
-  const [d, setD] = useState(initial);
-  const [original] = useState(() => JSON.stringify(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const draft = useFormDraft(
+    id ? null : 'seminar',
+    initial,
+    busy,
+    (v) => ['digital', 'onsite'].includes(v.format) && v.languages.includes('nn'),
+  );
+  const d = draft.value;
   const set = <K extends keyof SeminarDraft>(key: K, value: SeminarDraft[K]) =>
-    setD((old) => ({ ...old, [key]: value }));
-  const savedForm = useDraftGuard(JSON.stringify(d) !== original || busy);
+    draft.field(key)(value);
   const english = d.languages.includes('en');
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +46,7 @@ export function SeminarForm({
         bodyOf(d),
       );
       await queries.invalidateQueries({ queryKey: ['seminars'] });
-      savedForm();
+      draft.finish();
       onSaved(saved.id);
     } catch (e) {
       setError(e instanceof Error ? e : new Error('Noko gjekk gale.'));
@@ -55,6 +60,7 @@ export function SeminarForm({
       onSubmit={(e) => void save(e)}
       aria-label={id ? 'Endre seminaret' : 'Nytt seminar'}
     >
+      {draft.notice}
       <fieldset disabled={busy}>
         <label className="field">
           <span>Tema</span>
@@ -167,7 +173,10 @@ export function SeminarForm({
             type="button"
             className="btn ghost"
             onClick={() => {
-              if (mayLeave()) onCancel();
+              if (mayLeave()) {
+                draft.finish();
+                onCancel();
+              }
             }}
           >
             Avbryt

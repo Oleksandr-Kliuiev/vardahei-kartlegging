@@ -4,11 +4,11 @@ import { login, menu, newSurvey, state } from './support.js';
 test('each create form can cancel navigation and preserve the input', async ({ page }) => {
   await login(page);
   const cases = [
-    ['Rundar', 'Start ein runde', 'Namn på den nye runden'],
-    ['Seminar', 'Nytt seminar', 'Tema'],
-    ['Skjema', 'Nytt skjema', 'Namn på skjemaet'],
-    ['Kundar', 'Ny kunde', 'Kundenamn'],
-    ['Kundar', 'Legg til fleire', 'Eitt namn per linje'],
+    ['Rundar', 'Start ein runde', 'Namn på den nye runden', 'Hald fram med runden'],
+    ['Seminar', 'Nytt seminar', 'Tema', 'Hald fram med seminaret'],
+    ['Skjema', 'Nytt skjema', 'Namn på skjemaet', 'Hald fram med skjemaet'],
+    ['Kundar', 'Ny kunde', 'Kundenamn', 'Hald fram med kunden'],
+    ['Kundar', 'Legg til fleire', 'Eitt namn per linje', 'Hald fram med kundelista'],
   ] as const;
   const dialogs: string[] = [];
   let leave = false;
@@ -17,7 +17,7 @@ test('each create form can cancel navigation and preserve the input', async ({ p
     if (leave) await d.accept();
     else await d.dismiss();
   });
-  for (const [section, action, name] of cases) {
+  for (const [section, action, name, resume] of cases) {
     await menu(page, section);
     await page.getByRole('button', { name: action, exact: true }).click();
     const field = page.getByRole('textbox', { name, exact: true });
@@ -28,8 +28,15 @@ test('each create form can cancel navigation and preserve the input', async ({ p
     leave = true;
     await menu(page, 'I dag');
     await expect(page.getByRole('heading', { name: 'I dag', exact: true })).toBeVisible();
+    await menu(page, section);
+    await page.reload();
+    await page.getByRole('button', { name: resume, exact: true }).click();
+    await expect(field).toHaveValue('Prøve på utkast');
+    await expect(page.getByText(/Henta utkastet/)).toBeVisible();
+    await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
+    await expect(page.getByRole('button', { name: action, exact: true })).toBeVisible();
   }
-  expect(dialogs).toEqual(Array(10).fill('confirm'));
+  expect(dialogs).toEqual(Array(15).fill('confirm'));
 });
 
 test('round tabs fit without sideways scrolling and all retain the chosen company', async ({

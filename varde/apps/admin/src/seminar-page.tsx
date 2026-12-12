@@ -8,6 +8,7 @@ import { Icon } from './icons.js';
 import { follow } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { SlettSporsmal } from './seminar-delete.js';
+import { useFormSlot } from './form-draft.js';
 import { SeminarForm } from './seminar-form.js';
 import {
   emptyDraft,
@@ -105,6 +106,7 @@ function SeminarRow({ s }: { s: Seminar }) {
 }
 
 function SeminarListPage() {
+  const slot = useFormSlot('seminar');
   const list = useQuery({
     queryKey: ['seminars', 'list'],
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
@@ -144,7 +146,7 @@ function SeminarListPage() {
           {!creating && (
             <button type="button" className="btn primary sm" onClick={() => setCreating(true)}>
               <Icon name="pluss" small />
-              Nytt seminar
+              {slot.has() ? 'Hald fram med seminaret' : 'Nytt seminar'}
             </button>
           )}
         </div>
