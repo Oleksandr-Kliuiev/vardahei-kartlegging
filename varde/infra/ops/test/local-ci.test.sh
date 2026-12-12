@@ -15,13 +15,13 @@ while IFS= read -r cmd; do
   esac
   case "$cmd" in
     "pnpm invariants:"*) # run in `for inv in …` loops
-      grep -E "^for inv in" "$CI" | tr ' ;' '\n\n' | grep -qxF -- "${cmd#pnpm invariants:}" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
+      grep -E "^for inv in" "$CI" | tr ' ;' '\n' | grep -qxF -- "${cmd#pnpm invariants:}" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
       continue ;;
   esac
   grep -qF -- "$cmd" "$CI" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
 done < <(sed -n 's/^ *- run: \([^>|].*\)$/\1/p' "$WF" | grep -vE "^(PGPASSWORD|DATABASE_URL)=")
 # multi-line steps
-for key in "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
+for key in "pdftotext -v" "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
   "vps-sample.test.sh" "db-budget.json" "static/runner/index.html" "@varde/schema/metrics/populations" \
   "parity:golden --check" "playwright test" "varde_e2e_runner" "VARDE_RESTORE_DOCKER" \
   "backup.test.sh" "pnpm secrets" "secrets:selfcheck" '"status\":\"ok\",\"version\":\"ci\"'; do

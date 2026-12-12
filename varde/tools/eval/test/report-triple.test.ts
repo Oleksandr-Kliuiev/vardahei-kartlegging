@@ -8,7 +8,7 @@ import { parseRatings } from '../src/csv.js';
 import { briefsVersion, promptHash } from '../src/hash.js';
 import { ModelConfig, reportSummary, verifyModelConfig } from '../src/model-config.js';
 import { BRIEFS_DIR, MODEL_CONFIG_FILE, MODELS_FILE, PROMPT_FILE, REPO_DIR } from '../src/paths.js';
-import { renderReport } from '../src/report.js';
+import { currentReport, renderReport } from '../src/report.js';
 import { aggregate, THRESHOLDS } from '../src/score.js';
 import { HASH_A, HASH_B, OPUS, runs5 } from './support.js';
 
@@ -50,6 +50,17 @@ describe('verifyModelConfig (on a rendered report)', () => {
       selected: selected ? OPUS : null,
     });
   };
+  it('offline check tolerates another day, but never changed scores, inputs or choice', () => {
+    const original = report(5, true);
+    const later = original.replace(/^(Сформирован |- Выбор Oleksandr: ).+$/gm, (line) =>
+      line.replace(/\d{4}-\d{2}-\d{2}/g, '2040-01-01'),
+    );
+    expect(later).not.toBe(original);
+    expect(currentReport(original, later)).toBe(true);
+    expect(currentReport(original, report(4, true))).toBe(false);
+    expect(currentReport(original, report(5, false))).toBe(false);
+    expect(currentReport(original, original.replaceAll(HASH_A, HASH_B))).toBe(false);
+  });
   const chosen = {
     model: OPUS.id,
     effort: OPUS.effort,

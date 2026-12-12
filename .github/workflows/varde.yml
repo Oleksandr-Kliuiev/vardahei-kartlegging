@@ -150,6 +150,8 @@ jobs:
           sleep 5
           test "$(docker inspect -f '{{.State.Running}}' "$cid")" = true || { docker logs "$cid"; exit 1; }
           docker stop "$cid"
+      - name: PDF reader is available in the runtime image
+        run: docker run --rm varde-api:ci pdftotext -v
       - name: Runner is built into the image (1.12)
         run: docker run --rm varde-api:ci test -f /out/static/runner/index.html
       - name: Config files are in the image

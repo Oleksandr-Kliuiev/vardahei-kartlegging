@@ -11,6 +11,8 @@
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "check": "pnpm -r lint && pnpm -r test && pnpm -r build",
+    "ci:local": "bash infra/ops/local-ci.sh -C",
+    "ai:preflight": "bash tools/invariants/ai-preflight.sh",
     "format": "prettier --write .",
     "secrets": "bash tools/secrets/run.sh",
     "secrets:selfcheck": "bash tools/secrets/selfcheck.sh",
