@@ -67,7 +67,7 @@ for _ in $(seq 1 60); do docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d v
 docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci >/dev/null || { echo 'PostgreSQL did not start'; exit 2; }
 
 # job check
-step "pdf reader" pdftotext -v
+step "pdf reader" bash -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
 step "install" pnpm install --frozen-lockfile
 step "lint" pnpm -r lint
 step "test" pnpm -r test
@@ -104,7 +104,7 @@ if [ "$(uname)" = Darwin ]; then
 fi
 step "image build" docker buildx build --platform linux/amd64 -f infra/Dockerfile . --build-arg VARDE_VERSION=ci -t varde-api:ci --load
 step "image starts without db" bash -c 'cid=$(docker run --rm -d --network host -e DATABASE_URL=postgresql://x:x@127.0.0.1:1/x varde-api:ci); sleep 5; r=$(docker inspect -f "{{.State.Running}}" "$cid"); docker stop "$cid" >/dev/null; test "$r" = true'
-step "image pdf reader" docker run --rm varde-api:ci pdftotext -v
+step "image pdf reader" docker run --rm varde-api:ci sh -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
 step "image runner" docker run --rm varde-api:ci test -f /out/static/runner/index.html
 step "image config" docker run --rm varde-api:ci test -f /out/config/db-budget.json
 step "image schema dist" bash -c 'test "$(docker run --rm varde-api:ci node -e "import(\"@varde/schema/metrics/populations\").then(()=>console.log(\"schema ok\"))")" = "schema ok"'

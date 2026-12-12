@@ -1,9 +1,5 @@
-import {
-  BadRequestException,
-  PayloadTooLargeException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { execFile } from 'node:child_process';
+import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
+import { readPdf } from './document-ocr.js';
 import { SaxesParser } from 'saxes';
 import { ZipReader, Uint8ArrayReader, type FileEntry } from '@zip.js/zip.js';
 
@@ -14,38 +10,6 @@ const bad = () =>
   new BadRequestException('Fila kan ikkje lesast. Vel ein gyldig PDF eller DOCX utan passord.');
 const big = () =>
   new PayloadTooLargeException('Dokumentet er for stort når det blir pakka ut. Del det opp først.');
-
-async function pdf(bytes: Buffer): Promise<string> {
-  if (
-    !/^%PDF-\d\.\d/.test(bytes.subarray(0, 9).toString('ascii')) ||
-    !bytes.subarray(-4096).includes('%%EOF')
-  )
-    throw bad();
-  return new Promise((resolve, reject) => {
-    // Read only stdin, never a user-supplied path. Bound runtime and output,
-    // and never log the extractor's diagnostics or a document's contents.
-    const child = execFile(
-      'pdftotext',
-      ['-layout', '-enc', 'UTF-8', '-', '-'],
-      {
-        encoding: 'utf8',
-        timeout: 15000,
-        maxBuffer: 4 * MAX_TEXT,
-        killSignal: 'SIGKILL',
-      },
-      (err, text) => {
-        if (!err) return resolve(text);
-        if (err.code === 'ENOENT')
-          return reject(new ServiceUnavailableException('PDF-lesaren er ikkje tilgjengeleg.'));
-        reject(err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' ? big() : bad());
-      },
-    );
-    child.stdin?.on('error', () => {
-      /* The exit callback handles early close. */
-    });
-    child.stdin?.end(bytes);
-  });
-}
 
 async function xml(entry: FileEntry, limit: number) {
   if (entry.uncompressedSize > limit) throw big();
@@ -98,16 +62,27 @@ function wordText(source: string) {
     inText = false,
     depth = 0,
     block = '',
-    row: string[] | null = null;
+    hidden = 0;
+  const tables: { columns: string[]; content: string[] }[] = [];
+  const writeLine = (line: string) => {
+    const table = tables.at(-1);
+    if (table) table.content.push(line);
+    else lines.push(line);
+  };
   sax.on('opentag', (tag) => {
     if (++depth > 128) throw big();
     if (!WORD.has(tag.uri)) return;
     if (tag.local === 'document' && depth === 1) doc = true;
     if (tag.local === 'body' && doc) body = true;
     if (!body) return;
+    if (hidden) return;
+    if (tag.local === 'del' || tag.local === 'moveFrom') {
+      hidden = depth;
+      return;
+    }
     if (tag.local === 't') inText = true;
     if (tag.local === 'tab' || tag.local === 'br') block += ' ';
-    if (tag.local === 'tr') row = [];
+    if (tag.local === 'tr') tables.push({ columns: [], content: [] });
   });
   const add = (part: string) => {
     if (inText) block += part;
@@ -115,6 +90,10 @@ function wordText(source: string) {
   sax.on('text', add);
   sax.on('cdata', add);
   sax.on('closetag', (tag) => {
+    if (hidden) {
+      if (depth-- === hidden) hidden = 0;
+      return;
+    }
     depth--;
     if (!body || !WORD.has(tag.uri)) return;
     switch (tag.local) {
@@ -125,13 +104,23 @@ function wordText(source: string) {
         body = false;
         break;
       case 'p':
-        if (block.trim()) (row ?? lines).push(block.trim());
+        if (block.trim()) writeLine(block.trim());
         block = '';
         break;
-      case 'tr':
-        if (row?.length) lines.push(row.join(' · '));
-        row = null;
+      case 'tc': {
+        const table = tables.at(-1);
+        if (table) {
+          table.columns.push(table.content.join(' / '));
+          table.content = [];
+        }
         break;
+      }
+      case 'tr': {
+        const row = tables.pop();
+        if (row?.columns.some(Boolean))
+          writeLine(row.columns.map((cell) => cell || '–').join(' · '));
+        break;
+      }
     }
   });
   sax.write(source).close();
@@ -179,7 +168,11 @@ export async function extract(bytes: Buffer) {
         ? 'docx'
         : null;
   if (!format) throw bad();
-  const text = (format === 'pdf' ? await pdf(bytes) : await docx(bytes))
+  const result =
+    format === 'pdf'
+      ? await readPdf(bytes, MAX_TEXT)
+      : { text: await docx(bytes), ocr: [], unreadable: [] };
+  const text = result.text
     .replace(/\r\n?|\f/g, '\n')
     .replaceAll(String.fromCharCode(0), '')
     .replace(/[ \t]+/g, ' ')
@@ -188,9 +181,9 @@ export async function extract(bytes: Buffer) {
   if (text.length > MAX_TEXT) throw big();
   if (!text)
     throw new BadRequestException(
-      'Fann ikkje tekst i fila. Vel eit dokument med tekst som kan merkast.',
+      'Fann ikkje tekst i fila. Prøv ein tydelegare skann eller ei fil med tekst.',
     );
-  return { format, text };
+  return { format, text, ocr_pages: result.ocr, empty_pages: result.unreadable };
 }
 
 /** Stable UTF-16 offsets, the same units as selectionStart in the reader.
@@ -200,7 +193,7 @@ export function passages(text: string) {
   const found: { start: number; end: number }[] = [];
   for (const match of text.matchAll(/[^\n]+/g)) {
     const line = match[0].trim();
-    if (/^prioriterte tiltak\b/i.test(line)) {
+    if (/^(?:prioriterte tiltak|tiltaksplan|tilrådde tiltak|anbefalte tiltak)\b/i.test(line)) {
       actions = true;
       continue;
     }
@@ -210,11 +203,17 @@ export function passages(text: string) {
       heading.test(line) || /^(Samandrag|Funn|Konklusjon|Tilrådingar|Vurdering)\b/.test(line);
     if (!section && !actions && !/^[-•–] /.test(line) && !line.includes(' · ')) continue;
     if (section && !/^\d/.test(line)) actions = false;
-    if (line.length < 4 || line.length > 2500 || /^(tiltak|område) (?:·|frist|ansvar)/i.test(line))
+    if (
+      line.length < 4 ||
+      line.length > 2500 ||
+      /^(?:tiltak|område|ansvarleg|frist|prioritet|nr\.?|funn|risiko) (?:· (?:tiltak|område|frist|ansvar|prioritet|funn|risiko|oppfølging|status|skildring)|frist|ansvar)/i.test(
+        line,
+      )
+    )
       continue;
     const start = match.index + match[0].indexOf(line);
     let end = start + line.length;
-    if (section && !actions && line.length < 100) {
+    if (section && !actions && line.length < 100 && !line.includes(' · ')) {
       const next = text.slice(end, end + 1000).match(/^\n+([^\n]+)/);
       if (next) end += next[0].length;
     }

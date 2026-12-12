@@ -13,6 +13,8 @@ interface ReadDocument {
   id: string;
   text: string;
   suggestions: Excerpt[];
+  ocr_pages?: number[];
+  empty_pages?: number[];
 }
 interface ReaderProps {
   url: string;
@@ -171,6 +173,17 @@ function Passages({ doc, report, highlights, point, mark }: ReaderProps & { doc:
   return (
     <>
       {point && !target && <p role="status">Utdraget er ikkje tilgjengeleg lenger.</p>}
+      {!!doc.ocr_pages?.length && (
+        <p className="dok-lesing">
+          Varde har lese skanna tekst på side {doc.ocr_pages.join(', ')}. Sjekk tal og namn mot
+          originalen før du brukar utdraga.
+        </p>
+      )}
+      {!!doc.empty_pages?.length && (
+        <p className="dok-lesing" role="status">
+          Fann ikkje lesbar tekst på side {doc.empty_pages.join(', ')}. Sjekk originalen.
+        </p>
+      )}
       <Saved marks={saved} text={doc.text} report={report} reveal={reveal} />
       {suggestions.length > 0 && (
         <div className="dok-forslag">

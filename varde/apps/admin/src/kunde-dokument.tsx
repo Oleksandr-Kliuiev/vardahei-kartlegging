@@ -86,8 +86,8 @@ export function KundeDokument({
             Rapportbank
           </h2>
           <p>
-            Last opp PDF eller DOCX med tekst, opptil 20 MB. Originalen og utdraga er berre synlege
-            for oss.
+            Last opp PDF eller DOCX på opptil 20 MB. Varde kan lese inntil 10 skanna sider per PDF.
+            Berre vi ser originalen og utdraga.
           </p>
         </div>
         <Upload
@@ -274,7 +274,11 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
           {file ? 'Byt fil' : 'Vel dokument'}
         </button>
         <span className="dok-val" role="status">
-          {file ? file.name + ' · ' + fileSize(file.size) : 'eller slepp fila her'}
+          {busy
+            ? 'Les dokumentet. Skanna sider kan ta opptil eitt minutt.'
+            : file
+              ? file.name + ' · ' + fileSize(file.size)
+              : 'eller slepp fila her'}
         </span>
         {file && (
           <button

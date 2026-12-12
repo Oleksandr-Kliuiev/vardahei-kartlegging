@@ -12,6 +12,7 @@ import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js
 import { handoverDocuments } from '../../src/modules/insight/documents-retention.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
 import { MAX_FILE } from '../../src/modules/insight/document-text.js';
+import { mixedPdf } from './scanned-pdf.js';
 import { pdf, word } from './document-files.js';
 import type { ReportView } from './report-support.js';
 
@@ -57,6 +58,23 @@ it('checks the session, origin, stream length, name and actual file type', async
   expect((await upload(a, Buffer.from('tekst'))).statusCode).toBe(400);
   expect((await upload(a, pdf(), { 'x-varde-name': '..%2Ftest.pdf' })).statusCode).toBe(400);
   expect((await t.call('GET', docs(a))).json()).toEqual([]);
+});
+
+it('stores OCR page references with the source and never copies recognised text into audit', async () => {
+  const res = await upload(a, mixedPdf());
+  expect(res.statusCode).toBe(201);
+  const file = res.json<{ id: string }>();
+  expect(file).toMatchObject({ ocr_pages: [2], empty_pages: [] });
+  expect(file).not.toHaveProperty('text');
+  const url = docs(a) + '/' + file.id;
+  const read = await t.call('GET', url);
+  expect(read.json()).toMatchObject({ ocr_pages: [2] });
+  expect(read.json<{ text: string }>().text).toMatch(/Kontroll av kopi/i);
+  expect((await t.call('GET', docs(b) + '/' + file.id)).statusCode).toBe(404);
+  expect((await t.call('DELETE', url)).statusCode).toBe(200);
+  expect((await t.call('GET', url)).statusCode).toBe(404);
+  const audit = await t.prisma.auditLog.findMany({ where: { target: 'document:' + file.id } });
+  expect(JSON.stringify(audit)).not.toMatch(/Kontroll av kopi/i);
 });
 
 it('keeps originals per client, resolves only valid offsets, and excludes internal text from the sheet and audit', async () => {

@@ -107,3 +107,10 @@
   .dok-kjelde { min-height:44px; }
   .dok-sok-felt { flex-basis:100%; }
 }
+
+.dok-lesing {
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 0.9rem;
+  max-width: 66ch;
+  text-wrap: pretty;
+}

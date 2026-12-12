@@ -54,8 +54,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
-      - name: Install the PDF text reader
-        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r lint
       - run: pnpm -r test
@@ -98,8 +98,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
-      - name: Install the PDF text reader
-        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter @varde/runner build
@@ -151,7 +151,7 @@ jobs:
           test "$(docker inspect -f '{{.State.Running}}' "$cid")" = true || { docker logs "$cid"; exit 1; }
           docker stop "$cid"
       - name: PDF reader is available in the runtime image
-        run: docker run --rm varde-api:ci pdftotext -v
+        run: docker run --rm varde-api:ci sh -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
       - name: Runner is built into the image (1.12)
         run: docker run --rm varde-api:ci test -f /out/static/runner/index.html
       - name: Config files are in the image
@@ -214,8 +214,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
-      - name: Install the PDF text reader
-        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter "@varde/api..." build

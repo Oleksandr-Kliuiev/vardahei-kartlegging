@@ -20,6 +20,8 @@ const fields = {
   id: true,
   name: true,
   format: true,
+  ocr_pages: true,
+  empty_pages: true,
   size: true,
   created_at: true,
   created_by: true,
@@ -97,7 +99,7 @@ export class DocumentsService {
       }
       const bytes = Buffer.concat(chunks);
       const digest = createHash('sha256').update(bytes).digest('hex');
-      const { format, text } = await extract(bytes);
+      const { format, text, ocr_pages, empty_pages } = await extract(bytes);
       const name = safeName(raw, format);
       const doc = await this.db.$transaction(async (tx) => {
         await lockDocuments(tx, client);
@@ -110,6 +112,8 @@ export class DocumentsService {
             size,
             digest,
             text,
+            ocr_pages,
+            empty_pages,
             created_by: actor.name,
           },
           select: fields,

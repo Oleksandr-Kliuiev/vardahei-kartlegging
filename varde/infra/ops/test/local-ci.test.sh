@@ -22,7 +22,7 @@ while IFS= read -r cmd; do
   grep -qF -- "$cmd" "$CI" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
 done < <(sed -n 's/^ *- run: \([^>|].*\)$/\1/p' "$WF" | grep -vE "^(PGPASSWORD|DATABASE_URL)=")
 # multi-line steps
-for key in "pdftotext -v" "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
+for key in "pdftotext -v" "pdftoppm -v" "tesseract --list-langs" "grep -qx nor" "grep -qx eng" "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
   "vps-sample.test.sh" "db-budget.json" "static/runner/index.html" "@varde/schema/metrics/populations" \
   "parity:golden --check" "playwright test" "varde_e2e_runner" "VARDE_RESTORE_DOCKER" \
   "backup.test.sh" "pnpm secrets" "secrets:selfcheck" '"status\":\"ok\",\"version\":\"ci\"'; do
