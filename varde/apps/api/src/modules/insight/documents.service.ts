@@ -217,5 +217,11 @@ export async function lockDocuments(
   tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
   client: string,
 ) {
-  await tx.$queryRaw`SELECT id FROM client WHERE id = ${client}::uuid FOR UPDATE`;
+  // Serialize writes to this client’s bank and full erasure, but allow the KEY SHARE
+  // acquired by a concurrent conversation move when it creates a replacement place.
+  // FOR UPDATE would wait on the conversation row while blocking that foreign key.
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM client WHERE id = ${client}::uuid FOR NO KEY UPDATE`;
+  if (!rows.length) throw new NotFoundException('Kunden finst ikkje.');
 }

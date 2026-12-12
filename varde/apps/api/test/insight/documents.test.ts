@@ -7,6 +7,7 @@ import {
   ZipReader,
   ZipWriter,
 } from '@zip.js/zip.js';
+import { lockDocuments } from '../../src/modules/insight/documents.service.js';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
 import { handoverDocuments } from '../../src/modules/insight/documents-retention.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
@@ -34,6 +35,19 @@ afterAll(async () => {
   await t.prisma.clientReport.deleteMany({ where: scope });
   await t.prisma.clientDocument.deleteMany({ where: scope });
   await t.close();
+});
+
+it('serializes document changes without blocking an interview’s foreign key', async () => {
+  await t.prisma.$transaction(async (tx) => {
+    await lockDocuments(tx, a);
+    const foreign = await t.prisma.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM client WHERE id=${a}::uuid FOR KEY SHARE NOWAIT`;
+    expect(foreign).toEqual([{ id: a }]);
+    await expect(
+      t.prisma.$queryRaw`SELECT id FROM client WHERE id=${a}::uuid FOR NO KEY UPDATE NOWAIT`,
+    ).rejects.toMatchObject({ meta: { code: '55P03' } });
+  });
 });
 
 it('checks the session, origin, stream length, name and actual file type', async () => {
