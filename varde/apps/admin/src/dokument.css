@@ -63,3 +63,47 @@
   @keyframes dok-inn { from { opacity:0; transform:translateY(4px); } }
 }
 @media print { .dok-bank, .dok-dialog, .dok-utdrag { display:none!important; } }
+
+/* The two ends of a document link sit below the sticky workspace header. */
+.dok-les h2, .rapport-bygg article.bk { scroll-margin-top:104px; }
+.rapport-bygg article.bk:focus { outline:2px solid var(--accent); outline-offset:3px; }
+.dok-kjelde {
+  display:inline-flex; align-items:center; gap:6px; min-height:38px; font-size:14px;
+  font-weight:650; color:var(--accent-text); text-underline-offset:3px; justify-self:start;
+}
+.dok-utdrag .dok-kjelde { margin-bottom:-5px; }
+.dok-vent { margin-block:8px 0; font-size:14px; color:var(--danger-fg); }
+.dok-merkte { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+.dok-merkte h3 { display:flex; align-items:center; gap:7px; }
+.dok-merkte h3 .icon { color:var(--accent-text); }
+.dok-merkte > .btn { justify-self:start; }
+.dok-merkt {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; padding:10px 12px;
+  background:color-mix(in oklab,var(--accent) 6%,var(--surface));
+  border:1px solid color-mix(in oklab,var(--accent) 24%,var(--line)); border-radius:var(--r-md);
+}
+.dok-merkt button {
+  min-width:0; flex:1 1 205px; display:grid; grid-template-columns:minmax(0,1fr); gap:2px;
+  color:var(--ink); appearance:none; border:0; padding:0; background:transparent; cursor:pointer;
+  font:inherit; font-size:14px; line-height:1.45; min-height:44px; text-align:left; overflow-wrap:anywhere;
+}
+.dok-merkt small { color:var(--accent-text); font-size:12.5px; font-weight:650; }
+.dok-merkt button span:not(.sr-only) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.dok-merkt button:hover span { text-decoration:underline; text-underline-offset:3px; }
+.dok-sok {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+  padding-top:16px; border-top:1px solid var(--line);
+}
+.dok-sok-felt { position:relative; flex:1 1 200px; min-width:0; }
+.dok-sok-felt > .icon { position:absolute; inset-inline-start:12px; top:50%; transform:translateY(-50%); color:var(--ink-muted); pointer-events:none; }
+.dok-sok-felt .input { padding-inline-start:38px; width:100%; min-height:44px; font-size:16px; }
+.dok-treff { color:var(--ink-muted); font-size:14px; font-variant-numeric:tabular-nums; }
+.dok-treff:empty { display:none; }
+.dok-sok-knappar { display:flex; gap:6px; flex-wrap:wrap; }
+.dok-sok-knappar .btn { min-width:44px; min-height:44px; }
+.dok-kontekst { flex-basis:100%; font-size:14px; line-height:1.6; }
+.dok-kontekst mark { color:var(--ink-strong); background:color-mix(in oklab,var(--accent) 25%,var(--surface)); font-weight:700; }
+@media (max-width:800px) {
+  .dok-kjelde { min-height:44px; }
+  .dok-sok-felt { flex-basis:100%; }
+}

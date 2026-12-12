@@ -3,7 +3,7 @@
 // server composes the sheet and keeps every field; the screen shows what is being typed at once. «Lagre
 // som PDF» asks the server first (export: the gate, AuditLog) and prints only the sheet it returns; the
 // exported report is marked as sent by hand (2.29). Levels in the portal's words (Eitt språk, 2.28).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
@@ -65,7 +65,15 @@ export function shownOf(i: ReportItem, store: RapportLagring): Shown {
 
 const byLevel = (a: Shown, b: Shown) => NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
 
-export function KundeRapport({ client, innsikt }: { client: string; innsikt: string }) {
+export function KundeRapport({
+  client,
+  innsikt,
+  point,
+}: {
+  client: string;
+  innsikt: string;
+  point?: string | null;
+}) {
   const report = useReport(client);
   const store = useRapportLagring(report.data);
   const queries = useQueryClient();
@@ -82,6 +90,29 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const [reading, setReading] = useState<boolean | null>(null);
   // «Skriv på nytt» over a comment a person wrote asks first.
   const [over, setOver] = useState<Shown | null>(null);
+  // A source link addresses the highlight, not the (possibly newly created)
+  // report item. Wait for a fresh read and never steal focus on subsequent saves.
+  const visited = useRef<string | null>(null);
+  useEffect(() => {
+    if (!point) {
+      visited.current = null;
+      return;
+    }
+    if (!report.data || report.isFetching || visited.current === point) return;
+    visited.current = point;
+    const item = report.data.items.find((i) => i.highlight === point && i.kind === 'document');
+    if (!item) {
+      toast('Fann ikkje høgdepunktet i kunderapporten.');
+      return;
+    }
+    const card = document.getElementById('bk-' + item.id);
+    const section = shownOf(item, store).level === 'ok' ? 'bra' : 'funn';
+    const field = card ?? document.getElementById('seksjon-' + section);
+    if (!card) toast('Slå på denne delen av rapporten for å sjå høgdepunktet.');
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView?.({ block: card ? 'start' : 'center' });
+    setFocus(item.id);
+  }, [point, report.data, report.isFetching, store, toast]);
   // The sheet of an export is printed once: a later print of the page from the browser's own menu
   // finds nothing, so every PDF has passed the server's gate.
   useEffect(() => {
@@ -122,7 +153,11 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const tone = (store.value('r:tone') ?? data.report.tone) as Tone;
   const gate = klar(items, sections);
   // A change on its way takes the read-through mark away on the server; the screen shows it at once.
-  const read = (reading ?? !!data.report.read) && store.state.kind === 'saved' && gate.ready;
+  const read =
+    (reading ?? !!data.report.read) &&
+    store.state.kind === 'saved' &&
+    !store.conflicts.size &&
+    gate.ready;
   const empty = items.filter(
     (h) => h.kind !== 'document' && h.included && h.available && h.shown === 'tom',
   );

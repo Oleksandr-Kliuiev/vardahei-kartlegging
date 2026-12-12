@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
-import { readerKey } from './document-keys.js';
+import type { Excerpt } from './document-passages.js';
+import { DocumentReader } from './document-reader.js';
 import { Icon } from './icons.js';
-import { innsiktKey, NIVA_REKKJE } from './innsikt-models.js';
+import { innsiktKey, NIVA_REKKJE, type useInsight } from './innsikt-models.js';
 import { shortDate, talNorsk } from './norsk.js';
-import { follow } from './nav.js';
+import { replaceTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { AREAS, OMR } from './rapport-models.js';
 import { useSprak } from './sprak-val.js';
@@ -20,14 +21,6 @@ interface DocumentInfo {
   created_at: string;
   _count: { highlights: number };
 }
-interface Excerpt {
-  start: number;
-  end: number;
-}
-interface ReadDocument extends DocumentInfo {
-  text: string;
-  suggestions: Excerpt[];
-}
 type Decision = { remove: DocumentInfo } | { doc: string; selection: Excerpt; excerpt: string };
 const maximum = 20 * 1024 * 1024;
 const fileSize = (size: number) =>
@@ -35,21 +28,38 @@ const fileSize = (size: number) =>
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Noko gjekk gale. Prøv igjen.';
 
-export function KundeDokument({ client }: { client: string }) {
+export function KundeDokument({
+  client,
+  file,
+  point,
+  insight,
+}: {
+  client: string;
+  file: string | null;
+  point: string | null;
+  insight: ReturnType<typeof useInsight>;
+}) {
   const base = '/api/admin/clients/' + client + '/documents',
+    path = '/admin/clients/' + client + '/dokument',
     report = '/admin/clients/' + client + '/rapport';
   const queries = useQueryClient();
   const bank = useQuery({
     queryKey: [...innsiktKey(client), 'documents'],
     queryFn: () => api<DocumentInfo[]>(base),
   });
-  const [current, open] = useState<string | null>(null);
   const [decision, ask] = useState<Decision | null>(null);
   const [status, announce] = useState('');
   const [focus, focusReader] = useState(false);
+  const bankView = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const all = bank.data ?? [];
-  const selected = all.find((d) => d.id === current) ?? all[0];
+  // Resolve a return link within this client before fetching any text. A stale link
+  // must never show (or audit a read of) an unrelated file.
+  const highlights = insight.data?.highlights ?? [];
+  const linked = point && highlights.find((h) => h.kind === 'document' && h.id === point);
+  const current = point ? (linked ? linked.ref.document : null) : file;
+  const selected = point || file ? all.find((d) => d.id === current) : all[0];
+  const waiting = point && insight.isPending;
   const refresh = async () => {
     await Promise.all([
       queries.invalidateQueries({ queryKey: innsiktKey(client) }),
@@ -57,7 +67,7 @@ export function KundeDokument({ client }: { client: string }) {
     ]);
   };
   function show(id: string) {
-    open(id);
+    replaceTo(path + '?fil=' + encodeURIComponent(id));
     announce('');
     focusReader(true);
   }
@@ -68,7 +78,7 @@ export function KundeDokument({ client }: { client: string }) {
     }
   }, [focus, selected, current]);
   return (
-    <div className="dok-bank">
+    <div className="dok-bank" ref={bankView}>
       <section className="kort dok-topp" aria-labelledby="bank-title">
         <div>
           <h2 id="bank-title" tabIndex={-1}>
@@ -84,12 +94,18 @@ export function KundeDokument({ client }: { client: string }) {
           base={base}
           onDone={async (doc) => {
             await refresh();
+            if (!bankView.current) return;
             show(doc.id);
             announce('Dokumentet er lagt til.');
           }}
         />
       </section>
       <ErrorMessage error={bank.error} />
+      <ErrorMessage error={insight.error} />
+      {waiting && <p role="status">Hentar høgdepunktet …</p>}
+      {!waiting && !bank.isPending && !bank.error && !selected && (point || file) && (
+        <p role="status">Fann ikkje {point ? 'utdraget' : 'dokumentet'} hos denne kunden.</p>
+      )}
       {bank.isPending && <p role="status">Hentar dokument …</p>}
       <div className="dok-status" role="status">
         {status}
@@ -103,7 +119,7 @@ export function KundeDokument({ client }: { client: string }) {
           </p>
         </div>
       )}
-      {selected && (
+      {all.length > 0 && (
         <div className="dok-spalter">
           <section className="kort dok-liste" aria-labelledby="dokument-heading">
             <h3 id="dokument-heading">Dokument ({all.length})</h3>
@@ -112,7 +128,7 @@ export function KundeDokument({ client }: { client: string }) {
                 <button
                   key={doc.id}
                   type="button"
-                  aria-current={selected.id === doc.id ? 'true' : undefined}
+                  aria-current={selected?.id === doc.id ? 'true' : undefined}
                   onClick={() => show(doc.id)}
                 >
                   <b>{doc.name}</b>
@@ -124,22 +140,31 @@ export function KundeDokument({ client }: { client: string }) {
               ))}
             </div>
           </section>
-          <section className="kort dok-les" aria-labelledby="dok-heading">
-            <div className="dok-rad">
-              <h2 id="dok-heading" ref={heading} tabIndex={-1}>
-                {selected.name}
-              </h2>
-              <button
-                type="button"
-                className="btn ghost fare"
-                onClick={() => ask({ remove: selected })}
-              >
-                <Icon name="slett" small />
-                Slett dokument
-              </button>
-            </div>
-            <Reader key={selected.id} url={base + '/' + selected.id} report={report} ask={ask} />
-          </section>
+          {selected && (
+            <section className="kort dok-les" aria-labelledby="dok-heading">
+              <div className="dok-rad">
+                <h2 id="dok-heading" ref={heading} tabIndex={-1}>
+                  {selected.name}
+                </h2>
+                <button
+                  type="button"
+                  className="btn ghost fare"
+                  onClick={() => ask({ remove: selected })}
+                >
+                  <Icon name="slett" small />
+                  Slett dokument
+                </button>
+              </div>
+              <DocumentReader
+                key={selected.id}
+                url={base + '/' + selected.id}
+                report={report}
+                point={point}
+                highlights={highlights}
+                mark={(selection, excerpt) => ask({ doc: selected.id, selection, excerpt })}
+              />
+            </section>
+          )}
         </div>
       )}
       {decision && (
@@ -147,11 +172,16 @@ export function KundeDokument({ client }: { client: string }) {
           decision={decision}
           base={base}
           close={() => ask(null)}
-          done={async (note) => {
+          done={async (note, id) => {
             await refresh();
+            if (!bankView.current) return;
             ask(null);
             announce(note);
-            if ('remove' in decision) document.getElementById('bank-title')?.focus();
+            if (id) replaceTo(path + '?punkt=' + encodeURIComponent(id));
+            if ('remove' in decision) {
+              replaceTo(path);
+              document.getElementById('bank-title')?.focus();
+            }
           }}
         />
       )}
@@ -164,6 +194,7 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
   const [busy, working] = useState(false);
   const [error, warn] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
   const [over, drag] = useState(false);
   function pick(next: File | null) {
     if (!next || busy) return;
@@ -211,6 +242,12 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
       onDrop={(e) => {
         e.preventDefault();
         drag(false);
+        if (busy) return;
+        if (e.dataTransfer.files.length > 1) {
+          choose(null);
+          warn('Vel eitt dokument om gongen.');
+          return;
+        }
         pick(e.dataTransfer.files[0] ?? null);
       }}
     >
@@ -227,6 +264,7 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
           }}
         />
         <button
+          ref={picker}
           className="btn"
           type="button"
           disabled={busy}
@@ -239,6 +277,20 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
           {file ? file.name + ' · ' + fileSize(file.size) : 'eller slepp fila her'}
         </span>
         {file && (
+          <button
+            className="btn ghost"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              choose(null);
+              warn('');
+              picker.current?.focus();
+            }}
+          >
+            Avbryt
+          </button>
+        )}
+        {file && (
           <button className="btn primary" disabled={busy}>
             {busy ? 'Les dokumentet …' : 'Last opp'}
           </button>
@@ -246,99 +298,6 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
       </div>
       {error && <p role="alert">{error}</p>}
     </form>
-  );
-}
-
-function Reader({ url, report, ask }: { url: string; report: string; ask: (d: Decision) => void }) {
-  const query = useQuery({
-    queryKey: ['document-text', url],
-    queryFn: ({ signal }) => api<ReadDocument>(url, { signal }),
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
-  });
-  const [range, select] = useState<Excerpt>({ start: 0, end: 0 });
-  const [limit, more] = useState(4);
-  const input = useRef<HTMLTextAreaElement>(null);
-  const doc = query.data;
-  // Selection handles on touchscreens also dispatch selectionchange without a key or mouse event.
-  useEffect(() => {
-    const node = input.current;
-    if (!node) return;
-    node.setSelectionRange(0, 0);
-    const update = () => select({ start: node.selectionStart, end: node.selectionEnd });
-    node.addEventListener('selectionchange', update);
-    return () => node.removeEventListener('selectionchange', update);
-  }, [doc]);
-  if (!doc)
-    return query.error ? (
-      <>
-        <ErrorMessage error={query.error} />
-        <button className="btn" onClick={() => void query.refetch()}>
-          Prøv igjen
-        </button>
-      </>
-    ) : (
-      <p role="status">Hentar teksten …</p>
-    );
-  const snippet = (s: Excerpt) => doc.text.slice(s.start, s.end);
-  const count = range.end - range.start;
-  const marked = (s: Excerpt) => ask({ doc: doc.id, selection: s, excerpt: snippet(s) });
-  return (
-    <>
-      {doc.suggestions.length > 0 && (
-        <div className="dok-forslag">
-          <h3>Føreslegne utdrag ({doc.suggestions.length})</h3>
-          {doc.suggestions.slice(0, limit).map((s) => (
-            <button key={s.start} type="button" onClick={() => marked(s)}>
-              <span>{snippet(s)}</span>
-              <Icon name="pluss" small />
-            </button>
-          ))}
-          {doc.suggestions.length > 4 && (
-            <button
-              className="btn ghost"
-              type="button"
-              onClick={() => more(limit === 4 ? doc.suggestions.length : 4)}
-            >
-              {limit === 4 ? 'Vis alle utdraga' : 'Vis færre'}
-            </button>
-          )}
-        </div>
-      )}
-      <label htmlFor="dok-tekst">Merk eit eige utdrag</label>
-      <textarea
-        ref={input}
-        id="dok-tekst"
-        onKeyDown={readerKey}
-        className="input"
-        readOnly
-        spellCheck={false}
-        rows={10}
-        value={doc.text}
-        aria-describedby="dok-omfang"
-        onSelect={(e) =>
-          select({ start: e.currentTarget.selectionStart, end: e.currentTarget.selectionEnd })
-        }
-      />
-      <div className="dok-rad">
-        <span id="dok-omfang" role="status">
-          {count > 2500 ? 'Vel eit kortare utdrag.' : count + ' av 2 500 teikn'}
-        </span>
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!count || count > 2500 || !snippet(range).trim()}
-          onClick={() => marked(range)}
-        >
-          Lag høgdepunkt
-        </button>
-      </div>
-      <a className="btn" href={report} onClick={(e) => follow(e, report)}>
-        <Icon name="dok" small />
-        Opne kunderapporten
-      </a>
-    </>
   );
 }
 
@@ -351,7 +310,7 @@ function Confirm({
   decision: Decision;
   base: string;
   close: () => void;
-  done: (note: string) => Promise<void>;
+  done: (note: string, id?: string) => Promise<void>;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [busy, working] = useState(false);
@@ -376,13 +335,14 @@ function Confirm({
         await done('Dokumentet er sletta.');
       } else {
         const fields = new FormData(e.currentTarget);
-        const { created } = await mutate<{ created: boolean }>(
+        const { created, id } = await mutate<{ created: boolean; id: string }>(
           base + '/' + d.doc + '/highlights',
           'POST',
           { ...d.selection, area: fields.get('area'), level: fields.get('level') },
         );
         await done(
           created ? 'Høgdepunktet er lagt til i kunderapporten.' : 'Utdraget er merkt frå før.',
+          id,
         );
       }
     } catch (err) {

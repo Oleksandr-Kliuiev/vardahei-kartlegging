@@ -230,11 +230,22 @@ export function KundePage({
       ) : tab === 'til-kunden' ? (
         <TilKunden {...documents} full />
       ) : tab === 'dokument' ? (
-        <KundeDokument key={client.id} client={client.id} />
+        <KundeDokument
+          key={client.id}
+          client={client.id}
+          file={params.get('fil')}
+          point={params.get('punkt')}
+          insight={insight}
+        />
       ) : innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
       ) : rapport ? (
-        <KundeRapport key={client.id} client={client.id} innsikt={`${base}/innsikt`} />
+        <KundeRapport
+          key={client.id}
+          client={client.id}
+          innsikt={`${base}/innsikt`}
+          point={params.get('punkt')}
+        />
       ) : (
         <div className="flate">
           <div className="s7 rom-side">

@@ -6,6 +6,7 @@
 // the sheet. The level is said in the portal's words (Eitt språk, 2.28).
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.js';
+import { goTo } from './nav.js';
 import { KJELDE, NIVA_REKKJE } from './innsikt-models.js';
 import { NivaMerke, useSprak } from './sprak-val.js';
 import { type Key, type RapportLagring } from './rapport-lagring.js';
@@ -61,6 +62,21 @@ function Tekst(p: {
 export function Konflikt({ store, field }: { store: RapportLagring; field: Key }) {
   const c = store.conflicts.get(field);
   if (!c) return null;
+  if (c.rejected)
+    return (
+      <div className="sm-konflikt" role="alert">
+        <p>
+          <b>Teksten er ikkje lagra.</b> {c.rejected} Du kan rette teksten her.
+        </p>
+        <button
+          type="button"
+          className="btn sm ghost"
+          onClick={() => store.resolve(field, 'theirs')}
+        >
+          Bruk sist lagra tekst
+        </button>
+      </div>
+    );
   return (
     <div className="sm-konflikt" role="alert">
       <p>
@@ -106,11 +122,43 @@ export function RapportKort({
   const [cls, word] = STATUS[state];
   const title = h.title.trim() || h.title_default || '';
   const base = `bk-${h.id}`;
+  const [blocked, blockLink] = useState(false);
+  const source =
+    '/admin/clients/' + store.client + '/dokument?punkt=' + encodeURIComponent(h.highlight);
+  async function openSource(link: HTMLAnchorElement) {
+    const saved = await store.flush();
+    if (!link.isConnected) return;
+    if (saved) goTo(source);
+    else blockLink(true);
+  }
+  const sourceLink = h.kind === 'document' && h.available && (
+    <>
+      <a
+        className="dok-kjelde"
+        href={source}
+        onClick={(e) => {
+          if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          void openSource(e.currentTarget);
+        }}
+      >
+        <Icon name="dok" small /> Vis i dokumentet
+      </a>
+      {blocked &&
+        (store.state.kind === 'offline' ||
+          store.state.kind === 'error' ||
+          store.conflicts.size > 0) && (
+          <p role="alert" className="dok-vent">
+            Endringane er ikkje lagra. Sjekk tilkoplinga og eventuelle felt i konflikt.
+          </p>
+        )}
+    </>
+  );
   // The title is the source's own until someone wants another: the field opens from the pencil.
   const [titling, setTitling] = useState(h.kind === 'document' && h.status === 'tom');
   const [titleFocus, setTitleFocus] = useState(false);
   return (
-    <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title}>
+    <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title} tabIndex={-1}>
       <div className="bk-topp">
         <label className="hake">
           <input
@@ -152,6 +200,7 @@ export function RapportKort({
           </span>
         )}
       </div>
+      {!med && sourceLink}
       {med && (
         <>
           {titling && (
@@ -243,6 +292,7 @@ export function RapportKort({
             <div className="dok-utdrag">
               <b>Utdrag · berre for oss</b>
               <blockquote>{h.excerpt}</blockquote>
+              {sourceLink}
             </div>
           )}
           {writing ? (

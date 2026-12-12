@@ -21,6 +21,8 @@ const isText = (key: Key) => TEXT.has(key.slice(key.lastIndexOf(':') + 1));
 export interface Conflict {
   theirs: Value;
   by: string | null;
+  /** A validation error leaves the draft in place until corrected or explicitly discarded. */
+  rejected?: string;
 }
 export type SaveState =
   { kind: 'saved' } | { kind: 'saving' } | { kind: 'offline' } | { kind: 'error'; message: string };
@@ -47,7 +49,7 @@ type Sent =
   | { ok: true }
   | { conflict: true; current: Value; by: string | null }
   | { offline: true }
-  | { error: string };
+  | { error: string; invalid: boolean };
 
 export class RapportLagring {
   private server = new Map<Key, Value>();
@@ -124,6 +126,7 @@ export class RapportLagring {
   set(key: Key, raw: Value) {
     const value = typeof raw === 'string' ? clean(raw) : raw;
     if (this.value(key) === value) return;
+    if (this.conflicts.get(key)?.rejected) this.conflicts.delete(key);
     this.local.set(key, value);
     window.clearTimeout(this.timers.get(key));
     this.timers.set(
@@ -142,9 +145,15 @@ export class RapportLagring {
       window.clearTimeout(t);
       this.enqueue(key, false);
     }
-    while (this.running) await this.running;
+    // Join the active save. A second empty drain would mask a refusal, or
+    // navigate away while a newer edit is still waiting for its debounce.
     await this.run();
-    return this.conflicts.size === 0 && this.queue.length === 0;
+    return (
+      this.conflicts.size === 0 &&
+      this.queue.length === 0 &&
+      !this.timers.size &&
+      this.state.kind === 'saved'
+    );
   }
 
   resolve(key: Key, keep: 'mine' | 'theirs') {
@@ -207,8 +216,15 @@ export class RapportLagring {
         this.retry = window.setTimeout(() => void this.run(), RETRY);
         this.writeBackup();
         return;
+      } else if (sent.invalid && isText(key)) {
+        // Never replace what the user typed with an older server value.
+        // A later edit queued during this request still gets its own attempt.
+        if (this.local.get(key) === value) {
+          this.queue.shift();
+          this.conflicts.set(key, { theirs: expect, by: null, rejected: sent.error });
+        }
       } else {
-        // Refused (too long, not allowed): the server's value stands again, and the screen says why.
+        // Unavailable item or forbidden change.
         this.queue.shift();
         this.local.set(key, expect);
         failed = sent.error;
@@ -246,6 +262,7 @@ export class RapportLagring {
       return { conflict: true, current: body.current ?? null, by: body.updated_by ?? null };
     if (response.status >= 500 || response.status === 0) return { offline: true };
     return {
+      invalid: response.status === 400,
       error: typeof body?.message === 'string' ? body.message : 'Noko gjekk gale. Prøv igjen.',
     };
   }

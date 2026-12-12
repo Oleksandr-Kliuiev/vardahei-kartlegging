@@ -76,7 +76,7 @@ export interface Highlight {
   id: string;
   kind: Kind | 'document' | 'manual';
   source: string;
-  ref: Record<string, string>;
+  ref: Record<string, string | number>;
   level: Level;
   origin: Origin;
   /** Null when the source no longer gives it (a round opened again, a conversation moved). */
