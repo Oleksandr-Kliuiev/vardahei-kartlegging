@@ -164,7 +164,10 @@ it('invites an open and empty round to add clients, and not a closed one', async
   view!.close();
   rounds = [round('r1', 'Tom runde', 'closed')];
   div = await page();
-  expect(div.textContent).toContain('Runda er avslutta, så du kan ikkje leggje til fleire.');
+  await vi.waitFor(async () => {
+    await settle();
+    expect(div.textContent).toContain('Runda er avslutta, så du kan ikkje leggje til fleire.');
+  });
   expect([...div.querySelectorAll('button')].some((b) => b.textContent === 'Legg til kundar')).toBe(
     false,
   );

@@ -173,7 +173,10 @@ describe('the actions of the conversations under «Funn» on the client page', (
       />,
       true,
     );
-    await settle();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(view?.div.querySelector('section h3')).toBeTruthy();
+    });
     const section = view.div.querySelector('section')!;
     expect(section.querySelector('h3')!.textContent).toBe('Tiltak frå samtalane');
     const open = [...section.querySelectorAll(':scope > ul > li')];

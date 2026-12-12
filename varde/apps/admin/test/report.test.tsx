@@ -384,15 +384,17 @@ describe('Rapportar page', () => {
       ),
     );
     view = mount(<RoundReports round={rounds[0] as Round} rc="rc-1" />, true);
-    await settle();
     const sheet = () => view!.div.querySelector('.rapport-ark')?.textContent ?? '';
     const note = () =>
       [...view!.div.querySelectorAll('.forklaring')].find((p) =>
         p.textContent?.startsWith('Slik ser kunden det'),
       );
     const check = () => view!.div.querySelector<HTMLInputElement>('.brytar input')!;
+    await vi.waitFor(async () => {
+      await settle();
+      expect(sheet()).toContain('Svar med høg risiko31 %');
+    });
     expect(sheet()).not.toMatch(/Poeng/);
-    expect(sheet()).toContain('Svar med høg risiko31 %');
     expect(view.div.querySelector('.sjekk')?.textContent).toContain(
       'Samla vurdering for bedrifta og svar med høg risiko',
     );

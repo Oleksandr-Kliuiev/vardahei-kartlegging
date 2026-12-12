@@ -1,6 +1,6 @@
 import { activateSession, drafts } from '../src/draft-session.js';
 import { act } from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import {
   t,
@@ -24,7 +24,7 @@ import {
 import { settle } from './support.js';
 
 workshopTests();
-activateSession("synthetic");
+activateSession('synthetic');
 
 it('a published version is read-only and «Lag utkast» opens the next draft', async () => {
   const api = serve(versions('published'));
@@ -82,10 +82,15 @@ it('every key of a long run without a pause arrives: fast typing is no endless l
   });
   expect(field.value).toBe(before + sentence);
   expect(status(div)).toBe('Lagrar …');
-  await wait(800);
+  await vi.waitFor(
+    async () => {
+      await settle();
+      expect(status(div)).toMatch(/^Lagra kl\./);
+    },
+    { timeout: 2500 },
+  );
   expect(api.puts()).toHaveLength(1);
   expect(api.puts()[0]!.body.content!.questions[2]!.texts.text.nn).toBe(before + sentence);
-  expect(status(div)).toMatch(/^Lagra kl\./);
 });
 
 it('a letter typed and taken back inside the pause leaves nothing waiting and nothing to save', async () => {
@@ -192,9 +197,7 @@ it('a frozen question is locked until «Rett ordlyden»; the choice holds for th
   expect(title()).toBe('Du har endra ordlyden i F1. Kva slags endring er det?');
   act(() => $<HTMLInputElement>(div, 'input[name="merke-F1"]').click());
   expect(title()).toBe('Endringa i F1 er merkt som rettskriving.');
-  expect(Object.keys(JSON.parse(drafts.getItem('varde:merke:version')!) as object)).toEqual([
-    'F1',
-  ]);
+  expect(Object.keys(JSON.parse(drafts.getItem('varde:merke:version')!) as object)).toEqual(['F1']);
   type(question(div), 'Brukar du MFA (to faktorar)?');
   expect(title()).toBe('Du har endra F1 etter at du valde «Rettskriving». Vel på nytt.');
   act(() => div.querySelectorAll<HTMLInputElement>('input[name="merke-F1"]')[1]!.click());
