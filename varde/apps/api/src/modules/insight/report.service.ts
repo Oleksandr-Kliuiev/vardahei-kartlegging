@@ -50,6 +50,7 @@ export class ReportService {
     const reader = this.store.sources.reader(client);
     const resolved = await this.store.resolveAll(reader, rows);
     const print = await this.store.print(client, reader, report, rows, resolved);
+    const ready = this.store.gate(rows, resolved, report).ready;
     return {
       client: { id: client.id, name: client.name },
       report: {
@@ -64,9 +65,16 @@ export class ReportService {
             : null,
         /** The fingerprint of the sheet as it would be printed now: sent back with «Eg har lese gjennom». */
         mark: print.mark,
-        exported: report.exported_at ? { by: report.exported_by, at: report.exported_at } : null,
+        exported:
+          ready && report.exported_mark === print.mark && report.exported_at
+            ? { by: report.exported_by, at: report.exported_at }
+            : null,
         /** 2.29: marked as sent to the client by hand, after an export. */
-        sent: report.sent_at ? { by: report.sent_by, at: report.sent_at } : null,
+        sent:
+          ready && report.sent_mark === print.mark && report.sent_at
+            ? { by: report.sent_by, at: report.sent_at }
+            : null,
+        previous_sent_at: !ready || report.sent_mark !== print.mark ? report.sent_at : null,
         rev: report.rev,
       },
       items: rows.map((r) => {
@@ -276,7 +284,7 @@ export class ReportService {
 
   /** «Lagre som PDF»: the gate on the server, the export stamped and logged, and the sheet to print —
    * approved items only, no draft marks. */
-  async export(id: string, actor: Actor) {
+  async export(id: string, actor: Actor, confirm?: string) {
     const client = await this.store.client(id);
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
@@ -300,42 +308,56 @@ export class ReportService {
         });
         return null;
       }
-      const at = new Date();
-      await tx.clientReport.update({
-        where: { id: report.id },
-        data: { exported_by: actor.name, exported_at: at },
-      });
+      // Opening print is not proof of saving a file. Confirmation names the exact sheet.
+      if (confirm && confirm !== print.mark) throw new ConflictException(STALE_READ);
+      const at = confirm ? new Date() : null;
+      if (at)
+        await tx.clientReport.update({
+          where: { id: report.id },
+          data: { exported_by: actor.name, exported_at: at, exported_mark: print.mark },
+        });
       await tx.auditLog.create({
         data: {
           who: actor.audit,
-          what: 'insight.report.export',
+          what: at ? 'insight.report.export' : 'insight.report.print',
           target: `client:${client.id}`,
           details: { report: report.id, rev: now.rev, items: g.count },
         },
       });
-      return { at, sheet: print.sheet };
+      return { at, sheet: print.sheet, mark: print.mark };
     });
     this.events.changed('innsikt');
     if (!stamped) throw new ConflictException(STALE_READ);
-    return { exported_at: stamped.at, sheet: stamped.sheet };
+    return { exported_at: stamped.at, sheet: stamped.sheet, mark: stamped.mark };
   }
 
   /** «Merk som sendt» (2.29): the exported report went to the client by hand; `sent: false` takes the
    * mark back. Varde sends nothing itself. Each change is in AuditLog. */
-  async markSent(id: string, sent: boolean, actor: Actor) {
+  async markSent(id: string, sent: boolean, actor: Actor, seen?: string) {
     const client = await this.store.client(id);
-    const { report } = await this.store.load(client);
+    const { report, rows } = await this.store.load(client);
+    const reader = this.store.sources.reader(client);
+    const resolved = await this.store.resolveAll(reader, rows);
     const out = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
       if (sent && !now.exported_at)
         throw new ConflictException('Lagre rapporten som PDF før du merkar han som sendt.');
+      const fresh = await this.store.rows(tx, report.id);
+      if (fresh.some((r) => !resolved.has(r.id))) throw new ConflictException(STALE);
+      const { mark } = await this.store.print(client, reader, now, fresh, resolved);
+      if (
+        seen !== mark ||
+        (sent && (now.exported_mark !== mark || !this.store.gate(fresh, resolved, now).ready)) ||
+        (!sent && now.sent_at && now.sent_mark !== mark)
+      )
+        throw new ConflictException(STALE);
       // Taking back a mark that is not there changes nothing and is not logged.
       if (!sent && now.sent_at === null) return { sent: null };
       const at = sent ? new Date() : null;
       await tx.clientReport.update({
         where: { id: report.id },
-        data: { sent_at: at, sent_by: sent ? actor.name : null },
+        data: { sent_at: at, sent_by: sent ? actor.name : null, sent_mark: sent ? mark : null },
       });
       await tx.auditLog.create({
         data: {

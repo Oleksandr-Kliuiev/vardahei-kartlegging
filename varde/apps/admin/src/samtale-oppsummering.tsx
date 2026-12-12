@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
-import { follow, goTo, useTitle } from './nav.js';
+import { follow, goTo, useTitle, replaceTo, leavePresentation } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling, Konflikt, MAX, Teljing } from './samtale-felt.js';
 import { ForOgEtter } from './samtale-for-etter.js';
@@ -121,9 +121,8 @@ export function OppsummeringPage({ id }: { id: string }) {
   const store = useLagring(i);
   const queries = useQueryClient();
   useTitle(i ? `${i.client.name} – oppsummering` : undefined);
-  const [kunde, setKunde] = useState(
-    () => new URLSearchParams(window.location.search).get('vis') === 'kunde',
-  );
+  const [showing, setKunde] = useState(false);
+  const kunde = showing || new URLSearchParams(window.location.search).get('vis') === 'kunde';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const reopened = useReopen(i, store);
@@ -141,9 +140,11 @@ export function OppsummeringPage({ id }: { id: string }) {
   const done = store.locked;
   function showClient(value: boolean) {
     const url = new URL(window.location.href);
+    setError(null);
     if (value) url.searchParams.set('vis', 'kunde');
     else url.searchParams.delete('vis');
-    window.history.replaceState(window.history.state, '', url);
+    if (value) replaceTo(url.pathname + url.search);
+    else leavePresentation(id);
     setKunde(value);
   }
   const preview = async () => {
@@ -182,7 +183,7 @@ export function OppsummeringPage({ id }: { id: string }) {
   // A finished conversation is read, not filled in: its fields become text, and an empty one says so in a
   // line instead of standing as an empty box.
   const textField = (key: ':summary' | ':agreed', label: string, hint: string) =>
-    done ? (
+    done || kunde ? (
       <div className="sm-felt">
         <div className="sm-label">
           <h3>{label}</h3>
@@ -227,28 +228,30 @@ export function OppsummeringPage({ id }: { id: string }) {
   );
   return (
     <div className="sm-samtale">
-      <Topp
-        back={tilRunda(i)}
-        title={i.client.name}
-        sub={[peopleText(i.interviewees), dmy(i.held_on)].filter(Boolean).join(' · ')}
-        store={store}
-        action={done ? undefined : finishButton('sm')}
-      >
-        <Steg id={id} at="oppsummering" done={done} />
-        {/* A button that stays pressed, not a switch: turning the screen to the client is a moment of
-            the meeting, and the press says what it does. */}
-        <button
-          type="button"
-          className={kunde ? 'btn sm sm-kundevising-pa' : 'btn sm'}
-          aria-pressed={kunde}
-          onClick={() => showClient(!kunde)}
+      {kunde ? (
+        <div className="sm-kunde-bar">
+          <h1>{i.client.name}</h1>
+          <button type="button" className="btn" onClick={() => showClient(false)}>
+            Avslutt kundevising
+          </button>
+        </div>
+      ) : (
+        <Topp
+          back={tilRunda(i)}
+          title={i.client.name}
+          sub={[peopleText(i.interviewees), dmy(i.held_on)].filter(Boolean).join(' · ')}
+          store={store}
+          action={done ? undefined : finishButton('sm')}
         >
-          <Icon name="skjerm" small />
-          Vis for kunden
-        </button>
-      </Topp>
+          <Steg id={id} at="oppsummering" done={done} />
+          <button type="button" className="btn sm" onClick={() => showClient(true)}>
+            <Icon name="skjerm" small />
+            Vis for kunden
+          </button>
+        </Topp>
+      )}
       <div className="sm-sum">
-        {done && (
+        {done && !kunde && (
           <div className="sm-melding sm-ok sm-ferdig" role="status">
             <Icon name="hake" small />
             <div>
@@ -256,12 +259,10 @@ export function OppsummeringPage({ id }: { id: string }) {
                 <b>{savedText(i)}</b> Samtalen er no med i oversikta og på kundesida.
               </p>
               <div className="sm-handlingar">
-                {!kunde && (
-                  <a className="btn sm" href={referat} onClick={(e) => follow(e, referat)}>
-                    <Icon name="dok" small />
-                    Sjå referatet
-                  </a>
-                )}
+                <a className="btn sm" href={referat} onClick={(e) => follow(e, referat)}>
+                  <Icon name="dok" small />
+                  Sjå referatet
+                </a>
                 <a className="btn sm" href={oversikt} onClick={(e) => follow(e, oversikt)}>
                   <Icon name="graf" small />
                   Til oversikta
@@ -284,9 +285,21 @@ export function OppsummeringPage({ id }: { id: string }) {
             </button>
           </div>
         )}
-        <Utlogga store={store} />
-        <Konfliktar store={store} questions={questions} at={at} />
-        <ErrorMessage error={error ?? reopened.error} />
+        {!kunde && (
+          <>
+            <Utlogga store={store} />
+            <Konfliktar store={store} questions={questions} at={at} />
+          </>
+        )}
+        {kunde ? (
+          error && (
+            <p role="alert">
+              Kunne ikkje opne referatet. Avslutt kundevisinga og kontroller lagringa.
+            </p>
+          )
+        ) : (
+          <ErrorMessage error={error ?? reopened.error} />
+        )}
         <section className="sm-sum-hovud" aria-label="Fordeling">
           {/* The client sees neither points nor the switch while the screen is turned to them. */}
           <div className="sm-sum-tittel">
@@ -315,7 +328,7 @@ export function OppsummeringPage({ id }: { id: string }) {
             <Teljing counts={counts} />
           </p>
         </section>
-        {unrated.length > 0 && !done && (
+        {unrated.length > 0 && !done && !kunde && (
           <div className="sm-melding sm-varsel">
             <Icon name="varsel" small />
             {/* One line by default: a list of 21 links pushed what was rated below the screen. */}
@@ -372,7 +385,7 @@ export function OppsummeringPage({ id }: { id: string }) {
                           </span>
                           {/* A finished conversation is locked: «Endre» would open a field that
                               cannot be changed until «Opne for endring». */}
-                          {!done && (
+                          {!kunde && !done && (
                             <a
                               className="linkbtn"
                               href={at(x.n)}
@@ -445,7 +458,7 @@ export function OppsummeringPage({ id }: { id: string }) {
                     <Icon name="las" small />
                     Eige notat <span className="muted">{notes.length}</span>
                   </h2>
-                  <p>Berre for Vardahei. Kjem ikkje i referatet.</p>
+                  <p>Kjem ikkje med i referatet. Blir med ved full utlevering av kundedata.</p>
                 </div>
                 <div className="kort-innhald">
                   {notes.length > 0 && (
@@ -488,8 +501,8 @@ export function OppsummeringPage({ id }: { id: string }) {
             )}
           </div>
         </div>
-        <LeiarOgTilsette interview={id} client={i.client.id} items={items} at={at} />
-        {!done && (
+        {!kunde && <LeiarOgTilsette interview={id} client={i.client.id} items={items} at={at} />}
+        {!kunde && !done && (
           <div className="sm-sum-fot">
             <button type="button" className="btn ghost" onClick={() => goTo(at(0))}>
               <Icon name="tilbake" small />

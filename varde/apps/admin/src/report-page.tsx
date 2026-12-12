@@ -91,6 +91,11 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
   const [lang, setLang] = useState<ReportLang | undefined>();
   const [read, setRead] = useState(false);
   const fit = useFit();
+  const [mode, setMode] = useState<'read' | 'fit' | 'full'>(() =>
+    window.matchMedia?.('(max-width: 760px)').matches ? 'read' : 'fit',
+  );
+  const client = round.round_clients.find((rc) => rc.id === selected)?.client_id;
+  const reportLink = `/admin/clients/${client}/rapport`;
   const sprak = useSprak();
   const kunde: ReportSprak = { ordsett: sprak.ordsett, kunde: sprak.kunde };
   // Another setting is another sheet: what was read is read again.
@@ -211,6 +216,11 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
               <Icon name="ned" small />
               Lagre som PDF
             </button>
+            {client && (
+              <a className="lenkje" href={reportLink} onClick={(e) => follow(e, reportLink)}>
+                Samla kunderapport for {chosen?.client.name}
+              </a>
+            )}
             {chosen && <SendtListe rc={chosen} kinds={['report']} reportRead={!!data && read} />}
             <p className="forklaring">
               I utskriftsvindauget vel du «Lagre som PDF». Fila får namnet «
@@ -219,7 +229,27 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
             </p>
           </div>
         </section>
-        <section className="s7 rapport-forhand" aria-label="Førehandsvising av rapporten" ref={fit}>
+        <section
+          className="s7 rapport-forhand"
+          data-mode={mode}
+          aria-label="Førehandsvising av rapporten"
+          ref={fit}
+        >
+          {data && (
+            <div className="seg rapport-les" role="group" aria-label="Lesemåte">
+              {(
+                [
+                  ['read', 'Les på skjermen'],
+                  ['fit', 'Vis A4'],
+                  ['full', '100 %'],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <ErrorMessage error={selected ? report.error : null} />
           {data ? (
             <ReportSheet report={data} sprak={kunde} />

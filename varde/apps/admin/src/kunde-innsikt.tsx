@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from './icons.js';
+import { mutate } from './api.js';
+import { rapportStore } from './rapport-lagring.js';
 import { listText } from './norsk.js';
 import {
   dayText,
@@ -38,6 +40,8 @@ import './innsikt.css';
 type Mark = (m: Markable) => Toggle;
 type Sprak = ReturnType<typeof useSprak>;
 const keyOf = (kind: string, source: string) => `${kind}|${source}`;
+const day = (s: string | null | undefined) =>
+  s ? s.slice(0, 10).split('-').reverse().join('.') : null;
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 export function KundeInnsikt({ client }: { client: string }) {
@@ -66,16 +70,22 @@ export function KundeInnsikt({ client }: { client: string }) {
     current: Highlight | undefined,
     sure = false,
   ) {
-    if (!next && current?.has_comment && !sure) {
+    if (!next && !(await rapportStore(client).flush())) {
+      toast('Lagre endringane i kunderapporten først.');
+      return;
+    }
+    if (!next && (current?.has_comment || current?.edits) && !sure) {
       setAsking(current);
       return;
     }
     setGoing((g) => new Map(g).set(key, next));
     try {
       if (next && m) await markHighlight(client, m);
-      else if (!next && current) await unmarkHighlight(client, current.id);
+      else if (!next && current)
+        await unmarkHighlight(client, current.id, sure ? current.edits?.version : undefined);
       await queries.invalidateQueries({ queryKey: innsiktKey(client) });
     } catch (error) {
+      void queries.invalidateQueries({ queryKey: innsiktKey(client) });
       toast(error instanceof Error ? error.message : 'Høgdepunktet vart ikkje lagra.');
     } finally {
       setGoing((g) => {
@@ -111,6 +121,13 @@ export function KundeInnsikt({ client }: { client: string }) {
       <div className="s4 innsikt-side">
         <Valt
           highlights={data.highlights}
+          sources={{
+            runde: [data.round?.name, day(data.round?.closed)].filter(Boolean).join(' · '),
+            samtale: [data.interview?.round, day(data.interview?.held_on)]
+              .filter(Boolean)
+              .join(' · '),
+            dok: '',
+          }}
           shown={shown}
           opportunities={
             new Set(
@@ -138,13 +155,40 @@ export function KundeInnsikt({ client }: { client: string }) {
               <button type="button" className="btn ghost" onClick={() => setAsking(null)}>
                 Behald
               </button>
-              <button className="btn fare">Ta bort</button>
+              {asking.edits?.included && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() =>
+                    void (async () => {
+                      const item = asking.edits?.item;
+                      if (!item) return;
+                      setAsking(null);
+                      try {
+                        await mutate(`/api/admin/clients/${client}/report/items/${item}`, 'PUT', {
+                          field: 'included',
+                          value: false,
+                          expect: true,
+                        });
+                        await queries.invalidateQueries({ queryKey: innsiktKey(client) });
+                        toast('Punktet er teke ut. Du kan ta det med att i kunderapporten.');
+                      } catch {
+                        toast('Kunne ikkje endre rapporten. Prøv igjen.');
+                      }
+                    })()
+                  }
+                >
+                  Ta ut av rapporten
+                </button>
+              )}
+              <button className="btn fare">Slett for godt</button>
             </span>
           }
         >
           <p className="muted">
-            «{asking.title ?? 'Høgdepunktet'}» har ein kommentar i rapporten. Kommentaren og notatet
-            til oss blir borte saman med høgdepunktet.
+            «{asking.title ?? 'Høgdepunktet'}» har {asking.edits?.fields ?? 'ein kommentar'}. Du kan
+            halde punktet utanfor rapporten og ta vare på teksten. Slettar du det, blir alle
+            endringane borte.
           </p>
         </Dialog>
       )}

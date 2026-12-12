@@ -63,6 +63,8 @@ export function LaunchForm({
   /** A deadline that has passed: said at the field itself, before the round is made. */
   const past = (id: string) => (daysTo(detail(id).deadline || null) ?? 0) < 0;
   const late = selected.filter(past);
+  const [reset, setReset] = useState(0);
+  const focusId = late[0] ?? missing[0];
   /** Said at the client's own field only where the date is its own; the common one says it once. */
   const ownPast = (id: string) => past(id) && each[id] !== undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,6 +163,7 @@ export function LaunchForm({
           )}
         </label>
         <Kundeval
+          key={reset}
           clients={clients}
           chosen={selected}
           onChange={setSelected}
@@ -172,6 +175,7 @@ export function LaunchForm({
                 type="date"
                 required
                 min={todayValue()}
+                id={`frist-kunde-${c.id}`}
                 value={detail(c.id).deadline}
                 aria-invalid={past(c.id) || undefined}
                 aria-describedby={ownPast(c.id) ? `frist-feil-${c.id}` : undefined}
@@ -196,6 +200,24 @@ export function LaunchForm({
               .map((id) => clients.find((c) => c.id === id)?.name)
               .join(', ')}
             {missing.length > 3 ? ' og fleire' : ''}.
+          </p>
+        )}
+        {focusId && (
+          <p role="alert">
+            {late.length > 0 &&
+              `${late.length} av dei valde kundane har ein frist som har gått ut. `}
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                setReset((x) => x + 1);
+                window.requestAnimationFrame(() =>
+                  document.getElementById(`frist-kunde-${focusId}`)?.focus(),
+                );
+              }}
+            >
+              Vis kunden
+            </button>
           </p>
         )}
         {!empty && (
@@ -227,8 +249,8 @@ export function LaunchForm({
         </button>
         {!empty && !open && (
           <p className="forklaring">
-            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare
-            før du opnar kundane under «Utsending».
+            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare før
+            du opnar kundane under «Utsending».
           </p>
         )}
         {empty && (

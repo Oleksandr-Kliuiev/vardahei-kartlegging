@@ -12,7 +12,7 @@ function inDays(n: number) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-test('a deadline within a week opens the reminder for that client on the round page', async ({
+test('a deadline checks the invitation first, then offers the reminder after it was sent', async ({
   page,
 }) => {
   await login(page);
@@ -32,6 +32,22 @@ test('a deadline within a week opens the reminder for that client on the round p
   };
   const rc = round_client_ids[0]!;
   await page.reload();
+  const check = page.locator(
+    `a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}&tekst=invitasjon"]`,
+  );
+  await expect(check).toHaveCount(1);
+  await expect(check).toContainText('Sjekk om invitasjonen er send');
+  await check.click();
+  const selected = page.getByRole('article', { name: 'Syntetisk admin kunde' });
+  await expect(selected.getByRole('button', { name: 'Invitasjon', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await selected
+    .getByRole('button', { name: 'Merk invitasjonen til Syntetisk admin kunde som sendt' })
+    .click();
+  await expect(selected.locator('.sendt-ja')).toContainText('Sendt');
+  await menu(page, 'I dag');
   const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
   await expect(item).toContainText('Syntetisk admin kunde: fristen er om 2 dagar');
   await expect(item).toContainText(/\d+ svar så langt\. Hent påminning og send ho til leiaren\./);

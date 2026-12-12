@@ -27,31 +27,12 @@ export function rollTo(
   void countTo(el as HTMLElement, value, opts);
 }
 
-/** The answers of a client: the number rolls to new values, and the arc is whole once anyone has
- * answered — those who answer are the whole (01.12), Varde keeps no head count to share them by.
- * `null` while the answers are being fetched. */
-export function Ring({ value, label }: { value: number | null; label: string }) {
-  const r = 26,
-    c = 2 * Math.PI * r;
-  const share = (value ?? 0) > 0 ? 1 : 0;
-  const text = useRef<SVGTextElement>(null);
-  // The number is written only here (not by React), so the rolling count and re-renders never fight over it.
-  useEffect(() => {
-    if (text.current) rollTo(text.current, value, { format: (v) => `${Math.round(v)}` });
-  }, [value]);
+// There is no head count, so response counts are never a percentage.
+export function ResponseCount({ value, label }: { value: number | null; label: string }) {
   return (
-    <svg className="ring" viewBox="0 0 64 64" role="img" aria-label={label}>
-      <circle className="bak" cx="32" cy="32" r={r} />
-      <circle
-        className="fram"
-        cx="32"
-        cy="32"
-        r={r}
-        strokeDasharray={c.toFixed(1)}
-        strokeDashoffset={(c * (1 - share)).toFixed(1)}
-      />
-      <text ref={text} x="32" y="37" textAnchor="middle" />
-    </svg>
+    <span className="svar-tal tnum" aria-label={label}>
+      {value === null ? '–' : value} svar
+    </span>
   );
 }
 
@@ -79,19 +60,21 @@ export function HoldButton({
   const id = useId();
   useEffect(() => () => clearTimeout(timer.current), []);
   const start = () => {
-    if (disabled || held) return;
+    if (disabled || timer.current) return;
     fired.current = false;
     setHeld(true);
     setTold(false);
     timer.current = window.setTimeout(() => {
+      timer.current = 0;
       fired.current = true;
       setHeld(false);
       onConfirm();
     }, 1200);
   };
   const stop = () => {
-    if (!held) return;
+    if (!timer.current) return;
     clearTimeout(timer.current);
+    timer.current = 0;
     setHeld(false);
     if (!fired.current) setTold(true);
   };
@@ -102,7 +85,11 @@ export function HoldButton({
         className={`hald ${className}${held ? ' held' : ''}${told ? ' kort' : ''}`}
         disabled={disabled}
         aria-describedby={id}
-        onPointerDown={start}
+        onPointerDown={(e) => {
+          if ((e.button ?? 0) === 0 && e.isPrimary !== false) start();
+        }}
+        onPointerCancel={stop}
+        onLostPointerCapture={stop}
         onPointerUp={stop}
         onPointerLeave={stop}
         onKeyDown={(e) => {

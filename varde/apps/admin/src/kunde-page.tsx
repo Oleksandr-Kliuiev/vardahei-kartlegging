@@ -57,7 +57,9 @@ export function KundePage({
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const client = clients.data?.find((c) => c.id === id);
-  useTitle(client?.name);
+  const section =
+    tab === 'innsikt' ? 'Innsikt' : tab === 'rapport' ? 'Samla kunderapport' : 'Oversikt';
+  useTitle(client ? `${section} · ${client.name}` : undefined);
   const mine = roundsOf(rounds.data, id);
   const answered = mine.filter((r) => r.has_data);
   const results = useQueries({
@@ -187,7 +189,17 @@ export function KundePage({
             <KundeKontaktar key={client.id} client={client} />
           </div>
           <div className="s5 rom-side">
-            <TilKunden client={client.id} rounds={mine} ready={!!rounds.data} highlights={marked} />
+            <TilKunden
+              client={client.id}
+              rounds={mine}
+              ready={!!rounds.data && !insight.isLoading}
+              highlights={marked}
+              unavailable={rounds.isError || insight.isError}
+              retry={() => {
+                void rounds.refetch();
+                void insight.refetch();
+              }}
+            />
             <KundeFunn
               key={`${client.id}:${search}`}
               client={id}

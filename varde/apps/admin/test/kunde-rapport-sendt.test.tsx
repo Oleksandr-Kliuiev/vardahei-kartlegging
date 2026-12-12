@@ -169,6 +169,15 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(buttonOf(div, 'Merk som sendt')).toBeUndefined();
   });
 
+  it('labels an earlier delivery separately when a draft has been added', async () => {
+    const at = { by: 'Test', at: '2026-12-08T10:00:00.000Z' };
+    data = report({ sent: at, exported: at });
+    data.items.push(item(3, { status: 'utkast', approved: null }));
+    const div = await open();
+    expect(div.textContent).toContain('Førre versjon send 08.12.2026');
+    expect(div.querySelector('.klar-sendt')).toBeNull();
+    expect(buttonOf(div, 'Lagre som PDF')!.disabled).toBe(true);
+  });
   it('marks the exported report as sent and takes the mark back; the focus stays on the button', async () => {
     data = report({ exported: { by: 'Kari', at: '2026-12-09T10:00:00.000Z' } });
     const div = await open();
@@ -180,7 +189,7 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(sent.at(-1)).toEqual({
       url: `/api/admin/clients/${C}/report/sent`,
       method: 'PUT',
-      body: { sent: true },
+      body: { sent: true, seen: 'ark-1' },
     });
     expect(line().querySelector('[role="status"]')?.textContent).toBe('Sendt 10. desember');
     const undo = buttonOf(div, 'Angre')!;
@@ -188,7 +197,7 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(document.activeElement).toBe(undo);
     expect(undo.getAttribute('aria-label')).toBe('Angre at rapporten er sendt');
     await press(undo);
-    expect(sent.at(-1)?.body).toEqual({ sent: false });
+    expect(sent.at(-1)?.body).toEqual({ sent: false, seen: 'ark-1' });
     expect(line().querySelector('[role="status"]')?.textContent).toBe('Ikkje sendt');
   });
 

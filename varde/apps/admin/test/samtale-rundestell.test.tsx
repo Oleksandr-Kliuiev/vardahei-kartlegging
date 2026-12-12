@@ -121,7 +121,7 @@ it('heads the page with the round, not with a chooser', async () => {
   expect(div.querySelector('h1')?.textContent).toBe('Kartkegging');
   expect(div.querySelector('.sidetittel p')?.textContent).toContain('27 spørsmål');
   const tabs = [...div.querySelectorAll('nav[aria-label="Samtalerunda"] a')];
-  expect(tabs.map((a) => a.textContent)).toEqual(['Kundar', 'Oversikt', 'Innstillingar']);
+  expect(tabs.map((a) => a.textContent)).toEqual(['Kundar i runda', 'Oversikt', 'Innstillingar']);
   expect(tabs[0]!.getAttribute('aria-current')).toBe('page');
 });
 

@@ -161,3 +161,16 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .kr-ark .a-tabell { min-width: 0; }
 /* «Skriv forslag»: white on the darker heather in both themes (the dark theme's own is 3.8:1). */
 .rapport-bygg .btn.ai { --btn-bg: var(--lyng-600); --btn-line: var(--lyng-600); }
+
+.bk-lengd { display: block; font-size: 12px; color: var(--ink-muted); text-align: end; font-variant-numeric: tabular-nums; }
+.bk-lagring, .bk-pdf, .bk-avtale { padding: 12px; overflow-wrap: anywhere; }
+.bk-avtale summary { font-weight: 650; cursor: pointer; }
+.bk-avtale label { display: grid; gap: 4px; margin-top: 10px; }
+.bk-avtale input { width: 100%; min-width: 0; }
+.bk-pdf { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.bk-pdf button { margin: 8px 8px 0 0; }
+@media screen {
+  .rapport-bygg :is(input,textarea,select,button) { scroll-margin-block: 130px 240px; }
+  .rapport-bygg:has(:is(textarea,input,select):focus) .klar { position: static; box-shadow: none; }
+  .rapport-bygg:has(.bk-pdf) .klar { position: static; }
+}

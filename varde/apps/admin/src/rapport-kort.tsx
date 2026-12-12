@@ -11,6 +11,46 @@ import { NivaMerke, useSprak } from './sprak-val.js';
 import { type Key, type RapportLagring } from './rapport-lagring.js';
 import { AREAS, DUES, NAAR, OMR, type Shown, STATUS } from './rapport-models.js';
 
+// Optional prompts share the actual client comment. There is only one draft, backup and approval.
+const prompts = [
+  'Kvifor er det viktig?',
+  'Kven har ansvaret?',
+  'Når skal det vere gjort?',
+  'Korleis veit vi at det er gjort?',
+];
+function FollowUp({ comment, write }: { comment: string; write: (value: string) => void }) {
+  const lines = comment.split('\n');
+  return (
+    <details className="bk-avtale">
+      <summary>Avtale med kunden · valfritt</summary>
+      <p className="muted">
+        Det du fyller ut, blir ein del av kommentaren ovanfor. Skriv berre det de har avklart.
+      </p>
+      {prompts.map((label) => {
+        const prefix = label + ' ';
+        const at = lines.findIndex((line) => line.startsWith(prefix));
+        return (
+          <label key={label}>
+            {label}
+            <input
+              type="text"
+              value={at < 0 ? '' : lines[at]!.slice(prefix.length)}
+              onChange={(e) => {
+                const text = e.currentTarget.value;
+                const next = comment ? [...lines] : [];
+                if (at < 0) next.push(prefix + text);
+                else if (text) next[at] = prefix + text;
+                else next.splice(at, 1);
+                write(next.join('\n'));
+              }}
+            />
+          </label>
+        );
+      })}
+    </details>
+  );
+}
+
 /** A textarea that grows with its text (the concept's `tilpass`). */
 function Tekst(p: {
   id?: string;
@@ -18,6 +58,7 @@ function Tekst(p: {
   label: string;
   placeholder?: string;
   rows?: number;
+  limit?: number;
   autoFocus?: boolean;
   onChange: (v: string) => void;
   onFocus?: () => void;
@@ -43,22 +84,35 @@ function Tekst(p: {
     return () => seen.disconnect();
   }, [p.value]);
   return (
-    <textarea
-      ref={ref}
-      id={p.id}
-      rows={p.rows ?? 3}
-      aria-label={p.label}
-      placeholder={p.placeholder}
-      autoFocus={p.autoFocus}
-      value={p.value}
-      onChange={(e) => p.onChange(e.target.value)}
-      onFocus={p.onFocus}
-    />
+    <>
+      <textarea
+        aria-invalid={p.value.length > (p.limit ?? 4000) || undefined}
+        ref={ref}
+        id={p.id}
+        rows={p.rows ?? 3}
+        aria-label={p.label}
+        placeholder={p.placeholder}
+        autoFocus={p.autoFocus}
+        value={p.value}
+        onChange={(e) => p.onChange(e.target.value)}
+        onFocus={p.onFocus}
+      />
+      <small className="bk-lengd">
+        {p.value.length} / {p.limit ?? 4000}
+      </small>
+    </>
   );
 }
 
 /** A text another screen changed while this one had it open (the words of «Samtalar»). */
 export function Konflikt({ store, field }: { store: RapportLagring; field: Key }) {
+  const error = store.rejected.get(field);
+  if (error)
+    return (
+      <p role="alert" className="felt-feil">
+        Ikkje lagra. {error}
+      </p>
+    );
   const c = store.conflicts.get(field);
   if (!c) return null;
   return (
@@ -154,6 +208,7 @@ export function RapportKort({
             <label className="bk-felt bk-tittel">
               <span>Tittel i rapporten</span>
               <Tekst
+                limit={300}
                 value={h.title}
                 rows={1}
                 autoFocus
@@ -227,11 +282,18 @@ export function RapportKort({
                 <span>Tilrådd oppfølging</span>
                 <input
                   type="text"
+                  aria-invalid={h.action.length > 300 || undefined}
                   value={h.action}
                   onChange={(e) => store.set(key('action'), e.target.value)}
                   onFocus={onFocus}
                 />
+                <small className="bk-lengd">{h.action.length} / 300</small>
               </label>
+              {!h.due && h.action.trim() && (
+                <p className="muted">
+                  Tiltaket står under «Utan frist» når prioriterte tiltak er med.
+                </p>
+              )}
               <Konflikt store={store} field={key('action')} />
             </>
           )}
@@ -253,6 +315,9 @@ export function RapportKort({
             />
           )}
           <Konflikt store={store} field={key('comment')} />
+          {!writing && h.level !== 'ok' && (
+            <FollowUp comment={h.comment} write={(v) => store.set(key('comment'), v)} />
+          )}
           {!writing && (
             <div className="bk-handl">
               {h.shown === 'tom' && (
@@ -262,7 +327,12 @@ export function RapportKort({
                 </button>
               )}
               {h.shown === 'utkast' && (
-                <button type="button" className="btn sm primary" onClick={onApprove}>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={store.blocked}
+                  onClick={onApprove}
+                >
                   <Icon name="hake" small />
                   Godkjenn
                 </button>

@@ -5,6 +5,7 @@
 // state.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
+import { RapportLagring, rapportStore } from '../src/rapport-lagring.js';
 import { KundeRapport } from '../src/kunde-rapport.js';
 import { RapportArk } from '../src/rapport-ark.js';
 import {
@@ -188,7 +189,9 @@ describe('the builder', () => {
           sent.push({ url, method, body });
           if (url.endsWith('/export'))
             return Promise.resolve(
-              new Response(JSON.stringify({ exported_at: 'x', sheet: sheet(true) })),
+              new Response(
+                JSON.stringify({ exported_at: null, mark: data.report.mark, sheet: sheet(true) }),
+              ),
             );
           return Promise.resolve(new Response(JSON.stringify({ value: null })));
         }
@@ -196,10 +199,15 @@ describe('the builder', () => {
       }),
     );
   });
-  afterEach(() => {
+  afterEach(async () => {
     view?.close();
     view = undefined;
-    vi.unstubAllGlobals();
+    // Finish debounced writes before the next screen installs a different fetch stub.
+    try {
+      await rapportStore(data.client.id).flush();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   const open = async () => {
     view = mount(<KundeRapport client={C} innsikt={`/admin/clients/${C}/innsikt`} />, true);
@@ -241,6 +249,68 @@ describe('the builder', () => {
     expect(read.checked).toBe(false);
   });
 
+  it('retains an invalid action and refuses to approve an older value', async () => {
+    data = report([item(1, { status: 'utkast', approved: null })], false);
+    const div = await open();
+    const field = div.querySelector<HTMLInputElement>('.bk-felt input[type=text]')!;
+    act(() => setValue(field, 'x'.repeat(301)));
+    const approve = [...div.querySelectorAll('button')].find((b) => b.textContent === 'Godkjenn')!;
+    act(() => approve.click());
+    await settle();
+    expect(field.value).toHaveLength(301);
+    expect(div.textContent).toContain('Kort ned teksten til 300 teikn');
+    expect(localStorage.getItem('varde:rapport:' + data.client.id)).toContain(field.value);
+    expect(sent.some((s) => s.url.endsWith('/approve'))).toBe(false);
+    expect(approve.disabled).toBe(true);
+    act(() => setValue(field, 'y'.repeat(300)));
+    act(() => approve.click());
+    await settle();
+    expect(sent.find((s) => s.url.endsWith('/approve'))?.body).toMatchObject({
+      action: 'y'.repeat(300),
+    });
+  });
+  it('adds only the agreed follow-up to the actual comment', async () => {
+    data = report([item(1)]);
+    const div = await open();
+    act(() =>
+      setValue(div.querySelectorAll<HTMLInputElement>('.bk-avtale input')[1]!, 'Dagleg leiar'),
+    );
+    expect(div.querySelector<HTMLTextAreaElement>('#kom-i1')!.value).toBe(
+      'Kommentar 1\nKven har ansvaret? Dagleg leiar',
+    );
+    expect(pdf(div).disabled).toBe(true);
+  });
+  it('reports the section dependency, including measures without a date', async () => {
+    data = report([item(1, { due: null })]);
+    const div = await open();
+    expect(div.textContent).toContain('Utan frist');
+    const count = () => div.querySelector('#seksjon-tiltak')!.closest('.sek-hovud')!.textContent;
+    expect(count()).toContain('1 tiltak');
+    act(() => div.querySelector<HTMLInputElement>('#seksjon-funn')!.click());
+    expect(count()).toContain('0 tiltak');
+    expect(div.textContent).toContain('1 tiltak kjem ikkje med');
+  });
+  it('does not turn a cancelled print into a saved PDF', async () => {
+    data = report([item(1)]);
+    vi.stubGlobal('print', vi.fn());
+    const div = await open();
+    act(() => pdf(div).click());
+    await settle();
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(div.textContent).toContain('Eg har lagra PDF-en');
+    act(() => div.querySelector<HTMLButtonElement>('.bk-pdf button:last-child')!.click());
+    expect(div.textContent).not.toContain('Merk som sendt');
+    const requests = sent.filter((x) => x.url.endsWith('/export'));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.body).toBeNull();
+    act(() => pdf(div).click());
+    await settle();
+    act(() => div.querySelector<HTMLButtonElement>('.bk-pdf button:first-of-type')!.click());
+    await settle();
+    expect(sent.at(-1)?.body).toEqual({ confirm: data.report.mark });
+  });
   it('opens the title field from the pencil and keeps a typed title on one line', async () => {
     data = report([item(1)]);
     const div = await open();
@@ -383,4 +453,27 @@ describe('the builder', () => {
     expect(out?.textContent).toContain('IT-status for Daco');
     expect(out?.textContent).not.toContain('Utkast');
   });
+});
+
+it('keeps rejected text after a session expires, including sync and reload', async () => {
+  const key = 'i:field:comment';
+  const store = new RapportLagring('offline-test');
+  const api = vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })));
+  vi.stubGlobal('fetch', api);
+  try {
+    store.sync({ [key]: 'A' });
+    store.set(key, 'B');
+    expect(await store.flush()).toBe(false);
+    store.sync({ [key]: 'A' });
+    expect(store.text(key)).toBe('B');
+    expect(store.rejected.get(key)).toContain('Logg inn att');
+    expect(localStorage.getItem('varde:rapport:offline-test')).toContain('"B"');
+    api.mockImplementation(() => Promise.resolve(new Response('{}')));
+    const reopened = new RapportLagring('offline-test');
+    reopened.sync({ [key]: 'A' });
+    expect(await reopened.flush()).toBe(true);
+    expect(reopened.saved(key)).toBe('B');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

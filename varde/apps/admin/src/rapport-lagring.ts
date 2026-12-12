@@ -58,6 +58,7 @@ export class RapportLagring {
   private inflight: Key | null = null;
   private retry = 0;
   private listeners = new Set<() => void>();
+  rejected = new Map<Key, string>();
   conflicts = new Map<Key, Conflict>();
   state: SaveState = { kind: 'saved' };
   version = 0;
@@ -82,7 +83,8 @@ export class RapportLagring {
       this.timers.has(key) ||
       this.queue.includes(key) ||
       this.inflight === key ||
-      this.conflicts.has(key)
+      this.conflicts.has(key) ||
+      this.rejected.has(key)
     );
   }
 
@@ -125,6 +127,7 @@ export class RapportLagring {
     const value = typeof raw === 'string' ? clean(raw) : raw;
     if (this.value(key) === value) return;
     this.local.set(key, value);
+    this.rejected.delete(key);
     window.clearTimeout(this.timers.get(key));
     this.timers.set(
       key,
@@ -144,7 +147,22 @@ export class RapportLagring {
     }
     while (this.running) await this.running;
     await this.run();
-    return this.conflicts.size === 0 && this.queue.length === 0;
+    return !this.blocked && !this.queue.length && !this.timers.size && !this.running;
+  }
+
+  get blocked() {
+    return !!(
+      this.rejected.size ||
+      this.conflicts.size ||
+      this.state.kind === 'offline' ||
+      this.state.kind === 'error'
+    );
+  }
+
+  retryRejected() {
+    for (const key of this.rejected.keys()) this.enqueue(key, false);
+    this.rejected.clear();
+    void this.run();
   }
 
   resolve(key: Key, keep: 'mine' | 'theirs') {
@@ -187,7 +205,11 @@ export class RapportLagring {
       this.inflight = key;
       this.state = { kind: 'saving' };
       this.bump();
-      const sent = await this.send(key, value, expect);
+      const limit = key.endsWith(':title') || key.endsWith(':action') ? 300 : 4000;
+      const sent: Sent =
+        isText(key) && typeof value === 'string' && value.length > limit
+          ? { error: `Kort ned teksten til ${limit} teikn.` }
+          : await this.send(key, value, expect);
       this.inflight = null;
       if ('ok' in sent) {
         this.server.set(key, value);
@@ -208,14 +230,20 @@ export class RapportLagring {
         this.writeBackup();
         return;
       } else {
-        // Refused (too long, not allowed): the server's value stands again, and the screen says why.
+        // A newer edit may have arrived while this request was in flight.
+        if (this.local.get(key) !== value) continue;
         this.queue.shift();
-        this.local.set(key, expect);
+        this.rejected.set(key, sent.error);
         failed = sent.error;
       }
       this.writeBackup();
     }
-    this.state = failed ? { kind: 'error', message: failed } : { kind: 'saved' };
+    failed ??= this.rejected.values().next().value ?? null;
+    this.state = this.timers.size
+      ? { kind: 'saving' }
+      : failed
+        ? { kind: 'error', message: failed }
+        : { kind: 'saved' };
     if (saved) this.onSaved();
   }
 
@@ -237,6 +265,7 @@ export class RapportLagring {
       return { offline: true };
     }
     if (response.ok) return { ok: true };
+    if (response.status === 401) return { error: 'Logg inn att for å lagre endringane.' };
     const body = (await response.json().catch(() => null)) as {
       message?: unknown;
       current?: Value;

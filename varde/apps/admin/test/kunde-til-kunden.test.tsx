@@ -172,8 +172,20 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
       [...p.children].map((c) => c.textContent),
     );
     expect(tal).toEqual([
-      ['54 av 100', 'Må følgjast opp 6', 'Bør rettast 9', 'I orden 8'],
-      ['48 av 100', 'Må følgjast opp 6', 'Bør rettast 9', 'I orden 8'],
+      [
+        '24 av 27 vurderte · førebels',
+        '54 av 100',
+        'Må følgjast opp 6',
+        'Bør rettast 9',
+        'I orden 8',
+      ],
+      [
+        '24 av 27 vurderte · førebels',
+        '48 av 100',
+        'Må følgjast opp 6',
+        'Bør rettast 9',
+        'I orden 8',
+      ],
     ]);
     // The referat is sent from «Til kunden», not from here.
     expect(samtalar.textContent).not.toContain('Samtalereferat');
@@ -195,6 +207,7 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
     await open();
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
+      '24 av 27 vurderte · førebels',
       '6 av 23 punkt: må følgjast opp',
       'Må følgjast opp 6',
       'Bør rettast 9',
@@ -211,6 +224,7 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
     await open();
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
+      '24 av 27 vurderte · førebels',
       '6 av 23 punkt: raud',
       'Raud 6',
       'Gul 9',
@@ -233,7 +247,7 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/rounds/r2/rapportar/rc-r2',
       ],
       [
-        'Samtalereferat' + 'Haust 2026 · 9. desember',
+        'Samtalereferat' + 'Haust 2026 · 9. desember · 24 av 27 vurderte',
         'Ikkje sendt',
         'Opne',
         '/admin/samtalar/i1/referat',
@@ -245,7 +259,7 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/rounds/ki/rapportar/rc-ki',
       ],
       [
-        'Samtalereferat' + 'Vår 2026 · 4. mai',
+        'Samtalereferat' + 'Vår 2026 · 4. mai · 24 av 27 vurderte',
         'Sendt 6. mai',
         'Opne',
         '/admin/samtalar/i0/referat',
@@ -306,10 +320,10 @@ describe('«Til kunden» (2.28)', () => {
     await open();
     const card = region('Til kunden');
     expect(card.querySelector('.dok-liste')).toBeNull();
-    expect(card.textContent).toBe(
-      'Til kunden' +
-        'Ingenting å sende enno. Rapporten frå ei runde og referatet frå ein samtale kjem hit når dei er klare.',
-    );
+    expect(card.textContent).toContain('Ingenting å sende enno.');
+    expect(card.querySelector('a[href$="/innsikt"]')?.textContent).toContain('Vel høgdepunkt');
+    expect(card.querySelector('a[href="/admin/samtalar"]')).toBeTruthy();
+    expect(card.querySelector('a[href="/admin/rounds"]')).toBeTruthy();
     expect(fetcher.mock.calls.some(([p]) => p === `/api/admin/clients/${C}/report`)).toBe(false);
   });
 });

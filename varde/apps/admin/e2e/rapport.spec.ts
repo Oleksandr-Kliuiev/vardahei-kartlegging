@@ -183,10 +183,19 @@ test('builds the report from three highlights, approves it and prints only the s
   await page.emulateMedia({ media: 'screen' });
   await expect(printed).toBeHidden();
 
+  // The print dialog alone makes no promise that the PDF was saved.
+  await expect(klar.getByRole('button', { name: 'Merk som sendt' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eg har lagra PDF-en' }).click();
+  await klar.getByRole('button', { name: 'Merk som sendt' }).click();
+  await expect(klar.getByRole('button', { name: 'Angre at rapporten er sendt' })).toBeVisible();
+
   // A change after the export takes the read-through away again.
   await comment.fill(`${await comment.inputValue()} Endra etter lagring.`);
   await expect(klar).toContainText('1 utkast er ikkje godkjent');
   await expect(pdf).toBeDisabled();
+
+  await expect(page.getByText(/Førre versjon send/)).toBeVisible();
+  await expect(klar.locator('.klar-sendt')).toHaveCount(0);
 
   // On «Innsikt», taking away a highlight with a comment asks first; «Behald» keeps it.
   await tabs.getByRole('link', { name: 'Innsikt' }).click();
@@ -199,7 +208,7 @@ test('builds the report from three highlights, approves it and prints only the s
     await b.click();
     await page
       .getByRole('dialog', { name: 'Ta bort høgdepunktet frå rapporten?' })
-      .getByRole('button', { name: 'Ta bort' })
+      .getByRole('button', { name: 'Slett for godt' })
       .click();
     await expect(b).toHaveAttribute('aria-pressed', 'false');
   }

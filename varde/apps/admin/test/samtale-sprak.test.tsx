@@ -193,6 +193,9 @@ describe('the summary of a conversation', () => {
   it('turned to the client: neither points nor the switch; with «Ord» the words stay', async () => {
     let div = await open({}, '?vis=kunde');
     expect(meta(div)).not.toContain('av 100');
+    expect(div.textContent).toContain('Avslutt kundevising');
+    expect(div.querySelector('input, textarea, .sm-intern, .sm-steg, a')).toBeNull();
+    expect(div.textContent).not.toContain('Fullfør samtalen');
     expect(div.querySelector('.vurdering-brytar')).toBeNull();
     expect(text(div.querySelector('.sm-melding.sm-info'))).toContain(
       'Eigne notat og poeng er skjulte.',
@@ -333,7 +336,7 @@ describe('the overview and the round', () => {
     await settle();
     const rad = () => view!.div.querySelector('.sm-rundliste .sm-kunderad')!;
     expect(text(rad().querySelector('.sm-kunderad-poeng'))).toBe('Poeng 75 av 100');
-    expect(text(rad().querySelector('.sm-rundnamn span'))).toBe('dagleg leiar');
+    expect(text(rad().querySelector('.sm-rundnamn span'))).toBe('8 av 8 vurderte · dagleg leiar');
     view.close();
     sprak = { visning: 'ord' };
     localStorage.clear();
@@ -342,7 +345,7 @@ describe('the overview and the round', () => {
     await settle();
     expect(text(rad().querySelector('.sm-kunderad-poeng'))).toBe('');
     expect(text(rad().querySelector('.sm-rundnamn span'))).toBe(
-      '1 av 8 punkt: må følgjast opp · dagleg leiar',
+      '8 av 8 vurderte · 1 av 8 punkt: må følgjast opp · dagleg leiar',
     );
   });
 });

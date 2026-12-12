@@ -9,7 +9,7 @@ import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
 import { type Report, rapportKey } from './rapport-models.js';
-import { type ClientInterview, useClientInterviews } from './samtale-models.js';
+import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
 import './kunde-til-kunden.css';
 
 /** A conversation as GET /clients/:id/interviews gives it since 2.29: with the referat's sent mark. */
@@ -73,7 +73,13 @@ function referatDocs(list: readonly MedReferat[]): Dok[] {
     .map((i) => ({
       key: `referat-${i.id}`,
       title: 'Samtalereferat',
-      under: i.held_on ? `${i.round.name} · ${heldText(i.held_on)}` : i.round.name,
+      under: [
+        i.round.name,
+        i.held_on && heldText(i.held_on),
+        i.counts?.none ? `${rated(i.counts)} av ${rated(i.counts) + i.counts.none} vurderte` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       day: i.held_on ?? (i.done_at ? localDay(new Date(i.done_at)) : ''),
       sent: i.referat_sent_at ?? null,
       to: `/admin/samtalar/${i.id}/referat`,
@@ -123,7 +129,11 @@ export function TilKunden({
   rounds,
   ready,
   highlights,
+  unavailable = false,
+  retry,
 }: {
+  unavailable?: boolean;
+  retry?: () => void;
   client: string;
   /** The client's rounds, as the page has them. */
   rounds: readonly Round[];
@@ -148,19 +158,44 @@ export function TilKunden({
   // export it is a draft that is still being written.
   const samlaVentar = samla !== null && !samla.sent && samla.exported !== null;
   const ventar = unsent.length + (samlaVentar ? 1 : 0);
-  const loading = !ready || (!talks.data && !talks.error);
+  const failed = unavailable || talks.isError || (highlights > 0 && report.isError);
+  const loading = !ready || talks.isLoading || (highlights > 0 && report.isLoading);
+  const ongoing = list.find((i) => i.status === 'in_progress');
+  const planned = list.find((i) => i.status === 'planned');
+  const start = `/admin/clients/${client}/innsikt`;
+  const resume = ongoing
+    ? `/admin/samtalar/${ongoing.id}`
+    : planned
+      ? `/admin/samtalar/runde/${planned.round.id}/kundar`
+      : '/admin/samtalar';
   const rapport = `/admin/clients/${client}/rapport`;
   return (
     <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
       <div className="kort-hovud">
         <h2 id="kunde-til-kunden">Til kunden</h2>
-        {ventar > 0 && (
+        {!failed && !loading && ventar > 0 && (
           <p className="tnum">
             {ventar} ikkje {ventar === 1 ? 'sendt' : 'sende'}
           </p>
         )}
       </div>
       <div className="kort-innhald">
+        {failed && (
+          <p role="alert">
+            Fekk ikkje henta alle dokumenta.{' '}
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                if (talks.isError) void talks.refetch();
+                if (highlights > 0 && report.isError) void report.refetch();
+                if (unavailable) retry?.();
+              }}
+            >
+              Prøv igjen
+            </button>
+          </p>
+        )}
         {docs.length || samla ? (
           <ul className="dok-liste">
             {[...unsent, ...sent].map((d) => (
@@ -185,15 +220,47 @@ export function TilKunden({
               />
             )}
           </ul>
-        ) : loading ? (
+        ) : failed ? null : loading ? (
           <p className="under" role="status">
             Hentar …
           </p>
         ) : (
           <p className="under">
-            Ingenting å sende enno. Rapporten frå ei runde og referatet frå ein samtale kjem hit når
-            dei er klare.
+            Ingenting å sende enno. Rapporten kjem når runden er avslutta. Fullfør samtalen for å få
+            eit referat.
           </p>
+        )}
+        {samla?.previous_sent_at && (
+          <p className="under">
+            Førre versjon av kunderapporten send {longDate(new Date(samla.previous_sent_at))}.
+          </p>
+        )}
+        {!loading && !failed && (
+          <div className="dok-start">
+            {!highlights && (
+              <a className="lenkje" href={start} onClick={(e) => follow(e, start)}>
+                Vel høgdepunkt til ein samla kunderapport
+              </a>
+            )}
+            {(!list.length || ongoing || planned) && (
+              <a className="lenkje" href={resume} onClick={(e) => follow(e, resume)}>
+                {ongoing
+                  ? 'Hald fram med samtalen'
+                  : planned
+                    ? 'Gå til den planlagde samtalen'
+                    : 'Gå til samtalar'}
+              </a>
+            )}
+            {!rounds.length && (
+              <a
+                className="lenkje"
+                href="/admin/rounds"
+                onClick={(e) => follow(e, '/admin/rounds')}
+              >
+                Gå til rundar
+              </a>
+            )}
+          </div>
         )}
       </div>
     </section>

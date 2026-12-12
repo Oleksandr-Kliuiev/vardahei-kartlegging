@@ -40,6 +40,10 @@ test('Steng from UI → audit and runner avslutta', async ({ page, context }) =>
   await client.getByRole('button', { name: 'Hent invitasjon' }).click();
   const link = await client.getByLabel('Lenkje til kartlegginga').inputValue();
   await client.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Steng for svar', exact: true })
+    .click();
   await expect(client.getByText('Stengd for svar', { exact: true })).toBeVisible();
   await expect(page.locator('.logg')).toContainText('Kunde stengd');
   const runner = await context.newPage();
@@ -112,6 +116,7 @@ test('the client page edits no head count, a new round client shows none, deadli
   await openRound(page, name, 'Utsending');
   await first.getByRole('button', { name: 'Opne', exact: true }).click();
   await first.getByLabel('Frist for Syntetisk admin kunde').fill('2099-07-01');
+  await first.getByRole('button', { name: 'Lagre fristen' }).click();
   await expect(page.locator('.logg')).toContainText('Frist endra');
   await first.getByRole('button', { name: 'Hent invitasjon' }).click();
   await first.getByRole('button', { name: 'English', exact: true }).click();

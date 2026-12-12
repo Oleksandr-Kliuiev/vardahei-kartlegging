@@ -222,11 +222,16 @@ export function composeSheet(input: SheetInput) {
     : null;
 
   const tiltak = input.sections.tiltak
-    ? DUES.flatMap((due) =>
+    ? [...DUES, null].flatMap((due) =>
         funn
           .filter((h) => h.due === due && h.action.trim())
           .sort(byLevel)
-          .map((h) => ({ item: h.id, due: NAAR[due], area: OMR[h.area], action: h.action.trim() })),
+          .map((h) => ({
+            item: h.id,
+            due: due ? NAAR[due] : 'Utan frist',
+            area: OMR[h.area],
+            action: h.action.trim(),
+          })),
       )
     : [];
 

@@ -113,7 +113,12 @@ describe('«I dag»', () => {
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
     const items = todos({
       rounds,
-      progress: new Map([answered('soon', 6), answered('late', 3), answered('done', 10)]),
+      progress: new Map([
+        answered('far', 0),
+        answered('soon', 6),
+        answered('late', 3),
+        answered('done', 10),
+      ]),
       surveys,
       contacts: 2,
       reminder: null,
@@ -133,7 +138,7 @@ describe('«I dag»', () => {
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[3]!.to).toBe('/admin/rounds/open/utsending');
+    expect(items[3]!.to).toBe('/admin/rounds/open/utsending?kunde=far&tekst=invitasjon');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
     expect(items[5]!.text).toBe('2 ting att før publisering.');
   });
@@ -176,7 +181,7 @@ describe('«I dag»', () => {
     ] as Round[];
     const items = todos({
       rounds: open,
-      progress: new Map([answered('e', 2)]),
+      progress: new Map([answered('c', 0), answered('e', 2)]),
       surveys: [],
       contacts: 0,
       reminder: null,
@@ -187,7 +192,24 @@ describe('«I dag»', () => {
       '2 kundar er ikkje opna for svar',
       'Invitasjonen til Daco er ikkje merkt som send',
     ]);
-    expect(items.every((t) => t.to === '/admin/rounds/open/utsending')).toBe(true);
+    expect(items.map((t) => t.to)).toEqual([
+      '/admin/rounds/open/utsending',
+      '/admin/rounds/open/utsending?kunde=c&tekst=invitasjon',
+    ]);
+  });
+  it('has only one next step for an unconfirmed invitation and no suggested reminder on error', () => {
+    const input = {
+      rounds: [{ ...rounds[0]!, round_clients: [rc('check', 'Testfirma', day(0))] }],
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    };
+    const list = todos({ ...input, progress: new Map([answered('check', 0)]) });
+    expect(list).toHaveLength(1);
+    expect(list[0]!.text).toContain('Sjekk om invitasjonen');
+    expect(list[0]!.to).toContain('kunde=check&tekst=invitasjon');
+    expect(todos({ ...input, progress: new Map() })).toHaveLength(0);
   });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
     const [first] = todos({
@@ -289,4 +311,33 @@ describe('«Hald fram»', () => {
     expect(sidan(new Date(NOW - 26 * 3_600_000).toISOString(), NOW)).toBe('i går');
     expect(sidan(new Date(NOW - 5 * 86_400_000).toISOString(), NOW)).toBe('for 5 dagar sidan');
   });
+});
+
+it('keeps ongoing talks and outstanding documents on the home page without a survey', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.endsWith('/work/pending')
+              ? [
+                  { kind: 'talk', id: 'one', client: 'Test AS', round: 'Vinter' },
+                  { kind: 'referat', id: 'two', client: 'Test AS', round: 'Haust' },
+                  { kind: 'report', id: 'client', client: 'Test AS', round: '' },
+                ]
+              : [],
+          ),
+        ),
+      ),
+    ),
+  );
+  const view = mount(<IdagPage />, true);
+  await settle();
+  expect(view.div.textContent).not.toContain('Ingenting ventar på deg');
+  for (const path of ['samtalar/one', 'samtalar/two/referat', 'clients/client/rapport']) {
+    expect(view.div.querySelector(`a[href="/admin/${path}"]`)).toBeTruthy();
+  }
+  view.close();
+  vi.unstubAllGlobals();
 });

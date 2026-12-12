@@ -5,6 +5,7 @@ import { VurderingBrytar } from './sprak-val.js';
 import { api } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
+import { customerRoute } from './nav.js';
 import { resolve } from './routes.js';
 import { Palette, Sidebar, Toasts, Topbar, sectionOf } from './shell.js';
 import './rom.css';
@@ -26,9 +27,12 @@ function storeNavClosed(closed: boolean) {
 }
 
 export function createQueryClient() {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } },
   });
+  // Keep a place in a conversation through a long meeting, within this tab only.
+  client.setQueryDefaults(['work'], { gcTime: Infinity });
+  return client;
 }
 
 function Shell({ name }: { name: string | null }) {
@@ -38,6 +42,7 @@ function Shell({ name }: { name: string | null }) {
     path: window.location.pathname.replace(/\/$/, '') || '/admin',
     search: window.location.search,
   });
+  const presentation = useRef(customerRoute());
   const [{ path, search }, setWhere] = useState(where);
   // Narrow screen: the menu is a drawer. Wide screen: the same button hides and shows the sidebar.
   const [menu, setMenu] = useState(false);
@@ -68,11 +73,26 @@ function Shell({ name }: { name: string | null }) {
   const main = useRef<HTMLElement>(null);
   // A layout effect, so the listener is there before any page's effect moves an old address on.
   useLayoutEffect(() => {
+    const exit = (ev: Event) => {
+      if ((ev as CustomEvent<string>).detail === presentation.current)
+        presentation.current = undefined;
+    };
     const pop = () => {
+      const id = customerRoute();
+      if (presentation.current && presentation.current !== id) {
+        window.history.replaceState(
+          null,
+          '',
+          `/admin/samtalar/${presentation.current}/oppsummering?vis=kunde`,
+        );
+      } else presentation.current = id;
+      setPalette(false);
       setWhere(where());
     };
+    window.addEventListener('varde:end-presentation', exit);
     window.addEventListener('popstate', pop);
     return () => {
+      window.removeEventListener('varde:end-presentation', exit);
       window.removeEventListener('popstate', pop);
     };
   }, []);
@@ -81,7 +101,7 @@ function Shell({ name }: { name: string | null }) {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setPalette(true);
+        if (!presentation.current) setPalette(true);
       } else if (e.key === 'Escape') setMenu(false);
     };
     window.addEventListener('keydown', key);
@@ -144,7 +164,7 @@ function Shell({ name }: { name: string | null }) {
     if (page.heading) document.title = `${page.heading.doc ?? page.heading.title} – Varde`;
   }, [path, page.heading?.title, page.heading?.doc]);
   // Focus mode: a conversation at the table and its summary fill the window; their own bar leads back.
-  const focus = page.focus === true;
+  const focus = page.focus === true || !!customerRoute();
   // Pages that show assessments carry the person's «Vis vurdering som» (2.27): one page deeper than a list.
   const vurdering = /^\/admin\/(rounds|clients|samtalar|seminars)\/(?!new$)./.test(path);
   return (

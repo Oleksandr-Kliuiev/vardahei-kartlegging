@@ -10,7 +10,15 @@ import { type Actor } from './insight.service.js';
 import { type Draft, findingDraft, interviewDraft, lengthOf, themeDraft } from './report-draft.js';
 import type { Status, Tone } from './report-input.js';
 import type { Resolved } from './report-sources.js';
-import { changed, type Client, GONE, ReportStore, type Row, type Tx } from './report-store.js';
+import {
+  changed,
+  type Client,
+  GONE,
+  sectionsOf,
+  ReportStore,
+  type Row,
+  type Tx,
+} from './report-store.js';
 import type { DocSprak } from './sprak-ord.js';
 
 @Injectable()
@@ -128,13 +136,22 @@ export class ReportDrafts {
     const tone = report.tone as Tone;
     const sprak = await reader.sprak();
     const drafts: [Row, Draft][] = [];
+    const sections = sectionsOf(report);
     for (const r of rows) {
-      if (!r.included || r.comment.trim()) continue;
+      if (
+        !r.included ||
+        r.comment.trim() ||
+        !(r.highlight.level === 'ok' ? sections.bra : sections.funn)
+      )
+        continue;
       const d = await this.draftOf(client, r, await reader.resolve(r.highlight), tone, sprak);
       if (d) drafts.push([r, d]);
     }
     const written = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
+      const current = sectionsOf(
+        await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } }),
+      );
       let n = 0;
       for (const [r, d] of drafts) {
         const now = await tx.clientReportItem.findUnique({
@@ -142,7 +159,12 @@ export class ReportDrafts {
           include: { highlight: true },
         });
         // Written meanwhile on another screen: that text stays.
-        if (!now || now.comment.trim()) continue;
+        if (
+          !now?.included ||
+          now.comment.trim() ||
+          !(now.highlight.level === 'ok' ? current.bra : current.funn)
+        )
+          continue;
         await this.write(tx, now, d, tone, actor);
         n += 1;
       }

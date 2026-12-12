@@ -26,6 +26,10 @@ function SamtaleTal({ counts, score }: { counts: Counts; score: number | null })
   const rated = counts.ivaretatt + counts.forbetring + counts.manglar;
   return (
     <p className="sm-kunde-tal">
+      <span>
+        {rated + counts.ikkje_aktuelt} av {rated + counts.ikkje_aktuelt + counts.none} vurderte
+        {counts.none > 0 && ' · førebels'}
+      </span>
       {s.poeng ? (
         <span>
           <b>{score ?? '–'}</b>

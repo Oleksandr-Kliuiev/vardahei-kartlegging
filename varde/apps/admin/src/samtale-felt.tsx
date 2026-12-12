@@ -442,7 +442,7 @@ export function Sporsmalskort(p: {
             <Icon name="las" small />
             <label htmlFor={`${id}-notat`}>Eige notat</label>
             <span className="sm-hint" id={`${id}-notat-h`}>
-              Berre for Vardahei, kjem ikkje i referatet
+              Kjem ikkje med i referatet. Blir med ved full utlevering av kundedata.
             </span>
           </div>
           <textarea

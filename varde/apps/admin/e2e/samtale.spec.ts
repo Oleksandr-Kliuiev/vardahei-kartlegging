@@ -181,16 +181,21 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(page.getByText('Kandidat for beredskapspakken.')).toBeVisible();
   const kunde = page.getByRole('button', { name: 'Vis for kunden' });
   await kunde.click();
-  await expect(kunde).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Avslutt kundevising' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Spørsmål' })).toHaveCount(0);
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Søk og hopp' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sjå heile referatet' }).click();
+  await expect(page.locator('article .sm-ark-utkast')).toHaveCount(2);
   await expect(page.getByRole('article', { name: 'Side 2 av referatet' })).toContainText(
     'Skrive medan nettet var borte.',
   );
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
   await page.getByRole('link', { name: 'Oppsummering' }).click();
-  await expect(kunde).toHaveAttribute('aria-pressed', 'true');
-  await kunde.click();
+  await expect(page.getByRole('button', { name: 'Avslutt kundevising' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Spørsmål' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Avslutt kundevising' }).click();
   await page.getByLabel('Samla inntrykk').fill('God merksemd i leiinga.');
   await page.getByRole('button', { name: 'Fullfør samtalen' }).first().click();
   await expect(page.getByText(/Samtalen er no med i oversikta og på kundesida/)).toBeVisible();
@@ -483,7 +488,7 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   ]);
   await page.getByRole('button', { name: 'Vis for kunden' }).click();
   await expect(card.getByRole('row', { name: /^Poeng/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Vis for kunden' }).click();
+  await page.getByRole('button', { name: 'Avslutt kundevising' }).click();
   await page.getByRole('button', { name: 'Fullfør samtalen' }).first().click();
   // The done callout of 2.21 (the concept): saved, with the ways to the referat and Oversikt.
   await expect(page.getByText(/^Fullført og lagra /)).toBeVisible();

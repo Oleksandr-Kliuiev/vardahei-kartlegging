@@ -6,7 +6,12 @@
 // through the reports module (released `round_client` cells through privacy, as the client report);
 // conversations only through what the interviews module exports. Admin session only; every mark and
 // unmark is in AuditLog (ids only) and tells the other admins' screens to refetch.
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
@@ -24,7 +29,36 @@ import {
   ZONE_LEVEL,
 } from './insight-input.js';
 import { highlightView, roundView, type Stored, talkView } from './insight-view.js';
+import { ReportStore } from './report-store.js';
 import { type Ordsett, themeTitle } from './sprak-ord.js';
+
+function edits(
+  item: {
+    updated_at: Date;
+    updated_by: string | null;
+    title: string | null;
+    action: string;
+    note: string;
+    comment: string;
+    included: boolean;
+    id: string;
+  } | null,
+) {
+  if (!item) return null;
+  const fields = [
+    item.comment.trim() && 'kommentar',
+    item.title?.trim() && 'tittel',
+    item.action.trim() && 'tilrådd oppfølging',
+    item.note.trim() && 'notat',
+  ].filter(Boolean);
+  if (!fields.length && !item.updated_by && item.included) return null;
+  return {
+    item: item.id,
+    version: item.updated_at.toISOString(),
+    included: item.included,
+    fields: fields.length ? fields.join(', ') : 'innstillingar',
+  };
+}
 
 export interface Actor {
   audit: string;
@@ -44,7 +78,39 @@ export class InsightService {
     private readonly privacy: PrivacyService,
     private readonly events: EventsService,
     private readonly settings: SprakService,
+    private readonly reports: ReportStore,
   ) {}
+
+  /** Only manually confirmed, current exports belong in the outbox. No report creation here. */
+  async waiting() {
+    const [tasks, candidates] = await Promise.all([
+      this.interviews.waiting(),
+      this.prisma.clientReport.findMany({
+        where: {
+          exported_mark: { not: null },
+          client: {
+            kind: 'client',
+            archived_at: null,
+            // A new, unreviewed highlight gets its report item when the builder opens.
+            highlights: { none: { item: null } },
+          },
+        },
+        include: { client: { select: { id: true, name: true, slug: true } } },
+        orderBy: { exported_at: 'desc' },
+      }),
+    ]);
+    for (const report of candidates) {
+      if (report.exported_mark === report.sent_mark) continue;
+      const reader = this.reports.sources.reader(report.client);
+      const rows = await this.reports.rows(this.prisma, report.id);
+      const sources = await this.reports.resolveAll(reader, rows);
+      if (!this.reports.gate(rows, sources, report).ready) continue;
+      const print = await this.reports.print(report.client, reader, report, rows, sources);
+      if (print.mark === report.exported_mark)
+        tasks.push({ kind: 'report', id: report.client.id, client: report.client.name, round: '' });
+    }
+    return tasks;
+  }
 
   private async client(id: string): Promise<Client> {
     const c = await this.prisma.client.findFirst({
@@ -64,8 +130,7 @@ export class InsightService {
       this.prisma.clientHighlight.findMany({
         where: { client_id: client.id },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-        // 2.24: whether the report has a comment to it, so taking it away asks first.
-        include: { item: { select: { comment: true } } },
+        include: { item: true },
       }),
       this.settings.sprak(),
     ]);
@@ -83,6 +148,7 @@ export class InsightService {
       highlights.push({
         ...(await this.resolve(client, h, block, sprak.ordsett)),
         has_comment: !!h.item?.comment.trim(),
+        edits: edits(h.item),
       });
     return {
       client: { id: client.id, name: client.name },
@@ -193,13 +259,21 @@ export class InsightService {
   }
 
   /** «Høgdepunkt» off. */
-  async unmark(id: string, highlight: string, actor: Actor) {
+  async unmark(id: string, highlight: string, actor: Actor, confirm?: string) {
     const client = await this.client(id);
     const removed = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM client_highlight WHERE id = ${highlight}::uuid AND client_id = ${client.id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM client_report_item WHERE highlight_id = ${highlight}::uuid FOR UPDATE`;
       const row = await tx.clientHighlight.findFirst({
+        include: { item: true },
         where: { id: highlight, client_id: client.id },
       });
       if (!row) return null;
+      const check = edits(row.item);
+      if (check && check.version !== confirm)
+        throw new ConflictException(
+          'Punktet har endringar. Les gjennom og stadfest før du slettar.',
+        );
       await tx.clientHighlight.delete({ where: { id: row.id } });
       await tx.auditLog.create({
         data: {

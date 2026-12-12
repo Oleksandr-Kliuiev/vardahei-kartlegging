@@ -133,12 +133,14 @@ const RANK: readonly FindingMark[] = [...NIVA_REKKJE, 'mog'];
  * highlight whose fact is not on the page (an older round, a source gone) can be taken away here. */
 export function Valt({
   highlights,
+  sources,
   shown,
   opportunities,
   onRemove,
   rapport,
 }: {
   highlights: readonly Highlight[];
+  sources?: Record<string, string>;
   shown: ReadonlySet<string>;
   /** The findings on the page that are opportunities («kind|source»): no level, «Moglegheit» (2.28). */
   opportunities: ReadonlySet<string>;
@@ -181,6 +183,15 @@ export function Valt({
                     {h.title ?? <span className="muted">Kjelda er ikkje tilgjengeleg lenger</span>}
                     <small>
                       {wordOf(markOf(h))} · {KJELDE[h.origin]}
+                      {shown.has(`${h.kind}|${h.source}`) && sources?.[h.origin] && (
+                        <> · {sources[h.origin]}</>
+                      )}
+                      {' · '}
+                      {h.edits?.included === false
+                        ? 'Ikkje med'
+                        : h.level === 'ok'
+                          ? 'Dette fungerer bra'
+                          : 'Funn og kommentarar'}
                     </small>
                   </span>
                   {!shown.has(`${h.kind}|${h.source}`) && (

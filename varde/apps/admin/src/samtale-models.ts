@@ -263,8 +263,9 @@ export const plain = (e: unknown) =>
       ? e
       : new Error('Noko gjekk gale.');
 
-export const useInterviewRounds = () =>
+export const useInterviewRounds = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['samtalar', 'rounds'],
     queryFn: () => api<RoundSummary[]>('/api/admin/interview-rounds'),
   });

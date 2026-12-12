@@ -25,3 +25,14 @@ export function useTitle(text: string | undefined) {
     if (text) document.title = `${text} – Varde`;
   }, [text]);
 }
+
+// Pin this presentation in this tab when Back would reveal the editor.
+export function customerRoute() {
+  const url = new URL(window.location.href);
+  const path = url.pathname.match(/^\/admin\/samtalar\/([a-f0-9-]+)\/(oppsummering|referat)\/?$/i);
+  return path && url.searchParams.get('vis') === 'kunde' ? path[1] : undefined;
+}
+export function leavePresentation(id: string) {
+  window.dispatchEvent(new CustomEvent('varde:end-presentation', { detail: id }));
+  replaceTo(`/admin/samtalar/${id}/oppsummering`);
+}

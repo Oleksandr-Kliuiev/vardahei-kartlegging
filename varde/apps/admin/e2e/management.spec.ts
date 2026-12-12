@@ -37,6 +37,10 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await customer.getByRole('button', { name: 'Hent invitasjon' }).click();
   await expect(customer.getByLabel('Lenkje til kartlegginga')).toHaveValue(/\/r\?c=/);
   await customer.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Steng for svar', exact: true })
+    .click();
   await expect(customer.getByText('Stengd for svar', { exact: true })).toBeVisible();
   await expect(customer.getByRole('button', { name: 'Opne', exact: true })).toHaveCount(0);
   // The client's own page lists the round on its timeline.

@@ -759,6 +759,9 @@ model ClientReport {
   read_at     DateTime?          @db.Timestamptz(6)
   /// Fingerprint of the print sheet that was read through: the export prints that sheet or nothing.
   read_mark   String?
+  /// Fingerprints of the exact sheets confirmed saved and sent. Null on legacy history.
+  exported_mark String?
+  sent_mark String?
   exported_by String?
   exported_at DateTime?          @db.Timestamptz(6)
   /// Marked as sent to the client by hand (2.29), after an export: Varde sends nothing itself.

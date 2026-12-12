@@ -199,6 +199,11 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
     expect(out.statusCode, out.body).toBe(200);
     expectNoMarkers(out.body, 'export');
     expect(out.body).toContain(CONCLUSION);
+    const confirmed = await call('POST', `${base()}/export`, {
+      confirm: out.json<{ mark: string }>().mark,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    expectNoMarkers(confirmed.body, 'saved PDF');
     const after = await get();
     expectNoMarkers(after.body, 'GET /report after export');
     const audit = await t.prisma.auditLog.findMany({ where: { target: `client:${client}` } });
@@ -208,6 +213,7 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
       'insight.report.draft',
       'insight.report.draft',
       'insight.report.export',
+      'insight.report.print',
       'insight.report.read',
     ]);
     expectNoMarkers(JSON.stringify(audit), 'AuditLog');

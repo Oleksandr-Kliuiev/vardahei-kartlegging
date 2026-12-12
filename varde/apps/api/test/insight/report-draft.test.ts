@@ -223,6 +223,17 @@ describe('composeSheet', () => {
       sprak,
     });
 
+  it('keeps an approved action with no deadline, after dated actions, in preview and print', () => {
+    for (const print of [true, false]) {
+      const rows = sheet(
+        [item('a', { due: null }), item('b'), item('c', { due: null, action: '' })],
+        print,
+      ).tiltak;
+      expect(rows?.map((row) => row.action)).toEqual(['Tiltak b', 'Tiltak a']);
+      expect(rows?.[1]?.due).toBe('Utan frist');
+    }
+  });
+
   it('prints approved comments only, whatever the gate let through', () => {
     const items = [
       item('a'),
