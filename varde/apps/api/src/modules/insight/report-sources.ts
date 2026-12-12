@@ -143,7 +143,7 @@ export class ReportSources {
           return {
             kind: 'document',
             available: true,
-            title: 'Utdrag frå rapportbanken',
+            title: 'Teknisk vurdering',
             excerpt: doc.text.slice(from, to),
             mark: markOf('document', doc.digest, from, to),
           };

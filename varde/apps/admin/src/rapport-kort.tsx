@@ -107,7 +107,8 @@ export function RapportKort({
   const title = h.title.trim() || h.title_default || '';
   const base = `bk-${h.id}`;
   // The title is the source's own until someone wants another: the field opens from the pencil.
-  const [titling, setTitling] = useState(false);
+  const [titling, setTitling] = useState(h.kind === 'document' && h.status === 'tom');
+  const [titleFocus, setTitleFocus] = useState(false);
   return (
     <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title}>
       <div className="bk-topp">
@@ -128,7 +129,10 @@ export function RapportKort({
             aria-label={`Endre tittelen: ${title}`}
             aria-expanded={titling}
             title="Endre tittelen"
-            onClick={() => setTitling((v) => !v)}
+            onClick={() => {
+              setTitleFocus(true);
+              setTitling((v) => !v);
+            }}
           >
             <Icon name="blyant" small />
           </button>
@@ -156,7 +160,7 @@ export function RapportKort({
               <Tekst
                 value={h.title}
                 rows={1}
-                autoFocus
+                autoFocus={titleFocus}
                 label={`Tittel i rapporten: ${title}`}
                 placeholder={h.title_default ?? ''}
                 onChange={(v) => store.set(key('title'), v.replace(/\s*\n+\s*/g, ' '))}

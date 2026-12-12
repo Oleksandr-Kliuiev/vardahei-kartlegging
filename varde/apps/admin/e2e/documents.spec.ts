@@ -86,6 +86,9 @@ test('from a new client to an approved PDF, without private source material', as
   await expect(pdf).toBeDisabled();
   for (const [i, comment] of ['Kontroller kopien.', 'Avtal ein ny test.'].entries()) {
     const card = cards.nth(i);
+    await card
+      .getByRole('textbox', { name: /^Tittel i rapporten:/ })
+      .fill(i === 0 ? 'Prøv å hente tilbake filer' : 'Planlegg neste kontroll');
     await card.getByRole('textbox', { name: /^Kommentar til kunden:/ }).fill(comment);
     await card.getByRole('button', { name: 'Godkjenn' }).click();
     await expect(card.getByRole('button', { name: 'Godkjenn' })).toHaveCount(0);
@@ -97,6 +100,12 @@ test('from a new client to an approved PDF, without private source material', as
   await page.emulateMedia({ media: 'print' });
   const output = await page.pdf({ format: 'A4', path: test.info().outputPath('kontroll.pdf') });
   const text = execFileSync('pdftotext', ['-', '-'], { input: output, encoding: 'utf8' });
+  const flat = text.replace(/\s+/g, ' ');
+  expect(flat).toContain('Rapporten byggjer på eitt dokument frå den tekniske kartlegginga.');
+  expect(flat).toContain('Grunnlaget for rapporten Eitt dokument frå den tekniske kartlegginga.');
+  expect(flat).not.toContain('Ingen høgdepunkt');
+  expect(text).toContain('Prøv å hente tilbake filer');
+  expect(text).toContain('Planlegg neste kontroll');
   expect(text).toContain('Kontroller kopien.');
   expect(text).toContain('Avtal ein ny test.');
   expect(text).not.toMatch(/Internfil|provenote|Vurder kopien|Utkast|berre for oss/);

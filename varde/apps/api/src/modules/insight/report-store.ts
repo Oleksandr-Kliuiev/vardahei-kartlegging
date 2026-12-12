@@ -121,6 +121,7 @@ export class ReportStore {
       active: r.included && s.available,
       round: s.kind === 'theme' || s.kind === 'finding' ? s.round : null,
       talk: s.kind === 'interview' ? s.talk : null,
+      document: s.kind === 'document' ? r.highlight.document_id : null,
     };
   }
 

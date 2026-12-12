@@ -47,6 +47,8 @@ export interface SheetItem {
   /** The round a theme or a finding is of; the day of the conversation a question is of. */
   round: string | null;
   talk: { id: string; held_on: string | null } | null;
+  /** Internal grouping key only. No document metadata is printed. */
+  document?: string | null;
 }
 export interface SheetRound {
   id: string;
@@ -171,6 +173,13 @@ export function composeSheet(input: SheetInput) {
     ).values(),
   ].sort((x, y) => (x.held_on ?? '').localeCompare(y.held_on ?? ''));
 
+  const documents = new Set(
+    a.flatMap((h) => (h.origin === 'dok' && h.document ? [h.document] : [])),
+  ).size;
+  const material = documents
+    ? `${documents === 1 ? 'eitt' : documents} dokument frå den tekniske kartlegginga`
+    : null;
+
   let samandrag: string | null = null;
   if (input.sections.samandrag) {
     if (!a.length) samandrag = EMPTY;
@@ -186,6 +195,7 @@ export function composeSheet(input: SheetInput) {
           : talks.length
             ? [`${talks.length} samtalar med leiinga`]
             : []),
+        ...(material ? [material] : []),
       ];
       const first = [...funn].sort(byLevel)[0];
       samandrag = [
@@ -257,6 +267,7 @@ export function composeSheet(input: SheetInput) {
         text: t.held_on ? 'ein samtale med leiinga {day}' : 'ein samtale med leiinga',
         day: t.held_on,
       })),
+      ...(material ? [{ text: material, day: null }] : []),
     ];
     // The year once, at the last day — and at every day of another year.
     const lastDay = parts.reduce<number>((n, p, i) => (p.day ? i : n), -1);
