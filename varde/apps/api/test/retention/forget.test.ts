@@ -21,7 +21,7 @@ import {
 let f: DashboardFixture, forget: ForgetService;
 const count = () =>
   withPg(async (c) =>
-    Number((await c.query<{ n: string }>('SELECT count(*) n FROM response')).rows[0].n),
+    Number((await c.query<{ n: string }>('SELECT count(*) n FROM response')).rows[0]!.n),
   );
 const first = (round: string, part = 'common') =>
   withPg(
@@ -273,7 +273,7 @@ it('ledger removes a restored row by identity and is idempotent', async () => {
           'SELECT row_to_json(r) v FROM response r WHERE submission_id=$1',
           [r.submission_id],
         )
-      ).rows[0].v,
+      ).rows[0]!.v,
   );
   await forget.forget(
     { scope: 'submissions', submission_ids: [r.submission_id] },
@@ -342,7 +342,7 @@ it('client scope removes all surveys, both parts and free text, without another 
             'SELECT count(*) n FROM response r JOIN round_client rc ON rc.id=r.round_client_id WHERE rc.client_id=$1',
             [r.client_id],
           )
-        ).rows[0].n,
+        ).rows[0]!.n,
       ),
     ),
   ).toBe(0);

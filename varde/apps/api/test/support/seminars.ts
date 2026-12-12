@@ -76,7 +76,7 @@ export async function makeClients(t: SeminarApp, names = ['Syntetisk A', 'Syntet
 
 export interface SeminarBody {
   topic_nn: string;
-  topic_en?: string;
+  topic_en?: string | undefined;
   date: string;
   start: string;
   end: string;

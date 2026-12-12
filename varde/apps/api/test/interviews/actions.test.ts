@@ -227,7 +227,7 @@ describe('the choice is one more field of the answer (2.22b)', () => {
       },
     };
     const elsewhere = await t.prisma.interviewAction.findUniqueOrThrow({ where: otherKey });
-    const andre = { oid: 'test:seminar-admin-2', name: 'Andre admin', via: 'entra' };
+    const andre = { oid: 'test:seminar-admin-2', name: 'Andre admin', via: 'entra' as const };
     const session = await t.store.create({ ...andre, expiresAt: new Date(Date.now() + 3600_000) });
     // Names come from the admin sessions in the database (the test app keeps its own in memory).
     await t.prisma.adminSession.create({

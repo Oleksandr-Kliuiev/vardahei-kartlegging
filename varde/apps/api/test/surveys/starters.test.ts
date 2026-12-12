@@ -12,7 +12,7 @@ const sender = { nn: 'Test', en: 'Test' };
 const base = {
   title: 'Demo',
   audience: 'client_survey' as const,
-  required_languages: ['nn', 'en'] as const,
+  required_languages: ['nn' as const, 'en' as const],
   contact,
   sender,
 };

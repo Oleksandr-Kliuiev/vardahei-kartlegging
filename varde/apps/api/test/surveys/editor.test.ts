@@ -476,7 +476,8 @@ describe('admin survey editor and launch (1d)', () => {
     const r = result.json<{ id: string; round_client_ids: string[] }>();
     rounds.push(r.id);
     expect(result.body).not.toMatch(/code|hash|answers/);
-    const rc = await db.roundClient.findUniqueOrThrow({ where: { id: r.round_client_ids[0] } });
+    expect(r.round_client_ids).toHaveLength(1);
+    const rc = await db.roundClient.findUniqueOrThrow({ where: { id: r.round_client_ids[0]! } });
     // No head count is taken from the client any more (01.12).
     expect(rc).toMatchObject({ status: 'open', population_snapshot: null });
     const invite = await call('GET', `/api/admin/round-clients/${rc.id}/invitation`);
@@ -493,8 +494,9 @@ describe('admin survey editor and launch (1d)', () => {
       clients: [{ client_id: clients[0], deadline: '2099-01-01', population_snapshot: null }],
     });
     expect(draft.statusCode).toBe(201);
-    rounds.push(draft.json<{ id: string }>().id);
-    expect(await db.roundClient.findFirstOrThrow({ where: { round_id: rounds[1] } })).toMatchObject(
+    const draftId = draft.json<{ id: string }>().id;
+    rounds.push(draftId);
+    expect(await db.roundClient.findFirstOrThrow({ where: { round_id: draftId } })).toMatchObject(
       { status: 'draft', code: null, population_snapshot: null },
     );
   });

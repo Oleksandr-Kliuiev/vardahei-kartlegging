@@ -13,7 +13,7 @@ beforeAll(async () => {
   await withPg(async (c) => {
     if (
       !(await c.query<{ f: string | null }>("SELECT to_regprocedure('varde_audit.prune()') f"))
-        .rows[0].f
+        .rows[0]!.f
     ) {
       await c.query('CREATE SCHEMA IF NOT EXISTS varde_audit');
       await c.query(
