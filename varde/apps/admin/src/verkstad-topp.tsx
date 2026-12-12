@@ -204,6 +204,8 @@ export function Topp(p: {
             <button
               type="button"
               className="btn sm ghost vk-telefonknapp"
+              disabled={p.view === 'omsetjing'}
+              aria-haspopup="dialog"
               aria-pressed={p.phone}
               onClick={p.onPhone}
             >

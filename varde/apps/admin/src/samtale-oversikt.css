@@ -105,3 +105,9 @@ table.sm-tabell { min-width: 640px; font-size: 14px; }
 .sm-ordlag summary::-webkit-details-marker { display: none; }
 .sm-ordlag ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--ink); }
 @container sm-oversikt (max-width: 560px) { .sm-tiltak > li { grid-template-columns: 70px minmax(0, 1fr); } .sm-tiltak > li > .chip { grid-column: 2; justify-self: start; } }
+
+#sm-punkt-h { scroll-margin-top:84px; }
+.sm-oversikt .sm-til-punkt { display:none; }
+@container sm-oversikt (max-width:680px) {
+  .sm-oversikt .sm-til-punkt { display:inline-flex; justify-self:start; min-height:44px; align-items:center; }
+}

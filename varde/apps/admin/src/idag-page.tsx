@@ -88,14 +88,15 @@ export function todos(input: {
   // The next step in an open round: a client still closed, an invitation nobody has answered or
   // marked as sent. One line per round, so 48 clients do not become 48 lines.
   for (const r of input.rounds.filter((x) => x.status === 'open')) {
-    const to = `/admin/rounds/${r.id}/utsending`;
+    const to = (list: typeof r.round_clients, task: string) =>
+      `/admin/rounds/${r.id}/utsending?oppgave=${task}${list.length === 1 ? '&kunde=' + list[0]!.id : ''}`;
     const names = (list: typeof r.round_clients) =>
       list.length === 1 ? list[0]!.client.name : kundar(list.length);
     const shut = r.round_clients.filter((rc) => rc.status === 'draft');
     if (shut.length)
       out.push({
         key: `uopna:${r.id}`,
-        to,
+        to: to(shut, 'opne'),
         tone: '',
         icon: 'flagg',
         title: `${names(shut)} er ikkje opna for svar`,
@@ -110,7 +111,7 @@ export function todos(input: {
     if (silent.length)
       out.push({
         key: `invitasjon:${r.id}`,
-        to,
+        to: to(silent, 'invitasjon'),
         tone: '',
         icon: 'flagg',
         title: `Invitasjonen til ${names(silent)} er ikkje merkt som send`,
@@ -295,6 +296,20 @@ export function IdagPage() {
                   : 'Ingenting ventar på deg no.'
           }
         />
+        {loaded && items.length > 0 && (
+          <a
+            className="linkbtn idag-snarveg"
+            href="#idag-ventar"
+            onClick={(e) => {
+              e.preventDefault();
+              const title = document.getElementById('idag-ventar');
+              title?.focus({ preventScroll: true });
+              title?.scrollIntoView?.({ block: 'start' });
+            }}
+          >
+            {items.length} {items.length === 1 ? 'oppgåve' : 'oppgåver'}
+          </a>
+        )}
         {selected && (
           <a
             className="btn primary"
@@ -333,7 +348,9 @@ export function IdagPage() {
           aria-labelledby="idag-ventar"
         >
           <div className="kort-hovud">
-            <h2 id="idag-ventar">Ventar på deg</h2>
+            <h2 id="idag-ventar" tabIndex={-1}>
+              Ventar på deg
+            </h2>
             {loaded && <span className="idag-tal">{items.length}</span>}
           </div>
           <div className="kort-innhald">

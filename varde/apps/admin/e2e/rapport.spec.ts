@@ -179,7 +179,14 @@ test('builds the report from three highlights, approves it and prints only the s
   await expect(page.locator('.rapport-bygg')).toBeHidden();
   await expect(tabs).toBeHidden();
   await expect(page.getByRole('navigation').first()).toBeHidden();
-  await page.pdf({ path: `${EVIDENCE}rapport-utskrift.pdf`, format: 'A4', printBackground: true });
+  await page.pdf({
+    path:
+      process.env.VARDE_TEST_PDF === 'temporary'
+        ? test.info().outputPath('rapport-utskrift.pdf')
+        : `${EVIDENCE}rapport-utskrift.pdf`,
+    format: 'A4',
+    printBackground: true,
+  });
   await page.emulateMedia({ media: 'screen' });
   await expect(printed).toBeHidden();
 

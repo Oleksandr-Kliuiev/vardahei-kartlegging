@@ -152,6 +152,9 @@ export function AnswerChart({ round, progress }: Props) {
       </div>
       <div className="kort-innhald">
         {clients.length === 0 && <p className="under">Ingen kundar i runden.</p>}
+        {clients.length > 1 && (
+          <p className="under">Talet på svar. Den lengste stolpen viser flest svar.</p>
+        )}
         <ul>
           {clients.map((c) => {
             const to = `/admin/rounds/${round.id}/utsending?kunde=${c.id}`;

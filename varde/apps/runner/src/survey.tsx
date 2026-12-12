@@ -119,6 +119,7 @@ function SurveySession({
 }) {
   const version = round.version.content;
   const [draft, setDraft] = useState(initial);
+  const [stored, setStored] = useState<boolean | null>(null);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState(false);
@@ -153,7 +154,7 @@ function SurveySession({
   }, [code, session, step, questionNo, done]);
   useEffect(() => {
     if (done || (draft.confirmed?.common && draft.confirmed.leader)) removeDraft(storageKey);
-    else saveDraft(storageKey, draft);
+    else setStored(saveDraft(storageKey, draft));
   }, [draft, done, storageKey]);
   const setLang = useCallback((l: Lang) => setDraft((d) => ({ ...d, lang: l })), []);
   useEffect(() => {
@@ -366,6 +367,11 @@ function SurveySession({
   return (
     <>
       <main id="main" class="app" ref={main}>
+        {!done && stored === false && (
+          <p role="alert" class="forhand">
+            {ui(lang, 'noStore')}
+          </p>
+        )}
         {done ? (
           <Finish version={version} answers={answers} lang={lang} client={round.client.name} />
         ) : step === -1 ? (
@@ -395,6 +401,7 @@ function SurveySession({
           />
         ) : (
           <ReviewScreen
+            stored={stored === true}
             version={version}
             questions={trail.questions.filter((q) => trail.leaderChosen || q.part !== 'leader')}
             answers={answers}

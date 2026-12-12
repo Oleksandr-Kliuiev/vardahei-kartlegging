@@ -213,17 +213,19 @@ export function FindingPreview({
         {!ready && <p className="muted">Rett felta for å sjå kva endringa gjer.</p>}
         {data && (
           <>
+            <p className="under">
+              {round?.name} ·{' '}
+              {clients.find((c) => c.client_id === scope)?.client.name ?? 'Alle kundar'}
+            </p>
             <div className="samanlikning" aria-live="polite" aria-busy={waiting}>
               <Line
                 label={`Versjon ${data.current.version}`}
                 outcome={data.current.outcome}
                 severity={detail.rule.severity}
               />
-              <Line
-                label={dirty ? 'Med endringa' : 'Utan endringar'}
-                outcome={data.draft.outcome}
-                severity={draft.severity}
-              />
+              {dirty && (
+                <Line label="Med endringa" outcome={data.draft.outcome} severity={draft.severity} />
+              )}
             </div>
             {!draft.computed && draft.channel === 'aggregate' && (
               <Scale rule={draft} share={share} />

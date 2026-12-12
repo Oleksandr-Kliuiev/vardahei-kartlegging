@@ -8,7 +8,8 @@ import { Finn } from './rom-element.js';
 import { NyttSkjema } from './nytt-skjema.js';
 import { Icon } from './icons.js';
 import { Seg } from './widgets.js';
-import { goTo } from './nav.js';
+import { useListState } from './list-state.js';
+import { follow, goTo, mayLeave } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
 import { ErrorMessage, useSurveys } from './queries.js';
@@ -41,8 +42,8 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
   );
   const [making, setMaking] = useState(interview);
   const [copyOf, setCopyOf] = useState<string | null>(null);
-  const [find, setFind] = useState('');
-  const [phase, setPhase] = useState<'all' | 'draft' | 'published'>('all');
+  const [find, setFind] = useListState('survey-search', '');
+  const [phase, setPhase] = useListState<'all' | 'draft' | 'published'>('phase', 'all');
   const words = flatNorsk(find.trim());
   const all = [...(surveys.data ?? [])].sort((a, b) => byNorsk(a.title ?? a.key, b.title ?? b.key));
   // The search looks at what is on the card: the name and the kind of survey.
@@ -77,6 +78,13 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
             </button>
           ) : (
             <>
+              <a
+                className="btn ghost"
+                href="/admin/surveys/funn#tiltakskatalog"
+                onClick={(e) => follow(e, e.currentTarget.href)}
+              >
+                Tiltakskatalog
+              </a>
               {/* The trash has its own address and stays reachable when it is empty (wave C). */}
               <button
                 type="button"
@@ -122,6 +130,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
       )}
       {view === 'skjema' && making && (
         <NyttSkjema
+          key={copyOf ?? 'new'}
           interview={interview}
           // The copy source is every survey, not only the ones the search box leaves standing.
           surveys={all}
@@ -153,6 +162,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               <Kort
                 s={s}
                 onCopy={() => {
+                  if (making && !mayLeave()) return;
                   setCopyOf(s.id);
                   setMaking(true);
                 }}

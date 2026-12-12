@@ -44,3 +44,18 @@ test('free text only appears for its configured option', async ({ page }) => {
   await page.locator('.opt[data-id="anna"]').click();
   await expect(page.locator('#fri-Q2')).toBeHidden();
 });
+
+test('arrow keys explore a single choice and Enter confirms it', async ({ page }) => {
+  await rendererSurvey(page);
+  const choices = page.getByRole('radio');
+  await choices.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(choices.nth(1)).toBeFocused();
+  await expect(choices.nth(1)).toHaveAttribute('aria-checked', 'false');
+  await expect(choices.nth(1)).toHaveAttribute('tabindex', '0');
+  await expect(choices.first()).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('ArrowUp');
+  await expect(choices.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sp-Q2')).toBeVisible();
+});

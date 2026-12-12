@@ -9,7 +9,8 @@ import { LeggTilFleire } from './kundar-bolk.js';
 import { Merkelappar, tagsOf } from './merkelappar.js';
 import { flatNorsk } from './norsk.js';
 import type { Client, Round } from './models.js';
-import { follow, goTo } from './nav.js';
+import { useListState } from './list-state.js';
+import { follow, goTo, mayLeave } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { ROUND_STATUS } from './runde-page.js';
 import './kundar.css';
@@ -54,9 +55,9 @@ export function KundarPage() {
     rounds = useRounds();
   const queries = useQueryClient();
   const [making, setMaking] = useState<'ein' | 'fleire' | null>(null);
-  const [find, setFind] = useState('');
-  const [tag, setTag] = useState<string | null>(null);
-  const [arkiv, setArkiv] = useState(false);
+  const [find, setFind] = useListState('client-search', '');
+  const [tag, setTag] = useListState<string | null>('tag', null);
+  const [arkiv, setArkiv] = useListState('archived', false);
   const everyone = clients.data ?? [];
   // Archived clients (wave B) are kept, but out of the way: they show only when asked for.
   const all = everyone.filter((c) => (c.archived_at !== null) === arkiv);
@@ -156,12 +157,18 @@ export function KundarPage() {
                 .then(() => goTo(`/admin/clients/${c.id}`));
             }}
           />
-          <button type="button" className="btn" onClick={() => setMaking(null)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (mayLeave()) setMaking(null);
+            }}
+          >
             Avbryt
           </button>
         </section>
       )}
-      {making === 'fleire' && <LeggTilFleire known={all} onClose={() => setMaking(null)} />}
+      {making === 'fleire' && <LeggTilFleire known={everyone} onClose={() => setMaking(null)} />}
       <ErrorMessage error={clients.error ?? rounds.error} />
       <section className="del rad-liste" aria-label="Alle kundar">
         <h2>{arkiv ? 'Arkiverte kundar' : filtered ? 'Søkjeresultat' : 'Alle kundar'}</h2>

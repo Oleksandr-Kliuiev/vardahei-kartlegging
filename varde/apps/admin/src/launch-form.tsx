@@ -1,3 +1,4 @@
+import { useDraftGuard } from './nav.js';
 import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
 import { Kundeval } from './kundeval.js';
@@ -45,6 +46,18 @@ export function LaunchForm({
   // The button says what it does (09.12): «Start runden» is for a round that opens at once; without
   // that it made a round nobody could answer in, so there it says «Opprett runden».
   const [open, setOpen] = useState(false);
+  const [nameChanged, setNameChanged] = useState(false);
+  const [versionChanged, setVersionChanged] = useState(false);
+  const selectionChanged = seminar ? selected.length !== clients.length : !!selected.length;
+  const saved = useDraftGuard(
+    nameChanged ||
+      versionChanged ||
+      selectionChanged ||
+      !!common ||
+      open ||
+      Object.keys(each).length > 0 ||
+      action.isPending,
+  );
   const detail = (id: string) => each[id] ?? { deadline: common };
   const forAll = (value: string) => {
     // Dates that only repeat the old common one, and emptied ones, follow the new one.
@@ -74,6 +87,7 @@ export function LaunchForm({
           name: form.get('name'),
           template_version_id: form.get('version'),
         });
+        saved();
         onCreated?.(round.id, false);
         return;
       }
@@ -91,6 +105,7 @@ export function LaunchForm({
           ...(seminar ? { seminar: seminar.id } : {}),
         },
       );
+      saved();
       setSelected([]);
       setEach({});
       onLaunched?.();
@@ -124,13 +139,19 @@ export function LaunchForm({
           <input
             required
             name="name"
+            onChange={(e) => setNameChanged(e.target.value !== e.target.defaultValue)}
             maxLength={200}
             defaultValue={seminar ? `Etter seminaret: ${seminar.topic}`.slice(0, 200) : undefined}
           />
         </label>
         <label>
           Versjon for den nye runden{' '}
-          <select name="version" required defaultValue={version ?? ''}>
+          <select
+            name="version"
+            onChange={(e) => setVersionChanged(e.target.value !== (version ?? ''))}
+            required
+            defaultValue={version ?? ''}
+          >
             <option value="">Vel publisert versjon</option>
             {versions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -209,6 +230,13 @@ export function LaunchForm({
             Opne med ein gong
           </label>
         )}
+        {!empty && (
+          <p className="under">
+            {selected.length} {selected.length === 1 ? 'kunde' : 'kundar'} · Eigen frist for{' '}
+            {selected.filter((id) => detail(id).deadline !== common).length} ·{' '}
+            {open ? 'Opnar med ein gong' : 'Blir oppretta som utkast'}
+          </p>
+        )}
         <button
           disabled={
             action.isPending ||
@@ -227,8 +255,8 @@ export function LaunchForm({
         </button>
         {!empty && !open && (
           <p className="forklaring">
-            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare
-            før du opnar kundane under «Utsending».
+            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare før
+            du opnar kundane under «Utsending».
           </p>
         )}
         {empty && (

@@ -70,6 +70,8 @@ export function FindingsPage() {
         ),
       )
     : rules;
+  const editing = rules.find((r) => r.key === selected);
+  const ruleName = (rule: RuleSummary) => rule.questions.map((q) => q.id).join(' × ') || rule.key;
   function choose(key: string) {
     if (key !== selected && !mayLeave()) return;
     setSelected(key);
@@ -107,6 +109,17 @@ export function FindingsPage() {
             }
           }}
         />
+        <button
+          className="btn sm ghost"
+          type="button"
+          onClick={() => {
+            const target = document.getElementById('tiltakskatalog');
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView?.({ block: 'start' });
+          }}
+        >
+          Tiltakskatalog
+        </button>
       </div>
       <ErrorMessage error={list.error} />
       <div className="funn-flate">
@@ -159,6 +172,19 @@ export function FindingsPage() {
           </ul>
         </section>
         <div className="funn-arbeid">
+          {term && editing && !visible.includes(editing) && (
+            <div className="kort funn-sokvarsel">
+              <span role="status">Du redigerer {ruleName(editing)}. Regelen er utanfor søket.</span>
+              {visible.length === 1 && (
+                <button className="btn sm" type="button" onClick={() => choose(visible[0]!.key)}>
+                  Opne {ruleName(visible[0]!)}
+                </button>
+              )}
+              <button className="btn sm" type="button" onClick={() => setFind('')}>
+                Vis alle reglane
+              </button>
+            </div>
+          )}
           {selected ? (
             <RuleEditor
               key={selected}

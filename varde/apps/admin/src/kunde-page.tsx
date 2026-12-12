@@ -24,7 +24,7 @@ import { TilKunden } from './kunde-til-kunden.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
 import type { Round } from './models.js';
-import { follow, useTitle } from './nav.js';
+import { follow, mayLeave, useTitle } from './nav.js';
 import { shortDate } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { Faner } from './widgets.js';
@@ -159,7 +159,13 @@ export function KundePage({
       {editing && (
         <section className="del smal rom-ny" aria-label={`Endre ${client.name}`}>
           <ClientForm key={client.name} client={client} onSaved={() => setEditing(false)} />
-          <button type="button" className="btn" onClick={() => setEditing(false)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (mayLeave()) setEditing(false);
+            }}
+          >
             Avbryt
           </button>
         </section>

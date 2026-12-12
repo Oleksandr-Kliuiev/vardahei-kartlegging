@@ -6,7 +6,8 @@ import { Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
-import { follow, goTo } from './nav.js';
+import { useListState } from './list-state.js';
+import { follow, goTo, mayLeave } from './nav.js';
 import { flatNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
 import { deadlineText, nextDeadline } from './runde-frist.js';
@@ -90,7 +91,7 @@ export function RundarPage() {
   const list = rounds.data ?? [];
   const answers = useAnswers(list);
   const versionOf = (r: Round) => versions.data?.find((v) => v.id === r.template_version_id);
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useListState('round-search', '');
   const term = flatNorsk(filter.trim());
   const visible = term
     ? list.filter((r) => {
@@ -161,7 +162,13 @@ export function RundarPage() {
                 .then(() => goTo(`/admin/rounds/${id}/utsending`));
             }}
           />
-          <button type="button" className="btn" onClick={() => setMaking(false)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (mayLeave()) setMaking(false);
+            }}
+          >
             Avbryt
           </button>
         </div>

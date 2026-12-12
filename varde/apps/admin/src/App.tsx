@@ -3,12 +3,12 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tan
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Utsyn } from './utsyn.js';
-import { api } from './api.js';
+import { api, endSession } from './api.js';
 import { useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
 import { goTo, follow, watchNavigation, mayLeave, leaveAfterLogout } from './nav.js';
 import { resolve } from './routes.js';
-import { Palette, Sidebar, Toasts, Topbar, sectionOf } from './shell.js';
+import { Palette, Sidebar, Toasts, Topbar, sectionOf, useToast } from './shell.js';
 import './rom.css';
 
 const NAV_KEY = 'varde:meny';
@@ -36,6 +36,7 @@ export function createQueryClient() {
 function Shell({ name }: { name: string | null }) {
   const client = useQueryClient();
   const connected = useEvents(client);
+  const toast = useToast();
   const where = () => ({
     path: window.location.pathname.replace(/\/$/, '') || '/admin',
     search: window.location.search,
@@ -126,7 +127,12 @@ function Shell({ name }: { name: string | null }) {
   };
   async function logout() {
     if (!mayLeave()) return;
-    await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+    try {
+      if (!(await endSession())) return;
+    } catch {
+      toast('Kunne ikkje logge ut. Prøv igjen.');
+      return;
+    }
     client.clear();
     leaveAfterLogout();
   }

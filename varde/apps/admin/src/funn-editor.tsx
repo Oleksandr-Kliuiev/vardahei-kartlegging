@@ -167,7 +167,7 @@ function EditorForm({
         <div className="kort-innhald felt-grid" ref={fields}>
           <TextPair
             legend="Funnet"
-            hint={`Slik står det i resultatet: «${example(draft)}».${detail.placeholders.length ? ` Plasshaldarar: ${detail.placeholders.map((p) => `{${p}}`).join(', ')}.` : ''}`}
+            hint={`Døme med oppdikta tal: «${example(draft)}».${detail.placeholders.length ? ` Plasshaldarar: ${detail.placeholders.map((p) => `{${p}}`).join(', ')}.` : ''}`}
             value={draft.text}
             onChange={(text) => set({ text })}
           />
@@ -220,8 +220,10 @@ function EditorForm({
             </button>
           )}
           <div className="handlingar">
+            <span id="lagre-regel">Du redigerer {ids || rule.key}</span>
             <button
               type="button"
+              aria-describedby="lagre-regel"
               className="btn primary"
               disabled={!dirty || issues.length > 0 || busy}
               onClick={() => void save()}

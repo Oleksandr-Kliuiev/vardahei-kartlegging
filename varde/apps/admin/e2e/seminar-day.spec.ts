@@ -116,6 +116,11 @@ test('seminar with clients → /s → live with three phones → survey after �
 
   // Live: three phones answer the first question; it is closed and shown.
   await page.getByRole('group', { name: 'Del' }).getByRole('button', { name: 'Live' }).click();
+  await expect(page).toHaveURL(/del=live/);
+  await page.reload();
+  await expect(
+    page.getByRole('group', { name: 'Del' }).getByRole('button', { name: 'Live' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('Skjema').selectOption(s.live_version);
   await page.getByRole('button', { name: 'Lag live-spørsmål' }).click();
   const phones = (await page.getByTestId('live-lenkje').textContent())!;

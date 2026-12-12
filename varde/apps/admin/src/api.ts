@@ -11,13 +11,33 @@ export class ApiError extends Error {
 export const loginUrl = () =>
   `/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
+// A late 401 from an in-flight request must not start a new sign-in
+// while the browser is leaving the signed-out workspace.
+let signingOut = false;
+export async function endSession(): Promise<boolean> {
+  if (signingOut) return false;
+  signingOut = true;
+  try {
+    const result = await fetch('/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'manual',
+    });
+    if (result.type === 'opaqueredirect' || result.ok || result.status === 401) return true;
+    throw new Error('Logout failed');
+  } catch (error) {
+    signingOut = false;
+    throw error;
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
     credentials: 'same-origin',
     headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
   });
-  if (response.status === 401) window.location.assign(loginUrl());
+  if (response.status === 401 && !signingOut) window.location.assign(loginUrl());
   if (response.status === 403) window.dispatchEvent(new Event('varde:forbidden'));
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: unknown } | null;

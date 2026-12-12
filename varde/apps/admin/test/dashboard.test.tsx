@@ -205,7 +205,7 @@ it('KI history column and red marked answers use the server model, with no unsaf
   expect(view.div.querySelector('td.merk')?.textContent).toBe('Privat konto');
   expect(view.div.textContent).toContain('Prøvd, usikker → opp');
 });
-it('«Alle svar» opens at once and shows every answer of every person, free text too', async () => {
+it('«Alle svar» waits for the reader and shows every answer of every person, free text too', async () => {
   const data: Employees = {
     template: 'tryggleik',
     client: null,
@@ -240,6 +240,9 @@ it('«Alle svar» opens at once and shows every answer of every person, free tex
     vi.fn(() => Promise.resolve(new Response(JSON.stringify(data)))),
   );
   view = mount(<AllAnswersSection query="round=synthetic" />, true);
+  await settle();
+  expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  openFold(view.div);
   await settle();
   expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   const heads = [...view.div.querySelectorAll('thead th')].map((t) => t.textContent);

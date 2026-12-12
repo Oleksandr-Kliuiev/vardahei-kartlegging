@@ -296,11 +296,18 @@ export function PreviewSurvey({
           </p>
         )}
         {done ? (
-          <Finish version={content} answers={answers} lang={lang} client="Førehandsvising" />
+          <Finish
+            preview
+            version={content}
+            answers={answers}
+            lang={lang}
+            client="Førehandsvising"
+          />
         ) : screen === 'intro' ? (
           <Intro version={content} client="Førehandsvising" lang={lang} />
         ) : current === 'B-intro' ? (
           <LeaderScreen
+            preview
             version={content}
             lang={lang}
             count={trail.leaderCount}
@@ -326,6 +333,7 @@ export function PreviewSurvey({
           />
         ) : (
           <ReviewScreen
+            preview
             version={content}
             questions={trail.questions}
             answers={answers}

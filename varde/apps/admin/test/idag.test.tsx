@@ -6,7 +6,6 @@ import type { TemplateContent } from '../../../packages/schema/src/template/temp
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
 import { IdagPage, todos } from '../src/idag-page.js';
 import { coverage } from '../src/idag-runde.js';
-import { areaOf } from '../src/logg.js';
 import type { Progress, Round } from '../src/models.js';
 import { daysTo } from '../src/overview.js';
 import type { SurveySummary } from '../src/survey-models.js';
@@ -205,7 +204,7 @@ describe('«I dag»', () => {
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[3]!.to).toBe('/admin/rounds/open/utsending');
+    expect(items[3]!.to).toBe('/admin/rounds/open/utsending?oppgave=invitasjon&kunde=far');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
     expect(items[5]!.text).toBe('2 ting att før publisering.');
   });
@@ -259,7 +258,10 @@ describe('«I dag»', () => {
       '2 kundar er ikkje opna for svar',
       'Invitasjonen til Daco er ikkje merkt som send',
     ]);
-    expect(items.every((t) => t.to === '/admin/rounds/open/utsending')).toBe(true);
+    expect(items.map((t) => t.to)).toEqual([
+      '/admin/rounds/open/utsending?oppgave=opne',
+      '/admin/rounds/open/utsending?oppgave=invitasjon&kunde=c',
+    ]);
   });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
     const [first] = todos({
@@ -312,19 +314,6 @@ describe('«I dag»', () => {
     expect(view.div.textContent).toContain('Dette ventar på deg.');
     view.close();
     vi.unstubAllGlobals();
-  });
-});
-
-describe('the journal', () => {
-  it('sorts entries into areas by what happened', () => {
-    expect(areaOf('rounds.client.open')).toBe('rundar');
-    expect(areaOf('clients.update')).toBe('rundar');
-    expect(areaOf('surveys.publish')).toBe('skjema');
-    expect(areaOf('settings.update')).toBe('skjema');
-    expect(areaOf('seminars.invitation')).toBe('seminar');
-    expect(areaOf('privacy.rows')).toBe('personvern');
-    expect(areaOf('retention.forget')).toBe('personvern');
-    expect(areaOf('leader.read')).toBe('personvern');
   });
 });
 

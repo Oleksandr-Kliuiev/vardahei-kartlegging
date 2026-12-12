@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useDraftGuard } from './nav.js';
 import { mutate } from './api.js';
 import { MerkelappFelt, tagsOf } from './merkelappar.js';
 import type { Client } from './models.js';
@@ -16,24 +17,33 @@ export function ClientForm({
   const action = useAction();
   const clients = useClients();
   const [tags, setTags] = useState<string[]>(client?.tags ?? []);
+  const [nameChanged, setNameChanged] = useState(false);
+  const savedForm = useDraftGuard(
+    nameChanged || JSON.stringify(tags) !== JSON.stringify(client?.tags ?? []),
+  );
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const element = e.currentTarget,
       data = new FormData(element);
     action.mutate(
-      () =>
-        mutate<Client>(
+      async () => {
+        const saved = await mutate<Client>(
           client ? `/api/admin/clients/${client.id}` : '/api/admin/clients',
           client ? 'PUT' : 'POST',
           {
             name: data.get('name'),
             tags,
           },
-        ),
+        );
+        // The write is complete even while the client lists are refreshing.
+        savedForm();
+        return saved;
+      },
       {
         onSuccess: (saved) => {
           if (!client) {
             element.reset();
+            setNameChanged(false);
             setTags([]);
           }
           onSaved?.(saved as Client);
@@ -45,7 +55,13 @@ export function ClientForm({
     <form className="editor-form" onSubmit={submit}>
       <label>
         Kundenamn
-        <input name="name" required maxLength={200} defaultValue={client?.name ?? ''} />
+        <input
+          name="name"
+          onChange={(e) => setNameChanged(e.target.value !== (client?.name ?? ''))}
+          required
+          maxLength={200}
+          defaultValue={client?.name ?? ''}
+        />
       </label>
       <MerkelappFelt value={tags} known={tagsOf(clients.data ?? [])} onChange={setTags} />
       <button disabled={action.isPending}>{client ? 'Lagre kunde' : 'Opprett kunde'}</button>

@@ -47,6 +47,19 @@ afterEach(() => {
   view = undefined;
   vi.unstubAllGlobals();
 });
+// Wait for both the rounds and their independently loaded version labels.
+async function showRounds() {
+  const mounted = mount(<RundarPage />, true);
+  view = mounted;
+  await vi.waitFor(async () => {
+    await settle();
+    expect(mounted.div.querySelector('.rad-hovud small')?.textContent).toContain(
+      'IT-tryggleik · v2',
+    );
+  });
+  return mounted;
+}
+
 it('says which closed rounds have reports not marked as sent, and names the version «v2»', async () => {
   vi.stubGlobal(
     'fetch',
@@ -60,8 +73,7 @@ it('says which closed rounds have reports not marked as sent, and names the vers
       ),
     ),
   );
-  view = mount(<RundarPage />, true);
-  await settle();
+  view = await showRounds();
   const rows = [...view.div.querySelectorAll('.rad-lenkje')].map((row) => [
     row.querySelector('b')?.textContent,
     row.querySelector('[data-usende]')?.textContent ?? '',
@@ -72,7 +84,6 @@ it('says which closed rounds have reports not marked as sent, and names the vers
     ['Runde c', ''],
     ['Runde d', ''],
   ]);
-  expect(view.div.querySelector('.rad-hovud small')?.textContent).toContain('IT-tryggleik · v2');
 });
 
 it('filters by round, survey or client name and restores all rounds on clear', async () => {
@@ -88,8 +99,7 @@ it('filters by round, survey or client name and restores all rounds on clear', a
       ),
     ),
   );
-  view = mount(<RundarPage />, true);
-  await settle();
+  view = await showRounds();
   const input = view.div.querySelector<HTMLInputElement>('input[type="search"]')!;
   const search = (text: string) => {
     act(() => {

@@ -55,3 +55,18 @@
 .vern-fane .arkiv,.vern-fane .handover { margin-top:20px; padding-top:20px; border-top:1px solid var(--line); }
 .vern-fane .logg > li:hover { background:var(--surface-hover); }
 .vern-fane .logg > li { transition:background var(--t-quick); }
+
+.eksport-grupper { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-top:22px; }
+.eksport-grupper section { display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; min-width:0; }
+.eksport-grupper section:last-child { grid-column:1/-1; border-top:1px solid var(--line); padding-top:16px; }
+.eksport-grupper :is(h3,p) { margin:0; }
+.eksport-grupper section > .knapp { margin-top:auto; }
+.vern-fane[data-vern="eksport"] .eksport-grupper .handlingar { margin:0; }
+.vern-fane[data-vern="eksport"] .eksport-grupper section:not([aria-labelledby="eksport-kunde"]) .knapp { background:var(--surface); color:var(--ink-strong); }
+.vern-fane .handover .stadfest-passord { display:flex; gap:10px; align-items:center; margin-block:12px; }
+.handover code { overflow-wrap:anywhere; }
+
+@media (max-width:780px) {
+  .eksport-grupper { grid-template-columns:minmax(0,1fr); }
+}
+.eksport-grupper .handlingar .knapp { min-width:0; }

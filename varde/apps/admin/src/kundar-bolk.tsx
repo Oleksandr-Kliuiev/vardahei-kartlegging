@@ -1,6 +1,7 @@
 // «Legg til fleire kundar» (wave A): a campaign of 48 clients was 48 forms, or a script against the
 // API. Here the list is pasted, read back in words before anything is written, and names that are
 // already clients are left alone — so running it twice adds nothing twice.
+import { mayLeave, useDraftGuard } from './nav.js';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
@@ -37,20 +38,24 @@ export function parseLinje(line: string): BolkLinje | null {
 
 /** What the pasted text will do: the new clients, and the names that are clients already. */
 export function framsyn(text: string, known: readonly Client[]) {
-  const seen = new Map(known.map((c) => [c.name.trim().toLocaleLowerCase('nb'), c.name]));
+  const existing = new Set(known.map((c) => c.name.trim().toLocaleLowerCase('nb')));
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
   const nye: BolkLinje[] = [];
   const finst: string[] = [];
   for (const line of text.split('\n')) {
     const parsed = parseLinje(line);
     if (!parsed) continue;
     const key = parsed.name.toLocaleLowerCase('nb');
-    if (seen.has(key)) finst.push(parsed.name);
-    else {
-      seen.set(key, parsed.name);
-      nye.push(parsed);
+    if (seen.has(key)) {
+      repeated.add(key);
+      continue;
     }
+    seen.add(key);
+    if (existing.has(key)) finst.push(parsed.name);
+    else nye.push(parsed);
   }
-  return { nye, finst: finst.sort(byNorsk) };
+  return { nye, finst: finst.sort(byNorsk), repeated };
 }
 
 export function LeggTilFleire({
@@ -65,7 +70,8 @@ export function LeggTilFleire({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const { nye, finst } = framsyn(text, known);
+  useDraftGuard(!!text.trim() || busy);
+  const { nye, finst, repeated } = framsyn(text, known);
   async function save() {
     setBusy(true);
     setError(null);
@@ -111,6 +117,18 @@ export function LeggTilFleire({
                   .map((c) => c.name)
                   .join(', ')}${nye.length > 5 ? ` og ${nye.length - 5} til` : ''}.`}
           </span>
+          {repeated.size > 0 && (
+            <span>
+              Gjentekne namn i lista ({repeated.size}). Berre den første linja tel.
+              {nye
+                .filter((c) => repeated.has(c.name.toLocaleLowerCase('nb')))
+                .map((c) => (
+                  <span key={c.name}>
+                    {c.name} · {c.tags.join(', ') || 'utan merkelappar'}
+                  </span>
+                ))}
+            </span>
+          )}
           {finst.length > 0 && (
             <span>
               {finst.length} {finst.length === 1 ? 'finst' : 'finst'} alt og blir ikkje rørt
@@ -130,7 +148,14 @@ export function LeggTilFleire({
         >
           {nye.length === 1 ? 'Legg til kunden' : `Legg til ${nye.length} kundar`}
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={onClose}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            if (mayLeave()) onClose();
+          }}
+        >
           Avbryt
         </button>
       </div>

@@ -167,3 +167,23 @@
   .side[data-rom="bygg"] > .faner a .icon { display:none; }
   .side[data-rom="bygg"] > .faner a { font-size:13px; gap:4px; }
 }
+
+@media (max-width:640px) {
+  .side .faner[aria-label="Runden"] {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; gap:4px; overflow:visible;
+  }
+  .side .faner[aria-label="Runden"] .seg-thumb { display:none; }
+  .side .faner[aria-label="Runden"] a {
+    justify-content:center; min-width:0; min-height:44px; padding-inline:3px;
+    white-space:normal; overflow-wrap:anywhere; transition:background-color var(--t-quick);
+  }
+  .side .faner[aria-label="Runden"] a[aria-current] {
+    background:var(--surface); box-shadow:var(--shadow-1),var(--edge);
+  }
+}
+@media (max-width:379px) {
+  .side .faner[aria-label="Runden"] .icon { display:none; }
+}
+
+#idag-ventar, .runde .kundekort { scroll-margin-top:calc(84px + env(safe-area-inset-top, 0px)); }
+.idag-hovud .idag-snarveg { white-space:nowrap; }

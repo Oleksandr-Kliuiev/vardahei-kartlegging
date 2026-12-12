@@ -17,7 +17,9 @@ export function LeaderScreen({
   sending,
   onTake,
   onSkip,
+  preview = false,
 }: {
+  preview?: boolean;
   version: TemplateContent;
   lang: Lang;
   count: number;
@@ -56,8 +58,8 @@ export function LeaderScreen({
           <Icon name="pil" />
         </button>
         <button type="button" id="skip-leader" class="veg anim" disabled={sending} onClick={onSkip}>
-          <b>{ui(lang, 'bHopp')}</b>
-          <span>{ui(lang, 'hoppSendSub')}</span>
+          <b>{ui(lang, preview ? 'skipPreview' : 'bHopp')}</b>
+          <span>{ui(lang, preview ? 'hoppSendSub' : 'skipHint')}</span>
           <Icon name="pil" />
         </button>
       </div>
@@ -88,7 +90,11 @@ export function ReviewScreen({
   error,
   locked,
   onEdit,
+  stored = false,
+  preview = false,
 }: {
+  preview?: boolean;
+  stored?: boolean;
   version: TemplateContent;
   questions: Question[];
   answers: Answers;
@@ -110,16 +116,27 @@ export function ReviewScreen({
     groups.at(-1)!.qs.push(q);
   }
   const [open, setOpen] = useState<number | null>(null);
+  const skipped = questions.filter((q) => answers[q.id] === undefined);
   return (
     <div class="skjerm oversyn" data-step="review">
       <div class="eyebrow anim">{text(version.intro.short, lang)}</div>
       <h1 class="anim" tabIndex={-1}>
         {ui(lang, 'review')}
       </h1>
-      <p class="lagra anim">
-        <Icon name="hake" small />
-        {ui(lang, 'ready')}
-      </p>
+      {(stored || preview) && (
+        <p class="lagra anim">
+          {!preview && <Icon name="hake" small />}
+          {ui(lang, preview ? 'noSend' : 'ready')}
+        </p>
+      )}
+      {!locked && skipped.length > 0 && (
+        <p class="oversyn-hopp">
+          {ui(lang, 'skipped', skipped.length)} ·{' '}
+          <button type="button" class="linkbtn" onClick={() => onEdit(skipped[0]!.id)}>
+            {ui(lang, 'firstSkipped')}
+          </button>
+        </p>
+      )}
       {error && (
         <div role="alert" class="feilmelding anim">
           <Icon name="varsel" />

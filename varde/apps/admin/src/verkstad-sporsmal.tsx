@@ -68,7 +68,7 @@ export function Sporsmal(p: SporsmalProps) {
   const position =
     q.part === 'leader'
       ? `Leiarspørsmål ${leader.indexOf(q) + 1} av ${leader.length}`
-      : `Spørsmål ${list.indexOf(q) + 1} av ${list.length}`;
+      : `${leader.length ? 'Felles del · ' : ''}Spørsmål ${list.indexOf(q) + 1} av ${list.length}`;
   const sectionTitle = s >= 0 ? sections[s]!.title?.nn : undefined;
   const textIssue = p.issues.find((i) => i.path.slice(2).join('.') === 'texts.text.nn');
   const other = p.issues.filter((i) => i !== textIssue);

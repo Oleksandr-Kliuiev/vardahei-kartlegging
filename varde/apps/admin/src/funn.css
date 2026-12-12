@@ -100,3 +100,6 @@
   .funn-flate { grid-template-columns: minmax(0, 1fr); }
   .regel-liste { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain;  padding-bottom: 24px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 }
+
+.funn-sokvarsel { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px 16px; border-left:4px solid var(--accent); }
+.funn-sokvarsel span { flex:1 1 180px; }

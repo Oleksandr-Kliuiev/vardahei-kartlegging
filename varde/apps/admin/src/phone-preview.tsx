@@ -2,7 +2,98 @@
 // is posted as it is (same origin only); the phone follows the question chosen on the trail
 // (`varde:forhand-ga`) and tells where it is when someone answers in it (`varde:forhand-her`).
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './icons.js';
+import { useModal } from './widgets.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
+
+// On narrow workshop layouts the phone is an overlay. The same iframe stays
+// mounted when the layout changes, keeping answers and the current question.
+function usePhoneDialog(open: boolean, setOpen: (open: boolean) => void) {
+  const opener = useRef<HTMLElement | null>(null);
+  useModal(open, opener, '.vk > :not(.vk-flate), .vk-flate > :not(.vk-telefon)');
+  useEffect(() => {
+    if (!open) return;
+    const close = document.querySelector<HTMLButtonElement>('.vk-telefon-lukk');
+    const frame = document.querySelector<HTMLIFrameElement>('.vk-telefon iframe');
+    const button = document.querySelector<HTMLElement>('.vk-telefonknapp');
+    opener.current = button;
+    close?.focus();
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    // Key events do not bubble across the same-origin preview frame.
+    const listen = () => frame?.contentWindow?.addEventListener('keydown', key);
+    listen();
+    frame?.addEventListener('load', listen);
+    const resize =
+      typeof ResizeObserver === 'function' && button
+        ? new ResizeObserver(() => {
+            if (!button.getClientRects().length) setOpen(false);
+          })
+        : null;
+    if (button) resize?.observe(button);
+    return () => {
+      frame?.removeEventListener('load', listen);
+      frame?.contentWindow?.removeEventListener('keydown', key);
+      resize?.disconnect();
+    };
+  }, [open, setOpen]);
+}
+
+export function focusEditor() {
+  const area = document.querySelector<HTMLElement>('.vk-redigering-flate');
+  area?.scrollTo?.({ top: 0 });
+  if (area && window.matchMedia?.('(max-width: 640px)').matches) {
+    area.focus({ preventScroll: true });
+    area.scrollIntoView?.({ block: 'start' });
+  }
+}
+
+export function BackToTrail() {
+  return (
+    <button
+      className="btn sm vk-til-sti"
+      type="button"
+      onClick={() => {
+        const row =
+          document.querySelector<HTMLElement>('.vk-sti [aria-current="true"]') ??
+          document.querySelector<HTMLElement>('.vk-sti input');
+        row?.focus();
+        row?.scrollIntoView?.({ block: 'center' });
+      }}
+    >
+      Til spørsmålslista
+    </button>
+  );
+}
+
+export function WorkshopPhone({
+  open,
+  setOpen,
+  ...props
+}: Parameters<typeof PhonePreview>[0] & { open: boolean; setOpen: (value: boolean) => void }) {
+  usePhoneDialog(open, setOpen);
+  return (
+    <div
+      className="vk-telefon"
+      role={open ? 'dialog' : undefined}
+      aria-modal={open || undefined}
+      aria-label={open ? 'Telefon' : undefined}
+    >
+      {open && (
+        <button
+          type="button"
+          className="iconbtn vk-telefon-lukk"
+          aria-label="Lukk telefonen"
+          onClick={() => setOpen(false)}
+        >
+          <Icon name="lukk" small />
+        </button>
+      )}
+      <PhonePreview {...props} />
+    </div>
+  );
+}
 
 export function PhonePreview({
   id,

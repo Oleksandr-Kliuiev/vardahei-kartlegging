@@ -67,6 +67,24 @@ const CHECK = (
 const isBoxes = (q: Question) =>
   q.type === 'text' && q.single_line === true && q.uppercase === true && (q.max_length ?? 80) <= 8;
 
+// Arrow keys explore a choice. Only Space/Enter (the native click) may advance.
+function moveRadio(event: KeyboardEvent, group: HTMLElement) {
+  const keys = ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Home', 'End'];
+  if (!keys.includes(event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
+  const radios = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]:enabled')];
+  const at = radios.findIndex((button) => button === event.target);
+  if (at < 0) return;
+  event.preventDefault();
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? radios.length - 1
+        : (at + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) + radios.length) %
+          radios.length;
+  radios[next]?.focus();
+}
+
 export function QuestionRenderer({
   question: q,
   answers,
@@ -89,6 +107,19 @@ export function QuestionRenderer({
   }, [q.id, value, clicked]); // onAdvance captures the state corresponding to this answer
 
   const choices = optionsFor(q, answers);
+  const [focusId, setFocusId] = useState<string>();
+  const entry = choices.find((o) => o.id === (focusId ?? value)) ?? choices[0];
+  const help = text(q.texts.help, lang);
+  const missing =
+    q.type === 'scale'
+      ? q.rows.findIndex(
+          (row) =>
+            typeof value !== 'object' ||
+            value === null ||
+            Array.isArray(value) ||
+            typeof value[row.id] !== 'number',
+        )
+      : -1;
   const picked =
     q.type === 'multi' && Array.isArray(value)
       ? value.filter((v) => choices.some((o) => o.id === v))
@@ -128,12 +159,15 @@ export function QuestionRenderer({
         {text(q.texts.text, lang)}
       </h1>
       {q.texts.help && <p class="hjelp anim">{text(q.texts.help, lang)}</p>}
-      {q.type === 'multi' && q.max_choices && (
+      {q.type === 'multi' && q.max_choices && !/^(vel inntil|choose up to) /i.test(help) && (
         <p class="hjelp anim">{ui(lang, 'maks', q.max_choices)}</p>
       )}
       {(q.type === 'single' || q.type === 'multi') && (
         <div
           class="val"
+          onKeyDown={(e) => {
+            if (q.type === 'single') moveRadio(e, e.currentTarget);
+          }}
           role={q.type === 'single' ? 'radiogroup' : 'group'}
           aria-labelledby={`sp-${q.id}`}
         >
@@ -150,6 +184,9 @@ export function QuestionRenderer({
               <button
                 type="button"
                 class="opt anim"
+                tabIndex={q.type === 'single' && o !== entry ? -1 : 0}
+                onFocus={q.type === 'single' ? () => setFocusId(o.id) : undefined}
+                onBlur={q.type === 'single' ? () => setFocusId(undefined) : undefined}
                 role={q.type === 'single' ? 'radio' : 'checkbox'}
                 data-id={o.id}
                 aria-checked={selected}
@@ -171,12 +208,20 @@ export function QuestionRenderer({
       {q.type === 'multi' && <Counter lang={lang} n={picked.length} max={q.max_choices} />}
       {q.type === 'text' &&
         (isBoxes(q) ? (
-          <Boxes
-            q={q}
-            lang={lang}
-            value={typeof value === 'string' ? value : ''}
-            onAnswer={onAnswer}
-          />
+          <>
+            <p id={`lengd-${q.id}`} class="hjelp">
+              {ui(lang, 'letterRange', {
+                i: q.required ? (q.min_length ?? 2) : 1,
+                n: q.max_length ?? 8,
+              })}
+            </p>
+            <Boxes
+              q={q}
+              lang={lang}
+              value={typeof value === 'string' ? value : ''}
+              onAnswer={onAnswer}
+            />
+          </>
         ) : q.single_line ? (
           <input
             type="text"
@@ -256,6 +301,20 @@ export function QuestionRenderer({
           )}
         </div>
       )}
+      {q.type === 'scale' && missing >= 0 && (
+        <button
+          type="button"
+          class="linkbtn"
+          onClick={(e) =>
+            e.currentTarget
+              .closest('.sporsmal')
+              ?.querySelectorAll<HTMLButtonElement>('.skala-knappar button[tabindex="0"]')
+              [missing]?.focus()
+          }
+        >
+          {ui(lang, 'nextRow')} · {text(q.rows[missing]!.texts.text, lang)}
+        </button>
+      )}
       {freeText && (
         <div class="fri" hidden={!freeShown}>
           <label for={`fri-${q.id}`}>{text(freeText.texts.text, lang)}</label>
@@ -328,6 +387,7 @@ function Boxes({
         id={`tekst-${q.id}`}
         autoComplete="off"
         autoCapitalize="characters"
+        aria-describedby={`lengd-${q.id}`}
         spellcheck={false}
         aria-labelledby={`sp-${q.id}`}
         maxLength={max}
@@ -416,6 +476,7 @@ function Track({
   selected: number | undefined;
   onPick: (n: number) => void;
 }) {
+  const [focusValue, setFocusValue] = useState<number>();
   const track = useRef<HTMLDivElement>(null),
     thumb = useRef<HTMLSpanElement>(null),
     placed = useRef(false);
@@ -438,10 +499,23 @@ function Track({
     }
   }, [selected]);
   return (
-    <div class="skala-knappar" ref={track} style={{ '--n': String(values.length) }}>
+    <div
+      class="skala-knappar"
+      onKeyDown={(e) => moveRadio(e, e.currentTarget)}
+      ref={track}
+      style={{ '--n': String(values.length) }}
+    >
       <span class="skala-tommel" ref={thumb} aria-hidden="true" />
       {values.map((n) => (
-        <button type="button" role="radio" aria-checked={selected === n} onClick={() => onPick(n)}>
+        <button
+          type="button"
+          role="radio"
+          tabIndex={(focusValue ?? selected ?? values[0]) === n ? 0 : -1}
+          onFocus={() => setFocusValue(n)}
+          onBlur={() => setFocusValue(undefined)}
+          aria-checked={selected === n}
+          onClick={() => onPick(n)}
+        >
           {n}
         </button>
       ))}

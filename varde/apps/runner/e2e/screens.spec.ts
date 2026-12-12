@@ -70,3 +70,42 @@ test('keyboard: Start, an answer and Next work without a mouse; focus goes to th
   await page.keyboard.type('zzt');
   await expect(page.locator('#tekst-F1')).toHaveValue('ZZT');
 });
+
+for (const preview of [true, false]) {
+  test(`short phone shows a complete choice before skip (${preview ? 'preview' : 'runner'})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (preview) {
+      await page.route('**/api/admin/surveys/versions/*/preview', (route) =>
+        route.fulfill({ json: { content: contentFor('security') } }),
+      );
+      await page.goto('/r?preview=synthetic');
+      await page.locator('#start').click();
+      await page.locator('#tekst-F1').fill('ZZTEST');
+      await page.locator('#vidare').click();
+      await page.locator('.opt[data-id="kontor"]').click();
+      await expect(page.locator('#sp-F3')).toBeVisible();
+      await page.locator('#hopp').click();
+    } else {
+      await draftAt(page, 'security', { F1: 'ZZTEST', F2: 'kontor' }, 3);
+    }
+    const counts: number[] = [];
+    for (let i = 4; i <= 13; i++) {
+      await expect(page.locator(`#sp-F${i}`)).toBeVisible();
+      await expect(page.locator('#hopp')).toBeVisible();
+      const visible = await page.locator('.opt').evaluateAll((opts) => {
+        const bottom = document.querySelector('#hopp')!.getBoundingClientRect().top - 10;
+        return opts.filter(
+          (o) => o.getBoundingClientRect().bottom <= bottom && o.getBoundingClientRect().top >= 0,
+        ).length;
+      });
+      counts.push(visible);
+      if (i === 4 || !visible)
+        await page.screenshot({ path: info.outputPath(`question-${i}.png`) });
+      if (i !== 13) await page.locator('#hopp').click();
+    }
+    expect(Math.min(...counts), JSON.stringify(counts)).toBeGreaterThan(0);
+  });
+}

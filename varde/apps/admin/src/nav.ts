@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 
 const drafts = new Set<symbol>();
 const approved = new WeakSet<PopStateEvent>();
@@ -12,16 +12,20 @@ function beforeUnload(event: BeforeUnloadEvent) {
 
 /** Only dirty forms need the browser prompt (including when leaving this site). */
 export function useDraftGuard(dirty: boolean) {
+  const [key] = useState(() => Symbol());
+  function release() {
+    drafts.delete(key);
+    if (!drafts.size) window.removeEventListener('beforeunload', beforeUnload);
+  }
   useLayoutEffect(() => {
     if (!dirty) return;
-    const key = Symbol();
     drafts.add(key);
     window.addEventListener('beforeunload', beforeUnload);
-    return () => {
-      drafts.delete(key);
-      if (!drafts.size) window.removeEventListener('beforeunload', beforeUnload);
-    };
-  }, [dirty]);
+    return release;
+  }, [dirty, key]);
+  // A successful create may navigate before React has unmounted this form.
+  // Release only this guard. A second editor still gets its own prompt.
+  return release;
 }
 
 export function mayLeave() {

@@ -258,7 +258,9 @@
   .vk-flate { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
   .vk-telefon { display: none; }
   .vk-telefon .telefon { zoom: 1; }
-  .vk.med-telefon .vk-telefon { display: grid; position: fixed; z-index: 40; right: 16px; top: 136px; padding: 12px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-3); max-height: calc(100dvh - 150px); }
+  .vk.med-telefon .vk-telefon { display:grid; position:fixed; z-index:40; inset:0; margin:auto; width:min(356px,calc(100vw - 12px)); height:fit-content; max-height:calc(100dvh - 12px); padding:8px; border-radius:var(--r-xl); background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow-3),0 0 0 100vmax color-mix(in oklab,var(--ink-strong) 28%,transparent); overscroll-behavior:contain; }
+  .vk.med-telefon .telefon { width:min(320px,calc(100vw - 32px)); height:min(640px,calc(100dvh - 148px)); min-height:250px; }
+  body:has(.vk.med-telefon) { overflow:hidden; }
   .vk-telefonknapp { display: inline-flex !important; }
   .vk.med-telefon .vk-telefon-lukk { display: grid !important; justify-self: end; }
 }
@@ -330,4 +332,15 @@
 .vk:has(.vk-sti-samtale) .vk-telefon { display: none; }
 @container (min-width: 901px) {
   .vk:has(.vk-sti-samtale) .vk-flate { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
+}
+
+.vk .vk-til-sti { display:none; }
+.vk-oms-sok { position:sticky; top:0; z-index:2; background:var(--surface); padding-block:6px; display:flex; align-items:center; gap:12px; flex:1 1 240px; min-width:0; }
+.vk-oms-sok .input { width:100%; min-width:0; }
+.vk-oms-sok span { flex:none; font-size:13px; color:var(--ink-muted); }
+.vk-oms-rad { scroll-margin-top:80px; }
+@container vk-side (max-width:640px) {
+  .vk .vk-til-sti { display:inline-flex; margin:12px 14px 0; }
+  .vk-redigering-flate { scroll-margin-top:68px; }
+  .vk-oms-sok { top:60px; }
 }

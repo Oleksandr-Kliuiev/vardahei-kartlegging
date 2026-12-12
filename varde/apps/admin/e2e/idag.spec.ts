@@ -32,6 +32,25 @@ test('a deadline within a week opens the reminder for that client on the round p
   };
   const rc = round_client_ids[0]!;
   await page.reload();
+  const invitation = page.locator(
+    `a.ting[href="/admin/rounds/${id}/utsending?oppgave=invitasjon&kunde=${rc}"]`,
+  );
+  const original = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await invitation.click();
+  const company = page.getByRole('article', { name: 'Syntetisk admin kunde' });
+  await expect(company.getByRole('button', { name: 'Invitasjon', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(company.getByLabel('Tekst til tilsette')).toBeVisible();
+  await expect(company).toBeFocused();
+  const bar = (await page.locator('.topplinje').boundingBox())!;
+  const heading = (await company.locator('.kundekort-topp').boundingBox())!;
+  expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(heading.y + heading.height).toBeLessThanOrEqual(844);
+  await page.setViewportSize(original);
+  await menu(page, 'I dag');
   const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
   await expect(item).toContainText('Syntetisk admin kunde: fristen er om 2 dagar');
   await expect(item).toContainText(/\d+ svar så langt\. Hent påminning og send ho til leiaren\./);

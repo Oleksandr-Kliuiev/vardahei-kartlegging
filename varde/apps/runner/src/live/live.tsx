@@ -266,6 +266,7 @@ export function LivePoll({ code }: { code: string }) {
           <StateScreen kind="loading" lang={lang} />
         ) : screen === 'question' && question && view?.state === 'open' ? (
           <>
+            {question.type === 'single' && <p class="live-anonym">{t('liveTap')}</p>}
             <QuestionRenderer
               key={question.id}
               question={question}

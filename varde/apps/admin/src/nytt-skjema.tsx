@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon, type IconName } from './icons.js';
-import { goTo } from './nav.js';
+import { goTo, mayLeave, useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import type { EditorVersion, SurveySummary } from './survey-models.js';
 
@@ -64,6 +64,17 @@ export function NyttSkjema({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const source = copies.find((s) => s.id === copyOf);
+  const [title, setTitle] = useState<string | null>(null);
+  const [origin] = useState({ start, copyOf });
+  const savedForm = useDraftGuard(
+    busy ||
+      !!title?.trim() ||
+      start !== origin.start ||
+      (start === 'copy' && origin.copyOf !== copyOf) ||
+      !initials ||
+      english ||
+      !withRole,
+  );
   function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const field = new FormData(e.currentTarget).get('title');
@@ -90,6 +101,8 @@ export function NyttSkjema({
     mutate<EditorVersion>('/api/admin/surveys', 'POST', body)
       .then((v) => {
         void queries.invalidateQueries({ queryKey: ['surveys'] });
+        setTitle(null);
+        savedForm();
         goTo(`/admin/surveys/${v.id}`);
       })
       .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
@@ -145,9 +158,10 @@ export function NyttSkjema({
               name="title"
               required
               maxLength={120}
-              defaultValue={
-                start === 'copy' && source ? `${source.title ?? source.key} (kopi)` : ''
+              value={
+                title ?? (start === 'copy' && source ? `${source.title ?? source.key} (kopi)` : '')
               }
+              onChange={(e) => setTitle(e.target.value)}
               aria-describedby="bib-namn-hint"
             />
             <small id="bib-namn-hint">Tittelen dei som svarar ser. Han kan endrast seinare.</small>
@@ -194,7 +208,14 @@ export function NyttSkjema({
           <button type="submit" className="btn primary" disabled={busy}>
             Lag skjemaet
           </button>
-          <button type="button" className="btn" onClick={onClose}>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              if (mayLeave()) onClose();
+            }}
+          >
             Avbryt
           </button>
         </div>

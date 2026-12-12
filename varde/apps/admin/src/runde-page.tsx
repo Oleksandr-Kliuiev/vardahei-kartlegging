@@ -172,22 +172,17 @@ export function RundePage({
   const version = versions.data?.find((v) => v.id === round.template_version_id);
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const base = `/admin/rounds/${round.id}`;
-  // The client chosen on «Resultat» (?kunde=) or «Rapportar» (…/<round client>) follows between the two.
-  const valt = round.round_clients.find(
-    (c) =>
-      c.id ===
-      (fane === 'rapportar'
-        ? rc
-        : fane === 'resultat'
-          ? new URLSearchParams(search).get('kunde')
-          : ''),
-  );
+  // Keep the round client across tabs. Only explicit tasks request a message.
+  const params = new URLSearchParams(search);
+  const target = rc ?? params.get('kunde') ?? params.get('vald');
+  const valt = round.round_clients.find((c) => c.id === target);
+  const keep = valt ? `?vald=${encodeURIComponent(valt.id)}` : '';
   const resultat = (c: string | undefined) => `${base}/resultat${c ? `?kunde=${c}` : ''}`;
   const href: Record<Tab, string> = {
-    framdrift: `${base}/framdrift`,
-    utsending: `${base}/utsending`,
+    framdrift: `${base}/framdrift${keep}`,
+    utsending: `${base}/utsending${keep}`,
     resultat: resultat(valt?.id),
-    rapportar: `${base}/rapportar${valt?.released ? `/${valt.id}` : ''}`,
+    rapportar: `${base}/rapportar${valt?.released ? `/${valt.id}` : keep}`,
   };
   const n = round.round_clients.length;
   const facts = [
@@ -207,6 +202,9 @@ export function RundePage({
           </span>
         </div>
       </div>
+      {target && !valt && (
+        <p role="alert">Denne kunden er ikkje med i runden. Du ser alle kundane.</p>
+      )}
       <Faner
         label="Runden"
         items={TABS.map(
@@ -265,7 +263,12 @@ export function RundePage({
           <ProgressRound round={round} />
         ))}
       {fane === 'utsending' && (
-        <Utsending round={round} asked={new URLSearchParams(search).get('kunde')} />
+        <Utsending
+          key={search}
+          round={round}
+          asked={valt?.id ?? null}
+          task={params.get('oppgave') ?? (params.has('kunde') ? 'paminn' : '')}
+        />
       )}
       {fane === 'resultat' &&
         (round.status === 'draft' ? (
@@ -337,7 +340,7 @@ function AddClient({ round, clients }: { round: Round; clients: Client[] }) {
 }
 
 /** Opening, deadlines, links, invitation and reminder per client; closing the whole round. */
-function Utsending({ round, asked }: { round: Round; asked: string | null }) {
+function Utsending({ round, asked, task }: { round: Round; asked: string | null; task: string }) {
   const clients = useClients();
   const versions = useVersions();
   const action = useAction();
@@ -346,6 +349,19 @@ function Utsending({ round, asked }: { round: Round; asked: string | null }) {
   const draft = round.status === 'draft';
   const progress = useQuery({ ...progressQuery(round.id), enabled: round.status !== 'draft' });
   const done = finished(round);
+  const [expanded, setExpanded] = useState(false);
+  const group = !asked && !expanded && (task === 'opne' || task === 'invitasjon');
+  const clientsToShow = !group
+    ? round.round_clients
+    : round.round_clients.filter((rc) =>
+        task === 'opne'
+          ? rc.status === 'draft'
+          : rc.status === 'open' &&
+            !rc.invitation_sent_at &&
+            progress.data?.clients.some(
+              (p) => p.round_client_id === rc.id && p.responses_total === 0,
+            ),
+      );
   return (
     <>
       <section className="del runde" aria-label="Kundar i runden">
@@ -359,8 +375,20 @@ function Utsending({ round, asked }: { round: Round; asked: string | null }) {
         {round.round_clients.length === 0 && (
           <p className="under">Ingen kundar enno. Legg til den første under.</p>
         )}
+        {group && (
+          <div className="handlingar">
+            <span role="status">
+              {task === 'opne' ? 'Ikkje opna' : 'Utan svar og sendemerke'} ·{' '}
+              {progress.isLoading ? '…' : clientsToShow.length}
+            </span>
+            <button className="btn sm" onClick={() => setExpanded(true)}>
+              Vis alle kundane
+            </button>
+          </div>
+        )}
+        {group && <ErrorMessage error={progress.error} />}
         <div className="kundekort-grid">
-          {round.round_clients.map((rc) => (
+          {clientsToShow.map((rc) => (
             <RoundClientCard
               key={rc.id}
               rc={rc}
@@ -369,6 +397,7 @@ function Utsending({ round, asked }: { round: Round; asked: string | null }) {
               loading={progress.isLoading}
               reportReady={done && rc.released === true}
               asked={asked === rc.id}
+              message={task === 'paminn' ? 'reminder' : task === 'invitasjon' ? 'invitation' : null}
             />
           ))}
         </div>

@@ -5,6 +5,29 @@ import { clientFields } from './clients.service.js';
 import { PrivacyService } from '../modules/privacy/privacy.service.js';
 import { namesOf } from '../modules/auth/people.js';
 
+// Only known area keys enter the query. Events outside the three named
+// groups (including retention, reads and exports) belong to Personvern.
+const areas = {
+  rundar: ['rounds.', 'clients.'],
+  skjema: ['surveys.', 'findings.', 'settings.'],
+  seminar: ['seminars.'],
+};
+function auditFilter(key: string) {
+  if (key === 'alle') return {};
+  if (key === 'personvern')
+    return {
+      NOT: {
+        OR: Object.values(areas)
+          .flat()
+          .map((startsWith) => ({ what: { startsWith } })),
+      },
+    };
+  if (key === 'rundar' || key === 'skjema' || key === 'seminar') {
+    return { OR: areas[key].map((startsWith) => ({ what: { startsWith } })) };
+  }
+  throw new BadRequestException('Ukjent område.');
+}
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -108,7 +131,9 @@ export class AdminService {
    * The journal, newest first, with the name of who did it (2.17). `round` keeps the entries of one
    * round and its clients (the round page); details never leave the database.
    */
-  async audit(raw = '40', round?: string) {
+  async audit(raw = '40', round?: string, area?: string, before?: string) {
+    if (before !== undefined && (!area || !z.uuid().safeParse(before).success))
+      throw new BadRequestException('Ukjend hending.');
     const limit = z.coerce.number().int().min(1).max(200).safeParse(raw);
     if (!limit.success) throw new BadRequestException('Vel mellom 1 og 200 hendingar.');
     let targets: string[] | undefined;
@@ -121,15 +146,26 @@ export class AdminService {
       targets = [`round:${round}`, ...clients.map((c) => `round_client:${c.id}`)];
     }
     const rows = await this.prisma.auditLog.findMany({
-      ...(targets ? { where: { target: { in: targets } } } : {}),
-      take: limit.data,
+      where: { ...auditFilter(area ?? 'alle'), ...(targets ? { target: { in: targets } } : {}) },
+      ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+      take: limit.data + (area === undefined ? 0 : 1),
       orderBy: [{ at: 'desc' }, { id: 'desc' }],
-      select: { who: true, what: true, at: true, target: true },
+      select: { id: true, who: true, what: true, at: true, target: true },
     });
+    const more = rows.length > limit.data;
+    const entries = rows.slice(0, limit.data);
     const names = await namesOf(
       this.prisma,
-      rows.map((r) => r.who),
+      entries.map((r) => r.who),
     );
-    return rows.map((r) => ({ ...r, who_name: names[r.who] ?? r.who }));
+    const items = entries.map(({ who, what, at, target }) => ({
+      who,
+      what,
+      at,
+      target,
+      who_name: names[who] ?? who,
+    }));
+    // Existing consumers keep the plain array. The journal opts in to pages.
+    return area === undefined ? items : { items, next: more ? entries.at(-1)!.id : null };
   }
 }

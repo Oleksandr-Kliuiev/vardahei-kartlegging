@@ -218,7 +218,12 @@ export function Sidebar({
   return (
     <aside className="sidemeny" id="sidemeny" data-open={open ? 'true' : 'false'}>
       <div className="sidemeny-topp">
-        <a className="merke" href="/" aria-label="Varde, heim">
+        <a
+          className="merke"
+          href="/admin"
+          onClick={(e) => go(e, '/admin')}
+          aria-label="Varde, heim"
+        >
           <span className="logo-plate">
             <img className="logo" src={logo} alt="Vardahei IT" />
           </span>
@@ -368,6 +373,14 @@ interface Hit {
 /** Views inside the places, found by their old names too (2.17: «Funn», «Eksport» and «Sletting» moved). */
 const PLACES: Hit[] = [
   { label: 'Funn-reglar', hint: 'Skjema', to: '/admin/surveys/funn', icon: 'lyspare' },
+  { label: 'Ny runde', hint: 'Rundar', to: '/admin/rounds?ny=1', icon: 'flagg' },
+  { label: 'Rapportar', hint: 'Vel kunde', to: '/admin/clients', icon: 'dok' },
+  {
+    label: 'Tiltakskatalog',
+    hint: 'Skjema',
+    to: '/admin/surveys/funn#tiltakskatalog',
+    icon: 'lyspare',
+  },
   { label: 'Eksport', hint: 'Personvern', to: '/admin/personvern/eksport', icon: 'ned' },
   { label: 'Sletting', hint: 'Personvern', to: '/admin/personvern/sletting', icon: 'slett' },
   { label: 'Kontaktar', hint: 'Personvern', to: '/admin/personvern/kontaktar', icon: 'folk' },
@@ -408,6 +421,8 @@ export function Palette({
     );
   }, [open]);
   if (!open) return null;
+  const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const wantReport = terms.some((word) => word.startsWith('rapport'));
   const hits: Hit[] = [
     ...SECTIONS.map((s) => ({ label: s.label, hint: 'Side', to: s.url, icon: s.icon })),
     ...PLACES,
@@ -416,6 +431,12 @@ export function Palette({
       hint: 'Kunde',
       to: `/admin/clients/${c.id}`,
       icon: 'bygg' as const,
+    })),
+    ...(wantReport ? (clients.data ?? []) : []).map((c) => ({
+      label: `Rapport · ${c.name}`,
+      hint: 'Samla kunderapport',
+      to: `/admin/clients/${c.id}/rapport`,
+      icon: 'dok' as const,
     })),
     ...(rounds.data ?? []).map((r) => ({
       label: r.name,
@@ -437,7 +458,13 @@ export function Palette({
           ]
         : [];
     }),
-  ].filter((h) => h.label.toLowerCase().includes(q.trim().toLowerCase()));
+  ].filter((h) => {
+    const words = [h.label];
+    if (h.to === '/admin/rounds?ny=1') words.push('Start ein runde');
+    if (h.to.endsWith('/rapport')) words.push('Rapportar');
+    const text = words.join(' ').toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   const pick = (h: Hit | undefined) => {
     if (!h) return;
     onClose();
@@ -453,7 +480,7 @@ export function Palette({
             ref={input}
             type="text"
             value={q}
-            placeholder="Skriv ein kunde, ei runde eller ei side"
+            placeholder="Søk etter ein kunde, ein runde eller ei side"
             aria-label="Søk"
             aria-controls="palett-liste"
             autoComplete="off"
@@ -473,7 +500,11 @@ export function Palette({
           <kbd>Esc</kbd>
         </div>
         <ul className="palett-liste" id="palett-liste" role="listbox" aria-label="Treff">
-          {hits.length === 0 && <li className="palett-tom">Ingen treff</li>}
+          {hits.length === 0 && (
+            <li className="palett-tom" role="status">
+              Ingen treff. Søk etter ein kunde, ein runde, eit skjema eller ei side.
+            </li>
+          )}
           {hits.map((h, i) => (
             <li
               key={`${h.hint}:${h.to}`}

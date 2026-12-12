@@ -1,15 +1,23 @@
 import { useState } from 'react';
+import { useDraftGuard } from './nav.js';
 import { mutate } from './api.js';
 import { ErrorMessage } from './queries.js';
 
-export function HandoverForm({ client }: { client: string }) {
+export function HandoverForm({ client, company }: { client: string; company: string }) {
   const [reason, setReason] = useState(''),
     [recipient, setRecipient] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<Error | null>(null);
   const [result, setResult] = useState<{ handover_id: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  useDraftGuard(
+    !copied && (busy || !!result || (!attempted && (!!reason.trim() || !!recipient.trim()))),
+  );
   async function create() {
     setBusy(true);
+    setCopied(false);
+    setAttempted(false);
     setResult(null);
     setError(null);
     try {
@@ -25,6 +33,7 @@ export function HandoverForm({ client }: { client: string }) {
   return (
     <section className="handover" aria-labelledby="handover-tittel">
       <h2 id="handover-tittel">Lever data tilbake til kunden</h2>
+      <strong>{company} · alle rundar</strong>
       <p>
         Bruk dette ved skriftleg krav frå kunden. Fila inneheld svar frå alle rundar, leiarsvar og
         publiserte samla tal.
@@ -34,7 +43,12 @@ export function HandoverForm({ client }: { client: string }) {
         <textarea
           aria-label="Grunngjeving for utlevering"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          readOnly={busy || !!result}
+          onChange={(e) => {
+            setAttempted(false);
+            setCopied(false);
+            setReason(e.target.value);
+          }}
         />
       </label>
       <label>
@@ -42,11 +56,16 @@ export function HandoverForm({ client }: { client: string }) {
         <input
           aria-label="Mottakar"
           value={recipient}
-          onChange={(e) => setRecipient(e.target.value)}
+          readOnly={busy || !!result}
+          onChange={(e) => {
+            setAttempted(false);
+            setCopied(false);
+            setRecipient(e.target.value);
+          }}
         />
       </label>
       <button
-        disabled={busy || !reason.trim() || !recipient.trim()}
+        disabled={busy || !!result || !reason.trim() || !recipient.trim()}
         onClick={() => {
           void create();
         }}
@@ -61,15 +80,33 @@ export function HandoverForm({ client }: { client: string }) {
             det til mottakaren gjennom ein annan kanal.
           </p>
           <p>Fila kan lastast ned éin gong innan ti minutt. Ho kan opnast med 7-Zip.</p>
-          <a
-            href={`/api/admin/handover/${result.handover_id}.zip`}
-            onClick={() => {
-              setTimeout(() => setResult(null), 0);
-            }}
-          >
-            Last ned kryptert ZIP
-          </a>
+          <p>Passordet og lenkja forsvinn når du startar nedlastinga.</p>
+          <label className="stadfest-passord">
+            <input type="checkbox" checked={copied} onChange={(e) => setCopied(e.target.checked)} />
+            Eg har teke vare på passordet
+          </label>
+          {copied && (
+            <a
+              href={`/api/admin/handover/${result.handover_id}.zip`}
+              onClick={(event) => {
+                const click = event.nativeEvent;
+                setTimeout(() => {
+                  if (click.defaultPrevented) return;
+                  setResult(null);
+                  setAttempted(true);
+                }, 0);
+              }}
+            >
+              Last ned kryptert ZIP
+            </a>
+          )}
         </div>
+      )}
+      {attempted && (
+        <p role="status">
+          Fann du ikkje fila i nedlastingane? Lag ei ny kryptert fil og ta vare på det nye
+          passordet.
+        </p>
       )}
     </section>
   );

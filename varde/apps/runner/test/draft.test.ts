@@ -72,7 +72,8 @@ describe('draft contract (1.15)', () => {
     const blocked: DraftStorage = { length: 1, key: () => key,
       getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); }, removeItem: () => { throw new Error('denied'); },
     };
-    expect(() => saveDraft(key, newDraft('nn', expires), blocked)).not.toThrow();
+    expect(saveDraft(key, newDraft('nn', expires), blocked)).toBe(false);
+    expect(saveDraft(key, newDraft('nn', expires), null)).toBe(false);
     expect(loadDraft(key, ['nn'], expires, blocked)).toBeNull();
     expect(() => confirmDraft(key, newDraft('nn', expires), 'common', blocked)).not.toThrow();
   });

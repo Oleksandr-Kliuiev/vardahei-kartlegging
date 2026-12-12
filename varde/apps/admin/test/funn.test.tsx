@@ -131,7 +131,6 @@ it('previews only outcome fields after a pause, and saves as the next version', 
   // The reader sees the level in the words of the results (Eitt språk); the fields keep high/medium.
   expect([...view.div.querySelectorAll('.utfall .vmerke')].map((m) => m.textContent)).toEqual([
     'Må følgjast opp',
-    'Må følgjast opp',
   ]);
   expect(view.div.textContent).toContain('Høg frå');
   // Text edits change nothing in the outcome: no new read.

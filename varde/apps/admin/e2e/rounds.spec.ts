@@ -84,6 +84,13 @@ test('the client page edits no head count, a new round client shows none, deadli
   await expect(client).not.toContainText('tilsette i denne runden');
   await page.goto(`/admin/clients/${fixture.client}`);
   await page.getByRole('button', { name: 'Endre kunden' }).click();
+  const nameField = page.getByLabel('Kundenamn', { exact: true });
+  const original = await nameField.inputValue();
+  await nameField.fill('Syntetisk endring');
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
+  await expect(nameField).toHaveValue('Syntetisk endring');
+  await nameField.fill(original);
   const edited = page.waitForResponse(
     (r) =>
       r.url().endsWith(`/api/admin/clients/${fixture.client}`) &&

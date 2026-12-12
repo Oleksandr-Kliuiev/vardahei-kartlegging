@@ -59,9 +59,7 @@ test.describe('dashboard (1.27–1.29)', () => {
       page.getByRole('navigation', { name: 'Runden' }).getByRole('link', { name: 'Resultat' }),
     ).toHaveAttribute('aria-current', 'page');
   });
-  test('legacy section order, eight accessible rings and audited employee rows', async ({
-    page,
-  }) => {
+  test('summary first, eight accessible rings and audited employee rows', async ({ page }) => {
     const rows: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/api/admin/rows/per-employee')) rows.push(r.url());
@@ -70,9 +68,9 @@ test.describe('dashboard (1.27–1.29)', () => {
     await expect(
       page.getByRole('heading', { name: 'Samanlikning med runde 1', exact: true }),
     ).toBeVisible();
-    // «Alle svar, person for person» opens first and reads the rows at once (19.11); the read is
-    // audited like every rows read. The other blocks of rows still open on a click.
-    await expect(page.locator('main section.fold details[open]')).toHaveCount(5);
+    await expect(page.locator('main section.fold details[open]')).toHaveCount(4);
+    expect(rows).toHaveLength(0);
+    await page.locator('summary').filter({ hasText: 'Alle svar, person for person' }).click();
     await expect(page.locator('table.alle-svar thead th')).toHaveCount(10);
     expect(rows.length).toBeGreaterThan(0);
     await page.locator('summary').filter({ hasText: 'Svar per tilsett' }).click();
@@ -81,13 +79,13 @@ test.describe('dashboard (1.27–1.29)', () => {
       .locator('main section.fold > details > summary > h2')
       .allTextContents();
     expect(headings).toEqual([
-      'Alle svar, person for person',
       'Samla vurdering',
       'Dette bør vi ta tak i',
       'Nøkkelspørsmåla',
       'Samanlikning med runde 1',
-      'Svar per tilsett',
       'Fordeling per spørsmål',
+      'Alle svar, person for person',
+      'Svar per tilsett',
       'Sitat frå tilsette',
       'Leiarane',
     ]);

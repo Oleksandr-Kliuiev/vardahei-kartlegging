@@ -224,7 +224,7 @@ export function Sti(p: StiProps) {
               <i style={{ transform: `scaleX(${position / total})` }} />
             </span>
             <span className="tnum">
-              {position > 0 ? `${position} av ${total}` : `${total} spørsmål`}
+              Heile skjemaet · {position > 0 ? `${position} av ${total}` : `${total} spørsmål`}
             </span>
           </div>
         )}

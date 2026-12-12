@@ -13,10 +13,10 @@ const employeesQuery = (query: string) => ({
 });
 
 /** «Alle svar» (19.11): every answer of everyone who has answered, question by question, one
- * column per person. Open from the start; the read is logged like every rows read. */
+ * column per person. Read and audit the rows only on explicit request. */
 export function AllAnswersSection({ query }: { query: string }) {
   return (
-    <Fold title="Alle svar, person for person">
+    <Fold title="Alle svar, person for person" closed lazy>
       <AllAnswers query={query} />
     </Fold>
   );

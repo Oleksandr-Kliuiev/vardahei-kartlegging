@@ -25,11 +25,13 @@ export function SendOut({
   id,
   deadline = null,
   first = 'invitation',
+  company,
 }: {
   id: string;
   deadline?: string | null;
   /** The text shown first: a link from «I dag» about a deadline asks for the reminder. */
   first?: 'invitation' | 'reminder';
+  company?: string;
 }) {
   const [kind, setKind] = useState<'invitation' | 'reminder'>(first);
   const [lang, setLang] = useState('nn');
@@ -38,10 +40,10 @@ export function SendOut({
     queryKey: ['rounds', 'invitation', id, lang],
     queryFn: () => api<Invitation>(`/api/admin/round-clients/${id}/invitation?lang=${lang}`),
   });
-  async function copy(text: string) {
+  async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage('Kopiert');
+      setMessage(company ? `${label} til ${company} er kopiert.` : 'Kopiert');
     } catch {
       setMessage('Kunne ikkje kopiere. Merk teksten og kopier sjølv.');
     }
@@ -52,6 +54,11 @@ export function SendOut({
       : (invitation.data?.text ?? '');
   return (
     <div className="utsending">
+      {company && (
+        <strong>
+          {kind === 'invitation' ? 'Invitasjon' : 'Påminning'} · {company}
+        </strong>
+      )}
       <p>
         Teksten er skriven for at leiaren sender han frå si eiga e-post eller i Teams. Fortel gjerne
         om undersøkinga på eit møte først, så ingen trur det er svindel.
@@ -92,14 +99,14 @@ export function SendOut({
           <div className="knappar">
             <button
               onClick={() => {
-                void copy(shown);
+                void copy(shown, kind === 'invitation' ? 'Invitasjonen' : 'Påminninga');
               }}
             >
               Kopier tekst
             </button>
             <button
               onClick={() => {
-                void copy(invitation.data.link);
+                void copy(invitation.data.link, 'Lenkja');
               }}
             >
               Kopier lenkje
@@ -140,6 +147,7 @@ export function RoundClientCard({
   loading = false,
   reportReady = false,
   asked = false,
+  message = null,
 }: {
   rc: RoundClient;
   /** The round the client card belongs to (its report lives on the round page). */
@@ -149,17 +157,19 @@ export function RoundClientCard({
   loading?: boolean;
   /** The round is closed and released snapshots exist for this client (5.1). */
   reportReady?: boolean;
-  /** Opened from a deadline on «I dag»: the reminder is ready and the card comes into view. */
+  message?: 'invitation' | 'reminder' | null;
   asked?: boolean;
 }) {
   const action = useAction();
   const [confirm, setConfirm] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [send, setSend] = useState(asked && rc.status === 'open');
+  const [send, setSend] = useState(asked && !!message && rc.status === 'open');
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (asked) card.current?.scrollIntoView?.({ block: 'center' });
-  }, [asked]);
+    if (!asked) return;
+    if (message) card.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView?.({ block: 'start' });
+  }, [asked, message]);
   const report = `/admin/rounds/${round}/rapportar/${rc.id}`;
   useEffect(() => {
     if (!confirm) return;
@@ -188,7 +198,7 @@ export function RoundClientCard({
   const late = rc.status === 'draft' && (daysTo(rc.deadline) ?? 0) < 0;
   const lateId = `frist-feil-${rc.id}`;
   return (
-    <article className="kort kundekort" aria-label={rc.client.name} ref={card}>
+    <article className="kort kundekort" aria-label={rc.client.name} ref={card} tabIndex={-1}>
       <div className="kundekort-topp">
         <div>
           <h3>{rc.client.name}</h3>
@@ -293,7 +303,7 @@ export function RoundClientCard({
               setSend(!send);
             }}
           >
-            Hent invitasjon
+            {asked && message === 'reminder' ? 'Hent påminning' : 'Hent invitasjon'}
           </button>
         )}
       </div>
@@ -314,7 +324,8 @@ export function RoundClientCard({
         <SendOut
           id={rc.id}
           deadline={rc.deadline ?? null}
-          first={asked ? 'reminder' : 'invitation'}
+          company={rc.client.name}
+          first={asked && message ? message : 'invitation'}
         />
       )}
     </article>

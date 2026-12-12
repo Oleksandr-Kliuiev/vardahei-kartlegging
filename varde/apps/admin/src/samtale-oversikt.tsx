@@ -135,7 +135,9 @@ function Punkt({ o }: { o: Overview }) {
   return (
     <section className="kort" aria-labelledby="sm-punkt-h">
       <div className="kort-hovud">
-        <h2 id="sm-punkt-h">Svakaste punkt</h2>
+        <h2 id="sm-punkt-h" tabIndex={-1}>
+          Svakaste punkt
+        </h2>
         <p>Sortert etter delen {v.kritiskSom}</p>
       </div>
       <div className="kort-innhald">
@@ -273,6 +275,7 @@ export function OversiktPage({ round, search }: { round?: string; search: string
   const overview = useOverview(ids, inProgress);
   const o = overview.data;
   const root = useRef<HTMLDivElement>(null);
+  const dates = o?.conversations.flatMap((r) => (r.held_on ? [r.held_on] : [])).sort() ?? [];
   const csv = `/api/admin/interview-rounds/export.csv?rounds=${ids.join(',')}${inProgress ? '&in_progress=true' : ''}`;
   return (
     <div className="sm-oversikt" ref={root}>
@@ -295,8 +298,14 @@ export function OversiktPage({ round, search }: { round?: string; search: string
             />
             Ta med pågåande samtalar
           </label>
+          <span id="sm-utval" className="under">
+            {round ? list.find((r) => r.id === round)?.name : 'Alle rundar'} ·{' '}
+            {inProgress ? 'Fullførte og pågåande' : 'Berre fullførte'}
+            {dates.length > 0 &&
+              ` · ${dmy(dates[0])}${dates.at(-1) !== dates[0] ? ' – ' + dmy(dates.at(-1)) : ''}`}
+          </span>
           <span className="sm-verktoy-hogre">
-            <a className="btn sm" href={csv} download>
+            <a className="btn sm" href={csv} aria-describedby="sm-utval" download>
               <Icon name="ned" small />
               Eksporter CSV
             </a>
@@ -307,6 +316,19 @@ export function OversiktPage({ round, search }: { round?: string; search: string
       {o && (
         <>
           <Flisar o={o} />
+          {o.totals.shown > 0 && (
+            <button
+              className="linkbtn sm-til-punkt"
+              type="button"
+              onClick={() => {
+                const target = document.getElementById('sm-punkt-h');
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView?.({ block: 'start' });
+              }}
+            >
+              Gå til svakaste punkt
+            </button>
+          )}
           <Kortet o={o} />
           {o.totals.shown > 0 && (
             <>

@@ -3,6 +3,7 @@
 import { Fragment, memo, useMemo, useState } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { respondentTexts } from '../../../packages/schema/src/template/respondent-texts.js';
+import { flatNorsk } from './norsk.js';
 import { Icon } from './icons.js';
 import { longDate } from './overview.js';
 import type { EditorVersion } from './survey-models.js';
@@ -32,6 +33,9 @@ export function Omsetjing(p: {
   onGoto: (owner: string) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('alle');
+  const [find, setFind] = useState('');
+  const [editing, setEditing] = useState('');
+  const term = flatNorsk(find.trim());
   const rows = useMemo(() => respondentTexts(p.content), [p.content]);
   const others = p.languages.filter((l) => l !== 'nn');
   const basis = p.saved.acceptance_basis ?? {};
@@ -44,9 +48,17 @@ export function Omsetjing(p: {
   }, [p.content, basis, p.languages]);
   const missing = (t: (typeof rows)[number]) =>
     t.text.nn.trim() !== '' && others.some((l) => !(t.text[l] ?? '').trim());
-  const shown = rows.filter((t) =>
-    filter === 'manglar' ? missing(t) : filter === 'endra' ? changed.has(t.key) : true,
-  );
+  const shown = rows.filter((t) => {
+    if (editing === t.key) return true;
+    if (filter === 'manglar' && !missing(t)) return false;
+    if (filter === 'endra' && !changed.has(t.key)) return false;
+    return (
+      !term ||
+      [t.key, t.owner, t.where, ...p.languages.map((l) => t.text[l] ?? '')].some((value) =>
+        flatNorsk(value).includes(term),
+      )
+    );
+  });
   const count = { alle: rows.length, manglar: rows.filter(missing).length, endra: changed.size };
   const name = (who: string | undefined) =>
     who ? (p.saved.people?.[who] ?? 'ein administrator') : '';
@@ -68,6 +80,19 @@ export function Omsetjing(p: {
           ))}
         </div>
       </header>
+      <label className="vk-oms-sok">
+        <input
+          className="input"
+          type="search"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+          placeholder="Finn tekst eller ID"
+          aria-label="Finn tekst eller ID"
+        />
+        <span role="status">
+          {shown.length} av {rows.length}
+        </span>
+      </label>
       <ul className="vk-oms-status">
         {p.languages.map((l) => {
           const a = p.saved.translation_acceptance[l] as
@@ -90,6 +115,12 @@ export function Omsetjing(p: {
         className={`vk-oms-tabell vk-oms-${others.length}`}
         role="table"
         aria-label="Alle tekstar"
+        onFocus={(e) =>
+          setEditing(e.target.closest<HTMLElement>('[data-tekst]')?.dataset.tekst ?? '')
+        }
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setEditing('');
+        }}
       >
         <div className="vk-oms-rad vk-oms-hovud" role="row">
           <span role="columnheader">Stad</span>
@@ -118,9 +149,11 @@ export function Omsetjing(p: {
         ))}
         {!shown.length && (
           <p className="vk-oms-tom" role="status">
-            {filter === 'manglar'
-              ? 'Ingen tekstar manglar.'
-              : 'Ingen tekstar er endra etter godkjenninga.'}
+            {term
+              ? 'Ingen tekstar passar søket.'
+              : filter === 'manglar'
+                ? 'Ingen tekstar manglar.'
+                : 'Ingen tekstar er endra etter godkjenninga.'}
           </p>
         )}
       </div>
@@ -159,7 +192,7 @@ const Rad = memo(function Rad(r: {
     </span>
   );
   return (
-    <div className="vk-oms-rad" role="row">
+    <div className="vk-oms-rad" role="row" data-tekst={r.k}>
       <span role="rowheader" className="vk-oms-stad">
         <button type="button" className="vk-lenkje" onClick={() => r.onGoto(r.owner)}>
           {r.where}
