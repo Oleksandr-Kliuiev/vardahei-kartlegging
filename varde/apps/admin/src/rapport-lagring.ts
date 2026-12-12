@@ -48,7 +48,7 @@ export function serverValues(r: Report): Record<Key, Value> {
 }
 
 type Sent =
-  | { ok: true }
+  | { ok: true; rev?: number }
   | { auth: true }
   | { conflict: true; current: Value; by: string | null }
   | { offline: true }
@@ -56,6 +56,8 @@ type Sent =
 
 export class RapportLagring {
   private readonly session = sessionSignal();
+  private reportId: string | null = null;
+  private revision = -1;
   private server = new Map<Key, Value>();
   private local = new Map<Key, Value>();
   private timers = new Map<Key, number>();
@@ -104,8 +106,16 @@ export class RapportLagring {
 
   /** The server's values: taken for every field with nothing waiting; the first time, what this
    * browser kept from an earlier visit goes out again (or waits for a choice when it changed since). */
-  sync(values: Record<Key, Value>) {
+  sync(values: Record<Key, Value>, snapshot?: Pick<Report['report'], 'id' | 'rev'>) {
     if (this.session.aborted) return;
+    // The GET triggered by an earlier field can arrive after a later PUT has
+    // left the queue. Never let it change either the screen or the next PUT's
+    // expected value. A recreated report starts a new sequence.
+    if (snapshot) {
+      if (this.reportId === snapshot.id && snapshot.rev < this.revision) return;
+      this.reportId = snapshot.id;
+      this.revision = snapshot.rev;
+    }
     // A removed source also removes its pending edits. A late reply cannot restore them.
     for (const key of this.server.keys()) {
       if (Object.hasOwn(values, key)) continue;
@@ -228,6 +238,7 @@ export class RapportLagring {
       if (this.session.aborted) return;
       if (!this.server.has(key)) continue;
       if ('ok' in sent) {
+        if (sent.rev !== undefined) this.revision = Math.max(this.revision, sent.rev);
         this.server.set(key, value);
         saved = true;
         if (this.local.get(key) === value) this.queue.shift();
@@ -290,7 +301,10 @@ export class RapportLagring {
     } catch {
       return { offline: true };
     }
-    if (response.ok) return { ok: true };
+    if (response.ok) {
+      const saved = (await response.json().catch(() => null)) as { rev?: unknown } | null;
+      return typeof saved?.rev === 'number' ? { ok: true, rev: saved.rev } : { ok: true };
+    }
     if (response.status === 401) return { auth: true };
     const body = (await response.json().catch(() => null)) as {
       message?: unknown;
@@ -348,7 +362,7 @@ export const rapportStore = (client: string) => {
 export function useRapportLagring(report: Report | undefined): RapportLagring {
   const store = rapportStore(report?.client.id ?? '');
   useMemo(() => {
-    if (report) store.sync(serverValues(report));
+    if (report) store.sync(serverValues(report), report.report);
   }, [report, store]);
   useSyncExternalStore(store.subscribe, () => store.version);
   return store;

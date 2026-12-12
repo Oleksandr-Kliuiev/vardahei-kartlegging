@@ -5,13 +5,11 @@
 import { useState } from 'react';
 import { NesteSteg } from './neste-steg.js';
 import { Seg } from './widgets.js';
-import { useQuery } from '@tanstack/react-query';
-import { api } from './api.js';
 import { shortDay } from './innsikt-models.js';
 import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
-import { type Report, rapportKey } from './rapport-models.js';
+import { useReport } from './rapport-models.js';
 import { type ClientInterview, useClientInterviews } from './samtale-models.js';
 import './kunde-til-kunden.css';
 
@@ -137,11 +135,7 @@ interface DeliveryProps {
 function useDelivery({ client, rounds, highlights, sourceError, ready }: DeliveryProps) {
   const talks = useClientInterviews(client);
   // The builder's own query: read only when there is a report to speak of (a read makes its row).
-  const report = useQuery({
-    queryKey: rapportKey(client),
-    queryFn: () => api<Report>(`/api/admin/clients/${client}/report`),
-    enabled: highlights > 0,
-  });
+  const report = useReport(client, highlights > 0);
   const list = Array.isArray(talks.data) ? (talks.data as MedReferat[]) : [];
   const docs = [...roundDocs(rounds, client), ...referatDocs(list)];
   const unsent = docs.filter((d) => !d.sent && !d.quiet).sort(newestFirst);

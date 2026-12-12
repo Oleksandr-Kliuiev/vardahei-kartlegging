@@ -167,9 +167,9 @@ describe('the report of a client (2.24)', () => {
 
   it('saves a field against the value it replaces; another screen gets 409 with the current value', async () => {
     const item = itemOf(await get(), 'finding');
-    expect(
-      (await put(item.id, { field: 'area', value: 'innlogging', expect: 'anna' })).statusCode,
-    ).toBe(200);
+    const saved = await put(item.id, { field: 'area', value: 'innlogging', expect: 'anna' });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toEqual({ value: 'innlogging', rev: (await get()).report.rev });
     const stale = await put(item.id, { field: 'area', value: 'nett', expect: 'anna' }, other);
     expect(stale.statusCode).toBe(409);
     expect(stale.json()).toMatchObject({ current: 'innlogging', updated_by: 'Syntetisk admin' });
@@ -462,11 +462,12 @@ describe('the report of a client (2.24)', () => {
     expect(reprint.json()).toMatchObject({ version });
     expect((await get()).report.sent).toBeTruthy();
     const previous = first.sections['grunnlag']!;
-    expect(
-      (await setReport({ field: 'grunnlag', expect: previous, value: !previous })).statusCode,
-    ).toBe(200);
+    const section = await setReport({ field: 'grunnlag', expect: previous, value: !previous });
+    expect(section.statusCode).toBe(200);
     expect((await sent(true)).statusCode).toBe(409);
     const changed = (await get()).report;
+    expect(section.json()).toEqual({ value: !previous, rev: changed.rev });
+    expect(changed.rev).toBeGreaterThan(first.rev);
     expect(changed).toMatchObject({ version: null, exported: null, sent: null });
     expect(changed.parts['grunnlag']).not.toBe(changed.history[0]!.parts['grunnlag']);
     expect((await markRead()).statusCode).toBe(200);

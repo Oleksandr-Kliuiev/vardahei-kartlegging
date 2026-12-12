@@ -132,10 +132,11 @@ export interface Report {
 }
 
 export const rapportKey = (client: string) => ['innsikt', client, 'rapport'] as const;
-export const useReport = (client: string) =>
+export const useReport = (client: string, enabled = true) =>
   useQuery({
     queryKey: rapportKey(client),
-    queryFn: () => api<Report>(`/api/admin/clients/${client}/report`),
+    queryFn: ({ signal }) => api<Report>(`/api/admin/clients/${client}/report`, { signal }),
+    enabled,
   });
 
 /** An item as the screen has it now: the texts being typed, and the state they give. */

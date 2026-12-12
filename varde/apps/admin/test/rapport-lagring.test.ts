@@ -15,13 +15,44 @@ async function open() {
   return store;
 }
 
-beforeEach(() => activateSession("synthetic"));
+beforeEach(() => activateSession('synthetic'));
 afterEach(() => {
   vi.unstubAllGlobals();
   drafts.removeItem(backup);
 });
 
 describe('report drafts when following source links', () => {
+  it('ignores a delayed section read after a save and sends the next edit against the saved value', async () => {
+    const store = new RapportLagring('synthetic');
+    const id = 'report-a';
+    const before = { 'r:bra': true, ...initial };
+    store.sync(before, { id, rev: 6 });
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ value: false, rev: 7 }))
+      .mockResolvedValueOnce(Response.json({ value: true, rev: 8 }));
+    vi.stubGlobal('fetch', send);
+    // A GET of revision 6 finishes after the PUT of revision 7.
+    const finishRead = () => store.sync(before, { id, rev: 6 });
+    store.set('r:bra', false);
+    expect(await store.flush()).toBe(true);
+    finishRead();
+    expect(store.value('r:bra')).toBe(false);
+    store.set('r:bra', true);
+    expect(await store.flush()).toBe(true);
+    expect(send.mock.calls[1]?.[1]).toMatchObject({
+      body: JSON.stringify({ field: 'bra', value: true, expect: false }),
+    });
+    store.sync({ 'r:bra': false }, { id, rev: 7 });
+    expect(store.value('r:bra')).toBe(true);
+    expect(store.text(field)).toBe('Før');
+    store.sync({ 'r:bra': false }, { id, rev: 9 });
+    expect(store.value('r:bra')).toBe(false);
+    expect(store.text(field)).toBe('');
+    store.sync(before, { id: 'report-b', rev: 1 });
+    expect(store.value('r:bra')).toBe(true);
+  });
+
   it('retains rejected text across refetch and reload, then saves a correction', async () => {
     const send = vi.fn().mockImplementation(() => Promise.resolve(invalid()));
     vi.stubGlobal('fetch', send);

@@ -147,15 +147,15 @@ export class ReportService {
               details: { report: report.id, rev: now.rev },
             },
           });
-        return { value: input.value };
+        return { value: input.value, rev: now.rev };
       }
       await tx.clientReport.update({
         where: { id: report.id },
         data: { [input.field]: input.value },
       });
       // The length of the drafts changes no text on the sheet; a section does.
-      await this.store.touch(tx, report.id, actor, input.field !== 'tone');
-      return { value: input.value };
+      const { rev } = await this.store.touch(tx, report.id, actor, input.field !== 'tone');
+      return { value: input.value, rev };
     });
     this.events.changed('innsikt');
     return out;
@@ -230,8 +230,8 @@ export class ReportService {
       } else data.note = input.value;
       await tx.clientReportItem.update({ where: { id: itemId }, data });
       // The note is for Vardahei only: it is not on the sheet, so the read-through mark stays.
-      await this.store.touch(tx, report.id, actor, input.field !== 'note');
-      return { value: input.value };
+      const { rev } = await this.store.touch(tx, report.id, actor, input.field !== 'note');
+      return { value: input.value, rev };
     });
     this.events.changed('innsikt');
     return out;
