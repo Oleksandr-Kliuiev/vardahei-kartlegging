@@ -22,7 +22,7 @@ test('create → link → register on /s → visible in the list → invitation,
   await form.getByLabel('Dato').fill('2099-11-05');
   await form.getByLabel('Frå').fill('09:00');
   await form.getByLabel('Til').fill('11:30');
-  await form.getByLabel('Stad').fill('Vardahei IT, Sogndal');
+  await form.getByRole('textbox', { name: 'Stad', exact: true }).fill('Vardahei IT, Sogndal');
   await form.getByLabel('Syntetisk admin kunde').check();
   await form.getByRole('button', { name: 'Lag seminaret' }).click();
   await expect(page).toHaveURL(/\/admin\/seminars\/[0-9a-f-]{36}$/);

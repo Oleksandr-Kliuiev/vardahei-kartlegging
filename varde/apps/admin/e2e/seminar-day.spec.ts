@@ -93,7 +93,7 @@ test('seminar with clients → /s → live with three phones → survey after �
   await form.getByLabel('Dato').fill(today());
   await form.getByLabel('Frå').fill('00:30');
   await form.getByLabel('Til').fill('23:30');
-  await form.getByLabel('Stad').fill('Vardahei IT, Sogndal');
+  await form.getByRole('textbox', { name: 'Stad', exact: true }).fill('Vardahei IT, Sogndal');
   await form.getByLabel('Syntetisk admin kunde').check();
   await form.getByLabel('Syntetisk andre kunde').check();
   await form.getByRole('button', { name: 'Lag seminaret' }).click();
