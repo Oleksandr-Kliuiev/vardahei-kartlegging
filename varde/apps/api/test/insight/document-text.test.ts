@@ -1,8 +1,7 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { it, expect } from 'vitest';
 import { extract, MAX_FILE, passages } from '../../src/modules/insight/document-text.js';
-import { mixedPdf } from './scanned-pdf.js';
-import { word, pdf } from './document-files.js';
+import { mixedPdf, word, pdf } from './document-files.js';
 
 it('uses Poppler on stdin and explains an image-only / unreadable PDF', async () => {
   expect(await extract(pdf())).toEqual({

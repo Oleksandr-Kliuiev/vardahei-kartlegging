@@ -223,8 +223,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('varde/pnpm-lock.yaml') }}
-      - run: pnpm --filter @varde/admin exec playwright install --with-deps chromium
+      - run: pnpm --filter @varde/admin exec playwright install --with-deps chromium webkit
       - run: pnpm --filter @varde/admin e2e
+      - name: Mobile WebKit on a separate database
+        run: |
+          PGPASSWORD=varde-ci psql -h 127.0.0.1 -U varde -d varde_ci -c 'create database varde_e2e_mobile'
+          DATABASE_URL=postgresql://varde:varde-ci@127.0.0.1:5432/varde_e2e_mobile pnpm --filter @varde/admin exec playwright test --config playwright.compat.config.ts --project=iphone --project=ipad
       - name: runner e2e on its own database (admin e2e leaves rounds behind)
         env:
           # paths.spec (the runner's paths against the golden) only when the golden is in scope

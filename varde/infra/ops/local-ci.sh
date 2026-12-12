@@ -70,7 +70,8 @@ docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci >/dev/null || { e
 step "pdf reader" bash -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
 step "install" pnpm install --frozen-lockfile
 step "lint" pnpm -r lint
-step "test" pnpm -r test
+# Bound unit workers on laptops. Never override the integration suite's serial database access.
+step "test" env VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-2}" pnpm -r test
 step "build" pnpm -r build
 step "budget" pnpm budget
 step "budget:selfcheck" pnpm budget:selfcheck
@@ -125,8 +126,10 @@ mkdb varde_e2e; mkdb varde_e2e_runner
 export DATABASE_URL="$URL/varde_e2e"
 step "e2e db:migrate" pnpm --filter @varde/api db:migrate
 step "e2e api build" pnpm --filter "@varde/api..." build
-step "playwright install" pnpm --filter @varde/admin exec playwright install chromium
+step "playwright install" pnpm --filter @varde/admin exec playwright install chromium webkit
 step "admin e2e" pnpm --filter @varde/admin e2e
+mkdb varde_e2e_mobile
+step "mobile webkit" env DATABASE_URL="$URL/varde_e2e_mobile" pnpm --filter @varde/admin exec playwright test --config playwright.compat.config.ts --project=iphone --project=ipad
 step "runner e2e" env DATABASE_URL="$URL/varde_e2e_runner" pnpm --filter @varde/runner exec playwright test
 step "golden" pnpm parity:golden --check
 

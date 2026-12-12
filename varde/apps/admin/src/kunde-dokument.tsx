@@ -232,6 +232,7 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
   return (
     <form
       className="dok-last"
+      aria-busy={busy}
       onSubmit={(e) => void upload(e)}
       data-over={over}
       onDragOver={(e) => {

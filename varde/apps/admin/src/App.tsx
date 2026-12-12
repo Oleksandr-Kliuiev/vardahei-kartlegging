@@ -106,20 +106,30 @@ function Shell({ name }: { name: string | null }) {
     if (!el) return;
     if (window.scrollY) window.scrollTo({ top: 0, behavior: 'auto' });
     if (reduced()) return;
+    const layers = [...el.querySelectorAll(':scope > *')];
+    const id = 'varde-page-in';
     void stagger(
-      el.querySelectorAll(':scope > *'),
+      layers,
       [
-        { opacity: 0, transform: 'translateY(12px)' },
+        { opacity: 0.4, transform: 'translateY(12px)' },
         { opacity: 1, transform: 'none' },
       ],
       {
-        duration: 480,
-        step: 45,
-        max: 8,
+        id,
+        duration: 360,
+        step: 32,
+        max: 5,
         easing: ease.inn,
         fill: 'backwards',
       },
     );
+    return () => {
+      for (const layer of layers) {
+        for (const motion of layer.getAnimations?.() ?? []) {
+          if (motion.id === id) motion.cancel();
+        }
+      }
+    };
   }, [place]);
   // «Tilbake» follows the browser history; a page opened straight from a link goes to «I dag».
   const canBack = window.history.length > 1 || path !== '/admin';

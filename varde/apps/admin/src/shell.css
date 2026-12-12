@@ -226,7 +226,7 @@ button.fare, .knapp.fare { color: var(--danger-fg); border-color: var(--danger-l
 .telefon-wrap small { color: var(--ink-muted); font-size: 12.5px; text-align: center; max-width: 30ch; }
 
 /* Nedtrekkslister: eigen pil med luft til kanten (den innebygde ligg heilt oppe i borderen) */
-select:not([multiple]):not([size]) {
+:root select:not([multiple]):not([size]) {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 36px;
@@ -312,6 +312,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 
 /* Hopp over menyen: synleg berre når han får tastaturfokus */
 .hopp { position: fixed; left: 12px; top: -64px; z-index: 100; padding: 10px 16px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; transition: top var(--t-quick); }
+.hopp:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .hopp:focus { top: 12px; }
 
 /* Smal skjerm (trykk med tommel): menyval og små knappar får 44px høgd */

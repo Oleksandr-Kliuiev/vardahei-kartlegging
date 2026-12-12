@@ -12,8 +12,7 @@ import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js
 import { handoverDocuments } from '../../src/modules/insight/documents-retention.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
 import { MAX_FILE } from '../../src/modules/insight/document-text.js';
-import { mixedPdf } from './scanned-pdf.js';
-import { pdf, word } from './document-files.js';
+import { mixedPdf, pdf, word } from './document-files.js';
 import type { ReportView } from './report-support.js';
 
 let t: SeminarApp, a: string, b: string;
