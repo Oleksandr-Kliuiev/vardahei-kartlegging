@@ -3,6 +3,7 @@
 // referat of each finished conversation, and «Samla kunderapport» last; what is not sent first, newest
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
 import { useState } from 'react';
+import { NesteSteg } from './neste-steg.js';
 import { Seg } from './widgets.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
@@ -120,15 +121,7 @@ function Rad({
   );
 }
 
-export function TilKunden({
-  client,
-  rounds,
-  ready,
-  sourceError,
-  retrySources,
-  highlights,
-  full = false,
-}: {
+interface DeliveryProps {
   full?: boolean;
   client: string;
   /** The client's rounds, as the page has them. */
@@ -139,8 +132,9 @@ export function TilKunden({
   retrySources: () => void;
   /** The number of highlights («Innsikt»): a client report is only there to send with some. */
   highlights: number;
-}) {
-  const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
+}
+
+function useDelivery({ client, rounds, highlights, sourceError, ready }: DeliveryProps) {
   const talks = useClientInterviews(client);
   // The builder's own query: read only when there is a report to speak of (a read makes its row).
   const report = useQuery({
@@ -151,14 +145,41 @@ export function TilKunden({
   const list = Array.isArray(talks.data) ? (talks.data as MedReferat[]) : [];
   const docs = [...roundDocs(rounds, client), ...referatDocs(list)];
   const unsent = docs.filter((d) => !d.sent && !d.quiet).sort(newestFirst);
+  const error = sourceError ?? talks.error ?? (highlights > 0 ? report.error : null);
+  const complete = ready && talks.isSuccess && (!highlights || report.isSuccess);
+  return { talks, report, list, docs, unsent, error, complete };
+}
+
+export function ClientNextStep(props: DeliveryProps) {
+  const { report, list, unsent, error, complete } = useDelivery(props);
+  if (error) return null; // The document list below already names the source and offers retry.
+  if (!complete)
+    return (
+      <div className="s12" role="status">
+        Hentar neste steg …
+      </div>
+    );
+  return (
+    <NesteSteg
+      client={props.client}
+      rounds={props.rounds}
+      talks={list}
+      report={props.highlights ? report.data : undefined}
+      waiting={unsent[0]}
+    />
+  );
+}
+
+export function TilKunden(props: DeliveryProps) {
+  const { client, retrySources, highlights, full = false } = props;
+  const { talks, report, docs, unsent, error, complete } = useDelivery(props);
+  const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
   const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
   // Saved as PDF and not marked as sent: it waits like the other documents (counted); before the
   // export it is a draft that is still being written.
   const samlaVentar = samla !== null && !samla.sent && samla.exported !== null;
   const ventar = unsent.length + (samlaVentar ? 1 : 0);
-  const error = sourceError ?? talks.error ?? (highlights > 0 ? report.error : null);
-  const complete = ready && talks.isSuccess && (!highlights || report.isSuccess);
   const shown =
     filter === 'waiting'
       ? unsent

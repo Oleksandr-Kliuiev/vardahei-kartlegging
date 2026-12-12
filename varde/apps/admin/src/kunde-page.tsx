@@ -21,7 +21,7 @@ import { KundeKontaktar } from './kunde-kontaktar.js';
 import { KundeRapport } from './kunde-rapport.js';
 import { useInsight } from './innsikt-models.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
-import { TilKunden } from './kunde-til-kunden.js';
+import { ClientNextStep, TilKunden } from './kunde-til-kunden.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
 import type { Round } from './models.js';
@@ -244,10 +244,12 @@ export function KundePage({
           key={client.id}
           client={client.id}
           innsikt={`${base}/innsikt`}
+          step={params.get('steg')}
           point={params.get('punkt')}
         />
       ) : (
         <div className="flate">
+          {!client.archived_at && <ClientNextStep {...documents} />}
           <div className="s7 rom-side">
             <KundeSamtalar client={client.id} />
             <section className="kort" aria-labelledby="kunde-tid">

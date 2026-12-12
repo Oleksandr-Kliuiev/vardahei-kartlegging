@@ -12,6 +12,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
+import { latestVersion, recordVersion, versionView } from './report-versions.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import {
@@ -19,6 +20,7 @@ import {
   type Due,
   type ItemFieldInput,
   type ReportFieldInput,
+  type SentInput,
   type ApproveInput,
   type Tone,
 } from './report-input.js';
@@ -50,6 +52,10 @@ export class ReportService {
     const reader = this.store.sources.reader(client);
     const resolved = await this.store.resolveAll(reader, rows);
     const print = await this.store.print(client, reader, report, rows, resolved);
+    const history = await this.prisma.clientReportExport.findMany({
+      where: { report_id: report.id },
+      orderBy: { version: 'desc' },
+    });
     return {
       client: { id: client.id, name: client.name },
       report: {
@@ -64,9 +70,7 @@ export class ReportService {
             : null,
         /** The fingerprint of the sheet as it would be printed now: sent back with «Eg har lese gjennom». */
         mark: print.mark,
-        exported: report.exported_at ? { by: report.exported_by, at: report.exported_at } : null,
-        /** 2.29: marked as sent to the client by hand, after an export. */
-        sent: report.sent_at ? { by: report.sent_by, at: report.sent_at } : null,
+        ...versionView(history, print, this.store.gate(rows, resolved, report).ready),
         rev: report.rev,
       },
       items: rows.map((r) => {
@@ -301,49 +305,60 @@ export class ReportService {
         });
         return null;
       }
-      const at = new Date();
-      await tx.clientReport.update({
-        where: { id: report.id },
-        data: { exported_by: actor.name, exported_at: at },
-      });
+      const version = await recordVersion(tx, report.id, print, actor.name);
       await tx.auditLog.create({
         data: {
           who: actor.audit,
           what: 'insight.report.export',
           target: `client:${client.id}`,
-          details: { report: report.id, rev: now.rev, items: g.count },
+          details: { report: report.id, rev: now.rev, items: g.count, version: version.version },
         },
       });
-      return { at, sheet: print.sheet };
+      return { at: version.exported_at, version: version.version, sheet: print.sheet };
     });
     this.events.changed('innsikt');
     if (!stamped) throw new ConflictException(STALE_READ);
-    return { exported_at: stamped.at, sheet: stamped.sheet };
+    return { exported_at: stamped.at, version: stamped.version, sheet: stamped.sheet };
   }
 
   /** «Merk som sendt» (2.29): the exported report went to the client by hand; `sent: false` takes the
    * mark back. Varde sends nothing itself. Each change is in AuditLog. */
-  async markSent(id: string, sent: boolean, actor: Actor) {
+  async markSent(id: string, { sent, version }: SentInput, actor: Actor) {
     const client = await this.store.client(id);
-    const { report } = await this.store.load(client);
+    const { report, rows } = await this.store.load(client);
+    const reader = this.store.sources.reader(client);
+    const resolved = await this.store.resolveAll(reader, rows);
     const out = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
-      const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
-      if (sent && !now.exported_at)
+      const latest = await latestVersion(tx, report.id);
+      if (!latest?.mark)
         throw new ConflictException('Lagre rapporten som PDF før du merkar han som sendt.');
-      // Taking back a mark that is not there changes nothing and is not logged.
-      if (!sent && now.sent_at === null) return { sent: null };
+      if (latest.version !== version)
+        throw new ConflictException('Det finst ein nyare versjon. Sjekk kva PDF du har sendt.');
+      const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
+      const fresh = await this.store.rows(tx, report.id);
+      if (fresh.some((r) => !resolved.has(r.id))) throw new ConflictException(STALE);
+      const gate = this.store.gate(fresh, resolved, now);
+      const print = await this.store.print(client, reader, now, fresh, resolved);
+      if (!gate.ready || !gate.count || print.mark !== latest.mark)
+        throw new ConflictException(
+          'Rapporten er endra. Lagre ein ny PDF før du endrar sendemerket.',
+        );
+      if (sent === !!latest.sent_at)
+        return { sent: latest.sent_at ? { by: latest.sent_by, at: latest.sent_at } : null };
       const at = sent ? new Date() : null;
-      await tx.clientReport.update({
-        where: { id: report.id },
-        data: { sent_at: at, sent_by: sent ? actor.name : null },
+      const data = { sent_at: at, sent_by: sent ? actor.name : null };
+      await tx.clientReportExport.update({
+        where: { report_id_version: { report_id: report.id, version } },
+        data,
       });
+      await tx.clientReport.update({ where: { id: report.id }, data });
       await tx.auditLog.create({
         data: {
           who: actor.audit,
           what: sent ? 'insight.report.sent' : 'insight.report.unsent',
           target: `client:${client.id}`,
-          details: { report: report.id, rev: now.rev },
+          details: { report: report.id, rev: now.rev, version },
         },
       });
       return { sent: at ? { by: actor.name, at } : null };

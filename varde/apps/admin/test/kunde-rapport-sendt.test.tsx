@@ -42,6 +42,7 @@ function report(over: Partial<Report['report']> = {}): Report {
       tone: 'kort',
       read: { by: 'Kari', at: '2026-12-08T10:00:00.000Z' },
       mark: 'ark-1',
+      version: over.exported ? 4 : null,
       exported: null,
       sent: null,
       rev: 1,
@@ -180,7 +181,7 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(sent.at(-1)).toEqual({
       url: `/api/admin/clients/${C}/report/sent`,
       method: 'PUT',
-      body: { sent: true },
+      body: { sent: true, version: 4 },
     });
     expect(line().querySelector('[role="status"]')?.textContent).toBe('Sendt 10. desember');
     const undo = buttonOf(div, 'Angre')!;
@@ -188,7 +189,7 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(document.activeElement).toBe(undo);
     expect(undo.getAttribute('aria-label')).toBe('Angre at rapporten er sendt');
     await press(undo);
-    expect(sent.at(-1)?.body).toEqual({ sent: false });
+    expect(sent.at(-1)?.body).toEqual({ sent: false, version: 4 });
     expect(line().querySelector('[role="status"]')?.textContent).toBe('Ikkje sendt');
   });
 

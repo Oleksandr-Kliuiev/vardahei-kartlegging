@@ -76,6 +76,9 @@ export interface ReportView {
     tone: 'kort' | 'lang';
     read: { by: string; at: string } | null;
     mark: string;
+    version: number | null;
+    history: { version: number; sent: { by: string } | null; parts: Record<string, number | null> }[];
+    parts: Record<string, number | null>;
     exported: { by: string; at: string } | null;
     sent: { by: string; at: string } | null;
     rev: number;

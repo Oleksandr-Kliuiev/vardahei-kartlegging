@@ -119,7 +119,8 @@ export function parseExpect(body: unknown): string {
   return parse(ExpectComment, body, 'Teksten').expect;
 }
 /** «Merk som sendt» or «Angre» (2.29). */
-const SentInput = z.strictObject({ sent: z.boolean() });
-export function parseSent(body: unknown): boolean {
-  return parse(SentInput, body, 'Merket').sent;
+const SentInput = z.strictObject({ sent: z.boolean(), version: z.number().int().positive() });
+export type SentInput = z.infer<typeof SentInput>;
+export function parseSent(body: unknown): SentInput {
+  return parse(SentInput, body, 'Merket');
 }

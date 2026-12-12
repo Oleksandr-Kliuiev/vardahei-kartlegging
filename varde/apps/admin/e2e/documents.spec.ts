@@ -120,6 +120,19 @@ test('from a new client to an approved PDF, without private source material', as
   expect(text).toContain('Avtal ein ny test.');
   expect(text).not.toMatch(/Internfil|provenote|Vurder kopien|Utkast|berre for oss/);
   await page.emulateMedia({ media: 'screen' });
+  const history = page.locator('.rapport-historikk');
+  await history.locator('summary').click();
+  await expect(history).toContainText('Versjon 1');
+  await expect(history).toContainText('Ingen endringar');
+  await page
+    .getByRole('navigation', { name: 'Kundesider' })
+    .getByRole('link', { name: 'Oversikt' })
+    .click();
+  await page.getByRole('link', { name: 'Sjekk sendinga' }).click();
+  await expect(ready).toBeFocused();
+  await ready.getByRole('button', { name: 'Merk som sendt' }).click();
+  await expect(ready.locator('.klar-sendt')).toContainText('Sendt');
+  await expect(ready.locator('.klar-sendt')).toContainText('Versjon 1');
   await tab.click();
   await page.getByRole('button', { name: 'Slett dokument' }).click();
   const dialog = page.getByRole('dialog');

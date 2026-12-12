@@ -11,6 +11,7 @@ import { Icon } from './icons.js';
 import { follow, goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { RapportArk } from './rapport-ark.js';
+import { Historikk } from './rapport-historikk.js';
 import { Klar } from './rapport-klar.js';
 import { RapportKort } from './rapport-kort.js';
 import { Dialog } from './samtale-start.js';
@@ -68,10 +69,12 @@ const byLevel = (a: Shown, b: Shown) => NIVA_REKKJE.indexOf(a.level) - NIVA_REKK
 export function KundeRapport({
   client,
   innsikt,
+  step,
   point,
 }: {
   client: string;
   innsikt: string;
+  step?: string | null;
   point?: string | null;
 }) {
   const report = useReport(client);
@@ -85,7 +88,7 @@ export function KundeRapport({
   const [busy, setBusy] = useState(false);
   // «Merk som sendt» / «Angre» on its way.
   const [marking, setMarking] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(step === 'les');
   // The read-through mark as ticked, until the server's answer is read back.
   const [reading, setReading] = useState<boolean | null>(null);
   // «Skriv på nytt» over a comment a person wrote asks first.
@@ -100,7 +103,7 @@ export function KundeRapport({
     }
     if (!report.data || report.isFetching || visited.current === point) return;
     visited.current = point;
-    const item = report.data.items.find((i) => i.highlight === point && i.kind === 'document');
+    const item = report.data.items.find((i) => i.highlight === point);
     if (!item) {
       toast('Fann ikkje høgdepunktet i kunderapporten.');
       return;
@@ -113,6 +116,22 @@ export function KundeRapport({
     field?.scrollIntoView?.({ block: card ? 'start' : 'center' });
     setFocus(item.id);
   }, [point, report.data, report.isFetching, store, toast]);
+  const arrival = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      point ||
+      !report.data?.items.length ||
+      (step !== 'les' && step !== 'sending') ||
+      arrival.current === step
+    )
+      return;
+    arrival.current = step;
+    const target = document.querySelector<HTMLElement>(
+      step === 'les' ? '#rapport-forhandsark .ark-ramme' : '.rapport-bygg .klar',
+    );
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: step === 'les' ? 'start' : 'center' });
+  }, [step, point, report.data]);
   // The sheet of an export is printed once: a later print of the page from the browser's own menu
   // finds nothing, so every PDF has passed the server's gate.
   useEffect(() => {
@@ -134,6 +153,7 @@ export function KundeRapport({
   if (!data.items.length)
     return (
       <section className="kort">
+        <Historikk report={data.report} pending={false} />
         <div className="tom">
           <p>Ingen høgdepunkt er valde enno.</p>
           <p className="tom-handling">
@@ -240,9 +260,10 @@ export function KundeRapport({
   }
   // 409 before an export: the server says why, in its own words.
   async function markSent(sent: boolean) {
+    if (!data.report.version || busy || marking) return;
     setMarking(true);
     try {
-      await mutate(`${base}/sent`, 'PUT', { sent });
+      await mutate(`${base}/sent`, 'PUT', { sent, version: data.report.version });
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
     }
@@ -253,13 +274,16 @@ export function KundeRapport({
     setBusy(true);
     try {
       if (!(await store.flush())) throw new Error('Vel kva som skal stå i feltet som er endra.');
-      const out = await mutate<{ sheet: Sheet }>(`${base}/export`, 'POST');
+      const out = await mutate<{ sheet: Sheet; version: number }>(`${base}/export`, 'POST');
       // The printed sheet is the one the server returned, in the page before the dialog opens.
       flushSync(() => setPrinted(out.sheet));
       const before = document.title;
-      document.title = `Rapport ${data.client.name}`;
-      window.print();
-      document.title = before;
+      document.title = `Rapport ${data.client.name} – v${out.version}`;
+      try {
+        window.print();
+      } finally {
+        document.title = before;
+      }
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
     } finally {
@@ -399,16 +423,26 @@ export function KundeRapport({
           <Klar
             gate={gate}
             read={read}
-            busy={busy}
+            busy={busy || marking}
             sending={{
-              exported: !!data.report.exported,
+              exported: !!data.report.exported && !!data.report.version,
+              version: data.report.version ?? null,
               sent: data.report.sent ?? null,
-              busy: marking,
+              busy:
+                busy ||
+                marking ||
+                store.state.kind !== 'saved' ||
+                !!store.conflicts.size ||
+                report.isFetching,
               onSent: (v) => void markSent(v),
             }}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
             onNext={nextField}
+          />
+          <Historikk
+            report={data.report}
+            pending={store.state.kind !== 'saved' || !!store.conflicts.size || report.isFetching}
           />
         </div>
         <div className="s7 ark-kol" id="rapport-forhandsark">

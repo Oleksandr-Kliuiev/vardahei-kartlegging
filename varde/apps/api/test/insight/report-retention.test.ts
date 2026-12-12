@@ -120,7 +120,11 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
     ).toMatchObject({ highlights: 2, report_items: 2, interviews: 1, total: 5 });
     expect(await t.prisma.clientReport.count({ where: { client_id: clientA } })).toBe(1);
     const kept = await t.prisma.clientReport.findUniqueOrThrow({ where: { client_id: clientA } });
+    const old = { report_id: kept.id, version: 0, parts: {}, exported_at: new Date() };
+    const versions = () => t.prisma.clientReportExport.count({ where: { report_id: kept.id } });
+    await t.prisma.clientReportExport.create({ data: old });
     const done = await forget(false);
+    expect(await versions()).toBe(0);
     expect(done.json<{ report_items: number }>().report_items).toBe(2);
     expect(await t.prisma.clientReport.count({ where: { client_id: clientA } })).toBe(0);
     expect(
@@ -141,7 +145,9 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
     });
     // A restore brings the report back; the ledger (as `ledger apply-db` runs it) takes it away again.
     await t.prisma.clientReport.create({ data: { id: kept.id, client_id: clientA } });
+    await t.prisma.clientReportExport.create({ data: old });
     const gone = await t.app.get(DeletionLedger).apply();
+    expect(await versions()).toBe(0);
     expect(gone).toBeGreaterThanOrEqual(1);
     expect(await t.prisma.clientReport.count({ where: { id: kept.id } })).toBe(0);
     // The other client's report is untouched.
