@@ -12,7 +12,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { animate, ease, setTheme } from '@varde/ui/motion';
+import { MotionChoice } from './motion-choice.js';
+import { animate, ease, setTheme, viewTransition } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
@@ -177,7 +178,7 @@ function ThemeSwitch() {
   const [theme, set] = useState<Theme>(storedTheme);
   const choose = (t: Theme) => {
     set(t);
-    setTheme(t);
+    void viewTransition(() => setTheme(t));
     try {
       localStorage.setItem(THEME_KEY, t);
     } catch {
@@ -395,6 +396,7 @@ export function Topbar({
       </div>
       <div className="topp-hogre">
         {vurdering && <VurderingBrytar />}
+        <MotionChoice />
         <ThemeSwitch />
       </div>
     </header>

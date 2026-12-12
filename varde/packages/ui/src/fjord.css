@@ -1,0 +1,40 @@
+/* The sun and the moon occupy the same sky in both scenes. */
+.fjord {
+  --heaven: #add8ec;
+  --horizon: #fff0d4;
+  --mist: #e0f1f6;
+  --solar: #ffbd54;
+  --birds: #476e7b;
+  --night: 0;
+  --light: 1;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .fjord {
+  --heaven: #102340; --horizon: #466287; --mist: #1d3c50; --solar: #f4ffff;
+  --birds: #accee2; --night: 1; --light: .62;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fjord {
+    --heaven: #102340; --horizon: #466287; --mist: #1d3c50; --solar: #f4ffff;
+    --birds: #accee2; --night: 1; --light: .62;
+  }
+}
+.fjord .art { filter: brightness(var(--light)); }
+.fjord .lunar, .fjord .stars { opacity: var(--night); }
+.fjord .clouds, .fjord .solar circle:first-child { opacity: calc(.88 - .74 * var(--night)); }
+.fjord .clouds { animation: fjord-skyer calc(34s * var(--motion-scale)) ease-in-out infinite alternate; }
+.fjord .birds { animation: fjord-fuglar calc(16s * var(--motion-scale)) ease-in-out infinite alternate; }
+.fjord .sail { animation: fjord-bat calc(18s * var(--motion-scale)) ease-in-out infinite alternate; }
+.fjord .ripples { animation: fjord-vatn calc(6s * var(--motion-scale)) ease-in-out infinite alternate; }
+.fjord .pennant { transform-origin: -3px -60px; animation: fjord-flagg calc(2.6s * var(--motion-scale)) ease-in-out infinite alternate; }
+.fjord .leg { transform-origin: 0 -18px; }
+.fjord .arm { transform-origin: 0 -29px; }
+@keyframes fjord-skyer { to { transform: translateX(64px); } }
+@keyframes fjord-fuglar { to { transform: translate(48px,-14px); } }
+@keyframes fjord-bat { to { transform: translateX(32px); } }
+@keyframes fjord-vatn { to { opacity: .46; transform: translateX(9px); } }
+@keyframes fjord-flagg { to { transform: skewY(6deg) scaleX(.9); } }
+:root[data-motion="reduced"] .fjord * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .fjord * { animation: none !important; transition: none !important; }
+}

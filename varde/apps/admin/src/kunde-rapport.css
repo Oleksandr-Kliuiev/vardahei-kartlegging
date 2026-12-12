@@ -161,3 +161,20 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .kr-ark .a-tabell { min-width: 0; }
 /* «Skriv forslag»: white on the darker heather in both themes (the dark theme's own is 3.8:1). */
 .rapport-bygg .btn.ai { --btn-bg: var(--lyng-600); --btn-line: var(--lyng-600); }
+
+@media screen {
+  .rapport-bygg .klar-steg {
+    display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
+    font-weight: 600; font-size: 14px; color: var(--ink-strong);
+  }
+  .klar-steg b { font-variant-numeric: tabular-nums; }
+  .klar-spor { grid-column: 1/-1; background: var(--bg-sunken); border-radius: 8px; overflow: hidden; height: 6px; }
+  .klar-spor i {
+    display: block; height: 100%; background: var(--success-fg); transform-origin: left;
+    transition: transform var(--t-spring) var(--ease-sti);
+  }
+  .rapport-bygg .bk { transition: border-color var(--t-base), background-color var(--t-base); }
+  .rapport-bygg .bk:focus-within { border-color: var(--accent); }
+  .rapport-bygg .a-funn.vis { animation: rapport-fokus var(--t-move) var(--ease-inn); }
+  @keyframes rapport-fokus { from { transform: translateX(5px); } }
+}

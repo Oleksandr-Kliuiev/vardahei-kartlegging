@@ -6,7 +6,9 @@ import { Icon } from './icons.js';
 import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
 import { follow, goTo } from './nav.js';
+import { flatNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
+import { deadlineText, nextDeadline } from './runde-frist.js';
 import { ROUND_STATUS, roundWhen, useAnswers } from './runde-page.js';
 
 function RundeRad({
@@ -21,7 +23,11 @@ function RundeRad({
   const to = `/admin/rounds/${round.id}`;
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const n = round.round_clients.length;
-  const svar = round.round_clients.reduce((s, rc) => s + (answers.get(rc.id) ?? 0), 0);
+  const open = round.status === 'open';
+  const ready = round.round_clients.every((rc) => answers.has(rc.id));
+  const svar = ready ? round.round_clients.reduce((s, rc) => s + answers.get(rc.id)!, 0) : null;
+  const reached = round.round_clients.filter((rc) => (answers.get(rc.id) ?? 0) > 0).length;
+  const deadline = open && nextDeadline(round);
   const unsent = unsentReports(round).length;
   const facts = [
     version ? `${versionTitle(version)} · ${versionNo(version)}` : '',
@@ -33,9 +39,25 @@ function RundeRad({
       <span className="rad-hovud">
         <b>{round.name}</b>
         <small>{facts.join(' · ')}</small>
+        {open && ready && n > 0 && (
+          <span className="rundar-spor">
+            <span className="svar-stolpe" aria-hidden="true">
+              <i style={{ transform: `scaleX(${reached / n})` }} />
+            </span>
+            <small>
+              {reached} av {n} {n === 1 ? 'kunde' : 'kundar'} med svar
+            </small>
+          </span>
+        )}
       </span>
       <span className="rad-tal">
-        {round.status === 'open' && <small>{svar} svar</small>}
+        {deadline && (
+          <small className="rundar-frist">
+            <Icon name="kalender" small />
+            {deadlineText(deadline)}
+          </small>
+        )}
+        {open && <small>{svar ?? '–'} svar</small>}
         {unsent > 0 && (
           <small data-usende>
             {unsent === 1 ? '1 rapport ikkje send' : `${unsent} rapportar ikkje sende`}
@@ -61,13 +83,27 @@ export function RundarPage() {
   const [making, setMaking] = useState(asked !== null);
   const list = rounds.data ?? [];
   const answers = useAnswers(list);
-  const active = list.filter((r) => ['draft', 'open'].includes(r.status));
-  const done = list.filter((r) => !['draft', 'open'].includes(r.status));
   const versionOf = (r: Round) => versions.data?.find((v) => v.id === r.template_version_id);
+  const [filter, setFilter] = useState('');
+  const term = flatNorsk(filter.trim());
+  const visible = term
+    ? list.filter((r) => {
+        const version = versionOf(r);
+        return [
+          r.name,
+          version ? versionTitle(version) : '',
+          ...r.round_clients.map((c) => c.client.name),
+        ].some((s) => flatNorsk(s).includes(term));
+      })
+    : list;
+  const active = visible.filter((r) => ['draft', 'open'].includes(r.status));
+  const done = visible.filter((r) => !['draft', 'open'].includes(r.status));
   const group = (title: string, items: Round[], empty: string) => (
-    <section className="del rad-liste" aria-label={title}>
+    <section className="del rad-liste rundar-liste" aria-label={title}>
       <h2>{title}</h2>
-      {rounds.data && items.length === 0 && <p className="under">{empty}</p>}
+      {rounds.data && items.length === 0 && (
+        <p className="under">{term ? 'Ingen treff.' : empty}</p>
+      )}
       <ul>
         {items.map((r) => (
           <li key={r.id}>
@@ -80,11 +116,23 @@ export function RundarPage() {
   return (
     <>
       <div className="bib-topp">
-        <p className="bib-tal" role="status">
-          {rounds.data
-            ? `${list.length} ${list.length === 1 ? 'runde' : 'rundar'}`
-            : 'Hentar rundar …'}
-        </p>
+        <div className="rundar-sok">
+          <input
+            className="input"
+            type="search"
+            placeholder="Søk etter runde, skjema eller kunde"
+            aria-label="Søk etter runde, skjema eller kunde"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          <p className="bib-tal" role="status">
+            {rounds.data
+              ? term
+                ? `${visible.length} av ${list.length}`
+                : `${list.length} ${list.length === 1 ? 'runde' : 'rundar'}`
+              : 'Hentar rundar …'}
+          </p>
+        </div>
         {!making && (
           <button type="button" className="btn primary" onClick={() => setMaking(true)}>
             <Icon name="pluss" small />

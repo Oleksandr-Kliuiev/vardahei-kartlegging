@@ -3,6 +3,7 @@
 // The printed sheet (`print`) is the one the export returned: approved items only, no draft marks.
 // Eitt språk (2.29): the words and the round's number are the server's, in the portal's setting.
 import { useEffect, useRef } from 'react';
+import { reduced } from '@varde/ui/motion';
 import logo from './logo.png';
 import type { Sheet, SheetBlock, Shown } from './rapport-models.js';
 
@@ -46,7 +47,7 @@ export function RapportArk({
     const frame = ref.current?.closest<HTMLElement>('.ark-ramme');
     const target = focus ? document.getElementById(`a-${focus}`) : null;
     if (!frame || !target || frame.scrollHeight <= frame.clientHeight + 4) return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const still = reduced();
     frame.scrollTo?.({
       top: Math.max(0, target.offsetTop - 80),
       behavior: still ? 'auto' : 'smooth',

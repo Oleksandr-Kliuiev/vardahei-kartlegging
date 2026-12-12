@@ -43,77 +43,6 @@ export function pts(a: number, b: number, step = 3): Point[] {
 export const pathD = (p: readonly Point[]): string =>
   'M' + p.map(([x, yy]) => `${x.toFixed(1)},${yy.toFixed(1)}`).join('L');
 
-/** Ridges repeat every 920 units, so the landscape reaches the edges on wide screens. */
-export const tile = (a: readonly Point[]): Point[] => [
-  ...a.map(([x, yy]): Point => [x - 920, yy]),
-  ...a.slice(1),
-  ...a.slice(1).map(([x, yy]): Point => [x + 920, yy]),
-];
-export const FAR: Point[] = [
-  [-260, 120],
-  [-210, 98],
-  [-176, 108],
-  [-130, 86],
-  [-92, 100],
-  [-52, 84],
-  [-20, 104],
-  [6, 110],
-  [34, 96],
-  [58, 106],
-  [92, 80],
-  [122, 94],
-  [150, 76],
-  [176, 90],
-  [212, 62],
-  [236, 76],
-  [262, 58],
-  [298, 82],
-  [330, 70],
-  [360, 86],
-  [392, 66],
-  [420, 84],
-  [452, 72],
-  [490, 92],
-  [530, 78],
-  [570, 98],
-  [610, 84],
-  [660, 120],
-];
-export const SNOW: Point[] = [
-  [212, 62],
-  [262, 58],
-  [392, 66],
-  [92, 80],
-  [-130, 86],
-];
-export const MID: Point[] = [
-  [-260, 150],
-  [-220, 136],
-  [-180, 146],
-  [-140, 128],
-  [-100, 140],
-  [-60, 126],
-  [-24, 142],
-  [0, 146],
-  [40, 132],
-  [72, 140],
-  [112, 118],
-  [146, 128],
-  [182, 108],
-  [222, 122],
-  [262, 102],
-  [300, 116],
-  [338, 96],
-  [372, 104],
-  [404, 92],
-  [440, 108],
-  [480, 100],
-  [520, 118],
-  [570, 108],
-  [620, 124],
-  [660, 150],
-];
-
 /** x of step i when the trail has n steps. */
 export const checkX = (i: number, n: number): number => X0 + ((X1 - X0) * i) / Math.max(1, n - 1);
 
@@ -142,14 +71,14 @@ interface Box {
 }
 const SUBJECT: Record<CameraMode, Box> = {
   hero: { x: -6, y: 0, w: 412, h: 196 },
-  sti: { x: -6, y: 40, w: 412, h: 150 },
+  sti: { x: -6, y: 38, w: 412, h: 164 },
   topp: { x: 120, y: 0, w: 292, h: 160 },
   tilstand: { x: -6, y: 20, w: 412, h: 176 },
 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const HEIGHT: Record<CameraMode, (w: number) => number> = {
   hero: (w) => clamp(w * 0.46, 178, 300),
-  sti: (w) => clamp(w * 0.37, 136, 176),
+  sti: (w) => clamp(w * 0.41, 146, 236),
   topp: (w) => clamp(w * 0.56, 210, 280),
   tilstand: (w) => clamp(w * 0.4, 148, 240),
 };

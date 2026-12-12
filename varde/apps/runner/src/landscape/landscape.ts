@@ -7,6 +7,7 @@ import {
   drawCamp,
   drawGround,
   drawHiker,
+  positionFjord,
   drawSignpost,
   drawTrees,
   mk,
@@ -49,6 +50,7 @@ export class Landscape {
   private readonly topCairn: Cairn;
   private readonly walker: Walker;
   private readonly hiker: SVGGElement;
+  private readonly fjord: SVGGElement;
   private readonly gDots: SVGGElement;
   private readonly gCairns: SVGGElement;
   private readonly gCamp: SVGGElement;
@@ -65,7 +67,7 @@ export class Landscape {
     private readonly svg: SVGSVGElement,
     private readonly bubbleEl: HTMLElement,
   ) {
-    drawBackdrop(svg);
+    this.fjord = drawBackdrop(svg);
     // Cairns stand behind the ground, so their foot is hidden in the hillside.
     this.gCairns = mk('g', { class: 'varder' }, svg);
     drawGround(svg);
@@ -162,6 +164,7 @@ export class Landscape {
 
   private apply(vb: ViewBox, h: number, z: number): void {
     this.vb = vb;
+    positionFjord(this.fjord, vb);
     this.svg.setAttribute('viewBox', vb.map((k) => k.toFixed(2)).join(' '));
     this.box.style.height = `${h.toFixed(1)}px`;
     this.zoom(z);
@@ -212,6 +215,7 @@ export class Landscape {
         Math.abs(t.z - this.z) > 0.0005
       ) {
         this.vb = t.vb;
+        positionFjord(this.fjord, t.vb);
         this.svg.setAttribute('viewBox', t.vb.map((k) => k.toFixed(2)).join(' '));
         this.zoom(t.z);
       }

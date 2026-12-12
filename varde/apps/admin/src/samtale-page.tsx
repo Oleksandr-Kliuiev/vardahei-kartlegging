@@ -268,6 +268,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const questions = useMemo(() => i?.guide.questions ?? [], [i]);
   const [cur, setCur] = useState(0);
   const [moved, setMoved] = useState(false);
+  const [direction, setDirection] = useState<'fram' | 'bak'>('fram');
   useEffect(() => {
     const asked = new URLSearchParams(search).get('q');
     const n = questions.findIndex((x) => x.id === asked);
@@ -291,6 +292,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const go = (n: number) => {
     if (n < 0) return;
     if (n >= questions.length) return goTo(`/admin/samtalar/${id}/oppsummering`);
+    setDirection(n < cur ? 'bak' : 'fram');
     setCur(n);
     setMoved(true);
     replaceTo(`/admin/samtalar/${id}?q=${questions[n]!.id}`);
@@ -417,7 +419,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
         <nav className="sm-stripe" aria-label="Spørsmål">
           {questions.map((q, n) => item(q, n, true))}
         </nav>
-        <div className="sm-flate">
+        <div className="sm-flate" data-steg={moved ? direction : undefined}>
           <nav className="sm-liste" aria-label="Spørsmål">
             {sections.map((s) => (
               <div key={`${s.title}-${s.items[0]!.n}`}>

@@ -2,7 +2,7 @@
    Same kort, avstandar og fargar som resten av Vardestien; lister er lenkjer med heile rada som mål. */
 
 /* Menyen: ein strek mellom arbeidet og «Personvern» / «Innstillingar» */
-.nav-skilje { display: block; height: 1px; margin: 12px 10px; background: var(--line); }
+.nav-skilje { display: block; height: 1px; margin: auto 10px 8px; background: var(--line); }
 
 /* Faner som lenkjer (runde, Personvern, Skjema): same uttrykk som Seg, kvar fane har si eiga adresse */
 .faner { margin-bottom: 16px; }
@@ -44,7 +44,6 @@
 .idag { align-items: start; }
 .idag-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .idag-tal { font-size: 13px; color: var(--ink-muted); }
-.idag-ingen { margin: 0; color: var(--ink-muted); }
 .ting-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ting { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color var(--t-quick), background-color var(--t-quick); }
 a.ting:hover { border-color: var(--accent); background: var(--surface-hover); }
@@ -56,14 +55,6 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ting-tekst b { color: var(--ink-strong); font-weight: 680; overflow-wrap: anywhere; }
 .ting-tekst small { color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }
 .ting-gaa { color: var(--ink-muted); display: grid; place-items: center; }
-.mini-stigar { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.mini-stigar li { display: grid; grid-template-columns: minmax(64px, 30%) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 32px; }
-.mini-stigar b { color: var(--ink-strong); font-weight: 650; overflow-wrap: anywhere; }
-.mini-stigar li > span:last-child { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mini-stig { position: relative; display: block; height: 24px; }
-.mini-stig i { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--surface); border: 1.2px solid var(--line-strong); }
-.mini-stig i.on { background: var(--accent); border-color: var(--accent); }
-
 /* Lister over rundar og kundar: heile rada er lenkja */
 .rad-liste > h2 { margin-bottom: 8px; }
 .rad-liste ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -145,3 +136,13 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media print {
   .rom-topp, .faner { display: none !important; }
 }
+
+.rundar-sok { display: flex; flex: 1 1 310px; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rundar-sok .input { flex: 1 1 240px; max-width: 350px; min-width: 0; }
+.rundar-liste .rad-lenkje { padding: 16px 18px; border-radius: 15px; }
+.rundar-liste .rad-hovud b { font-size: 16px; letter-spacing: -.015em; }
+.rundar-frist, .rundar-spor { display: flex; align-items: center; gap: 6px; }
+.rundar-spor { margin-top: 5px; gap: 10px; flex-wrap: wrap; }
+.rundar-spor .svar-stolpe { width: min(104px, 100%); height: 6px; }
+.rundar-liste .rad-gaa { transition: transform var(--t-move) var(--ease-fjor); }
+.rundar-liste .rad-lenkje:hover .rad-gaa { transform: translateX(3px); }

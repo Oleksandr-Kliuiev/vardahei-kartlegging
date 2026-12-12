@@ -4,7 +4,7 @@
 
 html, body { min-height: 100%; }
 body { font-size: 17px; line-height: 1.55; overflow-x: hidden; }
-.topbar { max-width: var(--landskap); margin: 0 auto; padding: 14px 20px 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar { flex-wrap: wrap; max-width: var(--landskap); margin: 0 auto; padding: 14px 20px 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar .logo { height: 24px; }
 .sprak button { min-height: 36px; }
 .sprak button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-1), var(--edge); }
@@ -12,7 +12,12 @@ body { font-size: 17px; line-height: 1.55; overflow-x: hidden; }
 .forhand { max-width: var(--kolonne); margin: 6px auto 0; padding: 6px 20px; font-size: 14px; font-weight: 650; color: var(--warning-fg); }
 .forhand-skjult { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-text); font-size: 15px; font-weight: 600; }
 
-.app { max-width: var(--kolonne); margin: 0 auto; padding: 4px 20px calc(132px + env(safe-area-inset-bottom, 0px)); }
+.app { max-width: var(--kolonne); margin: 0 auto; padding: 4px 20px; }
+.landskap ~ .app {
+  max-width: var(--landskap); margin: 0 auto calc(112px + env(safe-area-inset-bottom, 0px));
+  padding: 8px max(20px, (min(100%, var(--landskap)) - var(--kolonne)) / 2 + 20px) 28px;
+  border-radius: 0 0 20px 20px; background: var(--surface); box-shadow: var(--shadow-1), var(--edge);
+}
 .skjerm { padding-top: 14px; }
 h1[tabindex="-1"]:focus { outline: none; }
 .varde-merke { width: 16px; height: 16px; flex: none; }
@@ -57,3 +62,21 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Text links must wrap on narrow screens (a nowrap link widened the page below 340px). */
 .linkbtn { white-space: normal; text-align: left; }
+
+.vising { margin-left: auto; display: flex; gap: 4px; }
+.vising button {
+  display: grid; place-items: center; min-width: 38px; min-height: 38px; border-radius: 12px;
+  background: var(--surface); color: var(--ink-strong); border: 1px solid var(--line);
+  transition: background-color var(--t-quick), transform var(--t-spring) var(--ease-fjor);
+}
+.vising button:hover { background: var(--accent-soft); }
+.vising button:active { transform: scale(.94); }
+.vising button svg { width: 18px; height: 18px; }
+@media (max-width: 540px) {
+  .topbar { gap: 6px; }
+  .topbar .sprak { margin-left: auto; }
+  .topbar:has(.sprak) { padding-inline: 12px; }
+  .topbar:has(.sprak) .logo { height: 20px; }
+  .topbar .sprak button { padding-inline: 8px; }
+  .landskap ~ .app { padding: 4px 16px 22px; }
+}

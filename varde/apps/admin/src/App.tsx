@@ -99,7 +99,9 @@ function Shell({ name }: { name: string | null }) {
       return;
     }
     const el = main.current;
-    if (!el || reduced()) return;
+    if (!el) return;
+    if (window.scrollY) window.scrollTo({ top: 0, behavior: 'auto' });
+    if (reduced()) return;
     void stagger(
       el.querySelectorAll(':scope > *'),
       [
@@ -114,7 +116,6 @@ function Shell({ name }: { name: string | null }) {
         fill: 'backwards',
       },
     );
-    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [place]);
   // «Tilbake» follows the browser history; a page opened straight from a link goes to «I dag».
   const canBack = window.history.length > 1 || path !== '/admin';

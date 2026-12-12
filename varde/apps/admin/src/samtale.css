@@ -404,3 +404,16 @@ h3.sm-label { margin-bottom: 6px; }
 /* On the summary the bar lines up with the centred page under it (10.11): on a wide monitor the client's
    name would otherwise sit at the far left edge, a screen away from what it heads. */
 .sm-samtale:has(> .sm-sum) > .sm-topp { padding-inline: max(20px, calc((100% - 1120px) / 2 + 16px)); }
+
+/* The next question comes from the direction of travel. Inputs are usable immediately. */
+.sm-flate[data-steg="bak"] { --sm-retning: -12px; }
+.sm-flate[data-steg] .sm-kort > :is(.eyebrow,.sm-q,.sm-hjelp,.sm-skala) {
+  animation: samtale-steg var(--t-move) var(--ease-inn) backwards;
+}
+.sm-flate[data-steg] .sm-kort > .sm-skala { animation-delay: calc(55ms * var(--motion-scale)); }
+@keyframes samtale-steg { from { transform: translateX(var(--sm-retning,12px)); opacity: .35; } }
+.sm-samtale .sm-rad { transition: color var(--t-quick), background-color var(--t-base); }
+.sm-val { transition: border-color var(--t-quick), background-color var(--t-quick), box-shadow var(--t-base); }
+.sm-val[aria-checked="true"] .sm-mark { animation: samtale-valt var(--t-move) var(--ease-sprett); }
+.sm-bar > i { transition: flex-grow var(--t-move) var(--ease-sti); }
+@keyframes samtale-valt { from { transform: scale(.72); } }

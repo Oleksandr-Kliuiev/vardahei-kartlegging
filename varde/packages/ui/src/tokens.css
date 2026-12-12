@@ -15,17 +15,17 @@
   --lyng-50: #f8f5fd; --lyng-200: #e2d3f6; --lyng-300: #cdb4eb; --lyng-500: #9674bb; --lyng-600: #7b5a9f; --lyng-700: #624581;
 
   /* Semantiske fargar, lys tema */
-  --bg: var(--graa-100);
-  --bg-sunken: #e8ebed;
+  --bg: #f4f7fa;
+  --bg-sunken: #eaf0f5;
   --surface: #ffffff;
   --surface-2: var(--graa-50);
-  --surface-hover: #f4f6f7;
+  --surface-hover: #f4f8fb;
   --surface-selected: var(--blaa-50);
-  --ink-strong: var(--graa-900);
-  --ink: var(--graa-800);
-  --ink-muted: var(--graa-600);
+  --ink-strong: #182f43;
+  --ink: #263f52;
+  --ink-muted: #53697b;
   --ink-inverse: #ffffff;
-  --line: var(--graa-200);
+  --line: #dbe5ed;
   --line-strong: var(--graa-500);
   --accent: var(--blaa-600);
   --accent-hover: var(--blaa-700);
@@ -90,11 +90,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: var(--graa-950); --bg-sunken: #101214; --surface: #1c1e21; --surface-2: #212427; --surface-hover: #26292c; --surface-selected: #0b2a39;
-    --ink-strong: var(--graa-100); --ink: var(--graa-300); --ink-muted: #9c9fa1; --ink-inverse: var(--graa-950);
-    --line: #2e3134; --line-strong: var(--graa-600);
+    --bg: #0d1b26; --bg-sunken: #0b1822; --surface: #172936; --surface-2: #1c303f; --surface-hover: #213846; --surface-selected: #21445a;
+    --ink-strong: #f3f7fb; --ink: #d5e3ee; --ink-muted: #adc2d1; --ink-inverse: var(--graa-950);
+    --line: #304858; --line-strong: #708897;
     --accent: var(--blaa-400); --accent-hover: var(--blaa-300); --accent-pressed: var(--blaa-200); --on-accent: var(--graa-950);
-    --accent-soft: #0b2a39; --accent-soft-2: #10384b; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
+    --accent-soft: #21445a; --accent-soft-2: #28536c; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
     --success-bg: #112d1e; --success-fg: var(--green-300); --success-line: var(--green-700);
     --warning-bg: #37250e; --warning-fg: var(--amber-300); --warning-line: var(--amber-700);
     --danger-bg: #3f1916; --danger-fg: var(--red-300); --danger-line: var(--red-700); --danger-solid: var(--red-600);
@@ -117,11 +117,11 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: var(--graa-950); --bg-sunken: #101214; --surface: #1c1e21; --surface-2: #212427; --surface-hover: #26292c; --surface-selected: #0b2a39;
-  --ink-strong: var(--graa-100); --ink: var(--graa-300); --ink-muted: #9c9fa1; --ink-inverse: var(--graa-950);
-  --line: #2e3134; --line-strong: var(--graa-600);
+  --bg: #0d1b26; --bg-sunken: #0b1822; --surface: #172936; --surface-2: #1c303f; --surface-hover: #213846; --surface-selected: #21445a;
+  --ink-strong: #f3f7fb; --ink: #d5e3ee; --ink-muted: #adc2d1; --ink-inverse: var(--graa-950);
+  --line: #304858; --line-strong: #708897;
   --accent: var(--blaa-400); --accent-hover: var(--blaa-300); --accent-pressed: var(--blaa-200); --on-accent: var(--graa-950);
-  --accent-soft: #0b2a39; --accent-soft-2: #10384b; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
+  --accent-soft: #21445a; --accent-soft-2: #28536c; --accent-text: var(--blaa-300); --focus: var(--blaa-300);
   --success-bg: #112d1e; --success-fg: var(--green-300); --success-line: var(--green-700);
   --warning-bg: #37250e; --warning-fg: var(--amber-300); --warning-line: var(--amber-700);
   --danger-bg: #3f1916; --danger-fg: var(--red-300); --danger-line: var(--red-700); --danger-solid: var(--red-600);
@@ -147,10 +147,10 @@
    Med redusert rørsle hoppar alt til sluttilstanden, og ingen løkker går. */
 :root[data-motion="slow"] { --motion-scale: 4; }
 :root[data-motion="reduced"] { --motion-scale: 0.001; }
-:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-iteration-count: 1 !important; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion]) { --motion-scale: 0.001; }
-  :root:not([data-motion]) *, :root:not([data-motion]) *::before, :root:not([data-motion]) *::after { animation-iteration-count: 1 !important; }
+  :root:not([data-motion]) *, :root:not([data-motion]) *::before, :root:not([data-motion]) *::after { animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; }
 }
 
 /* Nettlesarar utan CSS linear(): fjørene blir vanlege kurver med litt overskot */

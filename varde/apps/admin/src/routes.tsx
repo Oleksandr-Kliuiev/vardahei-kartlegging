@@ -117,7 +117,7 @@ export function resolve(path: string, search: string): Page {
     return page(<FlyttRunde kind="resultat" />, { title: 'Flyttar …' });
   const report = match(path, `/admin/reports(?:/${ID})?`);
   if (report) return page(<FlyttRunde kind="rapportar" rc={report[1]} />, { title: 'Flyttar …' });
-  if (path === '/admin') return page(<IdagPage />);
+  if (path === '/admin') return page(<IdagPage />, null);
   if (path === '/admin/surveys')
     return page(
       <>

@@ -1,12 +1,14 @@
 // «I dag» (2.17): what waits for you now — deadlines that come close, drafts with what is left before
 // publishing, reports that are ready, rounds not opened yet, contacts for the yearly check — the
-// place to continue in the workshop, and the open rounds with a short trail per client.
+// place to continue in the workshop, and live coverage for the selected round.
+import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
+import { AnswerChart, RoundHero } from './idag-runde.js';
 import { lastPlace, placeName, sidan } from './hald-fram.js';
 import { Icon, type IconName } from './icons.js';
 import type { Progress, Round } from './models.js';
-import { follow } from './nav.js';
+import { follow, useTitle } from './nav.js';
 import { daysTo, Ingress, longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
 import { ErrorMessage, useRounds } from './queries.js';
@@ -60,8 +62,8 @@ export function todos(input: {
     for (const rc of r.round_clients) {
       const d = daysTo(rc.deadline, now);
       if (rc.status !== 'open' || d === null || d > DAYS_AHEAD) continue;
-      const n = input.progress.get(rc.id)?.responses_total ?? 0;
-      const answered = `${n} svar så langt.`;
+      const n = input.progress.get(rc.id)?.responses_total;
+      const answered = n === undefined ? 'Svartala er ikkje tilgjengelege.' : `${n} svar så langt.`;
       const reminded = rc.reminder_sent_at
         ? ` Påminning sendt ${longDate(new Date(rc.reminder_sent_at))}.`
         : '';
@@ -103,7 +105,7 @@ export function todos(input: {
       (rc) =>
         rc.status === 'open' &&
         !rc.invitation_sent_at &&
-        (input.progress.get(rc.id)?.responses_total ?? 0) === 0,
+        input.progress.get(rc.id)?.responses_total === 0,
     );
     if (silent.length)
       out.push({
@@ -215,56 +217,6 @@ function TingRad({ t }: { t: Ting }) {
   );
 }
 
-/** A short trail: one stone per answer (up to 24), filled as answers come. No head count (01.12). */
-function MiniStig({ n }: { n: number }) {
-  const stones = 24,
-    on = Math.min(stones, n);
-  return (
-    <span className="mini-stig" aria-hidden="true">
-      {Array.from({ length: stones }, (_, i) => (
-        <i
-          key={i}
-          className={i < on ? 'on' : undefined}
-          style={{
-            left: `${((100 * i) / (stones - 1)).toFixed(1)}%`,
-            top: `${(14 - (10 * i) / (stones - 1)).toFixed(1)}px`,
-          }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function OpenRound({ round, progress }: { round: Round; progress: Progress[] | undefined }) {
-  const to = `/admin/rounds/${round.id}`;
-  return (
-    <section className="kort idag-runde" aria-label={round.name}>
-      <div className="kort-hovud">
-        <h2>{round.name}</h2>
-        <span className="chip ok">Open</span>
-      </div>
-      <div className="kort-innhald">
-        <ul className="mini-stigar">
-          {round.round_clients.map((rc) => {
-            const n = progress?.find((p) => p.round_client_id === rc.id)?.responses_total ?? 0;
-            return (
-              <li key={rc.id}>
-                <b>{rc.client.name}</b>
-                <MiniStig n={n} />
-                <span>{n} svar</span>
-              </li>
-            );
-          })}
-        </ul>
-        <a className="lenkje" href={to} onClick={(e) => follow(e, to)}>
-          Opne runden
-          <Icon name="pil" small />
-        </a>
-      </div>
-    </section>
-  );
-}
-
 /** Only a version that still exists: one in the trash (or removed for good) is not offered. */
 function HaldFram({ surveys }: { surveys: SurveySummary[] }) {
   const s = lastPlace();
@@ -292,6 +244,7 @@ function HaldFram({ surveys }: { surveys: SurveySummary[] }) {
 }
 
 export function IdagPage() {
+  useTitle('I dag');
   const rounds = useRounds();
   const surveys = useQuery({
     queryKey: ['surveys'],
@@ -307,13 +260,16 @@ export function IdagPage() {
     queryKey: ['archive-reminder'],
     queryFn: () => api<Reminder | null>('/api/admin/cutover/reminder'),
   });
+  const [chosen, choose] = useState('');
   const open = (rounds.data ?? []).filter((r) => r.status === 'open');
+  const selected = open.find((r) => r.id === chosen) ?? open[0];
   const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });
   const byClient = new Map(
     progress.flatMap((p) => p.data?.clients ?? []).map((p) => [p.round_client_id, p]),
   );
   const name = useQueryClient().getQueryData<{ name: string | null }>(['session'])?.name ?? null;
-  const loaded = rounds.data && surveys.data;
+  const loading = progress.some((p) => p.isLoading);
+  const loaded = rounds.data && surveys.data && !loading;
   const items = loaded
     ? todos({
         rounds: rounds.data ?? [],
@@ -325,22 +281,49 @@ export function IdagPage() {
     : [];
   return (
     <>
-      <Ingress
-        name={name}
-        text={
-          !loaded
-            ? 'Hentar det som ventar …'
-            : items.length
-              ? 'Dette ventar på deg.'
-              : 'Ingenting ventar på deg no.'
-        }
+      <div className="sidetittel idag-hovud">
+        <h1>I dag</h1>
+        <Ingress
+          name={name}
+          text={
+            !loaded
+              ? 'Hentar det som ventar …'
+              : items.length
+                ? 'Dette ventar på deg.'
+                : 'Ingenting ventar på deg no.'
+          }
+        />
+        {selected && (
+          <a
+            className="btn primary"
+            href="/admin/rounds?ny=1"
+            onClick={(e) => follow(e, '/admin/rounds?ny=1')}
+          >
+            <Icon name="pluss" small />
+            Ny runde
+          </a>
+        )}
+      </div>
+      <ErrorMessage
+        error={rounds.error ?? surveys.error ?? progress.find((p) => p.error)?.error ?? null}
       />
-      <ErrorMessage error={rounds.error ?? surveys.error} />
+      {rounds.data && (
+        <RoundHero
+          rounds={open}
+          selected={selected}
+          onSelect={choose}
+          progress={byClient}
+          loading={loading}
+        />
+      )}
       <div className="flate idag">
-        <section className="kort s7 idag-ventar" aria-labelledby="idag-ventar">
+        <section
+          className={selected ? 'kort s7 idag-ventar' : 'kort s7 idag-ventar utan-runde'}
+          aria-labelledby="idag-ventar"
+        >
           <div className="kort-hovud">
             <h2 id="idag-ventar">Ventar på deg</h2>
-            {loaded && <span className="idag-tal">{items.length} ting</span>}
+            {loaded && <span className="idag-tal">{items.length}</span>}
           </div>
           <div className="kort-innhald">
             {loaded && items.length === 0 && (
@@ -359,27 +342,7 @@ export function IdagPage() {
         </section>
         <div className="s5 idag-side">
           <HaldFram surveys={Array.isArray(surveys.data) ? surveys.data : []} />
-          {open.map((r, i) => (
-            <OpenRound key={r.id} round={r} progress={progress[i]?.data?.clients} />
-          ))}
-          {rounds.data && open.length === 0 && (
-            <section className="kort idag-runde">
-              <div className="kort-hovud">
-                <h2>Opne rundar</h2>
-              </div>
-              <div className="kort-innhald">
-                <p className="idag-ingen">Ingen rundar er opne no.</p>
-                <a
-                  className="lenkje"
-                  href="/admin/rounds?ny=1"
-                  onClick={(e) => follow(e, '/admin/rounds?ny=1')}
-                >
-                  Start ein runde
-                  <Icon name="pil" small />
-                </a>
-              </div>
-            </section>
-          )}
+          {selected && <AnswerChart key={selected.id} round={selected} progress={byClient} />}
         </div>
       </div>
     </>

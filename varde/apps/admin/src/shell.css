@@ -1,6 +1,6 @@
 /* Varde admin (Vardestien): sidemeny til venstre, arbeidsflate til høgre. Tett nok for tre kvardagsbrukarar, roleg nok til å lese.
    Rørsla ber informasjon: markøren glid til sida du er på, nye sider kjem inn i lese-rekkjefølgja. */
-.skal { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(90deg, var(--surface) 0 255px, var(--line) 255px 256px, transparent 256px); }
+.skal { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 
 /* Sidemeny */
 .sidemeny { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 14px; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 30; }
@@ -12,9 +12,9 @@
 .sok:hover { border-color: var(--line-strong); }
 .sok span { flex: 1; }
 kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); }
-.nav { position: relative; display: grid; gap: 1px; margin-top: 6px; }
+.nav { position: relative; display: flex; flex: 1 0 auto; flex-direction: column; gap: 4px; margin-top: 12px; }
 .nav-gruppe { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); padding: 14px 10px 6px; }
-.nav a { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 10px; border-radius: 10px; color: var(--ink); font-weight: 600; text-decoration: none; transition: color var(--t-quick); }
+.nav a { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 13px; border-radius: 10px; color: var(--ink); font-weight: 600; text-decoration: none; transition: color var(--t-quick); }
 .nav a:hover { color: var(--ink-strong); }
 .nav a:hover:not([aria-current]) { background: var(--surface-hover); }
 .nav a[aria-current="page"] { color: var(--accent-text); }
@@ -45,7 +45,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 /* Side */
 .side { max-width: 1240px; margin: 0 auto; padding: 6px 32px 72px; outline: none; }
 .sidetittel { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; margin: 8px 0 22px; }
-.sidetittel h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.08; font-weight: 790; letter-spacing: -0.024em; }
+.sidetittel h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.1; font-weight: 705; letter-spacing: -0.036em; }
 .sidetittel p { color: var(--ink-muted); margin-top: 6px; max-width: 62ch; }
 .handlingar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .flate { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
@@ -53,9 +53,9 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 @media (max-width: 1180px) { .s8, .s7, .s5, .s4.kol { grid-column: span 12; } .s3 { grid-column: span 6; } .s6 { grid-column: span 12; } }
 @media (max-width: 900px) { .s4 { grid-column: span 12; } }
 @media (max-width: 360px) { .s3 { grid-column: span 12; } }
-.kort { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1), var(--edge); }
+.kort { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--shadow-1); }
 .kort-hovud { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 16px 18px 0; }
-.kort-hovud h2 { font-size: 15.5px; font-weight: 720; display: flex; align-items: center; gap: 8px; }
+.kort-hovud h2 { font-size: 17px; font-weight: 680; letter-spacing: -.018em; display: flex; align-items: center; gap: 8px; }
 .kort-hovud p, .forklaring { font-size: 13px; color: var(--ink-muted); }
 .kort-innhald { padding: 14px 18px 18px; }
 .kort.planlagt { border-style: dashed; }
@@ -342,3 +342,30 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .handover code { display: inline-block; padding: 2px 8px; border-radius: var(--r-xs); background: var(--bg-sunken); font-family: var(--font-mono); font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
 
 .del.smal .handlingar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The native select stays keyboard- and screen-reader accessible at the compact breakpoint. */
+label.rorsle-val:has(> select) {
+  flex-direction: row; position: relative; display: inline-flex; flex: none; padding: 0 12px; align-items: center; justify-content: center;
+  gap: 8px; height: 38px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 13.5px; font-weight: 640; color: var(--ink-strong);
+}
+.rorsle-val:hover { background: var(--surface-hover); }
+.rorsle-val:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rorsle-val select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.topp-hogre .tema { background: var(--surface); border-radius: 12px; border: 1px solid var(--line); }
+.topp-hogre .tema button[aria-pressed="true"] { border-radius: 9px; background: var(--accent-soft); box-shadow: none; }
+@media (max-width: 1100px) {
+  .rorsle-val span { display: none; }
+  label.rorsle-val:has(> select) { width: 38px; padding: 0; }
+  .topplinje { gap: 6px; }
+  .smular > span { display: none; }
+}
+@media (max-width: 475px) {
+  .smular { display: none; }
+  .topp-hogre { gap: 5px; }
+  .topplinje { padding-inline: 12px; }
+  .topp-hogre .seg.tema button { width: 33px; }
+}
+@media (max-width: 360px) {
+  .topplinje { gap: 3px; padding-inline: 8px; }
+}

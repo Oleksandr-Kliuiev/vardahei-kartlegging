@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
 import { IdagPage, todos } from '../src/idag-page.js';
+import { coverage } from '../src/idag-runde.js';
 import { areaOf } from '../src/logg.js';
 import type { Progress, Round } from '../src/models.js';
 import { daysTo } from '../src/overview.js';
@@ -90,6 +91,21 @@ const surveys = [
 ] as unknown as SurveySummary[];
 
 describe('«I dag»', () => {
+  it('counts clients with responses separately from the total and never infers a zero from a missing row', () => {
+    const round = {
+      ...rounds[0]!,
+      round_clients: [rc('one', 'Fjord', null), rc('two', 'Fjell', null)],
+    };
+    const progress = new Map([answered('one', 12)]);
+    expect(coverage({ round, progress })).toBeNull();
+    expect(todos({ rounds: [round], progress, surveys: [], contacts: 0, reminder: null })).toEqual(
+      [],
+    );
+    progress.set('two', answered('two', 0)[1]);
+    expect(coverage({ round, progress })).toEqual({ responses: 12, reached: 1 });
+    progress.set('two', answered('two', 3)[1]);
+    expect(coverage({ round, progress })).toEqual({ responses: 15, reached: 2 });
+  });
   it('separates publishable and suppressed results within the same closed round', () => {
     const closed = rounds.find((r) => r.id === 'closed')!;
     const low = rc('low', 'Prøvekunde', null, {
@@ -113,7 +129,12 @@ describe('«I dag»', () => {
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
     const items = todos({
       rounds,
-      progress: new Map([answered('soon', 6), answered('late', 3), answered('done', 10)]),
+      progress: new Map([
+        answered('soon', 6),
+        answered('late', 3),
+        answered('done', 10),
+        answered('far', 0),
+      ]),
       surveys,
       contacts: 2,
       reminder: null,
@@ -176,7 +197,7 @@ describe('«I dag»', () => {
     ] as Round[];
     const items = todos({
       rounds: open,
-      progress: new Map([answered('e', 2)]),
+      progress: new Map([answered('e', 2), answered('c', 0)]),
       surveys: [],
       contacts: 0,
       reminder: null,

@@ -156,7 +156,11 @@ export function Valt({
     <aside className="kort valt" aria-labelledby="innsikt-valt">
       <div className="kort-hovud">
         <h2 id="innsikt-valt">Høgdepunkt</h2>
-        <span className="chip tnum">{list.length} valde</span>
+        <span aria-live="polite" aria-atomic="true">
+          <span className="chip tnum" key={list.length}>
+            {list.length} valde
+          </span>
+        </span>
       </div>
       <div className="kort-innhald">
         {list.length ? (

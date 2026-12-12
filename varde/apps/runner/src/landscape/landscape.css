@@ -1,9 +1,11 @@
 /* Landskapet (Vardestien): framdrifta. Turgåaren går stien, kvar seksjon endar ved ein varde, og på toppen ventar telt og bål.
    Høgda og viewBox blir tweena av JS (landscape.ts), så kameraet glid mellom intro, sti og topp. */
-:root { --stjerner: 0; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --stjerner: 1; } }
-:root[data-theme="dark"] { --stjerner: 1; }
-.landskap { position: relative; margin: 6px 0 0; height: 180px; }
+.landskap {
+  position: relative; height: 180px; max-width: var(--landskap); margin: 12px auto 0;
+  border-radius: 20px 20px 0 0; overflow: hidden; background: var(--surface);
+  --jakke: #ff7739; --sekk: #26455c; --lue: #dc482d; --sti-att: #fffaf3; --sti-gjort: #ffce77; --prikk: #24546a;
+}
+@media (max-width: 56rem) { .landskap { border-radius: 0; margin-top: 6px; } }
 .landskap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .boble {
   position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap;
@@ -18,8 +20,12 @@
 /* Teksten blir klipt når bobla endrar breidd (pila utanfor blir ikkje klipt); litt luft over og under for p og g */
 .boble-tekst { display: block; overflow: hidden; padding: 2px 0; margin: -2px 0; }
 
-.as-bak { fill: var(--as-bak); } .as-midt { fill: var(--as-midt); } .as-fram { fill: var(--as-fram); }
-.sno { fill: var(--sno); opacity: .85; }
+.as-fram { fill: #57917b; }
+.as-fot { fill: #317269; }
+.as-skog, .as-tre { fill: #174853; }
+.landskap :is(.as-fram,.as-fot,.as-skog,.as-tre) { filter: brightness(var(--fjell-lys,1)); }
+:root[data-theme="dark"] .landskap { --fjell-lys: .65; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .landskap { --fjell-lys: .65; } }
 /* Linjer, prikkar, varder og trea følgjer zoomen til stikameraet (--z), så dei har same storleik på skjermen */
 .sti-att { fill: none; stroke: var(--sti-att); stroke-width: calc(1.25px / var(--z, 1)); stroke-dasharray: calc(1.4px / var(--z, 1)) calc(3px / var(--z, 1)); stroke-linecap: round; opacity: .9; }
 .sti-gjort { fill: none; stroke: var(--sti-gjort); stroke-width: calc(2.6px / var(--z, 1)); stroke-linecap: round; stroke-linejoin: round; }
@@ -39,14 +45,8 @@
 .gran-a { fill: var(--gran); } .gran-b { fill: var(--gran-lys); } .stamme { fill: var(--stamme); }
 
 /* Himmel og stemning */
-.kveld { opacity: 0; transition: opacity calc(1400ms * var(--motion-scale)) var(--ease-sti); }
-.ferdig .kveld, [data-stemning="kveld"] .kveld { opacity: 1; }
-.sol { fill: var(--sol); opacity: 0; transition: opacity var(--t-move) var(--ease-sti), transform calc(2600ms * var(--motion-scale)) var(--ease-sti); transform-box: fill-box; transform-origin: center; }
-[data-kamera="hero"] .sol, [data-kamera="topp"] .sol { opacity: .72; }
-.ferdig .sol { transform: translateY(16px); }
-.stjerner circle { fill: #e9eef3; opacity: 0; }
-.ferdig .stjerner circle, [data-stemning="kveld"] .stjerner circle { animation: blink calc(3200ms * var(--motion-scale)) ease-in-out infinite alternate; }
-@keyframes blink { from { opacity: calc(var(--stjerner) * .15); } to { opacity: calc(var(--stjerner) * .9); } }
+.landskap .solar { transition: transform calc(2200ms * var(--motion-scale)) var(--ease-sti); }
+.ferdig .solar { transform: translateY(28px); }
 .take { opacity: 0; transition: opacity calc(900ms * var(--motion-scale)); }
 /* Fog only works (blur, drift) while it is shown: on every other screen it costs nothing per frame. */
 [data-stemning="take"] .take { opacity: 1; filter: url(#takeblur); }
@@ -91,17 +91,13 @@
 .ferdig .gnist.g3 { animation-delay: calc(2900ms * var(--motion-scale)); }
 @keyframes gnist { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -16px); } }
 
-.stjerner .s1 { animation-delay: -0.45s; } .stjerner .s2 { animation-delay: -0.9s; } .stjerner .s3 { animation-delay: -1.35s; }
-.stjerner .s4 { animation-delay: -1.8s; } .stjerner .s5 { animation-delay: -2.25s; } .stjerner .s6 { animation-delay: -2.7s; }
 
 /* Redusert rørsle: ingenting rører seg i landskapet, alt står i sluttilstanden med ein gong */
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion]) .landskap *, :root:not([data-motion]) .landskap *::before, :root:not([data-motion]) .landskap *::after { animation: none !important; transition: none !important; }
   :root:not([data-motion]) .ferdig .telt, :root:not([data-motion]) .ferdig .baal { opacity: 1; transform: none; }
   :root:not([data-motion]) .ferdig .glod { opacity: .5; }
-  :root:not([data-motion]) .ferdig .stjerner circle { opacity: calc(var(--stjerner) * .6); }
 }
 :root[data-motion="reduced"] .landskap *, :root[data-motion="reduced"] .landskap *::before, :root[data-motion="reduced"] .landskap *::after { animation: none !important; transition: none !important; }
 :root[data-motion="reduced"] .ferdig .telt, :root[data-motion="reduced"] .ferdig .baal { opacity: 1; transform: none; }
 :root[data-motion="reduced"] .ferdig .glod { opacity: .5; }
-:root[data-motion="reduced"] .ferdig .stjerner circle { opacity: calc(var(--stjerner) * .6); }

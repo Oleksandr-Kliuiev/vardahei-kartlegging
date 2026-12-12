@@ -1,4 +1,8 @@
 {
+  "lystTema": "Lyst tema",
+  "morktTema": "Mørkt tema",
+  "startRorsle": "Slå på rørsle",
+  "stoppRorsle": "Slå av rørsle",
   "hei": "Hei!",
   "for": "Skjemaet er for deg som jobbar i",
   "f1": "Tek om lag {n} minutt",

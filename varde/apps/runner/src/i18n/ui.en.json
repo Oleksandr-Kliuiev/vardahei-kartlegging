@@ -1,4 +1,8 @@
 {
+  "lystTema": "Light theme",
+  "morktTema": "Dark theme",
+  "startRorsle": "Turn on motion",
+  "stoppRorsle": "Turn off motion",
   "hei": "Hi!",
   "for": "This form is for people working at",
   "f1": "Takes about {n} minutes",

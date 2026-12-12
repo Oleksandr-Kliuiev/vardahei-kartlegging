@@ -1,5 +1,6 @@
 // The list of rounds (the tester pass, 09.12): a version is named as «Skjema» names it, and reports
 // nobody has marked as sent are said on the round's line, also after «I dag» stops naming them.
+import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RundarPage } from '../src/rundar-page.js';
 import { mount, settle } from './support.js';
@@ -72,4 +73,34 @@ it('says which closed rounds have reports not marked as sent, and names the vers
     ['Runde d', ''],
   ]);
   expect(view.div.querySelector('.rad-hovud small')?.textContent).toContain('IT-tryggleik · v2');
+});
+
+it('filters by round, survey or client name and restores all rounds on clear', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url === '/api/admin/rounds' ? rounds : url === '/api/admin/versions' ? versions : [],
+          ),
+        ),
+      ),
+    ),
+  );
+  view = mount(<RundarPage />, true);
+  await settle();
+  const input = view.div.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const search = (text: string) => {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return [...view!.div.querySelectorAll('.rad-hovud b')].map((el) => el.textContent);
+  };
+  expect(search(' KUNDE 5 ')).toEqual(['Runde b']);
+  expect(search('Runde C')).toEqual(['Runde c']);
+  expect(search('tryggleik')).toHaveLength(4);
+  expect(search('ingen treff')).toEqual([]);
+  expect(search('')).toHaveLength(4);
 });

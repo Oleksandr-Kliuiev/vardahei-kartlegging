@@ -115,6 +115,15 @@ export function QuestionRenderer({
         )}
         {number && <span class="sp-nr">{ui(lang, 'sporsmal', { i: number.i, n: number.n })}</span>}
       </div>
+      {number && number.n > 0 && (
+        <div class="sp-steg" aria-hidden="true">
+          <i style={{ width: `${(100 * number.i) / number.n}%` }} />
+          {number.n <= 32 &&
+            Array.from({ length: number.n - 1 }, (_, i) => (
+              <b key={i} style={{ left: `${(100 * (i + 1)) / number.n}%` }} />
+            ))}
+        </div>
+      )}
       <h1 class="sp anim" id={`sp-${q.id}`} tabIndex={-1}>
         {text(q.texts.text, lang)}
       </h1>
