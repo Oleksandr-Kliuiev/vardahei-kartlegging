@@ -129,8 +129,10 @@ test('a conversation at the table is saved field by field, through a reload and 
     'Ingen definert ansvarleg, men det går naturleg til dagleg leiar.',
   );
 
-  // A reload keeps everything, and the list shows the rating and the note.
+  // Reload returns to the rated question even though another one is still unanswered.
+  await expect(page).toHaveURL(/[?&]q=N2(?:&|$)/);
   await page.reload();
+  await expect(page.locator('.sm-q')).toContainText('ansvaret for IT');
   await expect(page.getByLabel('Kva seier kunden?')).toHaveValue(
     'Ingen definert ansvarleg, men det går naturleg til dagleg leiar.',
   );
