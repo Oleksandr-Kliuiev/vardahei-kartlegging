@@ -163,7 +163,7 @@ async function press(b: HTMLButtonElement) {
 }
 
 describe('the client page: «Innsikt» (2.23)', () => {
-  it('keeps each of the five client views at its own address', async () => {
+  it('keeps each of the six client views at its own address', async () => {
     await open();
     const tabs = [
       ...view!.div.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Kundesider"] a'),
@@ -172,6 +172,7 @@ describe('the client page: «Innsikt» (2.23)', () => {
       ['Oversikt', `/admin/clients/${C}`],
       ['Innsikt', `/admin/clients/${C}/innsikt`],
       ['Samtale', `/admin/clients/${C}/samtalar`],
+      ['Dokument', `/admin/clients/${C}/dokument`],
       ['Samla kunderapport', `/admin/clients/${C}/rapport`],
       ['Til kunden', `/admin/clients/${C}/til-kunden`],
     ]);

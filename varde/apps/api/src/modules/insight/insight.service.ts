@@ -65,7 +65,7 @@ export class InsightService {
         where: { client_id: client.id },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         // 2.24: whether the report has a comment to it, so taking it away asks first.
-        include: { item: { select: { comment: true } } },
+        include: { item: { select: { comment: true } }, document: { select: { name: true } } },
       }),
       this.settings.sprak(),
     ]);
@@ -91,6 +91,7 @@ export class InsightService {
       round_pending: round.pending,
       interview: talk.interview ? talkView(talk.interview) : null,
       interview_pending: talk.pending,
+      documents: await this.prisma.clientDocument.count({ where: { client_id: client.id } }),
       highlights,
     };
   }
@@ -99,7 +100,7 @@ export class InsightService {
    * null when the source no longer gives it. */
   private async resolve(
     client: Client,
-    h: Stored,
+    h: Stored & { document?: { name: string } | null },
     block: (round: string) => Promise<RoundBlock | null>,
     ordsett: Ordsett,
   ) {
@@ -117,6 +118,7 @@ export class InsightService {
       const q = await this.interviews.question(client.id, ref.interview, ref.question);
       title = q.status === 'ok' ? q.question.text : null;
     }
+    if (h.kind === 'document') title = h.document?.name ?? null;
     return highlightView(h, title);
   }
 

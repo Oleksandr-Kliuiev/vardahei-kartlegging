@@ -60,6 +60,7 @@ export interface ReportItem {
   due: Due | null;
   title: string;
   title_default: string | null;
+  excerpt?: string;
   action: string;
   comment: string;
   note: string;

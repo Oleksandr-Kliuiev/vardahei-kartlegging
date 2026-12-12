@@ -54,6 +54,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install the PDF text reader
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r lint
       - run: pnpm -r test
@@ -96,6 +98,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install the PDF text reader
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter @varde/runner build
@@ -208,6 +212,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install the PDF text reader
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter "@varde/api..." build

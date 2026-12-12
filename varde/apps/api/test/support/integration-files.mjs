@@ -84,6 +84,7 @@ export const INTEGRATION_FILES = [
   'test/seminars/before-after.test.ts',
   'test/reports/previous-round.test.ts',
   'test/insight/insight.test.ts',
+  'test/insight/documents.test.ts',
   'test/insight/insight-retention.test.ts',
   'test/insight/report.test.ts',
   'test/insight/report-samtale.test.ts',

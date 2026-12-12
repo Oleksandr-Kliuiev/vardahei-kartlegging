@@ -123,7 +123,9 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const gate = klar(items, sections);
   // A change on its way takes the read-through mark away on the server; the screen shows it at once.
   const read = (reading ?? !!data.report.read) && store.state.kind === 'saved' && gate.ready;
-  const empty = items.filter((h) => h.included && h.available && h.shown === 'tom');
+  const empty = items.filter(
+    (h) => h.kind !== 'document' && h.included && h.available && h.shown === 'tom',
+  );
 
   async function switchView(showPreview: boolean) {
     if (showPreview) {

@@ -189,7 +189,10 @@ export function resolve(path: string, search: string): Page {
     );
   if (path === '/admin/clients') return page(<KundarPage />);
   // Deep links to the client's overview, findings, conversations, report and documents.
-  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|samtalar|rapport|til-kunden))?`);
+  const client = match(
+    path,
+    `/admin/clients/${ID}(?:/(innsikt|samtalar|dokument|rapport|til-kunden))?`,
+  );
   if (client)
     return page(
       <KundePage key={client[1]} id={client[1]!} tab={client[2]} search={search} />,

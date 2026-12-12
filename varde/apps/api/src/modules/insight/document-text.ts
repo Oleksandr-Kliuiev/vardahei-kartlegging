@@ -1,0 +1,225 @@
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { execFile } from 'node:child_process';
+import { SaxesParser } from 'saxes';
+import { ZipReader, Uint8ArrayReader, type FileEntry } from '@zip.js/zip.js';
+
+export const MAX_FILE = 20 * 1024 * 1024;
+const MAX_TEXT = 2_000_000;
+const maxXml = 10 * 1024 * 1024;
+const bad = () =>
+  new BadRequestException('Fila kan ikkje lesast. Vel ein gyldig PDF eller DOCX utan passord.');
+const big = () =>
+  new PayloadTooLargeException('Dokumentet er for stort når det blir pakka ut. Del det opp først.');
+
+async function pdf(bytes: Buffer): Promise<string> {
+  if (
+    !/^%PDF-\d\.\d/.test(bytes.subarray(0, 9).toString('ascii')) ||
+    !bytes.subarray(-4096).includes('%%EOF')
+  )
+    throw bad();
+  return new Promise((resolve, reject) => {
+    // Read only stdin, never a user-supplied path. Bound runtime and output,
+    // and never log the extractor's diagnostics or a document's contents.
+    const child = execFile(
+      'pdftotext',
+      ['-layout', '-enc', 'UTF-8', '-', '-'],
+      {
+        encoding: 'utf8',
+        timeout: 15000,
+        maxBuffer: 4 * MAX_TEXT,
+        killSignal: 'SIGKILL',
+      },
+      (err, text) => {
+        if (!err) return resolve(text);
+        if (err.code === 'ENOENT')
+          return reject(new ServiceUnavailableException('PDF-lesaren er ikkje tilgjengeleg.'));
+        reject(err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' ? big() : bad());
+      },
+    );
+    child.stdin?.on('error', () => {
+      /* The exit callback handles early close. */
+    });
+    child.stdin?.end(bytes);
+  });
+}
+
+async function xml(entry: FileEntry, limit: number) {
+  if (entry.uncompressedSize > limit) throw big();
+  let size = 0;
+  const chunks: Uint8Array[] = [];
+  const output = new WritableStream<Uint8Array>({
+    write(chunk) {
+      size += chunk.byteLength;
+      if (size > limit) throw big();
+      chunks.push(chunk);
+    },
+  });
+  await entry.getData(output, { checkSignature: true, useWebWorkers: false });
+  if (size !== entry.uncompressedSize) throw bad();
+  return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+}
+
+function parser() {
+  const sax = new SaxesParser({ xmlns: true });
+  sax.on('doctype', () => {
+    throw bad();
+  });
+  return sax;
+}
+function mainPart(contentTypes: string) {
+  let ok = false;
+  const sax = parser();
+  sax.on('opentag', (tag) => {
+    if (
+      tag.local === 'Override' &&
+      tag.attributes['PartName']?.value === '/word/document.xml' &&
+      tag.attributes['ContentType']?.value ===
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'
+    )
+      ok = true;
+  });
+  sax.write(contentTypes).close();
+  if (!ok) throw bad();
+}
+
+const WORD = new Set([
+  'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+  'http://purl.oclc.org/ooxml/wordprocessingml/main',
+]);
+function wordText(source: string) {
+  const sax = parser();
+  const lines: string[] = [];
+  let doc = false,
+    body = false,
+    inText = false,
+    depth = 0,
+    block = '',
+    row: string[] | null = null;
+  sax.on('opentag', (tag) => {
+    if (++depth > 128) throw big();
+    if (!WORD.has(tag.uri)) return;
+    if (tag.local === 'document' && depth === 1) doc = true;
+    if (tag.local === 'body' && doc) body = true;
+    if (!body) return;
+    if (tag.local === 't') inText = true;
+    if (tag.local === 'tab' || tag.local === 'br') block += ' ';
+    if (tag.local === 'tr') row = [];
+  });
+  const add = (part: string) => {
+    if (inText) block += part;
+  };
+  sax.on('text', add);
+  sax.on('cdata', add);
+  sax.on('closetag', (tag) => {
+    depth--;
+    if (!body || !WORD.has(tag.uri)) return;
+    switch (tag.local) {
+      case 't':
+        inText = false;
+        break;
+      case 'body':
+        body = false;
+        break;
+      case 'p':
+        if (block.trim()) (row ?? lines).push(block.trim());
+        block = '';
+        break;
+      case 'tr':
+        if (row?.length) lines.push(row.join(' · '));
+        row = null;
+        break;
+    }
+  });
+  sax.write(source).close();
+  if (!doc) throw bad();
+  return lines.join('\n');
+}
+
+async function docx(bytes: Buffer) {
+  const reader = new ZipReader(new Uint8ArrayReader(bytes), { useWebWorkers: false });
+  try {
+    let total = 0,
+      count = 0;
+    let types: FileEntry | undefined, main: FileEntry | undefined;
+    for await (const entry of reader.getEntriesGenerator()) {
+      total += entry.uncompressedSize;
+      if (++count > 512 || total > 64 * 1024 * 1024) throw big();
+      if (entry.encrypted || entry.filename.toLowerCase().endsWith('vbaproject.bin')) throw bad();
+      if (entry.directory) continue;
+      if (entry.filename === '[Content_Types].xml') {
+        if (types) throw bad();
+        types = entry;
+      }
+      if (entry.filename === 'word/document.xml') {
+        if (main) throw bad();
+        main = entry;
+      }
+    }
+    if (!types || !main) throw bad();
+    mainPart(await xml(types, 512 * 1024));
+    return wordText(await xml(main, maxXml));
+  } catch (e) {
+    if (e instanceof PayloadTooLargeException) throw e;
+    throw bad();
+  } finally {
+    await reader.close();
+  }
+}
+
+export async function extract(bytes: Buffer) {
+  if (bytes.length > MAX_FILE) throw new PayloadTooLargeException('Vel ei fil på høgst 20 MB.');
+  const format =
+    bytes.subarray(0, 5).toString('latin1') === '%PDF-'
+      ? 'pdf'
+      : bytes.length >= 4 && bytes.readUInt32LE(0) === 0x04034b50
+        ? 'docx'
+        : null;
+  if (!format) throw bad();
+  const text = (format === 'pdf' ? await pdf(bytes) : await docx(bytes))
+    .replace(/\r\n?|\f/g, '\n')
+    .replaceAll(String.fromCharCode(0), '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length > MAX_TEXT) throw big();
+  if (!text)
+    throw new BadRequestException(
+      'Fann ikkje tekst i fila. Vel eit dokument med tekst som kan merkast.',
+    );
+  return { format, text };
+}
+
+/** Stable UTF-16 offsets, the same units as selectionStart in the reader.
+ * Suggestions are never marked automatically. */
+export function passages(text: string) {
+  let actions = false;
+  const found: { start: number; end: number }[] = [];
+  for (const match of text.matchAll(/[^\n]+/g)) {
+    const line = match[0].trim();
+    if (/^prioriterte tiltak\b/i.test(line)) {
+      actions = true;
+      continue;
+    }
+    const heading =
+      /^(?:\d+(?:\.\d+)*[.)]?\s+\p{Lu}|samandrag\b|funn\b|konklusjon\b|tilrådingar\b|anbefalingar\b|vurdering\b)/u;
+    const section =
+      heading.test(line) || /^(Samandrag|Funn|Konklusjon|Tilrådingar|Vurdering)\b/.test(line);
+    if (!section && !actions && !/^[-•–] /.test(line) && !line.includes(' · ')) continue;
+    if (section && !/^\d/.test(line)) actions = false;
+    if (line.length < 4 || line.length > 2500 || /^(tiltak|område) (?:·|frist|ansvar)/i.test(line))
+      continue;
+    const start = match.index + match[0].indexOf(line);
+    let end = start + line.length;
+    if (section && !actions && line.length < 100) {
+      const next = text.slice(end, end + 1000).match(/^\n+([^\n]+)/);
+      if (next) end += next[0].length;
+    }
+    found.push({ start, end });
+    if (found.length === 60) break;
+  }
+  return found;
+}

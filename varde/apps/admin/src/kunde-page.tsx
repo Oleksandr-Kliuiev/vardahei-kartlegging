@@ -15,6 +15,7 @@ import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { roundsOf } from './kundar-page.js';
 import { KundeFunn } from './kunde-funn.js';
+import { KundeDokument } from './kunde-dokument.js';
 import { KundeInnsikt } from './kunde-innsikt.js';
 import { KundeKontaktar } from './kunde-kontaktar.js';
 import { KundeRapport } from './kunde-rapport.js';
@@ -195,10 +196,17 @@ export function KundePage({
             </>,
           ],
           [
+            `${base}/dokument`,
+            <>
+              <Icon name="mappe" small />
+              Dokument
+            </>,
+          ],
+          [
             `${base}/rapport`,
             <>
               <Icon name="dok" small />
-              Samla kunderapport
+              <span className="kunde-rapport-namn">Samla kunderapport</span>
               {marked > 0 && (
                 <span className="fane-tal">
                   {marked}
@@ -221,6 +229,8 @@ export function KundePage({
         <KundeSamtalar client={client.id} full />
       ) : tab === 'til-kunden' ? (
         <TilKunden {...documents} full />
+      ) : tab === 'dokument' ? (
+        <KundeDokument key={client.id} client={client.id} />
       ) : innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
       ) : rapport ? (

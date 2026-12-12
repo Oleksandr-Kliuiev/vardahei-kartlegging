@@ -10,6 +10,8 @@ import {
   UnauthorizedError,
 } from '../privacy/privacy.service.js';
 import { auditWho } from '../auth/audit-who.js';
+import { forgetDocuments } from '../insight/documents-retention.js';
+import { lockDocuments } from '../insight/documents.service.js';
 import { forgetHighlights } from '../insight/insight-retention.js';
 import { forgetReport } from '../insight/report-retention.js';
 import { forgetInterviews } from '../interviews/interview-retention.js';
@@ -23,6 +25,7 @@ export type ClientCounts = DeleteCounts & {
   interviews: number;
   highlights: number;
   report_items: number;
+  documents?: number;
 };
 
 @Injectable()
@@ -82,6 +85,7 @@ export class ForgetService {
       throw new BadRequestException('Kunden finst ikkje.');
     const counts = await this.prisma.$transaction(
       async (tx) => {
+        if (scope.scope === 'client') await lockDocuments(tx, scope.client);
         const responses = await this.privacy.store.deleteScope(tx, scope, who, reason, dryRun);
         // A client's conversations (2.20, class `samtale`) go with its answers; `total` counts both.
         const interviews =
@@ -97,12 +101,17 @@ export class ForgetService {
           scope.scope === 'client'
             ? await forgetHighlights(tx, scope.client, who, reason, dryRun)
             : 0;
+        const documents =
+          scope.scope === 'client'
+            ? await forgetDocuments(tx, scope.client, who, reason, dryRun)
+            : 0;
         const found = {
           ...responses,
+          ...(documents ? { documents } : {}),
           interviews,
           highlights,
           report_items,
-          total: responses.total + interviews + highlights + report_items,
+          total: responses.total + interviews + highlights + report_items + documents,
         };
         await preview(tx, found);
         return found;
@@ -110,7 +119,8 @@ export class ForgetService {
       { timeout: 120_000 },
     );
     if (!dryRun && counts.total) this.events.changed('responses');
-    if (!dryRun && (counts.highlights || counts.report_items)) this.events.changed('innsikt');
+    if (!dryRun && (counts.highlights || counts.report_items || counts.documents))
+      this.events.changed('innsikt');
     return { dry_run: dryRun, ...counts };
   }
 }

@@ -235,6 +235,12 @@ export function RapportKort({
               <Konflikt store={store} field={key('action')} />
             </>
           )}
+          {h.excerpt && (
+            <div className="dok-utdrag">
+              <b>Utdrag · berre for oss</b>
+              <blockquote>{h.excerpt}</blockquote>
+            </div>
+          )}
           {writing ? (
             <div className="skriv" role="status">
               <span className="sr-only">Skriv eit forslag</span>
@@ -247,7 +253,11 @@ export function RapportKort({
               id={`kom-${h.id}`}
               value={h.comment}
               label={`Kommentar til kunden: ${title}`}
-              placeholder="Skriv kommentaren til kunden, eller trykk «Skriv forslag»."
+              placeholder={
+                h.kind === 'document'
+                  ? 'Skriv med eigne ord kva kunden bør vite.'
+                  : 'Skriv kommentaren til kunden, eller trykk «Skriv forslag».'
+              }
               onChange={(v) => store.set(key('comment'), v)}
               onFocus={onFocus}
             />
@@ -255,7 +265,7 @@ export function RapportKort({
           <Konflikt store={store} field={key('comment')} />
           {!writing && (
             <div className="bk-handl">
-              {h.shown === 'tom' && (
+              {h.kind !== 'document' && h.shown === 'tom' && (
                 <button type="button" className="btn sm ai" onClick={onDraft}>
                   <Icon name="gnist" small />
                   Skriv forslag
@@ -267,7 +277,7 @@ export function RapportKort({
                   Godkjenn
                 </button>
               )}
-              {h.shown !== 'tom' && (
+              {h.kind !== 'document' && h.shown !== 'tom' && (
                 <button type="button" className="btn sm" onClick={onDraft}>
                   <Icon name="gnist" small />
                   Skriv på nytt

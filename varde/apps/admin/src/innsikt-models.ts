@@ -87,6 +87,7 @@ export interface Highlight {
   has_comment?: boolean;
 }
 export interface Insight {
+  documents?: number;
   client: { id: string; name: string };
   k: number;
   round: InsightRound | null;

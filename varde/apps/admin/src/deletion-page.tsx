@@ -4,7 +4,14 @@ import { mutate } from './api.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { HoldButton } from './widgets.js';
 
-type Answers = { common: number; leader: number; interviews: number };
+type Answers = {
+  common: number;
+  leader: number;
+  interviews: number;
+  highlights?: number;
+  report_items?: number;
+  documents?: number;
+};
 type Counts = { total: number; dry_run: boolean } & (
   Answers | { contacts: number; registrations: number }
 );
@@ -21,7 +28,11 @@ export function answersText(c: Answers, wholeClient: boolean) {
   const common = `${c.common} ${c.common === 1 ? 'vanleg' : 'vanlege'} svar`;
   const leader = `${c.leader} leiarsvar`;
   if (!wholeClient) return `${common} og ${leader}`;
-  return `${common}, ${leader} og ${c.interviews} ${c.interviews === 1 ? 'samtale' : 'samtalar'}`;
+  const parts = [common, leader, `${c.interviews} ${c.interviews === 1 ? 'samtale' : 'samtalar'}`];
+  if (c.documents) parts.push(c.documents + ' dokument');
+  if (c.highlights) parts.push(c.highlights + ' høgdepunkt');
+  if (c.report_items) parts.push(c.report_items + ' rapportpunkt');
+  return parts.slice(0, -1).join(', ') + ' og ' + parts.at(-1);
 }
 
 export function DeletionPage() {

@@ -11,6 +11,9 @@ import { expect, it } from 'vitest';
 import { JobsService } from '../../src/jobs/jobs.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { ForgetService } from '../../src/modules/retention/forget.service.js';
+import { Readable } from 'node:stream';
+import { DocumentsService } from '../../src/modules/insight/documents.service.js';
+import { pdf } from '../insight/document-files.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
 import { SvarImportService } from '../../src/modules/imports/svar-import.js';
 import { SeedService } from '../../src/modules/rounds/seed.service.js';
@@ -118,6 +121,18 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
         leader: { accepted: 0, suppressed: 1 },
       });
       // Second dump predates a deletion, so apply-db must physically remove its restored common.
+      const client = await db.client.create({
+        data: { name: 'Prøvekunde', slug: 'restore-' + randomUUID() },
+      });
+      const actor = { audit: 'test:restore', name: 'Syntetisk admin' };
+      const original = pdf('Test av gjenoppretting');
+      const docs = t.app.get(DocumentsService);
+      const document = await docs.upload(
+        client.id,
+        'syntetisk.pdf',
+        Readable.from([original]),
+        actor,
+      );
       const postImport = docker(['pg_dump', '-d', '"$DATABASE_URL"', '-Fc', '-N', 'pgboss']);
       const c = new pg.Client({ connectionString: url });
       await c.connect();
@@ -135,6 +150,7 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
           'synthetic restore',
           { sid: randomUUID(), oid: 'test:restore', name: null, via: 'entra' },
         );
+      await docs.remove(client.id, document.id, 0, actor);
       const latestRequests = await db.deletionRequest.findMany();
       const latest = await db.deletionTombstone.findMany();
       await db.$disconnect();
@@ -150,7 +166,11 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
         skipDuplicates: true,
       });
       await db.deletionTombstone.createMany({ data: latest, skipDuplicates: true });
-      expect(await t.app.get(DeletionLedger).apply()).toBe(1);
+      const back = await db.clientDocument.findUniqueOrThrow({ where: { id: document.id } });
+      expect(Buffer.from(back.bytes)).toEqual(original);
+      expect(back.text).toBe('Test av gjenoppretting');
+      expect(await t.app.get(DeletionLedger).apply()).toBe(2);
+      expect(await db.clientDocument.count({ where: { client_id: client.id } })).toBe(0);
       expect(await t.app.get(DeletionLedger).apply()).toBe(0);
     } finally {
       await t.app.close();

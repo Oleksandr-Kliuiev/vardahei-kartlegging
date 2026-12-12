@@ -154,6 +154,7 @@ model Client {
   contacts          Contact[]
   interviews        Interview[]
   highlights        ClientHighlight[]
+  documents         ClientDocument[]
   report            ClientReport?
 
   @@map("client")
@@ -718,6 +719,27 @@ model InterviewAction {
   @@map("interview_action")
 }
 
+/// Client report bank (2.25). An original and its extracted text are kept
+/// together, and a highlight references offsets rather than copying the text.
+model ClientDocument {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id  String    @db.Uuid
+  client     Client    @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  name       String
+  format     String
+  bytes      Bytes
+  size       Int
+  digest     String
+  text       String
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  created_by String
+  highlights ClientHighlight[]
+
+  @@unique([client_id, digest])
+  @@unique([id, client_id])
+  @@map("client_document")
+}
+
 /// A highlight on the client page (2.23, Kundeinnsikt; data class `innsikt`, ADR-017): a pointer to one
 /// fact of the client — a theme or a saved finding of a released round, a rated question of a finished
 /// conversation; later (2.25) a passage of a document or one written by hand. It keeps the reference,
@@ -726,6 +748,8 @@ model InterviewAction {
 /// `source` is the canonical key of `ref`, so a fact is marked once per client. A report item (2.24)
 /// will point at a highlight.
 model ClientHighlight {
+  document_id String? @db.Uuid
+  document ClientDocument? @relation(fields:[document_id,client_id],references:[id,client_id],onDelete:Cascade)
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   client_id  String   @db.Uuid
   client     Client   @relation(fields: [client_id], references: [id], onDelete: Cascade)

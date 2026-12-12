@@ -17,7 +17,15 @@ const fallbackSecret = randomBytes(32).toString('hex');
 
 export async function configureApp<T extends NestFastifyApplication>(app: T): Promise<T> {
   registerRequestLog(app.getHttpAdapter().getInstance());
-  registerOriginGuard(app.getHttpAdapter().getInstance());
+  const http = app.getHttpAdapter().getInstance();
+  registerOriginGuard(http);
+  // Stream the one upload route only. The guard runs before any file is
+  // buffered, and ordinary JSON endpoints keep Fastify's usual body limit.
+  http.addContentTypeParser('application/vnd.varde.document', (req, stream, done) => {
+    if (req.method !== 'POST' || !/^\/api\/admin\/clients\/[\da-f-]+\/documents$/i.test(req.url))
+      return done(Object.assign(new Error('Ugyldig filtype.'), { statusCode: 415 }));
+    done(null, stream);
+  });
   app.useGlobalFilters(new QuerySafeExceptionFilter());
   await app.register(fastifyCookie, {
     secret: sessionSecret() ?? fallbackSecret,

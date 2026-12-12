@@ -5,6 +5,7 @@
 // and points (higher is better) or the share of answers with high risk, as the person chose.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { follow } from './nav.js';
 import { Icon } from './icons.js';
 import { listText } from './norsk.js';
 import {
@@ -107,6 +108,21 @@ export function KundeInnsikt({ client }: { client: string }) {
       <div className="s8 innsikt-kol">
         <Rundar data={data} mark={mark} s={sprak} />
         <Samtalar data={data} mark={mark} s={sprak} />
+        <section className="kort" aria-labelledby="innsikt-dok">
+          <div className="kort-hovud">
+            <h2 id="innsikt-dok">
+              <Icon name="mappe" />
+              Dokument ({data.documents ?? 0})
+            </h2>
+            <a
+              className="btn sm"
+              href={`/admin/clients/${client}/dokument`}
+              onClick={(e) => follow(e, e.currentTarget.pathname)}
+            >
+              Opne rapportbanken
+            </a>
+          </div>
+        </section>
       </div>
       <div className="s4 innsikt-side">
         <Valt

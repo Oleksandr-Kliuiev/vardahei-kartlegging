@@ -83,6 +83,8 @@ export class ReportDrafts {
     const { report, row, source, reader } = await this.store.item(client, itemId);
     if (row.comment !== expect) throw changed(row.comment, row.updated_by, row.updated_at);
     const length = lengthOf(row.comment, row.draft_length, report.tone as Tone);
+    if (source.kind === 'document')
+      throw new BadRequestException('Skriv sjølv ein kommentar til utdraget.');
     const d = await this.draftOf(client, row, source, length, await reader.sprak());
     if (!d)
       throw new BadRequestException(
@@ -129,7 +131,7 @@ export class ReportDrafts {
     const sprak = await reader.sprak();
     const drafts: [Row, Draft][] = [];
     for (const r of rows) {
-      if (!r.included || r.comment.trim()) continue;
+      if (!r.included || r.comment.trim() || r.highlight.kind === 'document') continue;
       const d = await this.draftOf(client, r, await reader.resolve(r.highlight), tone, sprak);
       if (d) drafts.push([r, d]);
     }

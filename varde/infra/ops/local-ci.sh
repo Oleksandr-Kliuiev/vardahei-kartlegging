@@ -53,6 +53,7 @@ docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=varde -e PO
 for _ in $(seq 1 60); do docker exec "$PG" pg_isready -U varde -d varde_ci > /dev/null 2>&1 && break; sleep 1; done
 
 # job check
+step "pdf reader" pdftotext -v
 step "install" pnpm install --frozen-lockfile
 step "lint" pnpm -r lint
 step "test" pnpm -r test

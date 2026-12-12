@@ -75,7 +75,14 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
   await fits(page, 1360);
   await page.goto(`/admin/clients/${s.kunde.client}`);
   const tabs = page.getByRole('navigation', { name: 'Kundesider' });
-  for (const label of ['Oversikt', 'Samtale', 'Til kunden', 'Innsikt', 'Samla kunderapport']) {
+  for (const label of [
+    'Oversikt',
+    'Samtale',
+    'Dokument',
+    'Til kunden',
+    'Innsikt',
+    'Samla kunderapport',
+  ]) {
     const tab = tabs.getByRole('link', { name: label });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-current', 'page');

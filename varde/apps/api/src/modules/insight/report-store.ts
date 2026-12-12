@@ -69,13 +69,14 @@ export class ReportStore {
     });
     const missing = await this.prisma.clientHighlight.findMany({
       where: { client_id: client.id, item: null },
-      select: { id: true, level: true },
+      select: { id: true, level: true, kind: true, ref: true },
     });
     if (missing.length)
       await this.prisma.clientReportItem.createMany({
         data: missing.map((h) => ({
           report_id: report.id,
           highlight_id: h.id,
+          ...(h.kind === 'document' ? { area: (h.ref as { area: string }).area } : {}),
           due: DEFAULT_DUE[h.level] ?? null,
         })),
         skipDuplicates: true,

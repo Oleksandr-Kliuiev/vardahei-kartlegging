@@ -83,6 +83,7 @@ export class ReportService {
           due: r.due as Due | null,
           title: r.title ?? s.title ?? '',
           title_default: s.title,
+          ...(s.kind === 'document' ? { excerpt: s.excerpt } : {}),
           action: r.action,
           comment: r.comment,
           note: r.note,
