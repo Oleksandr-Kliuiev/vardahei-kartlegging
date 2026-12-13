@@ -57,13 +57,17 @@ export function todos(input: {
       title: 'Arkivet frå kartlegging',
       text: `${input.reminder.overdue ? 'Fristen har gått ut.' : 'Fristen nærmar seg.'} Slett arkivet seinast ${input.reminder.delete_by}. Stadfest slettinga med Vardahei IT.`,
     });
+  const addressed = new Set<string>();
   const deadlines: { d: number; t: Ting }[] = [];
   for (const r of input.rounds.filter((x) => x.status === 'open'))
     for (const rc of r.round_clients) {
       const d = daysTo(rc.deadline, now);
       if (rc.status !== 'open' || d === null || d > DAYS_AHEAD) continue;
       const n = input.progress.get(rc.id)?.responses_total;
-      const answered = n === undefined ? 'Svartala er ikkje tilgjengelege.' : `${n} svar så langt.`;
+      if (n === undefined) continue;
+      addressed.add(rc.id);
+      const check = d >= 0 && !rc.invitation_sent_at && !rc.reminder_sent_at && n === 0;
+      const answered = `${n} svar så langt.`;
       const reminded = rc.reminder_sent_at
         ? ` Påminning sendt ${longDate(new Date(rc.reminder_sent_at))}.`
         : '';
@@ -71,12 +75,13 @@ export function todos(input: {
         d,
         t: {
           key: `frist:${rc.id}`,
-          to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}`,
+          to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}${check ? '&tekst=invitasjon' : ''}`,
           tone: 'warn',
           icon: 'flagg',
           title: deadlineTitle(rc.client.name, d),
-          text:
-            d < 0
+          text: check
+            ? 'Sjekk om invitasjonen er send før du minner kunden på fristen.'
+            : d < 0
               ? `${answered}${reminded} Steng for svar eller flytt fristen.`
               : rc.reminder_sent_at
                 ? `${answered}${reminded}`
@@ -86,7 +91,7 @@ export function todos(input: {
     }
   out.push(...deadlines.sort((a, b) => a.d - b.d).map((x) => x.t));
   // The next step in an open round: a client still closed, an invitation nobody has answered or
-  // marked as sent. One line per round, so 48 clients do not become 48 lines.
+  // marked as sent. Each invitation leads straight to the matching client.
   for (const r of input.rounds.filter((x) => x.status === 'open')) {
     const to = (list: typeof r.round_clients, task: string) =>
       `/admin/rounds/${r.id}/utsending?oppgave=${task}${list.length === 1 ? '&kunde=' + list[0]!.id : ''}`;
@@ -106,16 +111,18 @@ export function todos(input: {
       (rc) =>
         rc.status === 'open' &&
         !rc.invitation_sent_at &&
+        !rc.reminder_sent_at &&
+        !addressed.has(rc.id) &&
         input.progress.get(rc.id)?.responses_total === 0,
     );
-    if (silent.length)
+    for (const rc of silent)
       out.push({
-        key: `invitasjon:${r.id}`,
-        to: to(silent, 'invitasjon'),
+        key: `invitasjon:${rc.id}`,
+        to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}&tekst=invitasjon`,
         tone: '',
         icon: 'flagg',
-        title: `Invitasjonen til ${names(silent)} er ikkje merkt som send`,
-        text: `«${r.name}»: ingen har svart enno. Hent invitasjonen, send ho til leiaren og merk ho som send.`,
+        title: `Invitasjonen til ${rc.client.name} er ikkje merkt som send`,
+        text: `Ingen svar frå ${rc.client.name} i «${r.name}». Sjekk om invitasjonen er send.`,
       });
   }
   for (const r of input.rounds) {
@@ -244,8 +251,29 @@ function HaldFram({ surveys }: { surveys: SurveySummary[] }) {
   );
 }
 
+type Pending = { kind: 'talk' | 'referat' | 'report'; id: string; client: string; round: string };
+function inbox(p: Pending): Ting {
+  const talk = p.kind === 'talk',
+    report = p.kind === 'report';
+  return {
+    key: p.kind + p.id,
+    tone: talk ? '' : 'warn',
+    icon: 'dok',
+    title: `${talk ? 'Hald fram med samtalen' : report ? 'Samla kunderapport' : 'Samtalereferat'} · ${p.client}`,
+    text: talk ? p.round : `${p.round ? p.round + ' · ' : ''}Ikkje sendt`,
+    to: report
+      ? `/admin/clients/${p.id}/rapport`
+      : `/admin/samtalar/${p.id}${talk ? '' : '/referat'}`,
+  };
+}
+
 export function IdagPage() {
   useTitle('I dag');
+  const pending = useQuery({
+    queryKey: ['innsikt', 'pending-documents'],
+    queryFn: () => api<Pending[]>('/api/admin/clients/work/pending'),
+    refetchOnMount: 'always',
+  });
   const rounds = useRounds();
   const surveys = useQuery({
     queryKey: ['surveys'],
@@ -266,11 +294,13 @@ export function IdagPage() {
   const selected = open.find((r) => r.id === chosen) ?? open[0];
   const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });
   const byClient = new Map(
-    progress.flatMap((p) => p.data?.clients ?? []).map((p) => [p.round_client_id, p]),
+    progress
+      .flatMap((p) => (p.isError ? [] : (p.data?.clients ?? [])))
+      .map((p) => [p.round_client_id, p]),
   );
   const name = useQueryClient().getQueryData<{ name: string | null }>(['session'])?.name ?? null;
   const loading = progress.some((p) => p.isLoading);
-  const sources = [rounds, surveys, seminars, reminder, ...progress];
+  const sources = [rounds, surveys, seminars, reminder, pending, ...progress];
   const failed = sources.filter((source) => source.isError);
   const loaded = sources.every((source) => source.isSuccess);
   const items = todos({
@@ -280,6 +310,12 @@ export function IdagPage() {
     contacts: seminars.data?.contacts_to_review ?? 0,
     reminder: typeof reminder.data?.delete_by === 'string' ? reminder.data : null,
   });
+  const extra = Array.isArray(pending.data) ? pending.data : [];
+  const groups = [
+    { name: 'Hald fram med samtalar', rows: extra.filter((p) => p.kind === 'talk') },
+    { name: 'Dokument som ventar', rows: extra.filter((p) => p.kind !== 'talk') },
+  ];
+  const total = items.length + extra.length;
   return (
     <>
       <div className="sidetittel idag-hovud">
@@ -291,12 +327,12 @@ export function IdagPage() {
               ? 'Vi fekk ikkje henta heile lista.'
               : !loaded
                 ? 'Hentar det som ventar …'
-                : items.length
+                : total
                   ? 'Dette ventar på deg.'
                   : 'Ingenting ventar på deg no.'
           }
         />
-        {loaded && items.length > 0 && (
+        {loaded && total > 0 && (
           <a
             className="linkbtn idag-snarveg"
             href="#idag-ventar"
@@ -307,7 +343,7 @@ export function IdagPage() {
               title?.scrollIntoView?.({ block: 'start' });
             }}
           >
-            {items.length} {items.length === 1 ? 'oppgåve' : 'oppgåver'}
+            {total} {total === 1 ? 'oppgåve' : 'oppgåver'}
           </a>
         )}
         {selected && (
@@ -351,7 +387,7 @@ export function IdagPage() {
             <h2 id="idag-ventar" tabIndex={-1}>
               Ventar på deg
             </h2>
-            {loaded && <span className="idag-tal">{items.length}</span>}
+            {loaded && <span className="idag-tal">{total}</span>}
           </div>
           <div className="kort-innhald">
             {!loaded && !failed.length && (
@@ -359,7 +395,7 @@ export function IdagPage() {
                 Hentar resten av lista …
               </p>
             )}
-            {loaded && items.length === 0 && (
+            {loaded && total === 0 && (
               <p className="tom">
                 Ingen fristar, utkast eller rapportar ventar. Nye ting dukkar opp her.
               </p>
@@ -371,6 +407,22 @@ export function IdagPage() {
                 </li>
               ))}
             </ul>
+            {groups
+              .filter((g) => g.rows.length)
+              .map((g) => (
+                <details key={g.name} open className="arbeidsliste">
+                  <summary>
+                    {g.name} ({g.rows.length})
+                  </summary>
+                  <ul className="ting-liste">
+                    {g.rows.map((p) => (
+                      <li key={p.kind + p.id}>
+                        <TingRad t={inbox(p)} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
           </div>
         </section>
         <div className="s5 idag-side">

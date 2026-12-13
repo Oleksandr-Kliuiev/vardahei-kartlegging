@@ -255,6 +255,11 @@ const referat = (status: Referat['status'] = 'done'): Referat => ({
   ],
 });
 
+it('keeps coverage and draft warnings on the sheets themselves', () => {
+  view = mount(<Ark r={{ ...referat(), status: 'in_progress' }} ordsett="handling" />);
+  expect(view.div.querySelectorAll('.sm-ark .sm-ark-utkast')).toHaveLength(2);
+  expect(view.div.querySelector('.sm-ark')!.textContent).toContain('3 av 4 spørsmål er vurderte.');
+});
 it('writes the referat on two sheets: Manglar before Forbetring, every answer, no own notes', () => {
   view = mount(<Ark r={referat()} ordsett="tilstand" />);
   const [one, two] = [...view.div.querySelectorAll('article.sm-ark')];

@@ -80,13 +80,23 @@ export function Kundeval({
         >
           {tag === null && !words ? 'Vel alle' : `Vel alle viste (${shown.length})`}
         </button>
+        {hidden > 0 && (
+          <button
+            type="button"
+            className="btn sm ghost"
+            disabled={hidden === chosen.length}
+            onClick={() => onChange(chosen.filter((x) => !shown.some((c) => c.id === x)))}
+          >
+            Fjern dei viste ({chosen.length - hidden})
+          </button>
+        )}
         <button
           type="button"
           className="btn sm ghost"
           disabled={!chosen.length}
           onClick={() => onChange([])}
         >
-          Vel ingen
+          {hidden ? `Fjern alle (${chosen.length})` : 'Vel ingen'}
         </button>
       </div>
       <div className="kval-liste">

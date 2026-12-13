@@ -19,6 +19,7 @@ import {
   parseItemField,
   parseReportField,
   parseSent,
+  parsePrint,
 } from './report-input.js';
 import { ReportDrafts } from './report-drafts.service.js';
 import { ReportService } from './report.service.js';
@@ -83,7 +84,7 @@ export class ReportController {
   /** «Lagre som PDF»: 409 unless every included comment is approved and the report read through. */
   @Post('export')
   @HttpCode(200)
-  export(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
-    return this.report.export(id, actor(req));
+  export(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: unknown) {
+    return this.report.export(id, actor(req), parsePrint(body));
   }
 }

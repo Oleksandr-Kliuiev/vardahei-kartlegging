@@ -180,16 +180,17 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .kundekort-topp { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .kundekort-topp h3 { font-size: 16px; margin: 0; }
 .kundekort-topp small { color: var(--ink-muted); font-size: 12.5px; }
-.kundekort-midt { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+.kundekort-midt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 14px; align-items: center; }
 .kundekort-midt dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; }
 .kundekort-midt dt { color: var(--ink-muted); }
 .kundekort-midt dd { margin: 0; color: var(--ink-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
 .kundekort .knappar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kundekort .utsending { grid-column: 1 / -1; }
-.ring { width: 64px; height: 64px; }
-.ring .bak { fill: none; stroke: var(--bg-sunken); stroke-width: 7; }
-.ring .fram { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset calc(900ms * var(--motion-scale)) var(--ease-inn); }
-.ring text { font-family: var(--font); font-weight: 760; font-size: 15px; fill: var(--ink-strong); }
+ .svar-tal { color: var(--ink-strong); font-size: 18px; font-weight: 730; }
+.arbeidsliste, .runde-avslutt, .runde-slutt { margin-block: 12px; padding: 14px; background: var(--surface); border-radius: var(--r-md); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.arbeidsliste summary, .runde-avslutt summary { cursor: pointer; font-weight: 650; }
+.runde-slutt { display: grid; gap: 12px; justify-items: start; }
+.dok-start { display: grid; gap: 10px; margin-top: 12px; }
 .hald-wrap { display: inline-grid; gap: 6px; justify-items: start; }
 .hald { position: relative; overflow: hidden; }
 .hald .fyll { position: absolute; inset: 0; background: color-mix(in oklab, var(--danger-solid) 24%, transparent); transform: scaleX(0); transform-origin: left; pointer-events: none; }

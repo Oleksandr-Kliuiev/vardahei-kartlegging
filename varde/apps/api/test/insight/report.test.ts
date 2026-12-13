@@ -365,7 +365,10 @@ describe('the report of a client (2.24)', () => {
     expect((await exportIt()).statusCode).toBe(409);
     expect(await message()).toBe('Ingen høgdepunkt er med i rapporten enno.');
     // 2.29: nothing to mark as sent before it is saved as PDF.
-    expect((await call('PUT', `${base()}/sent`, { sent: true, version: 1 })).statusCode).toBe(409);
+    expect(
+      (await call('PUT', `${base()}/sent`, { sent: true, version: 1, seen: '0'.repeat(32) }))
+        .statusCode,
+    ).toBe(409);
     expect((await markRead()).statusCode).toBe(409);
     expect((await put(fi.id, { field: 'included', value: true, expect: false })).statusCode).toBe(
       200,
@@ -393,6 +396,15 @@ describe('the report of a client (2.24)', () => {
     const before = await f.prisma.auditLog.count({ where: { what: 'insight.report.export' } });
     const done = await exportIt();
     expect(done.statusCode, done.body).toBe(200);
+    const unconfirmed = (await get()).report;
+    expect(unconfirmed.exported).toBeNull();
+    expect(unconfirmed.history).toHaveLength(0);
+    expect(done.json()).toMatchObject({ version: null, exported_at: null });
+    const confirm = done.json<{ mark: string }>().mark;
+    expect((await call('POST', `${base()}/export`, { confirm: '0'.repeat(32) })).statusCode).toBe(
+      409,
+    );
+    expect((await call('POST', `${base()}/export`, { confirm })).statusCode).toBe(200);
     const sheet = done.json<{ sheet: ReportView['sheet'] }>().sheet;
     expect(sheet.print).toBe(true);
     expect(sheet.meta).not.toContain('Utkast');
@@ -419,12 +431,23 @@ describe('the report of a client (2.24)', () => {
     expect((await sent({ sent: true })).statusCode).toBe(400);
     const version = (await get()).report.version!;
     expect(version).toBeGreaterThan(0);
-    const res = await sent({ sent: true, version });
+    const waiting = async () => {
+      const res = await call('GET', '/api/admin/clients/work/pending');
+      expect(res.statusCode).toBe(200);
+      return res
+        .json<{ kind: string; id: string }[]>()
+        .some((r) => r.kind === 'report' && r.id === daco.id);
+    };
+    expect(await waiting()).toBe(true);
+    const seen = (await get()).report.mark;
+    expect((await sent({ sent: true, version, seen: '0'.repeat(32) })).statusCode).toBe(409);
+    const res = await sent({ sent: true, version, seen });
     expect(res.statusCode, res.body).toBe(200);
     expect((await get()).report.sent).toMatchObject({ by: 'Syntetisk admin' });
-    expect((await sent({ sent: false, version })).statusCode).toBe(200);
+    expect(await waiting()).toBe(false);
+    expect((await sent({ sent: false, version, seen })).statusCode).toBe(200);
     expect((await get()).report.sent).toBeNull();
-    expect((await sent({ sent: false, version })).statusCode).toBe(200);
+    expect((await sent({ sent: false, version, seen })).statusCode).toBe(200);
     const whats = (
       await f.prisma.auditLog.findMany({
         where: { what: { startsWith: 'insight.report.' }, target: `client:${daco.id}` },
@@ -456,9 +479,11 @@ describe('the report of a client (2.24)', () => {
   it('binds manual delivery to a verified export and retains just fingerprints and dates', async () => {
     const first = (await get()).report;
     const version = first.version!;
-    const sent = (value: boolean) => call('PUT', `${base()}/sent`, { sent: value, version });
+    const sent = (value: boolean) =>
+      call('PUT', `${base()}/sent`, { sent: value, version, seen: first.mark });
     expect((await sent(true)).statusCode).toBe(200);
-    const reprint = await exportIt();
+    const save = (confirm: string) => call('POST', `${base()}/export`, { confirm });
+    const reprint = await save(first.mark);
     expect(reprint.json()).toMatchObject({ version });
     expect((await get()).report.sent).toBeTruthy();
     const previous = first.sections['grunnlag']!;
@@ -471,7 +496,7 @@ describe('the report of a client (2.24)', () => {
     expect(changed).toMatchObject({ version: null, exported: null, sent: null });
     expect(changed.parts['grunnlag']).not.toBe(changed.history[0]!.parts['grunnlag']);
     expect((await markRead()).statusCode).toBe(200);
-    const duplicates = await Promise.all([exportIt(), exportIt()]);
+    const duplicates = await Promise.all([save(changed.mark), save(changed.mark)]);
     for (const d of duplicates) expect(d.json()).toMatchObject({ version: version + 1 });
     expect((await sent(false)).statusCode).toBe(409);
     expect((await sent(true)).statusCode).toBe(409);
@@ -490,6 +515,29 @@ describe('the report of a client (2.24)', () => {
     expect(
       (await setReport({ field: 'grunnlag', expect: !previous, value: previous })).statusCode,
     ).toBe(200);
+    expect((await markRead()).statusCode).toBe(200);
+    expect((await save(first.mark)).statusCode).toBe(200);
+  });
+
+  it('keeps delivery of an earlier revision separate after an edit', async () => {
+    const before = await get();
+    const seen = before.report.mark;
+    const send = () =>
+      call('PUT', `${base()}/sent`, { sent: true, version: before.report.version, seen });
+    expect((await send()).statusCode).toBe(200);
+    const delivered = (await get()).report.sent;
+    expect(delivered).not.toBeNull();
+    const row = itemOf(before, 'finding');
+    expect(
+      (await put(row.id, { field: 'action', value: 'Avtal eit nytt møte.', expect: row.action }))
+        .statusCode,
+    ).toBe(200);
+    expect((await get()).report).toMatchObject({
+      sent: null,
+      exported: null,
+      previous_sent_at: delivered!.at,
+    });
+    expect((await send()).statusCode).toBe(409);
   });
 
   it('«Skriv forslag til alle» fills only the empty included items and leaves a written one', async () => {
@@ -562,7 +610,10 @@ describe('the report of a client (2.24)', () => {
     ]);
     // Taking a highlight away takes its item along.
     const item = itemOf(await get(), 'theme');
-    await call('DELETE', `/api/admin/clients/${daco.id}/highlights/${item.highlight}`);
+    const path = `/api/admin/clients/${daco.id}/highlights/${item.highlight}`;
+    expect((await call('DELETE', path)).statusCode).toBe(409);
+    const row = await f.prisma.clientReportItem.findUniqueOrThrow({ where: { id: item.id } });
+    await call('DELETE', path + '?confirm=' + encodeURIComponent(row.updated_at.toISOString()));
     expect(await f.prisma.clientReportItem.count({ where: { id: item.id } })).toBe(0);
     expect((await get()).items).toHaveLength(1);
   });

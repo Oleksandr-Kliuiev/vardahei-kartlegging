@@ -17,6 +17,7 @@ import { animate, ease } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
+import { useInterviewRounds } from './samtale-models.js';
 import { useClients, useRounds, useSurveys } from './queries.js';
 
 export interface Section {
@@ -397,6 +398,7 @@ export function Palette({
 }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const talks = useInterviewRounds(open);
   const clients = useClients(),
     rounds = useRounds(),
     surveys = useSurveys();
@@ -444,6 +446,32 @@ export function Palette({
       to: `/admin/rounds/${r.id}`,
       icon: 'flagg' as const,
     })),
+    ...(Array.isArray(talks.data) ? talks.data : []).map((r) => ({
+      label: r.name,
+      hint: 'Samtalerunde',
+      to: `/admin/samtalar/runde/${r.id}`,
+      icon: 'flagg' as const,
+    })),
+    ...(q.trim()
+      ? (rounds.data ?? [])
+          .filter((r) => r.status === 'closed' || r.status === 'archived')
+          .map((r) => ({
+            label: `Rapport frå runden · ${r.name}`,
+            hint: 'Rapportar',
+            to: `/admin/rounds/${r.id}/rapportar`,
+            icon: 'dok' as const,
+          }))
+      : []),
+    ...(q.trim()
+      ? (clients.data ?? [])
+          .filter((c) => !c.archived_at)
+          .map((c) => ({
+            label: `Samla kunderapport · ${c.name}`,
+            hint: 'Rapportar',
+            to: `/admin/clients/${c.id}/rapport`,
+            icon: 'dok' as const,
+          }))
+      : []),
     // A survey opens where it is worked on: the draft when there is one, else the newest version.
     ...(surveys.data ?? []).flatMap((s) => {
       const target = s.draft?.id ?? s.versions[0]?.id;
@@ -480,7 +508,7 @@ export function Palette({
             ref={input}
             type="text"
             value={q}
-            placeholder="Søk etter ein kunde, ein runde eller ei side"
+            placeholder="Søk etter kunde, runde, samtale eller rapport"
             aria-label="Søk"
             aria-controls="palett-liste"
             autoComplete="off"

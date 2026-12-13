@@ -12,7 +12,7 @@ function inDays(n: number) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-test('a deadline within a week opens the reminder for that client on the round page', async ({
+test('a deadline checks the invitation first, then offers the reminder after it was sent', async ({
   page,
 }) => {
   await login(page);
@@ -33,10 +33,12 @@ test('a deadline within a week opens the reminder for that client on the round p
   const rc = round_client_ids[0]!;
   await page.reload();
   const invitation = page.locator(
-    `a.ting[href="/admin/rounds/${id}/utsending?oppgave=invitasjon&kunde=${rc}"]`,
+    `a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}&tekst=invitasjon"]`,
   );
   const original = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(invitation).toHaveCount(1);
+  await expect(invitation).toContainText('Sjekk om invitasjonen er send');
   await invitation.click();
   const company = page.getByRole('article', { name: 'Syntetisk admin kunde' });
   await expect(company.getByRole('button', { name: 'Invitasjon', exact: true })).toHaveAttribute(
@@ -50,6 +52,10 @@ test('a deadline within a week opens the reminder for that client on the round p
   expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(heading.y + heading.height).toBeLessThanOrEqual(844);
   await page.setViewportSize(original);
+  await company
+    .getByRole('button', { name: 'Merk invitasjonen til Syntetisk admin kunde som sendt' })
+    .click();
+  await expect(company.locator('.sendt-ja')).toContainText('Sendt');
   await menu(page, 'I dag');
   const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
   await expect(item).toContainText('Syntetisk admin kunde: fristen er om 2 dagar');

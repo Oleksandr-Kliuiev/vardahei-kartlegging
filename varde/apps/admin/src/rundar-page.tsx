@@ -21,15 +21,18 @@ function RundeRad({
 }: {
   round: Round;
   version: Version | undefined;
-  answers: ReadonlyMap<string, number>;
+  answers: ReturnType<typeof useAnswers>;
 }) {
   const to = `/admin/rounds/${round.id}`;
   const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
   const n = round.round_clients.length;
   const open = round.status === 'open';
-  const ready = round.round_clients.every((rc) => answers.has(rc.id));
-  const svar = ready ? round.round_clients.reduce((s, rc) => s + answers.get(rc.id)!, 0) : null;
-  const reached = round.round_clients.filter((rc) => (answers.get(rc.id) ?? 0) > 0).length;
+  const known = round.round_clients.filter((rc) => rc.status !== 'draft');
+  const svar = known.every((rc) => answers.counts.has(rc.id))
+    ? known.reduce((s, rc) => s + answers.counts.get(rc.id)!, 0)
+    : null;
+  const ready = svar !== null && !answers.pending.has(round.id) && !answers.errors.has(round.id);
+  const reached = known.filter((rc) => (answers.counts.get(rc.id) ?? 0) > 0).length;
   const deadline = open && nextDeadline(round);
   const unsent = unsentReports(round).length;
   const facts = [
@@ -65,7 +68,15 @@ function RundeRad({
             {deadlineText(deadline)}
           </small>
         )}
-        {open && <small>{svar ?? '–'} svar</small>}
+        {round.status === 'open' && (
+          <small>
+            {answers.pending.has(round.id)
+              ? 'Hentar svar …'
+              : answers.errors.has(round.id) || svar === null
+                ? 'Svar ikkje tilgjengelege'
+                : `${svar} svar`}
+          </small>
+        )}
         {unsent > 0 && (
           <small data-usende>
             {unsent === 1 ? '1 rapport ikkje send' : `${unsent} rapportar ikkje sende`}
@@ -125,6 +136,14 @@ export function RundarPage() {
   );
   return (
     <>
+      {answers.errors.size > 0 && (
+        <p role="alert">
+          Fekk ikkje henta svara.{' '}
+          <button type="button" className="linkbtn" onClick={answers.retry}>
+            Prøv igjen
+          </button>
+        </p>
+      )}
       <div className="bib-topp">
         <div className="rundar-sok">
           <Finn>

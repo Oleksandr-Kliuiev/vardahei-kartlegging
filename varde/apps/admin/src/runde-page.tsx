@@ -260,14 +260,29 @@ export function RundePage({
             </div>
           </section>
         ) : (
-          <ProgressRound round={round} />
+          <>
+            {round.status === 'open' && (
+              <details className="runde-avslutt">
+                <summary>Sjå kva som skjer når du avsluttar runden</summary>
+                <RoundEnd round={round} />
+              </details>
+            )}
+            <ProgressRound round={round} />
+          </>
         ))}
       {fane === 'utsending' && (
         <Utsending
           key={search}
           round={round}
           asked={valt?.id ?? null}
-          task={params.get('oppgave') ?? (params.has('kunde') ? 'paminn' : '')}
+          task={
+            params.get('oppgave') ??
+            (params.get('tekst') === 'invitasjon'
+              ? 'invitasjon'
+              : params.has('kunde')
+                ? 'paminn'
+                : '')
+          }
         />
       )}
       {fane === 'resultat' &&
@@ -297,7 +312,9 @@ export function RundePage({
 function AddClient({ round, clients }: { round: Round; clients: Client[] }) {
   const [selected, setSelected] = useState('');
   const action = useAction();
-  const available = clients.filter((c) => !round.round_clients.some((rc) => rc.client_id === c.id));
+  const available = clients.filter(
+    (c) => !c.archived_at && !round.round_clients.some((rc) => rc.client_id === c.id),
+  );
   if (!available.length) return null;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -358,6 +375,7 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
           ? rc.status === 'draft'
           : rc.status === 'open' &&
             !rc.invitation_sent_at &&
+            !rc.reminder_sent_at &&
             progress.data?.clients.some(
               (p) => p.round_client_id === rc.id && p.responses_total === 0,
             ),
@@ -390,7 +408,7 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
         <div className="kundekort-grid">
           {clientsToShow.map((rc) => (
             <RoundClientCard
-              key={rc.id}
+              key={`${rc.id}-${asked === rc.id}-${task}`}
               rc={rc}
               round={round.id}
               progress={progress.data?.clients.find((p) => p.round_client_id === rc.id)}
@@ -440,15 +458,7 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
             }
           />
         )}
-        {round.status === 'open' && (
-          <HoldButton
-            className="fare"
-            label="Avslutt heile runden"
-            hint="Hald inne knappen i over eitt sekund for å avslutte runden. Lenkjene sluttar då å verke."
-            disabled={action.isPending}
-            onConfirm={() => action.mutate(() => mutate(`/api/admin/rounds/${round.id}/close`))}
-          />
-        )}
+        {round.status === 'open' && <RoundEnd round={round} />}
         <ErrorMessage error={action.error ?? progress.error ?? clients.error} />
       </section>
       <Logg title="Hendingar i runden" round={round.id} />
@@ -456,13 +466,45 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
   );
 }
 
-/** Progress of the open rounds in a list (Rundar, Kundar): answers so far per round client. */
+function RoundEnd({ round }: { round: Round }) {
+  const action = useAction();
+  const n = (s: string) => round.round_clients.filter((c) => c.status === s).length;
+  return (
+    <div className="runde-slutt">
+      <p>
+        <b>{round.name}</b> · {n('open')} opne · {n('draft')} ikkje opna
+      </p>
+      <p>
+        Alle lenkjene sluttar å verke, også for dei som ikkje har svart. Resultata blir publiserte.
+        Du kan ikkje opne runden att.
+      </p>
+      <HoldButton
+        className="fare"
+        label="Avslutt heile runden"
+        hint="Hald inne knappen i over eitt sekund for å avslutte runden. Lenkjene sluttar då å verke."
+        disabled={action.isPending}
+        onConfirm={() => action.mutate(() => mutate(`/api/admin/rounds/${round.id}/close`))}
+      />
+      <ErrorMessage error={action.error} />
+    </div>
+  );
+}
+
+/** Progress for each round. A failed request must never become a count of zero. */
 export function useAnswers(rounds: Round[]) {
   const open = rounds.filter((r) => r.status === 'open');
   const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });
-  return new Map(
-    progress
-      .flatMap((p) => p.data?.clients ?? [])
-      .map((p) => [p.round_client_id, p.responses_total]),
-  );
+  return {
+    counts: new Map(
+      progress
+        .flatMap((p) => p.data?.clients ?? [])
+        .map((p) => [p.round_client_id, p.responses_total]),
+    ),
+    pending: new Set(open.filter((_, i) => progress[i]?.isLoading).map((r) => r.id)),
+    errors: new Set(open.filter((_, i) => progress[i]?.isError).map((r) => r.id)),
+    retry: () =>
+      progress.forEach((p) => {
+        if (p.isError) void p.refetch();
+      }),
+  };
 }

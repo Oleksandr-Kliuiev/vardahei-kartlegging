@@ -68,7 +68,9 @@ export function KundePage({
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const client = clients.data?.find((c) => c.id === id);
-  useTitle(client?.name);
+  const section =
+    tab === 'innsikt' ? 'Innsikt' : tab === 'rapport' ? 'Samla kunderapport' : 'Oversikt';
+  useTitle(client ? `${section} · ${client.name}` : undefined);
   const mine = roundsOf(rounds.data, id);
   const answered = mine.filter((r) => r.has_data);
   const results = useQueries({

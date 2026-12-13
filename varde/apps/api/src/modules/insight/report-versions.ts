@@ -32,6 +32,7 @@ export function versionView(history: ClientReportExport[], print: Print, approve
   const current = approved && history[0]?.mark === print.mark ? history[0] : null;
   return {
     version: current?.version ?? null,
+    previous_sent_at: current?.sent_at ? null : (history.find((v) => v.sent_at)?.sent_at ?? null),
     exported: current ? { by: current.exported_by, at: current.exported_at } : null,
     sent: current?.sent_at ? { by: current.sent_by, at: current.sent_at } : null,
     parts: parts(fingerprints(print.sheet)),
@@ -61,7 +62,10 @@ export async function recordVersion(
   const exported_at = new Date();
   const version = (previous?.version ?? 0) + 1;
   const data = { exported_at, exported_by: by, sent_at: null, sent_by: null };
-  await tx.clientReport.update({ where: { id: report_id }, data });
+  await tx.clientReport.update({
+    where: { id: report_id },
+    data: { ...data, exported_mark: print.mark, sent_mark: null },
+  });
   return tx.clientReportExport.create({
     data: { ...data, report_id, version, mark: print.mark, parts: fingerprints(print.sheet) },
   });

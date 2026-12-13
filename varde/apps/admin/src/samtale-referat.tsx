@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import logo from './logo.png';
-import { follow } from './nav.js';
+import { follow, leavePresentation } from './nav.js';
 import { longDate } from './overview.js';
 import { ErrorMessage } from './queries.js';
 import { peopleText, RATING, type Rating, type Referat, useReferat } from './samtale-models.js';
@@ -91,6 +91,10 @@ function Topp({
 }
 
 export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
+  const draft = r.status !== 'done' && (
+    <strong className="sm-ark-utkast">Utkast · Samtalen er ikkje fullført</strong>
+  );
+  const missing = r.questions.filter((x) => !x.rating).length;
   const fix = [
     ...r.questions.filter((q) => q.rating === 'manglar'),
     ...r.questions.filter((q) => q.rating === 'forbetring'),
@@ -103,7 +107,12 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
   return (
     <div className="sm-ark-rad" lang="nn">
       <article className="sm-ark" aria-label="Side 1 av referatet">
+        {draft}
         <Topp kicker="Samtale om IT-tryggleik" title={r.client.name} meta={meta} />
+        <p className="sm-ark-meta">
+          {r.questions.length - missing} av {r.questions.length} spørsmål er vurderte.
+          {missing > 0 && ` ${missing} er ikkje vurderte enno.`}
+        </p>
         <p className="sm-ark-fordeling">
           {(['ivaretatt', 'forbetring', 'manglar'] as const).map((k) => (
             <span key={k}>
@@ -145,12 +154,12 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
                 <tbody>
                   {fix.map((q) => (
                     <tr key={q.id}>
-                      <td>{q.no}</td>
-                      <td>{q.short}</td>
-                      <td>
+                      <td data-kolonne="Nr">{q.no}</td>
+                      <td data-kolonne="Spørsmål">{q.short}</td>
+                      <td data-kolonne="Vurdering">
                         <Vurdering r={q.rating} ordsett={ordsett} />
                       </td>
-                      <td className="sm-ark-tekst">
+                      <td className="sm-ark-tekst" data-kolonne="Tiltak">
                         <ReferatTiltak action={q.action} catalog={q.catalog} />
                       </td>
                     </tr>
@@ -181,6 +190,7 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
         </footer>
       </article>
       <article className="sm-ark" aria-label="Side 2 av referatet">
+        {draft}
         <Topp kicker="Alle spørsmål" title="Kva de fortalde, og vurderinga vår" small />
         <div
           className="tabell-wrap sm-ark-rull"
@@ -201,13 +211,15 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
             <tbody>
               {r.questions.map((q) => (
                 <tr key={q.id}>
-                  <td>{q.no}</td>
-                  <td>{q.short}</td>
-                  <td className="sm-ark-tekst">{q.answer}</td>
-                  <td>
+                  <td data-kolonne="Nr">{q.no}</td>
+                  <td data-kolonne="Spørsmål">{q.short}</td>
+                  <td className="sm-ark-tekst" data-kolonne="Kva de fortalde">
+                    {q.answer}
+                  </td>
+                  <td data-kolonne="Vurdering">
                     <Vurdering r={q.rating} ordsett={ordsett} />
                   </td>
-                  <td className="sm-ark-tekst">
+                  <td className="sm-ark-tekst" data-kolonne="Tiltak">
                     <ReferatTiltak action={q.action} catalog={q.catalog} />
                   </td>
                 </tr>
@@ -298,6 +310,11 @@ export function ReferatPage({ id }: { id: string }) {
   return (
     <div className="sm-referat">
       <div className="rom-topp">
+        {clientView && (
+          <button type="button" className="btn" onClick={() => leavePresentation(id)}>
+            Avslutt kundevising
+          </button>
+        )}
         <a className="rom-tilbake" href={back} onClick={(e) => follow(e, back)}>
           <Icon name="tilbake" small />
           Oppsummering
@@ -318,7 +335,7 @@ export function ReferatPage({ id }: { id: string }) {
         </div>
       </div>
       <ErrorMessage error={q.error} />
-      {r && <ReferatSendt r={r} />}
+      {!clientView && r && <ReferatSendt r={r} />}
       {r && r.status !== 'done' && (
         <div className="sm-melding sm-info sm-utkast" role="note">
           <span>
@@ -327,7 +344,7 @@ export function ReferatPage({ id }: { id: string }) {
           </span>
         </div>
       )}
-      {bare > 0 && (
+      {!clientView && bare > 0 && (
         <div className="sm-melding sm-varsel" role="note">
           <Icon name="varsel" small />
           <p>

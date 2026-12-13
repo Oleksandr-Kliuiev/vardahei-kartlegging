@@ -66,6 +66,7 @@ export class RapportLagring {
   private inflight: Key | null = null;
   private retry = 0;
   private listeners = new Set<() => void>();
+  rejected = new Map<Key, string>();
   conflicts = new Map<Key, Conflict>();
   state: SaveState = { kind: 'saved' };
   version = 0;
@@ -82,6 +83,7 @@ export class RapportLagring {
     this.local.clear();
     this.server.clear();
     this.conflicts.clear();
+    this.rejected.clear();
     this.listeners.clear();
   }
 
@@ -100,7 +102,8 @@ export class RapportLagring {
       this.timers.has(key) ||
       this.queue.includes(key) ||
       this.inflight === key ||
-      this.conflicts.has(key)
+      this.conflicts.has(key) ||
+      this.rejected.has(key)
     );
   }
 
@@ -122,6 +125,7 @@ export class RapportLagring {
       window.clearTimeout(this.timers.get(key));
       this.timers.delete(key);
       this.local.delete(key);
+      this.rejected.delete(key);
       this.server.delete(key);
       this.conflicts.delete(key);
       this.queue = this.queue.filter((waiting) => waiting !== key);
@@ -165,6 +169,7 @@ export class RapportLagring {
     if (this.value(key) === value) return;
     if (this.conflicts.get(key)?.rejected) this.conflicts.delete(key);
     this.local.set(key, value);
+    this.rejected.delete(key);
     window.clearTimeout(this.timers.get(key));
     this.timers.set(
       key,
@@ -186,11 +191,27 @@ export class RapportLagring {
     // navigate away while a newer edit is still waiting for its debounce.
     await this.run();
     return (
-      this.conflicts.size === 0 &&
-      this.queue.length === 0 &&
+      this.state.kind === 'saved' &&
+      !this.blocked &&
+      !this.queue.length &&
       !this.timers.size &&
-      this.state.kind === 'saved'
+      !this.running
     );
+  }
+
+  get blocked() {
+    return !!(
+      this.rejected.size ||
+      this.conflicts.size ||
+      this.state.kind === 'offline' ||
+      this.state.kind === 'error'
+    );
+  }
+
+  retryRejected() {
+    for (const key of this.rejected.keys()) this.enqueue(key, false);
+    this.rejected.clear();
+    void this.run();
   }
 
   resolve(key: Key, keep: 'mine' | 'theirs') {
@@ -233,7 +254,11 @@ export class RapportLagring {
       this.inflight = key;
       this.state = { kind: 'saving' };
       this.bump();
-      const sent = await this.send(key, value, expect);
+      const limit = key.endsWith(':title') || key.endsWith(':action') ? 300 : 4000;
+      const sent: Sent =
+        isText(key) && typeof value === 'string' && value.length > limit
+          ? { error: `Kort ned teksten til ${limit} teikn.`, invalid: true }
+          : await this.send(key, value, expect);
       this.inflight = null;
       if (this.session.aborted) return;
       if (!this.server.has(key)) continue;
@@ -272,14 +297,20 @@ export class RapportLagring {
           this.conflicts.set(key, { theirs: expect, by: null, rejected: sent.error });
         }
       } else {
-        // Unavailable item or forbidden change.
+        // A newer edit may have arrived while this request was in flight.
+        if (this.local.get(key) !== value) continue;
         this.queue.shift();
-        this.local.set(key, expect);
+        this.rejected.set(key, sent.error);
         failed = sent.error;
       }
       this.writeBackup();
     }
-    this.state = failed ? { kind: 'error', message: failed } : { kind: 'saved' };
+    failed ??= this.rejected.values().next().value ?? null;
+    this.state = this.timers.size
+      ? { kind: 'saving' }
+      : failed
+        ? { kind: 'error', message: failed }
+        : { kind: 'saved' };
     if (saved) this.onSaved();
   }
 

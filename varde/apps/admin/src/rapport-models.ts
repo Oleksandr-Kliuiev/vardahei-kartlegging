@@ -124,6 +124,7 @@ export interface Report {
     parts?: ReportParts;
     exported: { by: string | null; at: string } | null;
     /** 2.29: marked as sent to the client by hand, after an export. */
+    previous_sent_at?: string | null;
     sent?: { by: string | null; at: string } | null;
     rev: number;
   };

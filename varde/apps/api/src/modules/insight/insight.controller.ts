@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AdminSessionGuard, type AdminRequest } from '../auth/admin-session.guard.js';
@@ -26,6 +27,11 @@ export function actor(req: AdminRequest): Actor {
 export class InsightController {
   constructor(private readonly insight: InsightService) {}
 
+  @Get('work/pending')
+  waiting() {
+    return this.insight.waiting();
+  }
+
   @Get(':id/insight')
   view(@Param('id', ParseUUIDPipe) id: string) {
     return this.insight.view(id);
@@ -38,8 +44,9 @@ export class InsightController {
   unmark(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('highlight', ParseUUIDPipe) highlight: string,
+    @Query('confirm') confirm: string | undefined,
     @Req() req: AdminRequest,
   ) {
-    return this.insight.unmark(id, highlight, actor(req));
+    return this.insight.unmark(id, highlight, actor(req), confirm);
   }
 }

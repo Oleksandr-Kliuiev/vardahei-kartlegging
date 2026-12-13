@@ -281,7 +281,7 @@ export class ReportService {
 
   /** «Lagre som PDF»: the gate on the server, the export stamped and logged, and the sheet to print —
    * approved items only, no draft marks. */
-  async export(id: string, actor: Actor) {
+  async export(id: string, actor: Actor, confirm?: string) {
     const client = await this.store.client(id);
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
@@ -305,25 +305,37 @@ export class ReportService {
         });
         return null;
       }
-      const version = await recordVersion(tx, report.id, print, actor.name);
+      // Only the manual confirmation of this exact sheet records a version.
+      if (confirm && confirm !== print.mark) throw new ConflictException(STALE_READ);
+      const version = confirm ? await recordVersion(tx, report.id, print, actor.name) : null;
       await tx.auditLog.create({
         data: {
           who: actor.audit,
-          what: 'insight.report.export',
+          what: version ? 'insight.report.export' : 'insight.report.print',
           target: `client:${client.id}`,
-          details: { report: report.id, rev: now.rev, items: g.count, version: version.version },
+          details: {
+            report: report.id,
+            rev: now.rev,
+            items: g.count,
+            version: version?.version ?? null,
+          },
         },
       });
-      return { at: version.exported_at, version: version.version, sheet: print.sheet };
+      return {
+        exported_at: version?.exported_at ?? null,
+        version: version?.version ?? null,
+        sheet: print.sheet,
+        mark: print.mark,
+      };
     });
     this.events.changed('innsikt');
     if (!stamped) throw new ConflictException(STALE_READ);
-    return { exported_at: stamped.at, version: stamped.version, sheet: stamped.sheet };
+    return stamped;
   }
 
   /** «Merk som sendt» (2.29): the exported report went to the client by hand; `sent: false` takes the
    * mark back. Varde sends nothing itself. Each change is in AuditLog. */
-  async markSent(id: string, { sent, version }: SentInput, actor: Actor) {
+  async markSent(id: string, { sent, version, seen }: SentInput, actor: Actor) {
     const client = await this.store.client(id);
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
@@ -340,7 +352,14 @@ export class ReportService {
       if (fresh.some((r) => !resolved.has(r.id))) throw new ConflictException(STALE);
       const gate = this.store.gate(fresh, resolved, now);
       const print = await this.store.print(client, reader, now, fresh, resolved);
-      if (!gate.ready || !gate.count || print.mark !== latest.mark)
+      if (
+        !gate.ready ||
+        !gate.count ||
+        print.mark !== latest.mark ||
+        seen !== print.mark ||
+        now.exported_mark !== print.mark ||
+        (!sent && now.sent_at && now.sent_mark !== print.mark)
+      )
         throw new ConflictException(
           'Rapporten er endra. Lagre ein ny PDF før du endrar sendemerket.',
         );
@@ -352,7 +371,10 @@ export class ReportService {
         where: { report_id_version: { report_id: report.id, version } },
         data,
       });
-      await tx.clientReport.update({ where: { id: report.id }, data });
+      await tx.clientReport.update({
+        where: { id: report.id },
+        data: { ...data, sent_mark: sent ? print.mark : null },
+      });
       await tx.auditLog.create({
         data: {
           who: actor.audit,

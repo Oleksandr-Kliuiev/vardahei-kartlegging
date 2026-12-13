@@ -69,6 +69,29 @@ const include = {
 export class InterviewInsight {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Admin inbox only. Never select answers, scores, participant names or notes. */
+  async waiting() {
+    const rows = await this.prisma.interview.findMany({
+      where: {
+        client: { kind: 'client', archived_at: null },
+        OR: [{ status: 'in_progress' }, { status: 'done', referat_sent_at: null }],
+      },
+      select: {
+        id: true,
+        status: true,
+        client: { select: { name: true } },
+        round: { select: { name: true } },
+      },
+      orderBy: { updated_at: 'desc' },
+    });
+    return rows.map((i) => ({
+      kind: i.status === 'done' ? 'referat' : 'talk',
+      id: i.id,
+      client: i.client.name,
+      round: i.round.name,
+    }));
+  }
+
   /** The client's latest finished conversation (by the day it was held, then by when it was
    * finished), and the newest one going on or planned after it, by its round's name only. */
   async latest(client: string) {

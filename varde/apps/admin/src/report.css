@@ -121,3 +121,28 @@
   .rapport-tabell th, .rapport-tabell td { padding: 4px 6px; }
   .rapport-fjell { width: 100%; margin: auto 0 0; height: 11mm; }
 }
+
+/* Reading mode flows in the available column. Print keeps the original A4 metrics. */
+@media screen {
+  .rapport-les { display: flex; gap: 4px; flex-wrap: wrap; justify-self: start; max-width: 100%; }
+  .rapport-forhand { grid-template-columns: minmax(0,1fr); }
+  .rapport-forhand[data-mode=full] { overflow-x: auto; }
+  .rapport-forhand[data-mode=full] .rapport-ark { zoom: 1; }
+  .rapport-forhand[data-mode=full] .rapport-les { position: sticky; left: 0; }
+  .rapport-forhand[data-mode=read] .rapport-ark { zoom: 1; width: 100%; font-size: 16px; overflow-wrap: anywhere; }
+  [data-mode=read] .rapport-side { min-height: 0; padding: clamp(12px,3vw,28px); grid-template-columns: minmax(0,1fr); }
+  [data-mode=read] .rapport-topp { flex-wrap: wrap; font-size: 14px; }
+  [data-mode=read] .rapport-tittel h1 { font-size: 24px; }
+  [data-mode=read] .rapport-merk, [data-mode=read] .rapport-boks span, [data-mode=read] .rapport-boks small { font-size: 14px; }
+  [data-mode=read] .rapport-tal { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); grid-auto-flow: row; gap: 8px; }
+  [data-mode=read] .rapport-boks { display: flex; flex-direction: column; gap: 4px; }
+  [data-mode=read] .rapport-del,[data-mode=read] .rapport-tittel { min-width: 0; grid-template-columns: minmax(0,1fr); }
+  [data-mode=read] .rapport-tabell, [data-mode=read] .rapport-tabell tbody { display: block; font-size: 15px; }
+  [data-mode=read] .rapport-tabell thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  [data-mode=read] .rapport-tabell tr { display: grid; grid-template-columns: minmax(0,1fr); padding-block: 12px; border-bottom: 1px solid var(--line); }
+  [data-mode=read] .rapport-tabell :is(td,th) { padding: 4px 0; border: none; white-space: normal; }
+  [data-mode=read] .rapport-tabell td { display: flex; flex-wrap: wrap; column-gap: 12px; justify-content: space-between; }
+  [data-mode=read] .rapport-tabell td:not(:empty)::before { content: attr(data-kolonne); color: var(--ink-muted); }
+  [data-mode=read] .rapport-sone, [data-mode=read] .rapport-niva { white-space: normal; }
+}
+@media print { .rapport-les { display: none !important; } }

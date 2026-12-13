@@ -271,9 +271,23 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const [direction, setDirection] = useState<'fram' | 'bak'>('fram');
   useEffect(() => {
     const asked = new URLSearchParams(search).get('q');
-    const n = questions.findIndex((x) => x.id === asked);
-    if (n >= 0) setCur(n);
-  }, [questions, search]);
+    if (!questions.length || !store) return;
+    const key = ['work', 'interview', id];
+    const last = queries.getQueryData<{ question: string }>(key);
+    let n = questions.findIndex((x) => x.id === (asked ?? last?.question));
+    if (n < 0 && !store.locked) n = questions.findIndex((x) => !store.rating(x.id));
+    const index = Math.max(0, n);
+    const question = questions[index]!.id;
+    setCur(index);
+    queries.setQueryData(key, { question, index });
+    // A reload starts with a fresh query cache. Keep even the initial question in the URL
+    // so rating it does not move the person to the next unanswered one on reload.
+    if (i?.status === 'in_progress' && asked !== question) {
+      const params = new URLSearchParams(search);
+      params.set('q', question);
+      replaceTo(`/admin/samtalar/${id}?${params.toString()}${window.location.hash}`);
+    }
+  }, [questions, search, queries, id, store, i?.status]);
   const { reopen, error } = useReopen(i, store);
   const minutes = useMinutes(i?.started_at ?? null, i?.status === 'in_progress');
   const v = useVurdering();

@@ -121,6 +121,9 @@ test('from a new client to an approved PDF, without private source material', as
   expect(text).not.toMatch(/Internfil|provenote|Vurder kopien|Utkast|berre for oss/);
   await page.emulateMedia({ media: 'screen' });
   const history = page.locator('.rapport-historikk');
+  await expect(history).toHaveCount(0);
+  await expect(ready.getByRole('button', { name: 'Merk som sendt' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eg har lagra PDF-en' }).click();
   await history.locator('summary').click();
   await expect(history).toContainText('Versjon 1');
   await expect(history).toContainText('Ingen endringar');

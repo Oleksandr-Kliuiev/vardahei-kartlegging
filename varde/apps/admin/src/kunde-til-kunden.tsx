@@ -10,7 +10,7 @@ import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
 import { useReport } from './rapport-models.js';
-import { type ClientInterview, useClientInterviews } from './samtale-models.js';
+import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
 import './kunde-til-kunden.css';
 
 /** A conversation as GET /clients/:id/interviews gives it since 2.29: with the referat's sent mark. */
@@ -74,7 +74,13 @@ function referatDocs(list: readonly MedReferat[]): Dok[] {
     .map((i) => ({
       key: `referat-${i.id}`,
       title: 'Samtalereferat',
-      under: i.held_on ? `${i.round.name} · ${heldText(i.held_on)}` : i.round.name,
+      under: [
+        i.round.name,
+        i.held_on && heldText(i.held_on),
+        i.counts?.none ? `${rated(i.counts)} av ${rated(i.counts) + i.counts.none} vurderte` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       day: i.held_on ?? (i.done_at ? localDay(new Date(i.done_at)) : ''),
       sent: i.referat_sent_at ?? null,
       to: `/admin/samtalar/${i.id}/referat`,
@@ -165,8 +171,8 @@ export function ClientNextStep(props: DeliveryProps) {
 }
 
 export function TilKunden(props: DeliveryProps) {
-  const { client, retrySources, highlights, full = false } = props;
-  const { talks, report, docs, unsent, error, complete } = useDelivery(props);
+  const { client, rounds, retrySources, highlights, full = false } = props;
+  const { talks, report, list, docs, unsent, error, complete } = useDelivery(props);
   const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
   const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
@@ -181,6 +187,14 @@ export function TilKunden(props: DeliveryProps) {
         ? sent.filter((d) => d.sent)
         : [...unsent, ...sent];
   const showReport = filter === 'all' || (filter === 'waiting' ? samlaVentar : !!samla?.sent);
+  const ongoing = list.find((i) => i.status === 'in_progress');
+  const planned = list.find((i) => i.status === 'planned');
+  const start = `/admin/clients/${client}/innsikt`;
+  const resume = ongoing
+    ? `/admin/samtalar/${ongoing.id}`
+    : planned
+      ? `/admin/samtalar/runde/${planned.round.id}/kundar`
+      : '/admin/samtalar';
   const rapport = `/admin/clients/${client}/rapport`;
   return (
     <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
@@ -263,9 +277,41 @@ export function TilKunden(props: DeliveryProps) {
           <p className="tom">Ingen dokument med denne statusen.</p>
         ) : (
           <p className="under">
-            Ingenting å sende enno. Rapporten frå ei runde og referatet frå ein samtale kjem hit når
-            dei er klare.
+            Ingenting å sende enno. Rapporten kjem når runden er avslutta. Fullfør samtalen for å få
+            eit referat.
           </p>
+        )}
+        {samla?.previous_sent_at && (
+          <p className="under">
+            Førre versjon av kunderapporten send {longDate(new Date(samla.previous_sent_at))}.
+          </p>
+        )}
+        {(full || (!docs.length && !samla)) && complete && !error && (
+          <div className="dok-start">
+            {!highlights && (
+              <a className="lenkje" href={start} onClick={(e) => follow(e, start)}>
+                Vel høgdepunkt til ein samla kunderapport
+              </a>
+            )}
+            {(!list.length || ongoing || planned) && (
+              <a className="lenkje" href={resume} onClick={(e) => follow(e, resume)}>
+                {ongoing
+                  ? 'Hald fram med samtalen'
+                  : planned
+                    ? 'Gå til den planlagde samtalen'
+                    : 'Gå til samtalar'}
+              </a>
+            )}
+            {!rounds.length && (
+              <a
+                className="lenkje"
+                href="/admin/rounds"
+                onClick={(e) => follow(e, '/admin/rounds')}
+              >
+                Gå til rundar
+              </a>
+            )}
+          </div>
         )}
       </div>
     </section>

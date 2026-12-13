@@ -45,7 +45,8 @@ export function Historikk({ report, pending }: { report: Report['report']; pendi
     <details className="kort rapport-historikk">
       <summary>PDF-historikk ({history.length})</summary>
       <p className="muted">
-        Varde registrerer når du opnar utskrifta. Sjølve PDF-fila blir ikkje lagra her.
+        Varde registrerer versjonen når du stadfestar at du har lagra PDF-en. Sjølve PDF-fila blir
+        ikkje lagra her.
       </p>
       {!pending && !report.version && (
         <p role="status">
