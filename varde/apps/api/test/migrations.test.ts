@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import pg from 'pg';
 import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -37,8 +38,7 @@ async function appliedMigrations(): Promise<string[]> {
 }
 
 describe('migrations forward and back on an empty database', () => {
-  it('has a down.sql ending with its own _prisma_migrations delete', async () => {
-    const { readFileSync } = await import('node:fs');
+  it('has a down.sql ending with its own _prisma_migrations delete', () => {
     expect(migrationNames.length).toBeGreaterThan(0);
     for (const name of migrationNames) {
       const lines = readFileSync(join(MIGRATIONS, name, 'down.sql'), 'utf8')
@@ -55,12 +55,20 @@ describe('migrations forward and back on an empty database', () => {
     expect(first.status, first.output).toBe(0);
     expect(await appliedMigrations()).toEqual(migrationNames);
 
-    for (const name of [...migrationNames].reverse()) {
-      const down = prisma(
-        ['db', 'execute', '--url', url, '--file', join(MIGRATIONS, name, 'down.sql')],
-        url,
-      );
-      expect(down.status, down.output).toBe(0);
+    // Run each rollback as its own SQL script on the disposable database.
+    // Starting Prisma once per directory made this test scale with CLI startup time.
+    const rollback = new pg.Client({ connectionString: url });
+    await rollback.connect();
+    try {
+      for (const name of [...migrationNames].reverse()) {
+        try {
+          await rollback.query(readFileSync(join(MIGRATIONS, name, 'down.sql'), 'utf8'));
+        } catch (error) {
+          throw new Error('Rollback failed: ' + name, { cause: error });
+        }
+      }
+    } finally {
+      await rollback.end();
     }
     expect(await appliedMigrations()).toEqual([]);
     const empty = prisma(['migrate', 'diff', '--from-url', url, '--to-empty', '--exit-code'], url);

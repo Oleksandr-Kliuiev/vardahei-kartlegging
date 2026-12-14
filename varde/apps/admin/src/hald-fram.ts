@@ -1,3 +1,4 @@
+import { drafts } from './draft-session.js';
 // «Hald fram» (2.17): the last place in the workshop, kept in this browser only, so «I dag» opens the
 // survey again on the question where the work stopped.
 import { useEffect } from 'react';
@@ -16,7 +17,7 @@ export interface Spor {
 
 export function lastPlace(): Spor | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = drafts.getItem(KEY);
     const s = raw ? (JSON.parse(raw) as Partial<Spor>) : null;
     return s && typeof s.id === 'string' && typeof s.node === 'string' && typeof s.at === 'string'
       ? { id: s.id, title: String(s.title ?? ''), node: s.node, at: s.at }
@@ -38,7 +39,7 @@ export function lastNode(id: string, c: TemplateContent): string | null {
 export function useHaldFram(id: string, title: string, node: string) {
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ id, title, node, at: new Date().toISOString() }));
+      drafts.setItem(KEY, JSON.stringify({ id, title, node, at: new Date().toISOString() }));
     } catch {
       /* Private windows and full storage: «Hald fram» just stays empty. */
     }

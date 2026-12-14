@@ -60,6 +60,7 @@ export interface ReportItem {
   due: Due | null;
   title: string;
   title_default: string | null;
+  excerpt?: string;
   action: string;
   comment: string;
   note: string;
@@ -101,6 +102,14 @@ export interface Sheet {
   /** The portal's words and what the client gets, as the server composed the sheet (2.29). */
   sprak?: { ordsett: Ordsett; kunde: Visning };
 }
+export type ReportParts = Partial<Record<Section | 'ramme', number | null>>;
+export interface ReportVersion {
+  version: number;
+  at: string;
+  by: string | null;
+  sent: { at: string; by: string | null } | null;
+  parts: ReportParts;
+}
 export interface Report {
   client: { id: string; name: string };
   report: {
@@ -110,8 +119,12 @@ export interface Report {
     read: { by: string | null; at: string } | null;
     /** The fingerprint of the sheet as it would be printed now; sent back with «Eg har lese gjennom». */
     mark: string;
+    version?: number | null;
+    history?: ReportVersion[];
+    parts?: ReportParts;
     exported: { by: string | null; at: string } | null;
     /** 2.29: marked as sent to the client by hand, after an export. */
+    previous_sent_at?: string | null;
     sent?: { by: string | null; at: string } | null;
     rev: number;
   };
@@ -120,10 +133,11 @@ export interface Report {
 }
 
 export const rapportKey = (client: string) => ['innsikt', client, 'rapport'] as const;
-export const useReport = (client: string) =>
+export const useReport = (client: string, enabled = true) =>
   useQuery({
     queryKey: rapportKey(client),
-    queryFn: () => api<Report>(`/api/admin/clients/${client}/report`),
+    queryFn: ({ signal }) => api<Report>(`/api/admin/clients/${client}/report`, { signal }),
+    enabled,
   });
 
 /** An item as the screen has it now: the texts being typed, and the state they give. */

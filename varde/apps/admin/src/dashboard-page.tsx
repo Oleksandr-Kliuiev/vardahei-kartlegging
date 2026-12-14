@@ -50,7 +50,7 @@ export function DashboardRound({
   const data = result.data;
   const { ordsett } = useSprak();
   return (
-    <FoldProvider>
+    <FoldProvider key={rowsQuery}>
       <div className="dashboard-filter">
         <span className="filterpar">
           <label htmlFor="dashboard-client">Kunde</label>
@@ -89,29 +89,40 @@ export function DashboardRound({
       <ErrorMessage error={result.error} />
       {data && (
         <>
-          <p className="under">
+          <p className="under" role="status">
+            <strong>
+              {clients.find((c) => c.client_id === client)?.client.name ?? 'Alle kundar'}
+              {data.zones?.n != null ? ` · ${data.zones.n} svar` : ''}
+            </strong>
+            {' · '}
             {data.source === 'released'
               ? 'Publiserte tal frå den avslutta runden.'
               : 'Levande tal frå den opne runden.'}{' '}
             {data.suppression_note}
           </p>
-          {data.mode === 'initials' && <AllAnswersSection query={rowsQuery} />}
           {data.zones && <Zones data={data.zones} />}
           <Fold title={data.template === 'ki' ? 'Kvar KI kan hjelpe' : 'Dette bør vi ta tak i'}>
             <p className="under">{thresholdText(data.finding_thresholds, ordsett)}</p>
             <Findings findings={data.findings} />
           </Fold>
-          {data.template === 'ki' && data.mode === 'initials' && (
-            <EmployeeSection query={rowsQuery} />
-          )}
           {data.template === 'tryggleik' && (
             <>
               <KeyQuestions questions={data.key_questions} />
               <ComparisonSection query={query} showClients={!client} />
-              {data.mode === 'initials' && <EmployeeSection query={rowsQuery} />}
             </>
           )}
           <CommonQuestions data={data} />
+          <h2 className="dashboard-intern">Berre for Vardahei IT</h2>
+          <p className="under">
+            Desse detaljane gjeld{' '}
+            {client ? clients.find((c) => c.client_id === client)?.client.name : 'alle kundane'}.
+            Rollefilteret gjeld berre dei samla tala.
+          </p>
+          {data.mode === 'initials' && <AllAnswersSection query={rowsQuery} />}
+          {data.mode === 'initials' &&
+            (data.template === 'ki' || data.template === 'tryggleik') && (
+              <EmployeeSection query={rowsQuery} />
+            )}
           <QuotesSection query={rowsQuery} showClient={!client} />
           <LeaderSection round={round} client={client} />
         </>

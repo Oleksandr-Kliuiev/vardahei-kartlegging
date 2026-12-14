@@ -3,13 +3,14 @@
 // sent as a phone would. Everything carries the mark of the test file and goes in cleanup.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { LightMyRequestResponse } from 'fastify';
 import type { TemplateContent } from '@varde/schema/template/template';
 import { osloParts } from '../../src/modules/seminars/when.js';
 import { cleanupSeminars, createSeminar, type SeminarApp } from './seminars.js';
 import { withPg } from './rounds.js';
 
-const FIXTURE = new URL('./live-template.json', import.meta.url);
+const FIXTURE = join(__dirname, 'live-template.json');
 
 export function liveContent(key = 'seminar-live-test'): TemplateContent {
   return { ...(JSON.parse(readFileSync(FIXTURE, 'utf8')) as TemplateContent), key };

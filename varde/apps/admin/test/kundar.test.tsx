@@ -115,9 +115,14 @@ describe('legg til fleire kundar', () => {
     expect(parseLinje('  ')).toBeNull();
   });
   it('tells the new ones from those that are clients already, whatever the case', () => {
-    const { nye, finst } = framsyn('Daco\nNy AS;12;BIO\n\ndaco\nGASTA', CLIENTS);
+    const { nye, finst, repeated } = framsyn('Daco\nNy AS;12;BIO\n\ndaco\nGASTA', CLIENTS);
     expect(nye.map((c) => c.name)).toEqual(['Ny AS']);
     expect(nye[0]?.tags).toEqual(['bio']);
-    expect(finst).toEqual(['daco', 'Daco', 'GASTA']);
+    expect(finst).toEqual(['Daco', 'GASTA']);
+    expect([...repeated]).toEqual(['daco']);
+    const pasted = framsyn('Ny AS;bio\nNY AS;it', CLIENTS);
+    expect(pasted.nye).toEqual([{ name: 'Ny AS', tags: ['bio'] }]);
+    expect(pasted.finst).toEqual([]);
+    expect([...pasted.repeated]).toEqual(['ny as']);
   });
 });

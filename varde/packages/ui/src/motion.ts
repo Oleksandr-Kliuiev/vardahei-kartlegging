@@ -194,7 +194,8 @@ export function tween<T extends number | number[]>(
     const start = performance.now();
     const step = (now: number) => {
       if (stopped) return;
-      const p = Math.min(1, Math.max(0, (now - start) / d));
+      // Switching off motion during a long walk settles it on the very next frame.
+      const p = reduced() ? 1 : Math.min(1, Math.max(0, (now - start) / d));
       onUpdate(value(f(p)), p);
       if (p < 1) frame = requestAnimationFrame(step);
       else resolve();

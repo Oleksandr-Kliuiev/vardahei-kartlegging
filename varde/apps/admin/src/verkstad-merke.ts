@@ -1,3 +1,4 @@
+import { drafts } from './draft-session.js';
 // «Rettskriving» for changed frozen questions (2.15): a choice holds for the wording it was chosen for,
 // so a later edit asks again. It is kept in this browser until the version is published; «Ny meining»
 // lives in the draft itself as a new anchor.
@@ -8,7 +9,7 @@ import { withoutAnchor, type FrozenChange } from './verkstad-model.js';
 const MARKS = (id: string) => `varde:merke:${id}`;
 function readMarks(id: string): Record<string, string> {
   try {
-    const raw = JSON.parse(localStorage.getItem(MARKS(id)) ?? '{}') as unknown;
+    const raw = JSON.parse(drafts.getItem(MARKS(id)) ?? '{}') as unknown;
     return raw && typeof raw === 'object' ? (raw as Record<string, string>) : {};
   } catch {
     return {};
@@ -19,7 +20,7 @@ export function useSpelling(versionId: string, frozen: readonly FrozenChange[]) 
   const [marks, setMarks] = useState(() => readMarks(versionId));
   useEffect(() => {
     try {
-      localStorage.setItem(MARKS(versionId), JSON.stringify(marks));
+      drafts.setItem(MARKS(versionId), JSON.stringify(marks));
     } catch {
       /* The choice still holds for this visit. */
     }
@@ -47,7 +48,7 @@ export function useSpelling(versionId: string, frozen: readonly FrozenChange[]) 
       }),
     forget: () => {
       try {
-        localStorage.removeItem(MARKS(versionId));
+        drafts.removeItem(MARKS(versionId));
       } catch {
         /* Nothing kept. */
       }

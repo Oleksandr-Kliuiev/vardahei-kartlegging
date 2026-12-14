@@ -76,7 +76,7 @@ export interface Highlight {
   id: string;
   kind: Kind | 'document' | 'manual';
   source: string;
-  ref: Record<string, string>;
+  ref: Record<string, string | number>;
   level: Level;
   origin: Origin;
   /** Null when the source no longer gives it (a round opened again, a conversation moved). */
@@ -85,8 +85,10 @@ export interface Highlight {
   created_at: string;
   /** A comment is written for it in «Rapport» (2.24): taking it away asks first. */
   has_comment?: boolean;
+  edits?: { item: string; version: string; included: boolean; fields: string } | null;
 }
 export interface Insight {
+  documents?: number;
   client: { id: string; name: string };
   k: number;
   round: InsightRound | null;
@@ -115,8 +117,11 @@ export const markHighlight = (client: string, m: Markable) =>
     kind: m.kind,
     ref: m.ref,
   });
-export const unmarkHighlight = (client: string, id: string) =>
-  mutate<{ id: string }>(`/api/admin/clients/${client}/highlights/${id}`, 'DELETE');
+export const unmarkHighlight = (client: string, id: string, confirm?: string) =>
+  mutate<{ id: string }>(
+    `/api/admin/clients/${client}/highlights/${id}${confirm ? '?confirm=' + encodeURIComponent(confirm) : ''}`,
+    'DELETE',
+  );
 
 /** «Færre enn tre svar»: the number of k in words up to ten, as the concept writes it. */
 const WORDS = ['null', 'eitt', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'];

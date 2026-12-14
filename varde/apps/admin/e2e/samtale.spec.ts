@@ -37,7 +37,7 @@ async function publishedGuide(page: Page, title: string) {
 
 test('a conversation at the table is saved field by field, through a reload and a lost network', async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(120_000);
   await login(page);
   const s = await state(page);
@@ -83,6 +83,7 @@ test('a conversation at the table is saved field by field, through a reload and 
     page.getByRole('navigation', { name: 'Samtalen' }).getByRole('link', { name: 'Spørsmål' }),
   ).toHaveAttribute('aria-current', 'step');
 
+  await page.screenshot({ path: info.outputPath('samtale.png'), animations: 'disabled' });
   // Question 1: what the client says, the rating by keyboard while typing, the conclusion.
   const answer = page.getByLabel('Kva seier kunden?');
   await answer.fill('Ingen definert ansvarleg, men det går naturleg til dagleg leiar.');
@@ -129,8 +130,10 @@ test('a conversation at the table is saved field by field, through a reload and 
     'Ingen definert ansvarleg, men det går naturleg til dagleg leiar.',
   );
 
-  // A reload keeps everything, and the list shows the rating and the note.
+  // Reload returns to the rated question even though another one is still unanswered.
+  await expect(page).toHaveURL(/[?&]q=N2(?:&|$)/);
   await page.reload();
+  await expect(page.locator('.sm-q')).toContainText('ansvaret for IT');
   await expect(page.getByLabel('Kva seier kunden?')).toHaveValue(
     'Ingen definert ansvarleg, men det går naturleg til dagleg leiar.',
   );
@@ -181,16 +184,21 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(page.getByText('Kandidat for beredskapspakken.')).toBeVisible();
   const kunde = page.getByRole('button', { name: 'Vis for kunden' });
   await kunde.click();
-  await expect(kunde).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Avslutt kundevising' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Spørsmål' })).toHaveCount(0);
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Søk og hopp' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sjå heile referatet' }).click();
+  await expect(page.locator('article .sm-ark-utkast')).toHaveCount(2);
   await expect(page.getByRole('article', { name: 'Side 2 av referatet' })).toContainText(
     'Skrive medan nettet var borte.',
   );
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
   await page.getByRole('link', { name: 'Oppsummering' }).click();
-  await expect(kunde).toHaveAttribute('aria-pressed', 'true');
-  await kunde.click();
+  await expect(page.getByRole('button', { name: 'Avslutt kundevising' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Spørsmål' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Avslutt kundevising' }).click();
   await page.getByLabel('Samla inntrykk').fill('God merksemd i leiinga.');
   await page.getByRole('button', { name: 'Fullfør samtalen' }).first().click();
   await expect(page.getByText(/Samtalen er no med i oversikta og på kundesida/)).toBeVisible();
@@ -212,6 +220,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(sheets.first()).toContainText('God merksemd i leiinga.');
   await expect(sheets.last()).toContainText('Skrive medan nettet var borte.');
   await expect(sheets.last()).toContainText('Eigne notat frå Vardahei er ikkje med.');
+  await page.screenshot({ path: info.outputPath('referat.png'), animations: 'disabled' });
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
   await expect(page.getByText(/^Utkast:/)).toHaveCount(0);
 
@@ -350,11 +359,14 @@ test('the wrong client is corrected in «Endre»; a session that ran out comes b
   // Typed at the wrong client's table.
   await page.goto(`/admin/samtalar/${id}?q=N5`);
   const answer = page.getByLabel('Kva seier kunden?');
+  const firstSave = page.waitForResponse(
+    (r) => r.url().endsWith(`/interviews/${id}/answers/N5`) && r.request().method() === 'PUT' && r.ok(),
+  );
   await answer.fill('Berre Dropbox.');
+  await firstSave;
   await expect(saved(page)).toBeVisible();
 
   // The session runs out in the middle of a sentence: nothing is lost, and signing in comes back here.
-  await page.waitForLoadState('networkidle');
   await context.clearCookies();
   await answer.fill('Berre Dropbox og Teams.');
   const out = page.getByRole('alert').filter({ hasText: 'Du er logga ut' });
@@ -483,7 +495,7 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   ]);
   await page.getByRole('button', { name: 'Vis for kunden' }).click();
   await expect(card.getByRole('row', { name: /^Poeng/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Vis for kunden' }).click();
+  await page.getByRole('button', { name: 'Avslutt kundevising' }).click();
   await page.getByRole('button', { name: 'Fullfør samtalen' }).first().click();
   // The done callout of 2.21 (the concept): saved, with the ways to the referat and Oversikt.
   await expect(page.getByText(/^Fullført og lagra /)).toBeVisible();

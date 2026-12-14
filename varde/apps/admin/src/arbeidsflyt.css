@@ -1,0 +1,114 @@
+/* Forms, their question trail and bank. The preview button is a sibling link, never
+   nested inside the card link that edits a version. */
+.side ul.bib-rutenett { gap:17px; grid-template-columns:repeat(auto-fill,minmax(min(100%,318px),1fr)); }
+.side .bib-kort { gap:10px; min-height:190px; border-radius:19px; align-content:start; }
+.side .bib-kort:hover { border-color:color-mix(in srgb,var(--accent) 54%,var(--line)); }
+.bib-kortvegg:has(.bib-prove) .bib-kort { padding-bottom:62px; }
+.bib-kortvegg .bib-namn { font-size:21px; font-weight:710; letter-spacing:-.02em; }
+.bib-kortvegg .bib-meta { line-height:1.55; }
+.bib-slag { display:flex; align-items:center; gap:7px; overflow-wrap:anywhere; }
+.bib-slag .icon { flex:none; }
+.bib-slag[data-slag="interview"] { color:var(--ai-fg); }
+.bib-slag[data-slag^="seminar"] { color:var(--success-fg); }
+.bib-prove {
+  display:inline-flex; gap:7px; align-items:center; position:absolute; left:14px; bottom:11px;
+  min-height:40px; padding:6px 10px; border-radius:var(--r-sm); text-decoration:none; font-size:14px;
+  font-weight:665; background:var(--accent-soft); color:var(--accent-text);
+  transition:background-color var(--t-quick), translate var(--t-quick);
+}
+.bib-prove:hover { background:var(--accent-soft-2); translate:2px 0; }
+.bib-start { transition:border-color var(--t-quick), background var(--t-base); }
+.bib-start:has(input:checked) .icon { animation: stadfest var(--t-move) var(--ease-sprett); }
+.vk .vk-topp { padding:4px 2px; }
+.vk .vk-rute { border-radius:18px; }
+.vk .vk-sti-topp { background:linear-gradient(125deg,var(--surface),var(--accent-soft)); padding:14px; gap:8px; }
+.vk .vk-sti-tal { line-height:1.4; }
+.vk-kart { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:650; color:var(--ink-muted); }
+.vk-strek { display:block; height:5px; flex:1; background:var(--line); overflow:hidden; border-radius:8px; }
+.vk-strek i { display:block; height:100%; border-radius:8px; background:var(--accent); transform-origin:left; transition:transform var(--t-move) var(--ease-sti); }
+.vk .vk-rad .vk-prikk { transition:scale var(--t-move) var(--ease-fjor),box-shadow var(--t-base); }
+.vk .vk-rad[aria-current] .vk-prikk { scale:1.25; box-shadow:0 0 0 4px var(--accent-soft-2); }
+.vk .vk-rad[aria-current] .vk-ord { color:var(--ink-strong); font-weight:670; }
+.vk .vk-rad[aria-current] .vk-id { color:var(--accent-text); }
+.vk .vk-redigering { margin-inline:auto; }
+.vk .vk-redigering :is(input,textarea):focus { border-color:var(--accent); }
+.vk .vk-telefon .telefon { box-shadow:var(--shadow-2); }
+.side .vk .vk-lagring { border-radius:12px; padding:5px 9px; background:var(--bg-sunken); }
+.vk-lagring .vk-lagring-prikk { transition:background-color var(--t-quick); }
+@media (max-width:560px) {
+  .side .bib-kort { padding-inline:14px; }
+  .side .bib-slag { font-size:11px; letter-spacing:.02em; flex-wrap:wrap; }
+  .side .bib-slag .icon { display:none; }
+  .side .bib-prove { min-height:44px; }
+}
+
+/* The round view uses the same aggregate and path as I dag. */
+.runde-land { container-type:inline-size; }
+.runde-land .fjell-info h2 { font-size:clamp(24px,3cqi,35px); }
+.runde-land .fjell { min-height:clamp(224px,25cqi,294px); }
+.runde-land .fjell-info { width:47%; }
+@container (max-width:805px) { .runde-land .fjell-info { width:100%; } }
+.side .talkort { border-radius:18px; }
+.side .talkort .stort { letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.side .talkort .etikett .icon { color:var(--accent-text); }
+.side .kunde-kort { border-radius:var(--r-lg); transition:border-color var(--t-base),box-shadow var(--t-base); }
+.side .kunde-kort:focus-within { border-color:var(--accent); box-shadow:var(--shadow-2); }
+.side .dashboard-filter { row-gap:10px; }
+.side .tabell-wrap tbody tr { transition:background var(--t-quick); }
+.side .tabell-wrap tbody tr:hover { background:var(--surface-hover); }
+.side .tabell-wrap th { color:var(--ink-muted); font-weight:650; }
+.side .tidslinje li::before { transform-origin:top; animation:tidsline var(--t-move) var(--ease-sti) backwards; }
+.side .tidslinje li:hover .tid-prikk { box-shadow:0 0 0 4px var(--accent-soft-2); }
+.side .tid-prikk { transition:box-shadow var(--t-base); }
+@keyframes tidsline { from { scale: 1 0; } }
+@keyframes stadfest { from { opacity:.4; scale:.76; } }
+
+/* Seminar: a datebook, then a comparison. Both figures stay legible when a series is highlighted. */
+.kort-innhald > .seg + .sem-liste { margin-top:12px; }
+.side .sem-liste { gap:0; }
+.side .sem-liste > li + li { border-top:1px solid var(--line); }
+.side .sem-liste a { border:0; margin:3px 0; padding-block:15px; transition:background var(--t-quick); }
+.side .sem-liste a:hover { background:var(--surface-selected); }
+.side .sem-dato { background:var(--accent-soft); color:var(--accent-text); border-radius:13px; border:1px solid var(--line); }
+.side .sem-dato b { font-variant-numeric:tabular-nums; }
+.side .sem-topp { background:linear-gradient(120deg,var(--surface) 45%,var(--accent-soft)); }
+.side .sem-topp h1 { font-size:clamp(24px,2.6vw,32px); letter-spacing:-.033em; }
+.sem-fordeling { display:grid; gap:18px; min-width:0; }
+.side .sem-fe-innhald { grid-template-columns:minmax(0,1fr); }
+.sem-fordeling .sem-to-band span {
+  transition: transform var(--t-move) var(--ease-sti), opacity var(--t-base),scale var(--t-move) var(--ease-fjor);
+  transform-origin:left;
+}
+.sem-fordeling[data-vekt="before"] .sem-to-band .etter,
+.sem-fordeling[data-vekt="after"] .sem-to-band .for { opacity:.38; scale:1 .55; }
+.sem-fordeling[data-vekt="before"] .sem-fe-tal small,
+.sem-fordeling[data-vekt="after"] .sem-fe-tal b { font-size:14px; font-weight:720; color:var(--accent-text); }
+.sem-fordeling[data-vekt="before"] .sem-fe-tal b { color:var(--ink-muted); font-size:12px; font-weight:500; }
+.live-kort .tilstand-stig .no { animation: stadfest var(--t-move) var(--ease-fjor); }
+.live-kort .poll-rad .bar span { transition: transform var(--t-spring) var(--ease-sti); }
+
+/* Interviews, highlights and customer reports. Keep the printed sheets independent. */
+.samtale-sum {
+  display:grid; gap:12px; padding:18px 20px; background:var(--surface);
+  border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-1);
+}
+.samtale-sum > div { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:5px; }
+.samtale-sum > div span { font-size:14px; color:var(--ink-muted); }
+.samtale-sum .sm-maalar { height:9px; margin:0; }
+.side .sm-maalar i { transform-origin:left; animation:band-inn var(--t-spring) var(--ease-sti); transition:width var(--t-move) var(--ease-sti); }
+@keyframes band-inn { from { scale:0 1; } }
+.sm-kunderad .rad-profil { gap:9px; }
+.sm-kunderad .rad-symbol { width:32px; height:32px; border-radius:10px; }
+.side .sm-kunderad:not(.sm-kunderad-hovud):hover { background:var(--surface-hover); }
+.sm-kunderad:has(.rad-profil) .sm-rundnamn > span:not(.rad-profil) { margin-left:41px; }
+@media screen {
+  .side .sm-sjaa, .side .sm-intern { border-radius:var(--r-lg); }
+  .innsikt-kol .kort:focus-within, .bygg .kort:focus-within { border-color:var(--accent); }
+  .innsikt-kol .kort, .bygg .kort { transition:border-color var(--t-quick); }
+  .side .hp-liste > li + li { padding-top:12px; border-top:1px solid var(--line); }
+  .side .ark-ramme, .side .rapport-forhand { border-radius:var(--r-lg); }
+  .side .ark-topp { background:var(--accent-soft); }
+  .side .rapport-kontroll .sjekk li { transition:background var(--t-base),color var(--t-base); }
+  .side .rapport-kontroll .sjekk .icon { animation:stadfest var(--t-spring) var(--ease-fjor); }
+  .side .bygg .kort-hovud h2, .side .innsikt-kol .kort-hovud h2 { letter-spacing:-.02em; }
+}

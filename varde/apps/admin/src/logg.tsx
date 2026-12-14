@@ -1,7 +1,7 @@
 // The journal (2.17): who did what and when, with names instead of ids. «Personvern › Logg» shows
 // everything with a filter by area; the page of a round shows the entries of that round.
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { auditTarget, auditWhat, auditWhen, auditWho } from './audit-labels.js';
 import type { Audit } from './models.js';
@@ -17,18 +17,26 @@ const AREAS: readonly (readonly [Area, string])[] = [
   ['personvern', 'Personvern'],
 ];
 /** The area of an entry by what happened: reading and deleting data is «Personvern». */
-export function areaOf(what: string): Exclude<Area, 'alle'> {
-  if (/^(rounds|clients)\./.test(what)) return 'rundar';
-  if (/^(surveys|findings|settings)\./.test(what)) return 'skjema';
-  if (what.startsWith('seminars.')) return 'seminar';
-  return 'personvern';
+interface AuditPage {
+  items: Audit[];
+  next: string | null;
 }
 
-/** Under the `rounds` key, so every round action refreshes it (useAction). */
-const auditQuery = (limit: number, round?: string) => ({
-  queryKey: ['rounds', 'audit', round ?? 'alle', limit],
-  queryFn: () => api<Audit[]>(`/api/admin/audit?limit=${limit}${round ? `&round=${round}` : ''}`),
-});
+// Filter before taking the page, so a rare event is found even if hundreds
+// of events in a different area are newer. Round history keeps its short list.
+async function readPage(
+  round: string | undefined,
+  area: Area,
+  filter: boolean,
+  before: string | null,
+): Promise<AuditPage> {
+  const params = new URLSearchParams({ limit: '40' });
+  if (round) params.set('round', round);
+  if (filter) params.set('area', area);
+  if (before) params.set('before', before);
+  const url = '/api/admin/audit?' + params.toString();
+  return filter ? api<AuditPage>(url) : { items: await api<Audit[]>(url), next: null };
+}
 
 export function Logg({
   title = 'Siste hendingar',
@@ -38,15 +46,19 @@ export function Logg({
   title?: string;
   /** Only the entries of this round and its clients. */
   round?: string;
-  /** Choose an area and show up to 200 entries. */
+  /** Search one area of the journal and load more in batches. */
   filter?: boolean;
 }) {
-  const [limit, setLimit] = useState(40);
   const [area, setArea] = useState<Area>('alle');
-  const audit = useQuery(auditQuery(limit, round)),
-    rounds = useRounds(),
+  const audit = useInfiniteQuery({
+    queryKey: ['rounds', 'audit', round ?? 'alle', filter, area],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => readPage(round, area, filter, pageParam),
+    getNextPageParam: (page) => page.next,
+  });
+  const rounds = useRounds(),
     clients = useClients();
-  const rows = (audit.data ?? []).filter((r) => area === 'alle' || areaOf(r.what) === area);
+  const rows = audit.data?.pages.flatMap((page) => page.items) ?? [];
   const names = { rounds: rounds.data ?? [], clients: clients.data ?? [] };
   return (
     <section className={filter ? 'del logg-del heil' : 'del logg-del'} aria-label={title}>
@@ -65,13 +77,25 @@ export function Logg({
           </li>
         ))}
       </ol>
-      {audit.data && rows.length === 0 && (
-        <p className="under">
-          {audit.data.length ? 'Ingenting i dette området.' : 'Ingenting har skjedd enno.'}
+      {audit.isLoading && <p role="status">Hentar hendingar …</p>}
+      {audit.data && rows.length === 0 && !audit.error && (
+        <p className="under" role="status">
+          {area === 'alle' ? 'Ingenting har skjedd enno.' : 'Ingenting i dette området.'}
         </p>
       )}
-      {filter && audit.data?.length === limit && limit < 200 && (
-        <button type="button" className="btn sm" onClick={() => setLimit(200)}>
+      {filter && rows.length > 0 && (
+        <p className="under" role="status">
+          {rows.length} {rows.length === 1 ? 'hending' : 'hendingar'} ·{' '}
+          {audit.hasNextPage ? 'Det finst fleire' : 'Alle viste'}
+        </p>
+      )}
+      {filter && audit.hasNextPage && (
+        <button
+          type="button"
+          className="btn sm"
+          disabled={audit.isFetching}
+          onClick={() => void audit.fetchNextPage()}
+        >
           Vis fleire hendingar
         </button>
       )}

@@ -15,6 +15,7 @@ import {
   summary,
 } from './funn-models.js';
 import { FindingPreview } from './funn-preview.js';
+import { mayLeave, useDraftGuard } from './nav.js';
 import { longDate } from './overview.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
@@ -28,12 +29,12 @@ const time = (iso: string) => {
 
 export function RuleEditor({
   ruleKey,
-  onDirty,
+  jump,
   scope,
   onScope,
 }: {
   ruleKey: string;
-  onDirty: (dirty: boolean) => void;
+  jump: number;
   scope: PreviewScope;
   onScope: (scope: PreviewScope) => void;
 }) {
@@ -42,6 +43,12 @@ export function RuleEditor({
     queryFn: () => api<RuleDetail>(`/api/admin/finding-rules/${encodeURIComponent(ruleKey)}`),
   });
   const data = detail.data;
+  useLayoutEffect(() => {
+    if (!jump || !data?.rule || !window.matchMedia?.('(max-width: 860px)').matches) return;
+    const heading = document.getElementById('funn-tittel');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ behavior: reduced() ? 'instant' : 'smooth', block: 'start' });
+  }, [jump, data?.key]);
   if (!data?.rule)
     return (
       <section className="kort funn-redigering" id="funn-redigering">
@@ -51,53 +58,59 @@ export function RuleEditor({
         </div>
       </section>
     );
-  return (
-    <EditorForm key={data.key} detail={data} onDirty={onDirty} scope={scope} onScope={onScope} />
-  );
+  return <EditorForm key={data.key} detail={data} scope={scope} onScope={onScope} />;
 }
 
 function EditorForm({
   detail,
-  onDirty,
   scope,
   onScope,
 }: {
   detail: RuleDetail;
-  onDirty: (d: boolean) => void;
   scope: PreviewScope;
   onScope: (scope: PreviewScope) => void;
 }) {
   const client = useQueryClient(),
     toast = useToast();
-  // `rule` is the version the draft starts from. A newer version replaces it when nothing is
-  // unsaved, or after our own save or «Hent nyaste versjon»; unsaved work is never dropped:
-  // saving it meets a 409 instead of overwriting the other version. The form stays mounted.
+  // The saved base and the editable copy can advance independently during a slow save.
   const [rule, setRule] = useState<Rule>(detail.rule);
   const [draft, setDraft] = useState<Rule>(detail.rule);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<Error | null>(null);
-  const fields = useRef<HTMLDivElement>(null),
-    take = useRef(false);
+  const fields = useRef<HTMLDivElement>(null);
   const latest = detail.rule;
   const dirty = sorted(draft) !== sorted(rule);
   const issues = problems(draft, detail);
   const set = (change: Partial<Rule>) => setDraft((d) => ({ ...d, ...change }));
+  useDraftGuard(dirty || busy);
   useEffect(() => {
-    onDirty(dirty);
-    return () => onDirty(false);
-  }, [dirty, onDirty]);
-  useEffect(() => {
-    if (latest.version === rule.version || (dirty && !take.current)) return;
-    take.current = false;
+    if (busy || dirty || latest.version <= rule.version) return;
     setRule(latest);
     setDraft(latest);
     setError(null);
-  }, [latest, rule.version, dirty]);
-  const refresh = () => {
-    take.current = true;
-    void client.invalidateQueries({ queryKey: ['findings', 'rules'] });
-    return client.invalidateQueries({ queryKey: ['findings', 'rule', rule.key] });
-  };
+  }, [latest, rule.version, dirty, busy]);
+
+  async function takeLatest() {
+    if (busy || !mayLeave()) return;
+    setBusy(true);
+    try {
+      const fresh = await client.fetchQuery({
+        queryKey: ['findings', 'rule', rule.key],
+        queryFn: () => api<RuleDetail>(`/api/admin/finding-rules/${encodeURIComponent(rule.key)}`),
+        staleTime: 0,
+      });
+      setRule(fresh.rule);
+      setDraft((current) =>
+        current === draft ? fresh.rule : { ...current, version: fresh.rule.version },
+      );
+      setError(null);
+      void client.invalidateQueries({ queryKey: ['findings', 'rules'] });
+    } catch (e) {
+      setError(e instanceof Error ? e : new Error('Kunne ikkje hente regelen.'));
+    } finally {
+      setBusy(false);
+    }
+  }
   // A newly chosen rule enters field by field; with reduced motion it is simply there.
   useLayoutEffect(() => {
     if (!fields.current || reduced()) return;
@@ -121,9 +134,15 @@ function EditorForm({
         'POST',
         { base_version: rule.version, rule: body },
       );
+      const acknowledged = { ...draft, version: saved.version };
+      setRule(acknowledged);
+      setDraft((current) =>
+        current === draft ? acknowledged : { ...current, version: saved.version },
+      );
       toast(`Lagra som versjon ${saved.version}.`);
       // Only the rule and the list: the preview reads again once, under the new version.
-      await refresh();
+      void client.invalidateQueries({ queryKey: ['findings', 'rules'] });
+      await client.invalidateQueries({ queryKey: ['findings', 'rule', rule.key] });
       void client.invalidateQueries({ queryKey: ['responses'] });
     } catch (e) {
       setError(e instanceof Error ? e : new Error('Kunne ikkje lagre.'));
@@ -137,7 +156,7 @@ function EditorForm({
     <>
       <section className="kort funn-redigering" id="funn-redigering" aria-labelledby="funn-tittel">
         <div className="kort-hovud">
-          <h2 id="funn-tittel">
+          <h2 id="funn-tittel" tabIndex={-1}>
             <span className="kjeldebrikke">{ids || rule.key}</span> {about}
           </h2>
           <span className="merkelappar">
@@ -148,7 +167,7 @@ function EditorForm({
         <div className="kort-innhald felt-grid" ref={fields}>
           <TextPair
             legend="Funnet"
-            hint={`Slik står det i resultatet: «${example(draft)}».${detail.placeholders.length ? ` Plasshaldarar: ${detail.placeholders.map((p) => `{${p}}`).join(', ')}.` : ''}`}
+            hint={`Døme med oppdikta tal: «${example(draft)}».${detail.placeholders.length ? ` Plasshaldarar: ${detail.placeholders.map((p) => `{${p}}`).join(', ')}.` : ''}`}
             value={draft.text}
             onChange={(text) => set({ text })}
           />
@@ -183,33 +202,28 @@ function EditorForm({
               </p>
             ))}
           <ErrorMessage error={error} />
-          {latest.version !== rule.version && (
+          {latest.version > rule.version && (
             <p role="status">
               Nokon har lagra versjon {latest.version} medan du skreiv. Endringane dine er ikkje
               lagra.
             </p>
           )}
           {((error instanceof ApiError && error.status === 409) ||
-            latest.version !== rule.version) && (
+            latest.version > rule.version) && (
             <button
               type="button"
               className="linkbtn"
-              onClick={() => {
-                // Already fetched: take it now (an unchanged refetch would not re-render).
-                if (latest.version !== rule.version) {
-                  setRule(latest);
-                  setDraft(latest);
-                  setError(null);
-                }
-                void refresh();
-              }}
+              disabled={busy}
+              onClick={() => void takeLatest()}
             >
               Hent nyaste versjon
             </button>
           )}
           <div className="handlingar">
+            <span id="lagre-regel">Du redigerer {ids || rule.key}</span>
             <button
               type="button"
+              aria-describedby="lagre-regel"
               className="btn primary"
               disabled={!dirty || issues.length > 0 || busy}
               onClick={() => void save()}
@@ -254,7 +268,10 @@ function EditorForm({
                 <button
                   type="button"
                   className="linkbtn"
-                  onClick={() => setDraft({ ...v.rule, version: rule.version })}
+                  disabled={busy}
+                  onClick={() => {
+                    if (mayLeave()) setDraft({ ...v.rule, version: rule.version });
+                  }}
                 >
                   Hent inn i redigeringa
                 </button>

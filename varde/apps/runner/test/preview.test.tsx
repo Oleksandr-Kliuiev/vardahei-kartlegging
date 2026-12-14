@@ -186,3 +186,10 @@ it('the phone keeps its place when the draft changes around it, and tells nothin
   expect(root.textContent).toContain('Ny ordlyd for K16');
   expect(root.querySelector('.forhand-skjult')?.textContent).toBe('Skjult.');
 });
+
+it('keeps the preview label at the end of the workshop phone route', async () => {
+  const { send } = await framed(syntheticContent());
+  await send({ type: 'varde:forhand-ga', to: ':slutt' });
+  expect(root.querySelector('.slutt')?.textContent).toContain('Ingen svar blir lagra eller sende');
+  expect(root.textContent).not.toContain('Svara dine er sende');
+});

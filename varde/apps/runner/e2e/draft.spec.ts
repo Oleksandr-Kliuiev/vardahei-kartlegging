@@ -55,3 +55,28 @@ test('localStorage access denied does not break survey', async ({ page }) => {
   await page.locator('.opt[data-id="a"]').click();
   await expect(page.locator('#sp-Q2')).toBeVisible();
 });
+
+test('a rejected write never claims that the draft was saved, and a later save recovers', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const set = localStorage.setItem.bind(localStorage);
+    Storage.prototype.setItem = function (name, value) {
+      if (name.startsWith('varde:') && !document.body?.hasAttribute('data-allow-save'))
+        throw new Error('storage full');
+      set(name, value);
+    };
+  });
+  await toMulti(page);
+  await expect(page.getByText(/Hald denne fana open/)).toBeVisible();
+  await page.locator('#hopp').click();
+  await page.locator('#tekst-Q3').fill('xy');
+  await page.locator('#vidare').click();
+  await page.locator('#hopp').click();
+  await page.locator('#hopp').click();
+  await expect(page.locator('#send')).toBeVisible();
+  await expect(page.getByText(/Svara er lagra/)).toHaveCount(0);
+  await page.evaluate(() => document.body.setAttribute('data-allow-save', ''));
+  await page.locator('#sprak-en').click();
+  await expect(page.getByText(/Your answers stay/)).toBeVisible();
+});

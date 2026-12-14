@@ -69,13 +69,14 @@ export class ReportStore {
     });
     const missing = await this.prisma.clientHighlight.findMany({
       where: { client_id: client.id, item: null },
-      select: { id: true, level: true },
+      select: { id: true, level: true, kind: true, ref: true },
     });
     if (missing.length)
       await this.prisma.clientReportItem.createMany({
         data: missing.map((h) => ({
           report_id: report.id,
           highlight_id: h.id,
+          ...(h.kind === 'document' ? { area: (h.ref as { area: string }).area } : {}),
           due: DEFAULT_DUE[h.level] ?? null,
         })),
         skipDuplicates: true,
@@ -120,6 +121,7 @@ export class ReportStore {
       active: r.included && s.available,
       round: s.kind === 'theme' || s.kind === 'finding' ? s.round : null,
       talk: s.kind === 'interview' ? s.talk : null,
+      document: s.kind === 'document' ? r.highlight.document_id : null,
     };
   }
 

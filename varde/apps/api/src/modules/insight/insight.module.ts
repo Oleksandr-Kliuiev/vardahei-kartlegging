@@ -3,6 +3,8 @@ import { EventsCoreModule } from '../events/events-core.module.js';
 import { InterviewsModule } from '../interviews/interviews.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { SurveysCoreModule } from '../surveys/surveys-core.module.js';
+import { DocumentsController } from './documents.controller.js';
+import { DocumentsService } from './documents.service.js';
 import { InsightController } from './insight.controller.js';
 import { InsightService } from './insight.service.js';
 import { ReportController } from './report.controller.js';
@@ -17,7 +19,14 @@ import { ReportService } from './report.service.js';
  * and what the client gets (Eitt språk, 2.29) through the surveys core module. */
 @Module({
   imports: [ReportsModule, InterviewsModule, EventsCoreModule, SurveysCoreModule],
-  providers: [InsightService, ReportService, ReportDrafts, ReportStore, ReportSources],
-  controllers: [InsightController, ReportController],
+  providers: [
+    DocumentsService,
+    InsightService,
+    ReportService,
+    ReportDrafts,
+    ReportStore,
+    ReportSources,
+  ],
+  controllers: [DocumentsController, InsightController, ReportController],
 })
 export class InsightModule {}

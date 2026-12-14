@@ -1,0 +1,29 @@
+.neste-steg {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(14px, 2vw, 24px);
+  background: linear-gradient(110deg, var(--accent-soft), var(--surface) 70%);
+  padding: clamp(16px, 2.5vw, 28px);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.neste-steg h2 { margin: 3px 0; font-size: clamp(19px, 1.6vw, 24px); line-height: 1.24; }
+.neste-steg p { margin: 6px 0 0; line-height: 1.45; max-width: 62ch; }
+.neste-steg .btn { min-height: 44px; }
+.neste-ord { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.neste-symbol {
+  display: grid; place-items: center; width: 44px; height: 44px; background: var(--surface);
+  color: var(--ink-strong); border-radius: 50%; box-shadow: var(--shadow-1);
+}
+.neste-steg[data-done="true"] { background: var(--surface); }
+.neste-steg[data-done="true"] .neste-symbol { background: var(--success-bg); color: var(--success-fg); }
+@media (max-width: 740px) {
+  .neste-steg { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .neste-steg .btn { grid-column: 1 / -1; }
+  .neste-steg .neste-symbol { width: 34px; height: 34px; }
+}
+@media (max-width: 400px) {
+  .neste-steg { grid-template-columns: minmax(0, 1fr); }
+  .neste-symbol { display: none; }
+}

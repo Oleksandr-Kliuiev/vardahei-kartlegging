@@ -46,7 +46,10 @@ export class MemorySnapshotStore implements SnapshotStore {
     this.all.push(...snapshots);
     const first = snapshots[0];
     if (first !== undefined) {
-      this.batches.push({ round: first.round, population: first.population, cells: snapshots.map((x) => ({ ...x })) });
+      const cells = snapshots.map(({ stale, ...cell }) =>
+        stale === undefined ? cell : { ...cell, stale },
+      );
+      this.batches.push({ round: first.round, population: first.population, cells });
     }
     return Promise.resolve();
   }

@@ -35,7 +35,7 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
   vi.stubGlobal('fetch', fetcher);
   view = mount(
     <LaunchForm
-      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', tags: [], archived_at: null  }]}
+      clients={[{ id: 'c', name: 'Testkunde', slug: 'test', tags: [], archived_at: null }]}
       versions={[{ id: 'v', label: 'v1', template: { key: 'test' } }]}
     />,
     true,
@@ -44,9 +44,9 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
   act(() => button(view!.div, 'Vel alle').click());
   // The fields belong to the pick; a round asks for a deadline and no head count (01.12).
   const felt = (label: string) =>
-    [...view!.div.querySelectorAll<HTMLLabelElement>('.kval-meir label')].find((l) =>
-      l.textContent?.startsWith(label),
-    )!.querySelector('input')!;
+    [...view!.div.querySelectorAll<HTMLLabelElement>('.kval-meir label')]
+      .find((l) => l.textContent?.startsWith(label))!
+      .querySelector('input')!;
   expect(view.div.textContent).not.toContain('Tilsette');
   act(() => button(view!.div, 'Vel ingen').click());
   expect(view.div.querySelector('.kval-meir')).toBeNull();
@@ -60,7 +60,12 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
       .querySelector('form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
-  await settle();
+  const link = () =>
+    view!.div.querySelector<HTMLInputElement>('[aria-label="Lenkje til kartlegginga"]');
+  await vi.waitFor(async () => {
+    await settle();
+    expect(link()?.value).toContain('/r?c=');
+  });
   const launch = fetcher.mock.calls.find(([url]) => url.endsWith('/launch'));
   expect(launch).toBeTruthy();
   expect(fetcher).toHaveBeenCalledWith(
@@ -74,9 +79,6 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
       }),
     }),
   );
-  expect(
-    view.div.querySelector<HTMLInputElement>('[aria-label="Lenkje til kartlegginga"]')!.value,
-  ).toContain('/r?c=');
 });
 it('a deadline that has passed is said at its field and the round cannot start', () => {
   vi.stubGlobal('fetch', vi.fn());
@@ -107,7 +109,9 @@ it('a deadline that has passed is said at its field and the round cannot start',
 });
 it('one deadline for all goes to every picked client; a client with its own date keeps it', async () => {
   const fetcher = vi.fn(() =>
-    Promise.resolve(new Response(JSON.stringify({ id: 'r', round_client_ids: [], status: 'draft' }))),
+    Promise.resolve(
+      new Response(JSON.stringify({ id: 'r', round_client_ids: [], status: 'draft' })),
+    ),
   );
   vi.stubGlobal('fetch', fetcher);
   view = mount(
@@ -132,7 +136,9 @@ it('one deadline for all goes to every picked client; a client with its own date
   expect(own().map((f) => f.value)).toEqual(['2099-03-08', '2099-04-15']);
   // A common date that has passed is said once, at its own field.
   input(common(), '2020-01-01');
-  expect([...view.div.querySelectorAll('.felt-feil')].map((e) => e.id)).toEqual(['frist-alle-hjelp']);
+  expect([...view.div.querySelectorAll('.felt-feil')].map((e) => e.id)).toEqual([
+    'frist-alle-hjelp',
+  ]);
   expect(button(view.div, 'Opprett runden').disabled).toBe(true);
   input(common(), '2099-03-08');
   input(view.div.querySelector('[name="name"]')!, 'Haust');
@@ -162,7 +168,7 @@ it('client edits save the name and tags, and no head count (01.12)', async () =>
   const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
   vi.stubGlobal('fetch', fetcher);
   view = mount(
-    <ClientForm client={{ id: 'c', name: 'Test', slug: 'test', tags: [], archived_at: null  }} />,
+    <ClientForm client={{ id: 'c', name: 'Test', slug: 'test', tags: [], archived_at: null }} />,
     true,
   );
   input(view.div.querySelector('[name="name"]')!, 'Endra');

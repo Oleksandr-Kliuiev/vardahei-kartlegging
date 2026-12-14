@@ -6,7 +6,14 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   base: '/admin/',
   resolve: { conditions: ['source', 'module', 'browser', 'development|production'] },
-  build: { assetsInlineLimit: 0 },
+  build: {
+    assetsInlineLimit: 0,
+    modulePreload: {
+      // WebKit can reuse a failed modulepreload after a reload, blocking retries.
+      // Keep initial HTML preloads. Vite still loads the CSS for dynamic imports.
+      resolveDependencies: (_, deps, { hostType }) => (hostType === 'html' ? deps : []),
+    },
+  },
   plugins: [react()],
   test: {
     environment: 'jsdom',

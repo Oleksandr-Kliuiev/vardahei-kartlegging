@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClientForm } from './clients-form.js';
+import { Monogram, Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LeggTilFleire } from './kundar-bolk.js';
 import { Merkelappar, tagsOf } from './merkelappar.js';
 import { flatNorsk } from './norsk.js';
 import type { Client, Round } from './models.js';
-import { follow, goTo } from './nav.js';
+import { useFormSlot } from './form-draft.js';
+import { useListPosition, useListState } from './list-state.js';
+import { follow, goTo, mayLeave } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { ROUND_STATUS } from './runde-page.js';
 import './kundar.css';
@@ -29,10 +32,13 @@ function KundeRad({ client, rounds }: { client: Client; rounds: Round[] }) {
   ];
   return (
     <a className="rad-lenkje" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-hovud">
-        <b>{client.name}</b>
-        <small>{facts.join(' · ')}</small>
-        <Merkelappar tags={client.tags} />
+      <span className="rad-profil">
+        <Monogram name={client.name} />
+        <span className="rad-hovud">
+          <b>{client.name}</b>
+          <small>{facts.join(' · ')}</small>
+          <Merkelappar tags={client.tags} />
+        </span>
       </span>
       <span className="rad-tal">
         {newest && <small>{newest.name}</small>}
@@ -50,9 +56,12 @@ export function KundarPage() {
     rounds = useRounds();
   const queries = useQueryClient();
   const [making, setMaking] = useState<'ein' | 'fleire' | null>(null);
-  const [find, setFind] = useState('');
-  const [tag, setTag] = useState<string | null>(null);
-  const [arkiv, setArkiv] = useState(false);
+  const slot = useFormSlot('client'),
+    batch = useFormSlot('batch');
+  useListPosition(!!clients.data);
+  const [find, setFind] = useListState('client-search', '');
+  const [tag, setTag] = useListState<string | null>('tag', null);
+  const [arkiv, setArkiv] = useListState('archived', false);
   const everyone = clients.data ?? [];
   // Archived clients (wave B) are kept, but out of the way: they show only when asked for.
   const all = everyone.filter((c) => (c.archived_at !== null) === arkiv);
@@ -78,25 +87,27 @@ export function KundarPage() {
           <div className="bib-topp-handlingar">
             <button type="button" className="btn" onClick={() => setMaking('fleire')}>
               <Icon name="pluss" small />
-              Legg til fleire
+              {batch.has() ? 'Hald fram med kundelista' : 'Legg til fleire'}
             </button>
             <button type="button" className="btn primary" onClick={() => setMaking('ein')}>
               <Icon name="pluss" small />
-              Ny kunde
+              {slot.has() ? 'Hald fram med kunden' : 'Ny kunde'}
             </button>
           </div>
         )}
       </div>
       {(all.length > 1 || arkiverte > 0) && (
         <div className="kundar-verktoy">
-          <input
-            className="input kundar-sok"
-            type="search"
-            placeholder="Finn kunde"
-            aria-label="Finn kunde"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-          />
+          <Finn>
+            <input
+              className="input kundar-sok"
+              type="search"
+              placeholder="Finn kunde"
+              aria-label="Finn kunde"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
           {tags.length > 0 && (
             <div className="seg kval-merke" role="group" aria-label="Merkelappar">
               <button type="button" aria-pressed={tag === null} onClick={() => setTag(null)}>
@@ -150,14 +161,24 @@ export function KundarPage() {
                 .then(() => goTo(`/admin/clients/${c.id}`));
             }}
           />
-          <button type="button" className="btn" onClick={() => setMaking(null)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (mayLeave()) {
+                slot.discard();
+                setMaking(null);
+              }
+            }}
+          >
             Avbryt
           </button>
         </section>
       )}
-      {making === 'fleire' && <LeggTilFleire known={all} onClose={() => setMaking(null)} />}
+      {making === 'fleire' && <LeggTilFleire known={everyone} onClose={() => setMaking(null)} />}
       <ErrorMessage error={clients.error ?? rounds.error} />
       <section className="del rad-liste" aria-label="Alle kundar">
+        <h2>{arkiv ? 'Arkiverte kundar' : filtered ? 'Søkjeresultat' : 'Alle kundar'}</h2>
         {clients.data && list.length === 0 && (
           <p className="under">
             {all.length > 0

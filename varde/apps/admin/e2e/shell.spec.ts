@@ -82,6 +82,42 @@ test('Logg ut revokes the server session → API 401', async ({ page }) => {
   expect((await page.request.get('/auth/me')).status()).toBe(401);
   expect((await page.request.get('/api/admin/rounds')).status()).toBe(401);
 });
+test('logout can be retried and a pending 401 does not sign the user back in', async ({ page }) => {
+  await login(page);
+  const button = page.getByRole('button', { name: 'Logg ut' });
+  await page.route('**/auth/logout', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await button.click();
+  await expect(page.getByText('Kunne ikkje logge ut. Prøv igjen.')).toBeVisible();
+
+  // Hold a request across logout and deliver its 401 before the logout redirect.
+  let release!: () => void;
+  const wait = new Promise<void>((done) => {
+    release = done;
+  });
+  const pending = page.waitForRequest('**/api/admin/rounds');
+  await page.route('**/api/admin/rounds', async (route) => {
+    await wait;
+    await route.fulfill({ status: 401, json: {} });
+  });
+  await page.reload();
+  await pending;
+  const signIns: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/auth/login') signIns.push(r.method());
+  });
+  await page.route('**/auth/logout', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    const denied = page.waitForResponse('**/api/admin/rounds');
+    release();
+    await denied;
+    await route.fulfill({ response });
+  });
+  await button.click();
+  await expect(page).toHaveURL('http://127.0.0.1:3100/');
+  expect(signIns).toEqual([]);
+  expect((await page.request.get('/auth/me')).status()).toBe(401);
+});
+
 test('CSP and assets are local; light/dark shell screenshots', async ({ page }, info) => {
   await login(page);
   const response = await page.request.get('/admin');

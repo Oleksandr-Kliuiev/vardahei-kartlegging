@@ -127,6 +127,47 @@ describe('Entra login (0.7)', () => {
     });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ name: 'Test Admin', via: 'entra' });
+    const { draftScope } = me.json<{ draftScope: string }>();
+    expect(draftScope).toMatch(/^[a-f0-9]{32}$/);
+    function withScope(scope: string) {
+      return t.app
+        .getHttpAdapter()
+        .getInstance()
+        .inject({
+          method: 'GET',
+          url: '/auth/me',
+          headers: { 'x-varde-scope': scope, cookie: cookie.split(';')[0]! },
+        });
+    }
+    expect((await withScope(draftScope)).statusCode).toBe(200);
+    expect((await withScope('a different login')).statusCode).toBe(403);
+  });
+
+  it('only a new login of the same Entra identity can recover an expired local draft', async () => {
+    const signedIn = async (oid: string, claim?: string) => {
+      const res = await login({ groups: [GROUP], oid });
+      const cookie = rawSetCookie(res, '__Host-varde_session').split(';')[0]!;
+      const me = await t.app
+        .getHttpAdapter()
+        .getInstance()
+        .inject({
+          method: 'GET',
+          url: '/auth/me',
+          headers: { cookie, ...(claim ? { 'x-varde-resume': claim } : {}) },
+        });
+      expect(me.statusCode).toBe(200);
+      return me.json<{ draftScope: string; draftProof: string; resumeScope: string | null }>();
+    };
+    const a = await signedIn('one');
+    const claim = a.draftScope + '.' + a.draftProof;
+    const b = await signedIn('one', claim);
+    expect(a.resumeScope).toBeNull();
+    expect(b.resumeScope).toBe(a.draftScope);
+    expect(b.draftProof).not.toBe(a.draftProof);
+    expect(b.draftScope).not.toBe(a.draftScope);
+    expect((await signedIn('two', claim)).resumeScope).toBeNull();
+    expect((await signedIn('one', b.draftScope + '.' + a.draftProof)).resumeScope).toBeNull();
+    expect((await signedIn('one', 'invalid')).resumeScope).toBeNull();
   });
 
   it('not a member → 403 with a short Nynorsk text', async () => {

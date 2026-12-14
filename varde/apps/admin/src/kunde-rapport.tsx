@@ -3,14 +3,16 @@
 // server composes the sheet and keeps every field; the screen shows what is being typed at once. «Lagre
 // som PDF» asks the server first (export: the gate, AuditLog) and prints only the sheet it returns; the
 // exported report is marked as sent by hand (2.29). Levels in the portal's words (Eitt språk, 2.28).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { follow, goTo } from './nav.js';
+import { shortDate } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 import { RapportArk } from './rapport-ark.js';
+import { Historikk } from './rapport-historikk.js';
 import { Klar } from './rapport-klar.js';
 import { RapportKort } from './rapport-kort.js';
 import { Dialog } from './samtale-start.js';
@@ -65,7 +67,17 @@ export function shownOf(i: ReportItem, store: RapportLagring): Shown {
 
 const byLevel = (a: Shown, b: Shown) => NIVA_REKKJE.indexOf(a.level) - NIVA_REKKJE.indexOf(b.level);
 
-export function KundeRapport({ client, innsikt }: { client: string; innsikt: string }) {
+export function KundeRapport({
+  client,
+  innsikt,
+  step,
+  point,
+}: {
+  client: string;
+  innsikt: string;
+  step?: string | null;
+  point?: string | null;
+}) {
   const report = useReport(client);
   const store = useRapportLagring(report.data);
   const queries = useQueryClient();
@@ -73,15 +85,55 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const sprak = useSprak();
   const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(null);
+  const [pendingPdf, setPendingPdf] = useState<string | null>(null);
   const [printed, setPrinted] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
   // «Merk som sendt» / «Angre» on its way.
   const [marking, setMarking] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(step === 'les');
   // The read-through mark as ticked, until the server's answer is read back.
   const [reading, setReading] = useState<boolean | null>(null);
   // «Skriv på nytt» over a comment a person wrote asks first.
   const [over, setOver] = useState<Shown | null>(null);
+  // A source link addresses the highlight, not the (possibly newly created)
+  // report item. Wait for a fresh read and never steal focus on subsequent saves.
+  const visited = useRef<string | null>(null);
+  useEffect(() => {
+    if (!point) {
+      visited.current = null;
+      return;
+    }
+    if (!report.data || report.isFetching || visited.current === point) return;
+    visited.current = point;
+    const item = report.data.items.find((i) => i.highlight === point);
+    if (!item) {
+      toast('Fann ikkje høgdepunktet i kunderapporten.');
+      return;
+    }
+    const card = document.getElementById('bk-' + item.id);
+    const section = shownOf(item, store).level === 'ok' ? 'bra' : 'funn';
+    const field = card ?? document.getElementById('seksjon-' + section);
+    if (!card) toast('Slå på denne delen av rapporten for å sjå høgdepunktet.');
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView?.({ block: card ? 'start' : 'center' });
+    setFocus(item.id);
+  }, [point, report.data, report.isFetching, store, toast]);
+  const arrival = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      point ||
+      !report.data?.items.length ||
+      (step !== 'les' && step !== 'sending') ||
+      arrival.current === step
+    )
+      return;
+    arrival.current = step;
+    const target = document.querySelector<HTMLElement>(
+      step === 'les' ? '#rapport-forhandsark .ark-ramme' : '.rapport-bygg .klar',
+    );
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: step === 'les' ? 'start' : 'center' });
+  }, [step, point, report.data]);
   // The sheet of an export is printed once: a later print of the page from the browser's own menu
   // finds nothing, so every PDF has passed the server's gate.
   useEffect(() => {
@@ -103,6 +155,7 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   if (!data.items.length)
     return (
       <section className="kort">
+        <Historikk report={data.report} pending={false} />
         <div className="tom">
           <p>Ingen høgdepunkt er valde enno.</p>
           <p className="tom-handling">
@@ -122,8 +175,12 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   const tone = (store.value('r:tone') ?? data.report.tone) as Tone;
   const gate = klar(items, sections);
   // A change on its way takes the read-through mark away on the server; the screen shows it at once.
-  const read = (reading ?? !!data.report.read) && store.state.kind === 'saved' && gate.ready;
-  const empty = items.filter((h) => h.included && h.available && h.shown === 'tom');
+  const current = gate.ready && store.state.kind === 'saved' && !store.blocked;
+  const read = (reading ?? !!data.report.read) && current;
+  const previousSent = current
+    ? data.report.previous_sent_at
+    : (data.report.sent?.at ?? data.report.previous_sent_at);
+  const empty = active(items, sections).filter((h) => h.kind !== 'document' && h.shown === 'tom');
 
   async function switchView(showPreview: boolean) {
     if (showPreview) {
@@ -156,7 +213,8 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   async function run(ids: readonly string[], work: () => Promise<unknown>) {
     setWriting((w) => new Set([...w, ...ids]));
     try {
-      if (!(await store.flush())) throw new Error('Vel kva som skal stå i feltet som er endra.');
+      if (!(await store.flush()))
+        throw new Error('Ikkje lagra. Sjå gjennom felta før du går vidare.');
       await work();
       await refresh();
     } catch (e) {
@@ -203,26 +261,49 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
   }
   // 409 before an export: the server says why, in its own words.
   async function markSent(sent: boolean) {
+    if (!data.report.version || busy || marking) return;
     setMarking(true);
     try {
-      await mutate(`${base}/sent`, 'PUT', { sent });
+      await mutate(`${base}/sent`, 'PUT', {
+        sent,
+        seen: data.report.mark,
+        version: data.report.version,
+      });
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
     }
     await refresh();
     setMarking(false);
   }
+  async function confirmPdf() {
+    if (!pendingPdf || pendingPdf !== data.report.mark || !read) return;
+    setBusy(true);
+    try {
+      await mutate(`${base}/export`, 'POST', { confirm: pendingPdf });
+      setPendingPdf(null);
+      await refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Prøv igjen.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function pdf() {
     setBusy(true);
     try {
-      if (!(await store.flush())) throw new Error('Vel kva som skal stå i feltet som er endra.');
-      const out = await mutate<{ sheet: Sheet }>(`${base}/export`, 'POST');
+      if (!(await store.flush()))
+        throw new Error('Ikkje lagra. Sjå gjennom felta før du går vidare.');
+      const out = await mutate<{ sheet: Sheet; mark: string }>(`${base}/export`, 'POST');
       // The printed sheet is the one the server returned, in the page before the dialog opens.
       flushSync(() => setPrinted(out.sheet));
       const before = document.title;
       document.title = `Rapport ${data.client.name}`;
-      window.print();
-      document.title = before;
+      try {
+        window.print();
+      } finally {
+        document.title = before;
+      }
+      setPendingPdf(out.mark);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
     } finally {
@@ -248,7 +329,8 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
     (a) => [a, funn.filter((h) => h.area === a).sort(byLevel)] as const,
   ).filter(([, l]) => l.length);
   // As the sheet lists them: in the report, with a due and an action line.
-  const tiltak = funn.filter((h) => h.included && h.available && h.due && h.action.trim()).length;
+  const actions = funn.filter((h) => h.included && h.available && h.action.trim());
+  const tiltak = sections.funn && sections.tiltak ? actions.length : 0;
   // The default set reads as a sentence; another set names its words.
   const own = sprak.ordsett !== 'handling';
   const under = (s: Section, text: string) =>
@@ -321,7 +403,7 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
                 <button
                   type="button"
                   className="btn sm ai"
-                  disabled={!empty.length}
+                  disabled={!empty.length || store.blocked}
                   onClick={() => void draftAll()}
                 >
                   <Icon name="gnist" small />
@@ -329,6 +411,13 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
                 </button>
               </div>
               <div>
+                {actions.length > 0 && (
+                  <p className="muted" role="status">
+                    {tiltak
+                      ? 'Slår du av «Funn og kommentarar» eller «Prioriterte tiltak», går tiltaka òg ut av rapporten.'
+                      : `${actions.length} tiltak kjem ikkje med. Vel både «Funn og kommentarar» og «Prioriterte tiltak».`}
+                  </p>
+                )}
                 {SECTIONS.map(([s, name, text]) => (
                   <div key={s} className={`sek${sections[s] ? '' : ' av'}`}>
                     <div className="sek-hovud">
@@ -359,19 +448,76 @@ export function KundeRapport({ client, innsikt }: { client: string; innsikt: str
               </div>
             </div>
           </section>
+          <div className="bk-lagring" role="status">
+            {store.blocked ? (
+              <>
+                {store.state.kind === 'offline' ? (
+                  'Utan nett. Prøver å lagre att automatisk.'
+                ) : store.conflicts.size ? (
+                  'Vel kva som skal stå i felta i konflikt.'
+                ) : (
+                  <>
+                    Ikkje lagra. {store.state.kind === 'error' && store.state.message}{' '}
+                    <button type="button" className="linkbtn" onClick={() => store.retryRejected()}>
+                      Prøv igjen
+                    </button>
+                  </>
+                )}
+              </>
+            ) : store.state.kind === 'saving' ? (
+              'Lagrar …'
+            ) : (
+              'Lagra'
+            )}
+          </div>
+          {pendingPdf && (
+            <div className="bk-pdf" role="status">
+              {pendingPdf === data.report.mark && read ? (
+                <>
+                  <p>Utskriftsvindauget er opna. Fekk du lagra denne versjonen?</p>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={busy}
+                    onClick={() => void confirmPdf()}
+                  >
+                    Eg har lagra PDF-en
+                  </button>
+                </>
+              ) : (
+                <p>Rapporten er endra. Les gjennom og lagre på nytt.</p>
+              )}
+              <button type="button" className="btn" onClick={() => setPendingPdf(null)}>
+                Avbryt
+              </button>
+            </div>
+          )}
+          {previousSent && (
+            <p className="muted">Ny versjon · Førre versjon send {shortDate(previousSent)}</p>
+          )}
           <Klar
             gate={gate}
             read={read}
-            busy={busy}
+            busy={busy || marking || store.blocked || store.state.kind !== 'saved'}
             sending={{
-              exported: !!data.report.exported,
-              sent: data.report.sent ?? null,
-              busy: marking,
+              exported: current && !!data.report.exported && !!data.report.version,
+              version: data.report.version ?? null,
+              sent: current ? (data.report.sent ?? null) : null,
+              busy:
+                busy ||
+                marking ||
+                store.blocked ||
+                store.state.kind !== 'saved' ||
+                report.isFetching,
               onSent: (v) => void markSent(v),
             }}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
             onNext={nextField}
+          />
+          <Historikk
+            report={data.report}
+            pending={store.state.kind !== 'saved' || !!store.conflicts.size || report.isFetching}
           />
         </div>
         <div className="s7 ark-kol" id="rapport-forhandsark">

@@ -262,6 +262,24 @@ body {
   opacity: 0.3;
 }
 
+.storskjerm {
+  background:linear-gradient(164deg,var(--surface) 30%,var(--accent-soft));
+}
+.storskjerm .fjell-band .bak { opacity:.26; }
+.storskjerm .fjell-band .fram { opacity:.53; }
+.fjell-band .sno { fill:var(--sno); opacity:.72; }
+.p-steg { position:absolute; inset:0 0 auto; height:clamp(4px,.6vh,8px); background:var(--bg-sunken); }
+.p-steg i { display:block; height:100%; background:var(--accent); transform-origin:left; transition:transform var(--t-move) var(--ease-sti); }
+.storskjerm[data-state="released"] .p-steg i { background:var(--live); }
+.storskjerm .sporsmal-tekst { letter-spacing:-.035em; }
+.storskjerm .qr-boks { box-shadow:var(--shadow-2); }
+.storskjerm .tilstand { transition:color var(--t-quick),background-color var(--t-quick); }
+.storskjerm .stolpe { border-radius:var(--r-lg); }
+@media(prefers-reduced-motion:no-preference){
+ .storskjerm .tilstand { animation:p-opne var(--t-base) var(--ease-sti); }
+ @keyframes p-opne { from { opacity:.4; translate:0 6px; } }
+}
+
 /* Styringa til ordstyraren: nummer, det valde spørsmålet og dei tre knappane */
 .styring {
   display: flex;

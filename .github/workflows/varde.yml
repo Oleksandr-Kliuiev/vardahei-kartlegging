@@ -54,6 +54,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r lint
       - run: pnpm -r test
@@ -96,6 +98,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter @varde/runner build
@@ -146,6 +150,8 @@ jobs:
           sleep 5
           test "$(docker inspect -f '{{.State.Running}}' "$cid")" = true || { docker logs "$cid"; exit 1; }
           docker stop "$cid"
+      - name: PDF reader is available in the runtime image
+        run: docker run --rm varde-api:ci sh -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
       - name: Runner is built into the image (1.12)
         run: docker run --rm varde-api:ci test -f /out/static/runner/index.html
       - name: Config files are in the image
@@ -208,6 +214,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: varde/pnpm-lock.yaml
+      - name: Install PDF and OCR readers
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-nor tesseract-ocr-eng
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @varde/api db:migrate
       - run: pnpm --filter "@varde/api..." build
@@ -215,8 +223,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('varde/pnpm-lock.yaml') }}
-      - run: pnpm --filter @varde/admin exec playwright install --with-deps chromium
+      - run: pnpm --filter @varde/admin exec playwright install --with-deps chromium webkit
       - run: pnpm --filter @varde/admin e2e
+      - name: Mobile WebKit on a separate database
+        run: |
+          PGPASSWORD=varde-ci psql -h 127.0.0.1 -U varde -d varde_ci -c 'create database varde_e2e_mobile'
+          DATABASE_URL=postgresql://varde:varde-ci@127.0.0.1:5432/varde_e2e_mobile pnpm --filter @varde/admin exec playwright test --config playwright.compat.config.ts --project=iphone --project=ipad
       - name: runner e2e on its own database (admin e2e leaves rounds behind)
         env:
           # paths.spec (the runner's paths against the golden) only when the golden is in scope

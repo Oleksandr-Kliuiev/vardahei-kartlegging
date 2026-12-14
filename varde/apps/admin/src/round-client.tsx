@@ -6,7 +6,8 @@ import { follow } from './nav.js';
 import { dayText, daysTo, todayValue } from './overview.js';
 import { ErrorMessage, useAction } from './queries.js';
 import { SendtListe } from './sendt.js';
-import { Ring } from './widgets.js';
+import { Dialog } from './samtale-start.js';
+import { ResponseCount } from './widgets.js';
 
 /** A short reminder, built from the invitation link and the deadline (Varde itself sends nothing). */
 export function reminderText(lang: string, link: string, deadline: string | null): string {
@@ -25,11 +26,13 @@ export function SendOut({
   id,
   deadline = null,
   first = 'invitation',
+  company,
 }: {
   id: string;
   deadline?: string | null;
   /** The text shown first: a link from «I dag» about a deadline asks for the reminder. */
   first?: 'invitation' | 'reminder';
+  company?: string;
 }) {
   const [kind, setKind] = useState<'invitation' | 'reminder'>(first);
   const [lang, setLang] = useState('nn');
@@ -38,10 +41,10 @@ export function SendOut({
     queryKey: ['rounds', 'invitation', id, lang],
     queryFn: () => api<Invitation>(`/api/admin/round-clients/${id}/invitation?lang=${lang}`),
   });
-  async function copy(text: string) {
+  async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage('Kopiert');
+      setMessage(company ? `${label} til ${company} er kopiert.` : 'Kopiert');
     } catch {
       setMessage('Kunne ikkje kopiere. Merk teksten og kopier sjølv.');
     }
@@ -52,6 +55,11 @@ export function SendOut({
       : (invitation.data?.text ?? '');
   return (
     <div className="utsending">
+      {company && (
+        <strong>
+          {kind === 'invitation' ? 'Invitasjon' : 'Påminning'} · {company}
+        </strong>
+      )}
       <p>
         Teksten er skriven for at leiaren sender han frå si eiga e-post eller i Teams. Fortel gjerne
         om undersøkinga på eit møte først, så ingen trur det er svindel.
@@ -92,14 +100,14 @@ export function SendOut({
           <div className="knappar">
             <button
               onClick={() => {
-                void copy(shown);
+                void copy(shown, kind === 'invitation' ? 'Invitasjonen' : 'Påminninga');
               }}
             >
               Kopier tekst
             </button>
             <button
               onClick={() => {
-                void copy(invitation.data.link);
+                void copy(invitation.data.link, 'Lenkja');
               }}
             >
               Kopier lenkje
@@ -140,6 +148,7 @@ export function RoundClientCard({
   loading = false,
   reportReady = false,
   asked = false,
+  message = null,
 }: {
   rc: RoundClient;
   /** The round the client card belongs to (its report lives on the round page). */
@@ -149,17 +158,32 @@ export function RoundClientCard({
   loading?: boolean;
   /** The round is closed and released snapshots exist for this client (5.1). */
   reportReady?: boolean;
-  /** Opened from a deadline on «I dag»: the reminder is ready and the card comes into view. */
+  message?: 'invitation' | 'reminder' | null;
   asked?: boolean;
 }) {
   const action = useAction();
   const [confirm, setConfirm] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const dateField = useRef<HTMLInputElement>(null);
+  const current = rc.deadline?.slice(0, 10) ?? '';
+  const [date, setDate] = useState(current);
+  const [since, setSince] = useState(current);
+  const dirty = date !== since;
+  const changed = dirty && since !== current;
+  useEffect(() => {
+    if (!dirty) {
+      setDate(current);
+      setSince(current);
+    }
+  }, [dirty, current]);
   const [removing, setRemoving] = useState(false);
-  const [send, setSend] = useState(asked && rc.status === 'open');
+  const [send, setSend] = useState(asked && !!message && rc.status === 'open');
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (asked) card.current?.scrollIntoView?.({ block: 'center' });
-  }, [asked]);
+    if (!asked) return;
+    if (message) card.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView?.({ block: 'start' });
+  }, [asked, message]);
   const report = `/admin/rounds/${round}/rapportar/${rc.id}`;
   useEffect(() => {
     if (!confirm) return;
@@ -185,22 +209,32 @@ export function RoundClientCard({
   };
   // A client that is not opened and whose deadline has passed cannot be opened: said at the date
   // field, where it is mended, instead of as an answer from the server under the last button.
-  const late = rc.status === 'draft' && (daysTo(rc.deadline) ?? 0) < 0;
+  const late = (daysTo(date || null) ?? 0) < 0;
+  const invalid = late || !date || changed;
+  const expired = rc.status === 'open' && (daysTo(current || null) ?? 0) < 0;
   const lateId = `frist-feil-${rc.id}`;
   return (
-    <article className="kort kundekort" aria-label={rc.client.name} ref={card}>
+    <article className="kort kundekort" aria-label={rc.client.name} ref={card} tabIndex={-1}>
       <div className="kundekort-topp">
         <div>
           <h3>{rc.client.name}</h3>
         </div>
         <span className={statusChip[rc.status] ?? 'chip'}>
-          {statusText[rc.status] ?? rc.status}
+          {expired ? 'Fristen har gått ut' : (statusText[rc.status] ?? rc.status)}
         </span>
       </div>
       <div className="kundekort-midt">
-        <Ring
-          value={loading ? null : (progress?.responses_total ?? 0)}
-          label={loading ? 'Hentar svar' : `${progress?.responses_total ?? 0} svar`}
+        <ResponseCount
+          value={loading ? null : (progress?.responses_total ?? (rc.status === 'draft' ? 0 : null))}
+          label={
+            loading
+              ? 'Hentar svar'
+              : progress
+                ? `${progress.responses_total} svar`
+                : rc.status === 'draft'
+                  ? '0 svar'
+                  : 'Svar er ikkje tilgjengelege'
+          }
         />
         <dl>
           <dt>Siste svar</dt>
@@ -210,7 +244,7 @@ export function RoundClientCard({
       <div className="knappar">
         {rc.status === 'draft' && (
           <button
-            disabled={action.isPending || late}
+            disabled={action.isPending || invalid || dirty}
             aria-describedby={late ? lateId : undefined}
             onClick={() => run(() => mutate(`${base}/open`))}
           >
@@ -218,32 +252,59 @@ export function RoundClientCard({
           </button>
         )}
         {rc.status === 'open' && (
-          <button disabled={action.isPending} onClick={() => run(() => mutate(`${base}/close`))}>
+          <button disabled={action.isPending} onClick={() => setClosing(true)}>
             Steng for svar
           </button>
         )}
         <label>
           Frist{' '}
           <input
-            key={rc.deadline}
+            ref={dateField}
             type="date"
             aria-label={`Frist for ${rc.client.name}`}
-            defaultValue={rc.deadline?.slice(0, 10) ?? ''}
-            min={rc.status === 'draft' ? todayValue() : undefined}
-            aria-invalid={late || undefined}
-            aria-describedby={late ? lateId : undefined}
+            value={date}
+            min={todayValue()}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? lateId : undefined}
             disabled={!['draft', 'open'].includes(rc.status) || action.isPending}
-            onChange={(e) => {
-              if (e.target.value)
-                run(() => mutate(`${base}/deadline`, 'PATCH', { deadline: e.target.value }));
-            }}
+            onChange={(e) => setDate(e.target.value)}
           />
-          {late && (
+          {invalid && ['draft', 'open'].includes(rc.status) && (
             <small className="felt-feil" id={lateId}>
-              Fristen har gått ut. Vel ein ny frist for å opne.
+              {changed
+                ? 'Fristen er endra på ein annan skjerm. Hent gjeldande frist.'
+                : !date
+                  ? 'Vel ein frist.'
+                  : rc.status === 'draft'
+                    ? 'Fristen har gått ut. Vel ein ny frist for å opne.'
+                    : 'Fristen har gått ut. Vel i dag eller seinare.'}
             </small>
           )}
         </label>
+        {dirty && ['draft', 'open'].includes(rc.status) && (
+          <>
+            <span className="muted">Gjeldande frist: {current || 'Ikkje sett'}</span>
+            <button
+              disabled={action.isPending || invalid}
+              onClick={() => {
+                action.mutate(() => mutate(`${base}/deadline`, 'PATCH', { deadline: date }), {
+                  onSuccess: () => setSince(date),
+                });
+              }}
+            >
+              Lagre fristen
+            </button>
+            <button
+              disabled={action.isPending}
+              onClick={() => {
+                setDate(current);
+                setSince(current);
+              }}
+            >
+              {changed ? 'Hent gjeldande frist' : 'Avbryt'}
+            </button>
+          </>
+        )}
         {rc.status === 'open' && (
           <button
             className="fare"
@@ -267,7 +328,7 @@ export function RoundClientCard({
         )}
         {/* Picked by mistake, or not taking part after all (wave B). Only while nothing is lost by
             it: the server refuses a client that has answers, a started session or released numbers. */}
-        {(progress?.responses_total ?? 0) === 0 &&
+        {(rc.status === 'draft' || progress?.responses_total === 0) &&
           ['draft', 'open', 'closed'].includes(rc.status) && (
             <button
               className="fare"
@@ -293,7 +354,7 @@ export function RoundClientCard({
               setSend(!send);
             }}
           >
-            Hent invitasjon
+            {asked && message === 'reminder' ? 'Hent påminning' : 'Hent invitasjon'}
           </button>
         )}
       </div>
@@ -309,12 +370,51 @@ export function RoundClientCard({
           }
         />
       )}
+      {closing && rc.status === 'open' && (
+        <Dialog
+          title={`Steng for svar hos ${rc.client.name}?`}
+          onClose={() => setClosing(false)}
+          busy={action.isPending}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setClosing(false);
+            run(() => mutate(`${base}/close`));
+          }}
+          footer={
+            <div className="sm-dlg-knappar">
+              <button type="button" autoFocus className="btn" onClick={() => setClosing(false)}>
+                Avbryt
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setClosing(false);
+                  dateField.current?.focus();
+                }}
+              >
+                Endre fristen
+              </button>
+              <button type="submit" className="btn fare" disabled={action.isPending}>
+                Steng for svar
+              </button>
+            </div>
+          }
+        >
+          <p>
+            {progress ? `De har fått ${progress.responses_total} svar. ` : ''}Lenkja sluttar å
+            verke. Du kan ikkje opne innsamlinga att for denne kunden i denne runden. Dei andre
+            kundane kan svare som før.
+          </p>
+        </Dialog>
+      )}
       <ErrorMessage error={action.error} />
       {send && rc.status === 'open' && (
         <SendOut
           id={rc.id}
           deadline={rc.deadline ?? null}
-          first={asked ? 'reminder' : 'invitation'}
+          company={rc.client.name}
+          first={asked && message ? message : 'invitation'}
         />
       )}
     </article>

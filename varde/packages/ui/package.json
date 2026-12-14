@@ -16,6 +16,12 @@
       "source": "./src/motion.ts",
       "default": "./dist/motion.js"
     },
+    "./fjord": {
+      "types": "./src/fjord.ts",
+      "source": "./src/fjord.ts",
+      "default": "./dist/fjord.js"
+    },
+    "./fjord.css": "./src/fjord.css",
     "./tokens.css": "./src/tokens.css",
     "./base.css": "./src/base.css",
     "./fonts.css": "./src/fonts.css"
@@ -33,6 +39,6 @@
     "eslint": "9.39.5",
     "jsdom": "26.1.0",
     "typescript": "5.9.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

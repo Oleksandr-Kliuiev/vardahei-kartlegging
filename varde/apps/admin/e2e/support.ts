@@ -23,17 +23,17 @@ export interface State {
   connections: number;
 }
 
-export async function scenario(groups = [ADMIN_GROUP]) {
+export async function scenario(groups = [ADMIN_GROUP], oid?: string) {
   const response = await fetch(`${process.env.MOCK_OIDC_ORIGIN}/__scenario`, {
     method: 'POST',
-    body: JSON.stringify({ groups }),
+    body: JSON.stringify({ groups, oid }),
   });
   expect(response.status).toBe(204);
 }
 export async function login(page: Page) {
   await scenario();
   await page.goto('/auth/login');
-  await expect(page).toHaveURL('http://127.0.0.1:3100/');
+  await expect(page).toHaveURL('/');
   await page.getByRole('link', { name: 'Opne adminpanelet' }).click();
   await expect(page.getByRole('heading', { name: 'I dag', exact: true })).toBeVisible();
 }

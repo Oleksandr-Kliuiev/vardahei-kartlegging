@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
+import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { Tilstand } from './kunde-samtalar.js';
 import { follow, goTo, useTitle } from './nav.js';
@@ -34,7 +35,7 @@ import { Faner, HoldButton, Seg, useModal } from './widgets.js';
 import './samtale.css';
 
 const TABS = [
-  ['kundar', 'Kundar'],
+  ['kundar', 'Kundar i runda'],
   ['oversikt', 'Oversikt'],
   ['innstillingar', 'Innstillingar'],
 ] as const;
@@ -104,6 +105,11 @@ export function SamtaleRundePage({
           <div>
             <h1>{summary.name}</h1>
             <p>{facts.join(' · ')}</p>
+            {summary.counts.total > 0 && (
+              <span className="sm-maalar" aria-hidden="true">
+                <i style={{ width: `${(summary.counts.done * 100) / summary.counts.total}%` }} />
+              </span>
+            )}
           </div>
           <span className="handlingar">
             <span className={chip}>{status}</span>
@@ -115,7 +121,9 @@ export function SamtaleRundePage({
         items={TABS.map(([k, text]) => [`${base}/${k}`, text] as const)}
         current={`${base}/${fane}`}
       />
-      {fane === 'kundar' && <Kundar summary={summary} view={view.data} error={view.error} />}
+      {fane === 'kundar' && (
+        <Kundar key={summary.id} summary={summary} view={view.data} error={view.error} />
+      )}
       {fane === 'oversikt' && <OversiktPage round={summary.id} search={search} />}
       {fane === 'innstillingar' && <Innstillingar key={summary.id} round={summary} />}
     </>
@@ -136,8 +144,15 @@ function Kundar({
 }) {
   const queries = useQueryClient();
   const clients = useClients();
-  const [find, setFind] = useState('');
-  const [filter, setFilter] = useState<Filter>('alle');
+  const key = ['work', 'interview-list', summary.id];
+  const last = queries.getQueryData<{ find: string; filter: Filter }>(key);
+  const [find, setFind] = useState(last?.find ?? '');
+  const [filter, setFilter] = useState<Filter>(last?.filter ?? 'alle');
+  const remember = (next: string, status: Filter) => {
+    setFind(next);
+    setFilter(status);
+    queries.setQueryData(key, { find: next, filter: status });
+  };
   const [panel, setPanel] = useState<null | 'kundar' | InterviewRow | { slett: InterviewRow }>(
     null,
   );
@@ -165,13 +180,16 @@ function Kundar({
   const row = (r: InterviewRow) => {
     // A finished conversation opens on its summary: after the meeting that is what is wanted, not
     // question 1 behind locked fields.
+    const position = queries.getQueryData<{ index: number }>(['work', 'interview', r.id]);
     const to =
       r.status === 'done' ? `/admin/samtalar/${r.id}/oppsummering` : `/admin/samtalar/${r.id}`;
     const meta =
       r.status === 'planned'
         ? ''
         : [
-            r.status === 'in_progress' ? `${rated(r.counts)} av ${total} vurderte` : '',
+            total
+              ? `${rated(r.counts)} av ${total} vurderte${r.status === 'done' && r.counts.none ? ' · førebels' : ''}`
+              : '',
             // «Ord» has no points column: the words stand under the name.
             r.status === 'done' && !v.poeng ? talText(r.counts, r.score, false, v.ordsett) : '',
             peopleText(r.interviewees),
@@ -181,7 +199,7 @@ function Kundar({
     return (
       <li key={r.id} className="sm-kunderad">
         <span className="sm-rundnamn">
-          <b>{r.client.name}</b>
+          <b className="rad-profil"><Monogram name={r.client.name} />{r.client.name}</b>
           {meta && <span>{meta}</span>}
         </span>
         <span className="sm-kunderad-status">
@@ -219,7 +237,11 @@ function Kundar({
               href={to}
               onClick={(e) => follow(e, to)}
             >
-              {r.status === 'in_progress' ? 'Hald fram' : 'Opne'}
+              {r.status === 'in_progress'
+                ? position && total
+                  ? `Hald fram med spørsmål ${position.index + 1} av ${total}`
+                  : 'Hald fram'
+                : 'Opne'}
             </a>
           )}
           <button
@@ -262,7 +284,7 @@ function Kundar({
               type="search"
               value={find}
               placeholder="Finn kunde"
-              onChange={(e) => setFind(e.target.value)}
+              onChange={(e) => remember(e.target.value, filter)}
             />
           </label>
           <Seg
@@ -274,7 +296,7 @@ function Kundar({
               ['planned', `Ikkje starta ${count('planned')}`],
               ['done', `Fullførte ${count('done')}`],
             ]}
-            onChange={setFilter}
+            onChange={(v) => remember(find, v)}
           />
           <span className="sm-verktoy-hogre">
             {isOpen && (
@@ -451,6 +473,7 @@ function Innstillingar({ round }: { round: RoundSummary }) {
   const [saved, setSaved] = useState(false);
   const open = round.status === 'open';
   const left = round.counts.total - round.counts.done;
+  const pending = `/admin/samtalar/runde/${round.id}/kundar`;
   // Nobody has sat down in it yet: it can go. One conversation, and the round keeps everything.
   const untouched = round.counts.done === 0 && round.counts.in_progress === 0;
   const run = (work: Promise<unknown>, after?: () => void) => {
@@ -515,10 +538,28 @@ function Innstillingar({ round }: { round: RoundSummary }) {
                  Du kan opne runda att når som helst.`
               : 'Du kan ikkje starte nye samtalar i henne. Opne henne att for å halde fram.'}
           </p>
-          {open && left > 0 && (
+          {left > 0 && (
             <p className="forklaring">
               {left} av {round.counts.total}{' '}
-              {round.counts.total === 1 ? 'samtale er' : 'samtalar er'} ikkje fullførte.
+              {round.counts.total === 1
+                ? 'samtale er ikkje fullført'
+                : 'samtalar er ikkje fullførte'}
+              . {round.counts.in_progress} i gang, {round.counts.planned} ikkje starta.{' '}
+              <a
+                className="lenkje"
+                href={pending}
+                onClick={(e) => {
+                  queries.setQueryData(['work', 'interview-list', round.id], {
+                    find: '',
+                    filter: round.counts.in_progress ? 'in_progress' : 'planned',
+                  });
+                  follow(e, pending);
+                }}
+              >
+                {round.counts.in_progress
+                  ? 'Sjå samtalane som er i gang'
+                  : 'Sjå samtalane som ikkje er starta'}
+              </a>
             </p>
           )}
           <button

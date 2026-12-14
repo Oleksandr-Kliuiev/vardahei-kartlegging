@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HoldButton } from '../src/widgets.js';
 import { RoundClientCard } from '../src/round-client.js';
 import { mount, button, settle } from './support.js';
 
@@ -101,4 +102,53 @@ describe('a client that is not opened', () => {
     expect(soon.div.querySelector('.felt-feil')).toBeNull();
     soon.close();
   });
+});
+
+it('names the client before stopping collection and keeps cancellation local', async () => {
+  act(() => button(view.div, 'Steng for svar').click());
+  expect(view.div.querySelector('[role=dialog]')?.textContent).toContain('Syntetisk kunde');
+  expect(fetcher).not.toHaveBeenCalled();
+  act(() => button(view.div, 'Avbryt').click());
+  expect(fetcher).not.toHaveBeenCalled();
+  act(() => button(view.div, 'Steng for svar').click());
+  act(() =>
+    view.div.querySelector<HTMLButtonElement>('[role=dialog] button[type=submit]')!.click(),
+  );
+  await settle();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('only applies a valid new deadline after confirmation', async () => {
+  const field = view.div.querySelector<HTMLInputElement>('input[type=date]')!;
+  const change = (date: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, date);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  change('');
+  expect(button(view.div, 'Lagre fristen').disabled).toBe(true);
+  change('2020-01-01');
+  expect(button(view.div, 'Lagre fristen').disabled).toBe(true);
+  change('2099-08-20');
+  expect(fetcher).not.toHaveBeenCalled();
+  act(() => button(view.div, 'Lagre fristen').click());
+  await settle();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('cancels a held action even when pointerup and pointerleave never arrive', () => {
+  vi.useFakeTimers();
+  const confirm = vi.fn();
+  const test = mount(<HoldButton label="Steng" hint="Hald inne" onConfirm={confirm} />);
+  const b = button(test.div, 'Steng');
+  act(() => {
+    b.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  });
+  act(() => {
+    b.dispatchEvent(new Event('pointercancel', { bubbles: true }));
+  });
+  act(() => {
+    vi.advanceTimersByTime(1400);
+  });
+  expect(confirm).not.toHaveBeenCalled();
+  test.close();
 });

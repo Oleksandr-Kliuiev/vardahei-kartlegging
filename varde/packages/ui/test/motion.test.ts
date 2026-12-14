@@ -102,6 +102,16 @@ describe('tween', () => {
     expect(seen).toEqual([0]);
   });
 
+  it('an active tween settles when motion is turned off', async () => {
+    const seen: number[] = [];
+    const walk = tween(0, 10, 100, 'linear', (value) => seen.push(value));
+    frame(20);
+    setMotion('reduced');
+    frame(30);
+    await walk;
+    expect(seen).toEqual([2, 10]);
+  });
+
   it('reduced motion sends the end value at once', async () => {
     setMotion('reduced');
     const seen: number[] = [];

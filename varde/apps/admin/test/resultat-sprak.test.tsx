@@ -192,9 +192,9 @@ describe('«Samla vurdering»', () => {
       'Høgare er betre: 100 poeng betyr at alt er i orden. Same skala i rundar og samtalar.',
     );
     expect(all(div, '.hero > div')).toEqual([
-      '59 poeng av 100',
+      '59 poeng av 100 · høgare er betre',
       'Bør rettast 18 svar',
-      '37 % av svara har høg risiko',
+      '37 % av svara har høg risiko · lågare er betre',
       'Må følgjast opp 3 Bør rettast 11 I orden 4 tilsette per nivå',
     ]);
     expect(div.querySelector('[data-testid="mean-score"]')?.textContent).toBe('59');
@@ -249,7 +249,7 @@ describe('«Samla vurdering»', () => {
     expect(all(div, '.hero > div').slice(0, 3)).toEqual([
       'Bør rettast samla vurdering',
       '18 svar',
-      '37 % av svara har høg risiko',
+      '37 % av svara har høg risiko · lågare er betre',
     ]);
     expect(all(div, '.samla-tema > li')).toEqual([
       'Må følgjast opp Svindelforsøk 78 % av svara har høg risiko',

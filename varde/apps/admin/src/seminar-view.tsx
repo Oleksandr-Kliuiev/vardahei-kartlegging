@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { Icon } from './icons.js';
-import { useTitle } from './nav.js';
+import { replaceTo, useTitle } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { SeminarForm } from './seminar-form.js';
 import { BeforeAfterTab } from './seminar-before-after.js';
@@ -142,7 +142,18 @@ export function SeminarView({ id }: { id: string }) {
     queryKey: ['seminars', 'one', id],
     queryFn: () => api<SeminarDetail>(`/api/admin/seminars/${id}`),
   });
-  const [tab, setTab] = useState<Tab>('pamelding');
+  const query = new URLSearchParams(window.location.search);
+  const [tab, select] = useState<Tab>(
+    () => TABS.find(([key]) => key === query.get('del'))?.[0] ?? 'pamelding',
+  );
+  function setTab(next: Tab) {
+    if (tab === next) return;
+    const url = new URL(window.location.href);
+    if (next === 'pamelding') url.searchParams.delete('del');
+    else url.searchParams.set('del', next);
+    replaceTo(url.pathname + url.search);
+    if (window.location.search === url.search) select(next);
+  }
   const [editing, setEditing] = useState(false);
   const s = seminar.data;
   // A seminar that cannot be read keeps the heading and tab title of the section.

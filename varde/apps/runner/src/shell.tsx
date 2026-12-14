@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { Lang } from '@varde/schema/template/texts';
+import { Display } from './display.js';
 import { ui } from './i18n/ui.js';
 import { Icon } from './icons.js';
 import type { Landscape } from './landscape/landscape.js';
@@ -35,6 +36,7 @@ export function Shell({
           <img class="logo" src={logo} alt="Vardahei IT" width={120} height={24} />
         </span>
         {badge && <span class="chip warn">{badge}</span>}
+        <Display lang={lang} />
         {languages && languages.length > 1 && setLang && (
           <div class="seg sprak" role="group" aria-label={ui(lang, 'sprak')}>
             {languages.map((l) => (

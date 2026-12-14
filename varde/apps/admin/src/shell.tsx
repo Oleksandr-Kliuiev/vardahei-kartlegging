@@ -12,10 +12,12 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { animate, ease, setTheme } from '@varde/ui/motion';
+import { MotionChoice, ThemeSwitch } from './motion-choice.js';
+import { animate, ease } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
+import { useInterviewRounds } from './samtale-models.js';
 import { useClients, useRounds, useSurveys } from './queries.js';
 
 export interface Section {
@@ -30,7 +32,7 @@ export interface Section {
   /** Has pages below its URL (`/admin/rounds/<round>`). */
   sub?: boolean;
 }
-/** Five places for the work and two below (decision 1 of 17.10): each object has its own page. */
+/** Six workspaces and two sections below. Each object has its own page. */
 export const SECTIONS: Section[] = [
   { url: '/admin', label: 'I dag', icon: 'heim' },
   {
@@ -86,7 +88,7 @@ export const SECTIONS: Section[] = [
     label: 'Innstillingar',
     icon: 'tannhjul',
     bottom: true,
-    intro: 'Nye skjema byrjar med desse opplysningane. Skjema som finst, endrar seg ikkje.',
+    intro: 'Vel korleis Varde skal sjå ut på denne eininga, og kva nye skjema skal starte med.',
   },
 ];
 
@@ -162,51 +164,6 @@ export function Toasts({ children }: { children: ReactNode }) {
   );
 }
 
-/* ---------- Theme ---------- */
-type Theme = 'system' | 'light' | 'dark';
-const THEME_KEY = 'varde:tema';
-export function storedTheme(): Theme {
-  try {
-    const t = localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : 'system';
-  } catch {
-    return 'system';
-  }
-}
-function ThemeSwitch() {
-  const [theme, set] = useState<Theme>(storedTheme);
-  const choose = (t: Theme) => {
-    set(t);
-    setTheme(t);
-    try {
-      localStorage.setItem(THEME_KEY, t);
-    } catch {
-      /* Theme still applies for this visit. */
-    }
-  };
-  const options: [Theme, IconName, string][] = [
-    ['system', 'skjerm', 'Som systemet'],
-    ['light', 'sol', 'Lys'],
-    ['dark', 'mane', 'Mørk'],
-  ];
-  return (
-    <div className="seg tema" role="group" aria-label="Tema">
-      {options.map(([t, icon, label]) => (
-        <button
-          key={t}
-          type="button"
-          aria-pressed={theme === t}
-          aria-label={label}
-          title={label}
-          onClick={() => choose(t)}
-        >
-          <Icon name={icon} small />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /* ---------- Sidebar ---------- */
 export function Sidebar({
   path,
@@ -262,7 +219,12 @@ export function Sidebar({
   return (
     <aside className="sidemeny" id="sidemeny" data-open={open ? 'true' : 'false'}>
       <div className="sidemeny-topp">
-        <a className="merke" href="/" aria-label="Varde, heim">
+        <a
+          className="merke"
+          href="/admin"
+          onClick={(e) => go(e, '/admin')}
+          aria-label="Varde, heim"
+        >
           <span className="logo-plate">
             <img className="logo" src={logo} alt="Vardahei IT" />
           </span>
@@ -395,6 +357,7 @@ export function Topbar({
       </div>
       <div className="topp-hogre">
         {vurdering && <VurderingBrytar />}
+        <MotionChoice />
         <ThemeSwitch />
       </div>
     </header>
@@ -411,6 +374,14 @@ interface Hit {
 /** Views inside the places, found by their old names too (2.17: «Funn», «Eksport» and «Sletting» moved). */
 const PLACES: Hit[] = [
   { label: 'Funn-reglar', hint: 'Skjema', to: '/admin/surveys/funn', icon: 'lyspare' },
+  { label: 'Ny runde', hint: 'Rundar', to: '/admin/rounds?ny=1', icon: 'flagg' },
+  { label: 'Rapportar', hint: 'Vel kunde', to: '/admin/clients', icon: 'dok' },
+  {
+    label: 'Tiltakskatalog',
+    hint: 'Skjema',
+    to: '/admin/surveys/funn#tiltakskatalog',
+    icon: 'lyspare',
+  },
   { label: 'Eksport', hint: 'Personvern', to: '/admin/personvern/eksport', icon: 'ned' },
   { label: 'Sletting', hint: 'Personvern', to: '/admin/personvern/sletting', icon: 'slett' },
   { label: 'Kontaktar', hint: 'Personvern', to: '/admin/personvern/kontaktar', icon: 'folk' },
@@ -427,6 +398,7 @@ export function Palette({
 }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const talks = useInterviewRounds(open);
   const clients = useClients(),
     rounds = useRounds(),
     surveys = useSurveys();
@@ -451,6 +423,8 @@ export function Palette({
     );
   }, [open]);
   if (!open) return null;
+  const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const wantReport = terms.some((word) => word.startsWith('rapport'));
   const hits: Hit[] = [
     ...SECTIONS.map((s) => ({ label: s.label, hint: 'Side', to: s.url, icon: s.icon })),
     ...PLACES,
@@ -460,12 +434,44 @@ export function Palette({
       to: `/admin/clients/${c.id}`,
       icon: 'bygg' as const,
     })),
+    ...(wantReport ? (clients.data ?? []) : []).map((c) => ({
+      label: `Rapport · ${c.name}`,
+      hint: 'Samla kunderapport',
+      to: `/admin/clients/${c.id}/rapport`,
+      icon: 'dok' as const,
+    })),
     ...(rounds.data ?? []).map((r) => ({
       label: r.name,
       hint: 'Runde',
       to: `/admin/rounds/${r.id}`,
       icon: 'flagg' as const,
     })),
+    ...(Array.isArray(talks.data) ? talks.data : []).map((r) => ({
+      label: r.name,
+      hint: 'Samtalerunde',
+      to: `/admin/samtalar/runde/${r.id}`,
+      icon: 'flagg' as const,
+    })),
+    ...(q.trim()
+      ? (rounds.data ?? [])
+          .filter((r) => r.status === 'closed' || r.status === 'archived')
+          .map((r) => ({
+            label: `Rapport frå runden · ${r.name}`,
+            hint: 'Rapportar',
+            to: `/admin/rounds/${r.id}/rapportar`,
+            icon: 'dok' as const,
+          }))
+      : []),
+    ...(q.trim()
+      ? (clients.data ?? [])
+          .filter((c) => !c.archived_at)
+          .map((c) => ({
+            label: `Samla kunderapport · ${c.name}`,
+            hint: 'Rapportar',
+            to: `/admin/clients/${c.id}/rapport`,
+            icon: 'dok' as const,
+          }))
+      : []),
     // A survey opens where it is worked on: the draft when there is one, else the newest version.
     ...(surveys.data ?? []).flatMap((s) => {
       const target = s.draft?.id ?? s.versions[0]?.id;
@@ -480,7 +486,13 @@ export function Palette({
           ]
         : [];
     }),
-  ].filter((h) => h.label.toLowerCase().includes(q.trim().toLowerCase()));
+  ].filter((h) => {
+    const words = [h.label];
+    if (h.to === '/admin/rounds?ny=1') words.push('Start ein runde');
+    if (h.to.endsWith('/rapport')) words.push('Rapportar');
+    const text = words.join(' ').toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   const pick = (h: Hit | undefined) => {
     if (!h) return;
     onClose();
@@ -496,7 +508,7 @@ export function Palette({
             ref={input}
             type="text"
             value={q}
-            placeholder="Skriv ein kunde, ei runde eller ei side"
+            placeholder="Søk etter kunde, runde, samtale eller rapport"
             aria-label="Søk"
             aria-controls="palett-liste"
             autoComplete="off"
@@ -516,7 +528,11 @@ export function Palette({
           <kbd>Esc</kbd>
         </div>
         <ul className="palett-liste" id="palett-liste" role="listbox" aria-label="Treff">
-          {hits.length === 0 && <li className="palett-tom">Ingen treff</li>}
+          {hits.length === 0 && (
+            <li className="palett-tom" role="status">
+              Ingen treff. Søk etter ein kunde, ein runde, eit skjema eller ei side.
+            </li>
+          )}
           {hits.map((h, i) => (
             <li
               key={`${h.hint}:${h.to}`}

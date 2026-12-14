@@ -223,6 +223,38 @@ describe('composeSheet', () => {
       sprak,
     });
 
+  it('counts the active documents once per source without exposing their identifiers', () => {
+    const doc = (id: string, document: string, over: Partial<SheetItem> = {}) =>
+      item(id, { origin: 'dok', talk: null, document, ...over });
+    const items = [
+      doc('a', 'private-1'),
+      doc('b', 'private-1'),
+      doc('c', 'private-2', { status: 'utkast' }),
+      doc('d', 'private-3', { active: false }),
+    ];
+    const printed = sheet(items, true);
+    expect(printed.grunnlag).toBe('Eitt dokument frå den tekniske kartlegginga.');
+    expect(printed.samandrag).toContain(
+      'Rapporten byggjer på eitt dokument frå den tekniske kartlegginga.',
+    );
+    expect(JSON.stringify(printed)).not.toContain('private-');
+    expect(sheet(items, false).grunnlag).toBe('2 dokument frå den tekniske kartlegginga.');
+    expect(sheet([item('e'), ...items], true).grunnlag).toBe(
+      'Ein samtale med leiinga 18. november 2026 og eitt dokument frå den tekniske kartlegginga.',
+    );
+  });
+
+  it('keeps an approved action with no deadline, after dated actions, in preview and print', () => {
+    for (const print of [true, false]) {
+      const rows = sheet(
+        [item('a', { due: null }), item('b'), item('c', { due: null, action: '' })],
+        print,
+      ).tiltak;
+      expect(rows?.map((row) => row.action)).toEqual(['Tiltak b', 'Tiltak a']);
+      expect(rows?.[1]?.due).toBe('Utan frist');
+    }
+  });
+
   it('prints approved comments only, whatever the gate let through', () => {
     const items = [
       item('a'),

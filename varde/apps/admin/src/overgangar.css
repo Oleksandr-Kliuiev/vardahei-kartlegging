@@ -1,0 +1,99 @@
+/* Small spatial cues, with one source of timing for the workspace. */
+.rad-symbol[data-monogram]::before { content:attr(data-monogram); }
+@media screen {
+  .side .seg-thumb { transition-duration:var(--t-move); transition-timing-function:var(--ease-fjor); }
+  .rapport-merke {
+    position:fixed; z-index:20; pointer-events:none; translate:-50% -50%;
+    display:grid; place-items:center; width:32px; height:32px; border-radius:50%;
+    background:var(--success-bg); color:var(--success-fg); font-size:19px; font-weight:750;
+    border:1px solid currentColor;
+  }
+  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li {
+    animation: vis-rad var(--t-move) var(--ease-sti) backwards;
+  }
+  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(2) {
+    animation-delay:calc(35ms * var(--motion-scale));
+  }
+  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(3) {
+    animation-delay:calc(70ms * var(--motion-scale));
+  }
+  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(n+4):nth-child(-n+10) {
+    animation-delay:calc(100ms * var(--motion-scale));
+  }
+  .side :is(.bib-ny,.rom-ny,.bib-namnskjema,.bib-sporsmal,.vern-fane,.arkiv,.handover,.sem-fe-sporsmal) {
+    animation: vis-rad var(--t-base) var(--ease-sti) backwards;
+  }
+  .side :is(.vk-skuff,.sm-skuff) { animation: inn-frå-sida var(--t-move) var(--ease-sti); }
+  .palett-bakgrunn, .sm-slor, .vk-slor, .sm-dlg-slor {
+    backdrop-filter:blur(4px);
+    animation: slor-inn var(--t-quick) var(--ease-sti);
+  }
+  .palett .palett-sok { background:linear-gradient(135deg,var(--surface),var(--accent-soft)); }
+  .palett-liste li { transition:background-color var(--t-quick); }
+  .palett-liste li[aria-selected=true] .icon { animation:stadfest var(--t-move) var(--ease-fjor); }
+  .side .sm-dlg { padding:clamp(16px,3vw,28px); }
+  .sm-skuff .sm-skuff-topp,.vk-skuff .vk-skuff-topp { background:linear-gradient(130deg,var(--surface),var(--accent-soft)); }
+  .side :is(.rom-ny,.del,.kort) :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+    transition:border-color var(--t-quick),background-color var(--t-quick),box-shadow var(--t-quick);
+  }
+  .side :is(.rom-ny,.del,.kort) :is(input:not([type=checkbox],[type=radio]),textarea,select):focus-visible {
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
+  }
+  .side .dok-kva { overflow-wrap:anywhere; }
+  .side .dok-liste li { transition:background var(--t-base); }
+  .side .dok-liste li:hover { background:var(--surface-hover); }
+  .side .til-kunden .kort-hovud p { background:var(--warning-bg); color:var(--warning-fg); padding:4px 9px; border-radius:9px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .bib-kortvegg { transition:translate var(--t-move) var(--ease-fjor); }
+  .bib-kortvegg:hover:not(:has(.bib-sporsmal,.bib-namnskjema)) { translate:0 -3px; }
+}
+@keyframes vis-rad { from { opacity:.35; translate:0 7px; } }
+@keyframes inn-frå-sida { from { opacity:.5; translate:48px 0; } }
+@keyframes slor-inn { from { opacity:0; } }
+/* Give each change of state one short cue. A focus outline always appears immediately. */
+@media screen {
+  .neste-steg .neste-symbol, .klar-sendt .chip.ok .icon {
+    animation: stadfest var(--t-move) var(--ease-fjor);
+  }
+  .neste-steg .btn .icon {
+    transition: translate var(--t-quick) var(--ease-sti);
+  }
+  .rapport-historikk[open] fieldset, .rapport-historikk[open] ol, .versjon-skilnad,
+  .dok-lesing, .dok-last [role="alert"], .dok-merkte .dok-merkt:first-of-type {
+    animation: vis-rad var(--t-base) var(--ease-inn);
+  }
+  .rapport-historikk :is(select,summary):focus-visible, .rapport-bygg .klar:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .rapport-bygg.viser-ark .ark-ramme:focus-visible { outline-offset: -3px; }
+  .dok-last[aria-busy="true"] { border-color: var(--accent); background: var(--accent-soft); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .neste-steg .btn:is(:hover,:focus-visible) .icon { translate: 3px 0; }
+}
+@media (pointer: coarse), (max-width: 740px) {
+  .rapport-bygg :is(.btn, .linkbtn, .hake, .rapport-visning button, .lengd .seg button),
+  .dok-forslag button, .til-kunden .btn { min-height: 44px; }
+  .rapport-bygg .hake { align-items: center; }
+  .rapport-bygg .hake input { flex-shrink: 0; }
+  .dok-dialog select, #dok-tekst,
+  .side :is(input.input,textarea.input,select.input) { font-size: max(1rem, 16px); }
+  .rapport-bygg .bk :is(textarea,select,input), .dok-sok-felt input {
+    scroll-margin-block: calc(124px + env(safe-area-inset-top, 0px)) max(96px, 20dvh);
+  }
+  .rapport-bygg .rapport-visning { max-width: 100%; }
+  .rapport-bygg .rapport-visning button { padding-inline: clamp(8px, 3vw, 16px); }
+}
+@media (max-height: 480px) {
+  .rapport-bygg .rapport-visning, .rapport-bygg .klar { position: static; }
+}
+/* No moving page, interrupted transition, initial hidden row or delay in reduced mode. */
+:root[data-motion="reduced"] :is(.side,.palett-bakgrunn,.slor),
+:root[data-motion="reduced"] .side * { animation:none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) :is(.side,.palett-bakgrunn,.slor),
+  :root:not([data-motion]) .side * { animation:none !important; }
+}

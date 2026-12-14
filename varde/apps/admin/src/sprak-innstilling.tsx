@@ -3,6 +3,7 @@
 // each person's own and is chosen here or at the top of the screens.
 import { type FormEvent, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useDraftGuard } from './nav.js';
 import { mutate } from './api.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
@@ -33,6 +34,7 @@ export function SprakInnstilling() {
     setKunde(s.kunde);
   }, [s.ordsett, s.kunde]);
   const changed = ordsett !== s.ordsett || kunde !== s.kunde;
+  useDraftGuard(changed || busy);
   function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -52,7 +54,7 @@ export function SprakInnstilling() {
         Gjeld heile Varde og alt som går til kundane. Ingen svar eller vurderingar blir endra: det
         er berre visninga som blir den same overalt.
       </p>
-      <fieldset className="inn-gruppe">
+      <fieldset className="inn-gruppe" disabled={busy}>
         <legend>Ord for kor alvorleg noko er</legend>
         <div className="ordsett-val">
           {ORDSETT.map((o) => (
@@ -80,8 +82,8 @@ export function SprakInnstilling() {
           oransje sone same ord; «Farge» held på dei fire fargane i rundane.
         </p>
       </fieldset>
-      <fieldset className="inn-gruppe">
-        <legend>Dokument til kunden</legend>
+      <fieldset className="inn-gruppe" disabled={busy}>
+        <legend>Dokument til kunden · for alle kundar</legend>
         <div className="seg sprak-seg" role="group" aria-label="Kunden får">
           {(['poeng', 'ord'] as const).map((v) => (
             <button key={v} type="button" aria-pressed={kunde === v} onClick={() => setKunde(v)}>
@@ -103,11 +105,11 @@ export function SprakInnstilling() {
         </button>
       </div>
       <fieldset className="inn-gruppe">
-        <legend>Det du sjølv ser</legend>
+        <legend>Det du sjølv ser · berre for deg</legend>
         <VurderingBrytar />
         <p className="inn-hint">
-          Kvar person vel sjølv, og valet blir hugsa. Det same valet finn du oppe til høgre på sider
-          med vurderingar. Ordet for nivået står alltid der: poenga kjem i tillegg.
+          Valet ditt blir lagra med ein gong. Det same valet finn du oppe til høgre på sider med
+          vurderingar. Ordet for nivået står alltid der: poenga kjem i tillegg.
         </p>
       </fieldset>
     </form>

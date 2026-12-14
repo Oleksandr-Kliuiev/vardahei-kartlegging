@@ -12,7 +12,12 @@ const saved = { ...process.env },
   ids: string[] = [],
   /** Clients this file makes itself (wave A): removed in the same order they were added. */
   kundeIds: string[] = [];
-const call = (method: 'GET' | 'PATCH' | 'POST', url: string, payload?: object, auth = true) =>
+const call = (
+  method: 'GET' | 'PATCH' | 'POST' | 'PUT',
+  url: string,
+  payload?: object,
+  auth = true,
+) =>
   t.app
     .getHttpAdapter()
     .getInstance()
@@ -255,6 +260,44 @@ describe('admin lists and employee count (1.24)', () => {
       },
     ]);
     expect(result.body).not.toMatch(/details|private_marker|hidden/);
+  });
+  it('filters the whole journal before limiting and pages through ties without returning details', async () => {
+    const at = new Date('2099-10-12T00:00:00Z');
+    const markers = [
+      'seminars.invitation',
+      'seminars.create',
+      'clients.update',
+      'settings.update',
+      'retention.forget',
+    ];
+    await prisma.auditLog.createMany({
+      data: [
+        ...markers.map((what) => ({ who: mark, what, at, details: { private_marker: 'hidden' } })),
+        ...Array.from({ length: 41 }, () => ({
+          who: mark,
+          what: 'rounds.open',
+          at: new Date(at.getTime() + 1),
+        })),
+      ],
+    });
+    const page = async (area: string, more = '') => {
+      const result = await call('GET', `/api/admin/audit?limit=1&area=${area}${more}`);
+      expect(result.statusCode).toBe(200);
+      expect(result.body).not.toMatch(/details|private_marker|hidden|"id":/);
+      return result.json<{ items: { what: string }[]; next: string | null }>();
+    };
+    const first = await page('seminar');
+    expect(first.next).toBeTruthy();
+    const second = await page('seminar', '&before=' + first.next!);
+    expect([first.items[0]!.what, second.items[0]!.what].sort()).toEqual([
+      'seminars.create',
+      'seminars.invitation',
+    ]);
+    expect((await page('rundar')).items[0]?.what).toBe('rounds.open');
+    expect((await page('skjema')).items[0]?.what).toBe('settings.update');
+    expect((await page('personvern')).items[0]?.what).toBe('retention.forget');
+    for (const query of ['area=invalid', 'area=alle&before=bad', 'before=bad'])
+      expect((await call('GET', '/api/admin/audit?' + query)).statusCode).toBe(400);
   });
   it('the journal of one round keeps its own entries and its clients (2.17)', async () => {
     const made = await call('POST', '/api/admin/rounds', {

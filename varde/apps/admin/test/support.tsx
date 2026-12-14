@@ -44,6 +44,14 @@ export function mount(element: ReactNode, provider = false) {
     },
   };
 }
+/** A pending API response that the test releases after the next user action. */
+export function pending() {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { wait, release };
+}
 export async function settle() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50));

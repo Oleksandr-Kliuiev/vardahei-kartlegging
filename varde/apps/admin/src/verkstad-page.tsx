@@ -6,9 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import { api, mutate } from './api.js';
-import { Icon } from './icons.js';
 import { goTo } from './nav.js';
-import { PhonePreview } from './phone-preview.js';
+import { WorkshopPhone, BackToTrail, focusEditor } from './phone-preview.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
 import type { EditorVersion, SurveySummary } from './survey-models.js';
@@ -214,7 +213,7 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   const select = (key: string) => {
     setSel(key);
     setAsk((n) => n + 1);
-    document.querySelector('.vk-redigering-flate')?.scrollTo({ top: 0 });
+    focusEditor();
   };
   const add = (where: number | 'leader', from?: Question) => {
     const id = nextId(content, used());
@@ -382,6 +381,7 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   // ⌘Z / ⇧⌘Z everywhere in the workshop; Alt+↑/↓ moves the chosen question when no field has focus.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (phone && e.key !== 'Escape') return;
       const target = e.target instanceof Element ? e.target : null;
       const field = target?.closest('input, textarea, select');
       if (
@@ -590,31 +590,22 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
               notes={openNotes(notes.data)}
             />
           </div>
-          <section className="vk-rute vk-redigering-flate" aria-label="Redigering">
+          <section className="vk-rute vk-redigering-flate" tabIndex={-1} aria-label="Redigering">
+            <BackToTrail />
             {editor}
           </section>
-          <div className="vk-telefon">
-            {phone && (
-              <button
-                type="button"
-                className="iconbtn vk-telefon-lukk"
-                aria-label="Lukk telefonen"
-                onClick={() => setPhone(false)}
-              >
-                <Icon name="lukk" small />
-              </button>
-            )}
-            <PhonePreview
-              id={saved.id}
-              content={content}
-              at={spot}
-              ask={ask}
-              {...(q?.visible_if !== undefined
-                ? { note: expressionWords(content, q.visible_if) }
-                : {})}
-              onHere={onHere}
-            />
-          </div>
+          <WorkshopPhone
+            open={phone}
+            setOpen={setPhone}
+            id={saved.id}
+            content={content}
+            at={spot}
+            ask={ask}
+            {...(q?.visible_if !== undefined
+              ? { note: expressionWords(content, q.visible_if) }
+              : {})}
+            onHere={onHere}
+          />
         </div>
       )}
       {panel && <div className="vk-slor" onClick={() => setPanel(null)} />}

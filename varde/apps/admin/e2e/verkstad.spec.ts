@@ -28,7 +28,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test('an edit saves itself and stays after a reload; the phone follows the trail and a condition', async ({
   page,
-}) => {
+}, info) => {
   await newSurvey(page, [role, mfa]);
   const phone = page.frameLocator('iframe[title="Førehandsvising på telefon"]');
   const at = phone.locator('[data-question-id]');
@@ -37,6 +37,7 @@ test('an edit saves itself and stays after a reload; the phone follows the trail
   await expect(at).toHaveAttribute('data-question-id', 'Q2');
   await text.fill('Brukar du tofaktor (MFA)?');
   await saved(page);
+  await page.screenshot({ path: info.outputPath('verkstad.png'), animations: 'disabled' });
   await page.reload();
   await row(page, 'Q2').click();
   await expect(text).toHaveValue('Brukar du tofaktor (MFA)?');

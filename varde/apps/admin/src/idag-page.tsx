@@ -1,15 +1,17 @@
 // «I dag» (2.17): what waits for you now — deadlines that come close, drafts with what is left before
 // publishing, reports that are ready, rounds not opened yet, contacts for the yearly check — the
-// place to continue in the workshop, and the open rounds with a short trail per client.
+// place to continue in the workshop, and live coverage for the selected round.
+import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
+import { AnswerChart, RoundHero } from './idag-runde.js';
 import { lastPlace, placeName, sidan } from './hald-fram.js';
 import { Icon, type IconName } from './icons.js';
 import type { Progress, Round } from './models.js';
-import { follow } from './nav.js';
+import { follow, useTitle } from './nav.js';
 import { daysTo, Ingress, longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
-import { ErrorMessage, useRounds } from './queries.js';
+import { useRounds } from './queries.js';
 import type { SeminarList } from './seminar-models.js';
 import type { SurveySummary } from './survey-models.js';
 
@@ -55,12 +57,16 @@ export function todos(input: {
       title: 'Arkivet frå kartlegging',
       text: `${input.reminder.overdue ? 'Fristen har gått ut.' : 'Fristen nærmar seg.'} Slett arkivet seinast ${input.reminder.delete_by}. Stadfest slettinga med Vardahei IT.`,
     });
+  const addressed = new Set<string>();
   const deadlines: { d: number; t: Ting }[] = [];
   for (const r of input.rounds.filter((x) => x.status === 'open'))
     for (const rc of r.round_clients) {
       const d = daysTo(rc.deadline, now);
       if (rc.status !== 'open' || d === null || d > DAYS_AHEAD) continue;
-      const n = input.progress.get(rc.id)?.responses_total ?? 0;
+      const n = input.progress.get(rc.id)?.responses_total;
+      if (n === undefined) continue;
+      addressed.add(rc.id);
+      const check = d >= 0 && !rc.invitation_sent_at && !rc.reminder_sent_at && n === 0;
       const answered = `${n} svar så langt.`;
       const reminded = rc.reminder_sent_at
         ? ` Påminning sendt ${longDate(new Date(rc.reminder_sent_at))}.`
@@ -69,12 +75,13 @@ export function todos(input: {
         d,
         t: {
           key: `frist:${rc.id}`,
-          to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}`,
+          to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}${check ? '&tekst=invitasjon' : ''}`,
           tone: 'warn',
           icon: 'flagg',
           title: deadlineTitle(rc.client.name, d),
-          text:
-            d < 0
+          text: check
+            ? 'Sjekk om invitasjonen er send før du minner kunden på fristen.'
+            : d < 0
               ? `${answered}${reminded} Steng for svar eller flytt fristen.`
               : rc.reminder_sent_at
                 ? `${answered}${reminded}`
@@ -84,16 +91,17 @@ export function todos(input: {
     }
   out.push(...deadlines.sort((a, b) => a.d - b.d).map((x) => x.t));
   // The next step in an open round: a client still closed, an invitation nobody has answered or
-  // marked as sent. One line per round, so 48 clients do not become 48 lines.
+  // marked as sent. Each invitation leads straight to the matching client.
   for (const r of input.rounds.filter((x) => x.status === 'open')) {
-    const to = `/admin/rounds/${r.id}/utsending`;
+    const to = (list: typeof r.round_clients, task: string) =>
+      `/admin/rounds/${r.id}/utsending?oppgave=${task}${list.length === 1 ? '&kunde=' + list[0]!.id : ''}`;
     const names = (list: typeof r.round_clients) =>
       list.length === 1 ? list[0]!.client.name : kundar(list.length);
     const shut = r.round_clients.filter((rc) => rc.status === 'draft');
     if (shut.length)
       out.push({
         key: `uopna:${r.id}`,
-        to,
+        to: to(shut, 'opne'),
         tone: '',
         icon: 'flagg',
         title: `${names(shut)} er ikkje opna for svar`,
@@ -103,16 +111,18 @@ export function todos(input: {
       (rc) =>
         rc.status === 'open' &&
         !rc.invitation_sent_at &&
-        (input.progress.get(rc.id)?.responses_total ?? 0) === 0,
+        !rc.reminder_sent_at &&
+        !addressed.has(rc.id) &&
+        input.progress.get(rc.id)?.responses_total === 0,
     );
-    if (silent.length)
+    for (const rc of silent)
       out.push({
-        key: `invitasjon:${r.id}`,
-        to,
+        key: `invitasjon:${rc.id}`,
+        to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}&tekst=invitasjon`,
         tone: '',
         icon: 'flagg',
-        title: `Invitasjonen til ${names(silent)} er ikkje merkt som send`,
-        text: `«${r.name}»: ingen har svart enno. Hent invitasjonen, send ho til leiaren og merk ho som send.`,
+        title: `Invitasjonen til ${rc.client.name} er ikkje merkt som send`,
+        text: `Ingen svar frå ${rc.client.name} i «${r.name}». Sjekk om invitasjonen er send.`,
       });
   }
   for (const r of input.rounds) {
@@ -215,56 +225,6 @@ function TingRad({ t }: { t: Ting }) {
   );
 }
 
-/** A short trail: one stone per answer (up to 24), filled as answers come. No head count (01.12). */
-function MiniStig({ n }: { n: number }) {
-  const stones = 24,
-    on = Math.min(stones, n);
-  return (
-    <span className="mini-stig" aria-hidden="true">
-      {Array.from({ length: stones }, (_, i) => (
-        <i
-          key={i}
-          className={i < on ? 'on' : undefined}
-          style={{
-            left: `${((100 * i) / (stones - 1)).toFixed(1)}%`,
-            top: `${(14 - (10 * i) / (stones - 1)).toFixed(1)}px`,
-          }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function OpenRound({ round, progress }: { round: Round; progress: Progress[] | undefined }) {
-  const to = `/admin/rounds/${round.id}`;
-  return (
-    <section className="kort idag-runde" aria-label={round.name}>
-      <div className="kort-hovud">
-        <h2>{round.name}</h2>
-        <span className="chip ok">Open</span>
-      </div>
-      <div className="kort-innhald">
-        <ul className="mini-stigar">
-          {round.round_clients.map((rc) => {
-            const n = progress?.find((p) => p.round_client_id === rc.id)?.responses_total ?? 0;
-            return (
-              <li key={rc.id}>
-                <b>{rc.client.name}</b>
-                <MiniStig n={n} />
-                <span>{n} svar</span>
-              </li>
-            );
-          })}
-        </ul>
-        <a className="lenkje" href={to} onClick={(e) => follow(e, to)}>
-          Opne runden
-          <Icon name="pil" small />
-        </a>
-      </div>
-    </section>
-  );
-}
-
 /** Only a version that still exists: one in the trash (or removed for good) is not offered. */
 function HaldFram({ surveys }: { surveys: SurveySummary[] }) {
   const s = lastPlace();
@@ -291,7 +251,29 @@ function HaldFram({ surveys }: { surveys: SurveySummary[] }) {
   );
 }
 
+type Pending = { kind: 'talk' | 'referat' | 'report'; id: string; client: string; round: string };
+function inbox(p: Pending): Ting {
+  const talk = p.kind === 'talk',
+    report = p.kind === 'report';
+  return {
+    key: p.kind + p.id,
+    tone: talk ? '' : 'warn',
+    icon: 'dok',
+    title: `${talk ? 'Hald fram med samtalen' : report ? 'Samla kunderapport' : 'Samtalereferat'} · ${p.client}`,
+    text: talk ? p.round : `${p.round ? p.round + ' · ' : ''}Ikkje sendt`,
+    to: report
+      ? `/admin/clients/${p.id}/rapport`
+      : `/admin/samtalar/${p.id}${talk ? '' : '/referat'}`,
+  };
+}
+
 export function IdagPage() {
+  useTitle('I dag');
+  const pending = useQuery({
+    queryKey: ['innsikt', 'pending-documents'],
+    queryFn: () => api<Pending[]>('/api/admin/clients/work/pending'),
+    refetchOnMount: 'always',
+  });
   const rounds = useRounds();
   const surveys = useQuery({
     queryKey: ['surveys'],
@@ -307,43 +289,113 @@ export function IdagPage() {
     queryKey: ['archive-reminder'],
     queryFn: () => api<Reminder | null>('/api/admin/cutover/reminder'),
   });
+  const [chosen, choose] = useState('');
   const open = (rounds.data ?? []).filter((r) => r.status === 'open');
+  const selected = open.find((r) => r.id === chosen) ?? open[0];
   const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });
   const byClient = new Map(
-    progress.flatMap((p) => p.data?.clients ?? []).map((p) => [p.round_client_id, p]),
+    progress
+      .flatMap((p) => (p.isError ? [] : (p.data?.clients ?? [])))
+      .map((p) => [p.round_client_id, p]),
   );
   const name = useQueryClient().getQueryData<{ name: string | null }>(['session'])?.name ?? null;
-  const loaded = rounds.data && surveys.data;
-  const items = loaded
-    ? todos({
-        rounds: rounds.data ?? [],
-        progress: byClient,
-        surveys: Array.isArray(surveys.data) ? surveys.data : [],
-        contacts: seminars.data?.contacts_to_review ?? 0,
-        reminder: typeof reminder.data?.delete_by === 'string' ? reminder.data : null,
-      })
-    : [];
+  const loading = progress.some((p) => p.isLoading);
+  const sources = [rounds, surveys, seminars, reminder, pending, ...progress];
+  const failed = sources.filter((source) => source.isError);
+  const loaded = sources.every((source) => source.isSuccess);
+  const items = todos({
+    rounds: rounds.data ?? [],
+    progress: byClient,
+    surveys: Array.isArray(surveys.data) ? surveys.data : [],
+    contacts: seminars.data?.contacts_to_review ?? 0,
+    reminder: typeof reminder.data?.delete_by === 'string' ? reminder.data : null,
+  });
+  const extra = Array.isArray(pending.data) ? pending.data : [];
+  const groups = [
+    { name: 'Hald fram med samtalar', rows: extra.filter((p) => p.kind === 'talk') },
+    { name: 'Dokument som ventar', rows: extra.filter((p) => p.kind !== 'talk') },
+  ];
+  const total = items.length + extra.length;
   return (
     <>
-      <Ingress
-        name={name}
-        text={
-          !loaded
-            ? 'Hentar det som ventar …'
-            : items.length
-              ? 'Dette ventar på deg.'
-              : 'Ingenting ventar på deg no.'
-        }
-      />
-      <ErrorMessage error={rounds.error ?? surveys.error} />
+      <div className="sidetittel idag-hovud">
+        <h1>I dag</h1>
+        <Ingress
+          name={name}
+          text={
+            failed.length
+              ? 'Vi fekk ikkje henta heile lista.'
+              : !loaded
+                ? 'Hentar det som ventar …'
+                : total
+                  ? 'Dette ventar på deg.'
+                  : 'Ingenting ventar på deg no.'
+          }
+        />
+        {loaded && total > 0 && (
+          <a
+            className="linkbtn idag-snarveg"
+            href="#idag-ventar"
+            onClick={(e) => {
+              e.preventDefault();
+              const title = document.getElementById('idag-ventar');
+              title?.focus({ preventScroll: true });
+              title?.scrollIntoView?.({ block: 'start' });
+            }}
+          >
+            {total} {total === 1 ? 'oppgåve' : 'oppgåver'}
+          </a>
+        )}
+        {selected && (
+          <a
+            className="btn primary"
+            href="/admin/rounds?ny=1"
+            onClick={(e) => follow(e, '/admin/rounds?ny=1')}
+          >
+            <Icon name="pluss" small />
+            Ny runde
+          </a>
+        )}
+      </div>
+      {failed.length > 0 && (
+        <div role="alert">
+          Lista kan vere ufullstendig. {failed[0]?.error?.message}{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => failed.forEach((source) => void source.refetch())}
+          >
+            Prøv igjen
+          </button>
+        </div>
+      )}
+      {rounds.data && (
+        <RoundHero
+          rounds={open}
+          selected={selected}
+          onSelect={choose}
+          progress={byClient}
+          loading={loading}
+        />
+      )}
       <div className="flate idag">
-        <section className="kort s7 idag-ventar" aria-labelledby="idag-ventar">
+        <section
+          className={selected ? 'kort s7 idag-ventar' : 'kort s7 idag-ventar utan-runde'}
+          aria-labelledby="idag-ventar"
+        >
           <div className="kort-hovud">
-            <h2 id="idag-ventar">Ventar på deg</h2>
-            {loaded && <span className="idag-tal">{items.length} ting</span>}
+            <h2 id="idag-ventar" tabIndex={-1}>
+              Ventar på deg
+            </h2>
+            {loaded && <span className="idag-tal">{total}</span>}
           </div>
           <div className="kort-innhald">
-            {loaded && items.length === 0 && (
+            {!loaded && !failed.length && (
+              <p className="under" role="status">
+                Hentar resten av lista …
+              </p>
+            )}
+            {loaded && total === 0 && (
               <p className="tom">
                 Ingen fristar, utkast eller rapportar ventar. Nye ting dukkar opp her.
               </p>
@@ -355,31 +407,27 @@ export function IdagPage() {
                 </li>
               ))}
             </ul>
+            {groups
+              .filter((g) => g.rows.length)
+              .map((g) => (
+                <details key={g.name} open className="arbeidsliste">
+                  <summary>
+                    {g.name} ({g.rows.length})
+                  </summary>
+                  <ul className="ting-liste">
+                    {g.rows.map((p) => (
+                      <li key={p.kind + p.id}>
+                        <TingRad t={inbox(p)} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
           </div>
         </section>
         <div className="s5 idag-side">
           <HaldFram surveys={Array.isArray(surveys.data) ? surveys.data : []} />
-          {open.map((r, i) => (
-            <OpenRound key={r.id} round={r} progress={progress[i]?.data?.clients} />
-          ))}
-          {rounds.data && open.length === 0 && (
-            <section className="kort idag-runde">
-              <div className="kort-hovud">
-                <h2>Opne rundar</h2>
-              </div>
-              <div className="kort-innhald">
-                <p className="idag-ingen">Ingen rundar er opne no.</p>
-                <a
-                  className="lenkje"
-                  href="/admin/rounds?ny=1"
-                  onClick={(e) => follow(e, '/admin/rounds?ny=1')}
-                >
-                  Start ein runde
-                  <Icon name="pil" small />
-                </a>
-              </div>
-            </section>
-          )}
+          {selected && <AnswerChart key={selected.id} round={selected} progress={byClient} />}
         </div>
       </div>
     </>

@@ -2,7 +2,7 @@
 // then a rule; edit it beside a live preview and save it as a new version.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { reduced } from '@varde/ui/motion';
+import { mayLeave } from './nav.js';
 import { api } from './api.js';
 import { RuleEditor } from './funn-editor.js';
 import { Tiltakskatalog } from './funn-tiltak.js';
@@ -15,6 +15,8 @@ import {
   plain,
   summary,
 } from './funn-models.js';
+import { Finn } from './rom-element.js';
+import { flatNorsk } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 import { Seg } from './widgets.js';
 import './funn.css';
@@ -27,7 +29,6 @@ const CHANNELS = [
   ['aggregate', 'Felles del'],
   ['leader', 'Leiar'],
 ] as const;
-const LEAVE = 'Du har endringar som ikkje er lagra. Vil du gå vidare utan å lagre?';
 
 export function FindingsPage() {
   // «Regelen har ein nyare versjon» in the dashboard links here with ?rule=<key>.
@@ -36,16 +37,14 @@ export function FindingsPage() {
     asked.current ? familyOf(asked.current) : 'tryggleik',
   );
   const [channel, setChannel] = useState<Channel>('aggregate');
+  const [find, setFind] = useState('');
   const [selected, setSelected] = useState<string | null>(asked.current);
   const [scopes, setScopes] = useState<Partial<Record<Family, PreviewScope>>>({});
   const onScope = useCallback(
     (scope: PreviewScope) => setScopes((all) => ({ ...all, [family]: scope })),
     [family],
   );
-  const dirty = useRef(false);
-  const onDirty = useCallback((d: boolean) => {
-    dirty.current = d;
-  }, []);
+  const [jump, setJump] = useState(0);
   const list = useQuery({
     queryKey: ['findings', 'rules', family, channel],
     queryFn: () =>
@@ -62,32 +61,36 @@ export function FindingsPage() {
     asked.current = null;
     setSelected(rules[0]?.key ?? null);
   }, [list.data]);
-  const leave = () => !dirty.current || window.confirm(LEAVE);
+  // Filtering leaves unsaved edits in place. Only choosing another rule can change the editor.
+  const term = flatNorsk(find.trim());
+  const visible = term
+    ? rules.filter((s) =>
+        [s.key, ...s.questions.map((q) => q.id), plain(s.rule.text.nn), summary(s.rule)].some(
+          (value) => flatNorsk(value).includes(term),
+        ),
+      )
+    : rules;
+  const editing = rules.find((r) => r.key === selected);
+  const ruleName = (rule: RuleSummary) => rule.questions.map((q) => q.id).join(' × ') || rule.key;
   function choose(key: string) {
-    if (key === selected || !leave()) return;
+    if (key !== selected && !mayLeave()) return;
     setSelected(key);
-    if (window.matchMedia?.('(max-width: 860px)').matches)
-      requestAnimationFrame(() =>
-        document
-          .getElementById('funn-redigering')
-          ?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }),
-      );
+    // Tapping the highlighted row again should also reach the form on a phone.
+    if (window.matchMedia?.('(max-width: 860px)').matches) setJump((n) => n + 1);
   }
   return (
     <>
-      <p className="ingress funn-ingress">
-        Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon,
-        og du ser med ein gong kva ho gjer med tala i ein runde.
-      </p>
       <div className="funn-filter">
         <Seg
           label="Skjema"
           value={family}
           options={FAMILIES}
           onChange={(v) => {
-            if (v !== family && leave()) {
+            if (v !== family && mayLeave()) {
               asked.current = null;
+              setFind('');
               setFamily(v);
+              setJump(0);
               setSelected(null);
             }
           }}
@@ -97,23 +100,57 @@ export function FindingsPage() {
           value={channel}
           options={CHANNELS}
           onChange={(v) => {
-            if (v !== channel && leave()) {
+            if (v !== channel && mayLeave()) {
               asked.current = null;
+              setFind('');
               setChannel(v);
+              setJump(0);
               setSelected(null);
             }
           }}
         />
+        <button
+          className="btn sm ghost"
+          type="button"
+          onClick={() => {
+            const target = document.getElementById('tiltakskatalog');
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView?.({ block: 'start' });
+          }}
+        >
+          Tiltakskatalog
+        </button>
       </div>
       <ErrorMessage error={list.error} />
       <div className="funn-flate">
         <section className="kort funn-liste" aria-labelledby="reglar-tittel">
           <div className="kort-hovud">
             <h2 id="reglar-tittel">Reglar</h2>
-            <span className="muted">{list.data ? `${rules.length} i alt` : 'Hentar …'}</span>
+            <span className="muted">
+              {list.data
+                ? term
+                  ? `${visible.length} av ${rules.length}`
+                  : `${rules.length} i alt`
+                : 'Hentar …'}
+            </span>
           </div>
+          <Finn>
+            <input
+              type="search"
+              className="input"
+              aria-label="Finn regel"
+              placeholder="Finn regel"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
+          {term && !visible.length && (
+            <p className="tom" role="status">
+              Ingen reglar passar.
+            </p>
+          )}
           <ul className="regel-liste">
-            {rules.map((s) => (
+            {visible.map((s) => (
               <li key={s.key}>
                 <button
                   type="button"
@@ -135,11 +172,24 @@ export function FindingsPage() {
           </ul>
         </section>
         <div className="funn-arbeid">
+          {term && editing && !visible.includes(editing) && (
+            <div className="kort funn-sokvarsel">
+              <span role="status">Du redigerer {ruleName(editing)}. Regelen er utanfor søket.</span>
+              {visible.length === 1 && (
+                <button className="btn sm" type="button" onClick={() => choose(visible[0]!.key)}>
+                  Opne {ruleName(visible[0]!)}
+                </button>
+              )}
+              <button className="btn sm" type="button" onClick={() => setFind('')}>
+                Vis alle reglane
+              </button>
+            </div>
+          )}
           {selected ? (
             <RuleEditor
               key={selected}
               ruleKey={selected}
-              onDirty={onDirty}
+              jump={jump}
               scope={scopes[family] ?? { round: '', client: 'alle' }}
               onScope={onScope}
             />

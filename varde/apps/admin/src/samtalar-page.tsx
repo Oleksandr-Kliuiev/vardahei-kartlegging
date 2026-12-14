@@ -35,9 +35,14 @@ function RundeRad({ round }: { round: RoundSummary }) {
   ];
   return (
     <a className="rad-lenkje sm-runderad" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-hovud">
-        <b>{round.name}</b>
-        <small>{facts.join(' · ')}</small>
+      <span className="rad-profil">
+        <span className="rad-symbol" data-farge={round.status} aria-hidden="true">
+          <Icon name="prat" />
+        </span>
+        <span className="rad-hovud">
+          <b>{round.name}</b>
+          <small>{facts.join(' · ')}</small>
+        </span>
       </span>
       <span className="sm-runde-framdrift">
         <span className="sm-maalar" role="img" aria-label={`${done} prosent fullført`}>
@@ -68,6 +73,8 @@ export function SamtalarPage() {
   const list = rounds.data ?? [];
   const open = list.filter((r) => r.status === 'open');
   const closed = list.filter((r) => r.status !== 'open');
+  const total = open.reduce((sum, r) => sum + r.counts.total, 0);
+  const done = open.reduce((sum, r) => sum + r.counts.done, 0);
   const noGuide = guides.data !== undefined && guides.data.length === 0;
   const group = (title: string, items: RoundSummary[]) =>
     items.length > 0 && (
@@ -116,6 +123,19 @@ export function SamtalarPage() {
         </span>
       </div>
       <ErrorMessage error={rounds.error ?? guides.error} />
+      {total > 0 && (
+        <section className="samtale-sum" aria-label="Framdrift i opne samtalerunder">
+          <div>
+            <b>
+              {done} av {total} samtalar fullførte
+            </b>
+            <span>{total - done} att i opne runder</span>
+          </div>
+          <span className="sm-maalar" aria-hidden="true">
+            <i style={{ width: `${(done * 100) / total}%` }} />
+          </span>
+        </section>
+      )}
       {rounds.data && !list.length && (
         <section className="kort sm-gruppekort">
           <div className="kort-innhald sm-tomt">
@@ -126,6 +146,16 @@ export function SamtalarPage() {
                 ? 'Lag og publiser guiden først: Skjema → Nytt skjema → Samtale med nøkkelpersonar.'
                 : 'Lag den første runda med knappen over.'}
             </p>
+            {noGuide && (
+              <a
+                className="btn"
+                href="/admin/surveys?ny=interview"
+                onClick={(e) => follow(e, '/admin/surveys?ny=interview')}
+              >
+                <Icon name="prat" small />
+                Lag ein samtaleguide
+              </a>
+            )}
           </div>
         </section>
       )}

@@ -136,7 +136,10 @@ it('words a line in the labels of the template, a hidden one without numbers', (
 it('shows the lines of the question under the answer; the question and the survey open under each', async () => {
   server(svar);
   view = mount(<TilsetteLinjer interview="iv1" client="c1" question="N12" />, true);
-  await settle();
+  await vi.waitFor(async () => {
+    await settle();
+    expect(view!.div.querySelector('[role="group"]')).not.toBeNull();
+  });
   expect(urls).toEqual(['/api/admin/interviews/iv1/employees']);
   const group = view.div.querySelector('[role="group"]')!;
   expect(group.getAttribute('aria-label')).toBe('Svar frå dei tilsette');

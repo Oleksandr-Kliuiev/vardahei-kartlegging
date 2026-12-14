@@ -2,12 +2,57 @@
 // level or zone, the fact with its line of numbers, and «Høgdepunkt»; the hidden row of a group privacy
 // keeps back, which has no button; and the panel «Høgdepunkt» with the counts per level. Eitt språk (2.28):
 // the words of the portal's set, and points or the share of answers with high risk as the person chose.
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { animate, reduced } from '@varde/ui/motion';
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
 import { type Highlight, KJELDE, NIVA_REKKJE } from './innsikt-models.js';
 import { type FindingMark, markClass, MOGLEGHEIT, poeng, riskText } from './sprak.js';
 import { Merke, useSprak } from './sprak-val.js';
+
+function showSelection(button: HTMLButtonElement) {
+  if (reduced()) return;
+  const target = button.closest('.innsikt')?.querySelector('[data-highlight-count]');
+  if (!target) return;
+  const a = button.getBoundingClientRect();
+  const b = target.getBoundingClientRect();
+  if (
+    [a, b].some(
+      (r) =>
+        !r.width ||
+        r.top < 0 ||
+        r.bottom > window.innerHeight ||
+        r.left < 0 ||
+        r.right > window.innerWidth,
+    )
+  )
+    return;
+
+  const x = a.left + a.width / 2;
+  const y = a.top + a.height / 2;
+  const dx = b.left + b.width / 2 - x;
+  const dy = b.top + b.height / 2 - y;
+  const tick = document.createElement('span');
+  tick.setAttribute('aria-hidden', 'true');
+  tick.className = 'rapport-merke';
+  tick.textContent = '✓';
+  tick.style.left = `${x}px`;
+  tick.style.top = `${y}px`;
+  document.body.append(tick);
+  void animate(
+    tick,
+    [
+      { transform: 'scale(.65)' },
+      {
+        transform: `translate(${dx * 0.48}px, ${dy * 0.5 - Math.min(56, y / 2)}px) scale(1.1)`,
+        offset: 0.44,
+      },
+      { transform: `translate(${dx}px, ${dy}px) scale(.48)`, opacity: 0 },
+    ],
+    { duration: 520, easing: 'ease-in-out' },
+  ).finally(() => tick.remove());
+  return () => tick.remove();
+}
 
 /** «Høgdepunkt»: a toggle; pressed while the fact is marked. */
 export function MerkKnapp({
@@ -21,15 +66,27 @@ export function MerkKnapp({
   busy: boolean;
   onToggle: () => void;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const requested = useRef(false);
+  // The pressed state is optimistic. Wait for the saved selection and its counter.
+  useEffect(() => {
+    if (busy || !requested.current) return;
+    requested.current = false;
+    if (on && button.current) return showSelection(button.current);
+  }, [on, busy]);
+
   return (
     <button
+      ref={button}
       type="button"
       className="merk"
       aria-pressed={on}
       aria-busy={busy || undefined}
       aria-label={`Høgdepunkt: ${title}`}
       onClick={() => {
-        if (!busy) onToggle();
+        if (busy) return;
+        requested.current = !on;
+        onToggle();
       }}
     >
       <Icon name={on ? 'hake' : 'pluss'} small />
@@ -133,12 +190,14 @@ const RANK: readonly FindingMark[] = [...NIVA_REKKJE, 'mog'];
  * highlight whose fact is not on the page (an older round, a source gone) can be taken away here. */
 export function Valt({
   highlights,
+  sources,
   shown,
   opportunities,
   onRemove,
   rapport,
 }: {
   highlights: readonly Highlight[];
+  sources?: Record<string, string>;
   shown: ReadonlySet<string>;
   /** The findings on the page that are opportunities («kind|source»): no level, «Moglegheit» (2.28). */
   opportunities: ReadonlySet<string>;
@@ -156,7 +215,11 @@ export function Valt({
     <aside className="kort valt" aria-labelledby="innsikt-valt">
       <div className="kort-hovud">
         <h2 id="innsikt-valt">Høgdepunkt</h2>
-        <span className="chip tnum">{list.length} valde</span>
+        <span aria-live="polite" aria-atomic="true">
+          <span className="chip tnum" data-highlight-count="" key={list.length}>
+            {list.length} valde
+          </span>
+        </span>
       </div>
       <div className="kort-innhald">
         {list.length ? (
@@ -181,6 +244,15 @@ export function Valt({
                     {h.title ?? <span className="muted">Kjelda er ikkje tilgjengeleg lenger</span>}
                     <small>
                       {wordOf(markOf(h))} · {KJELDE[h.origin]}
+                      {shown.has(`${h.kind}|${h.source}`) && sources?.[h.origin] && (
+                        <> · {sources[h.origin]}</>
+                      )}
+                      {' · '}
+                      {h.edits?.included === false
+                        ? 'Ikkje med'
+                        : h.level === 'ok'
+                          ? 'Dette fungerer bra'
+                          : 'Funn og kommentarar'}
                     </small>
                   </span>
                   {!shown.has(`${h.kind}|${h.source}`) && (

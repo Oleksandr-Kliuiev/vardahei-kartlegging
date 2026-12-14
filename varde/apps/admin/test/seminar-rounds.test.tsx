@@ -137,11 +137,10 @@ describe('the card «Rundar»', () => {
   it('a linked «Før»: name, state, answers of the seminar’s clients and the links', async () => {
     rounds = { ...rounds, before: step('r-for', 'Runde 2 IT-tryggleik', 'open') };
     view = mount(<RoundsCard seminar={seminar} onLive={() => {}} />, true);
-    await settle();
+    await until(() => text('svar-before').includes('23 svar'));
     expect(text('steg-for')).toContain('Runde 2 IT-tryggleik');
     expect(text('steg-for')).toContain('Open');
     expect(text('svar-before')).toBe('23 svar · Daco 12 · Gasta 11');
-    expect(text('steg-for')).toContain('Open til 26. november');
     expect(text('steg-for')).toContain('Open til 26. november');
     expect(text('steg-for')).toContain('Runden har òg éin kunde som ikkje er på seminaret.');
     const links = [...view.div.querySelectorAll('[data-testid="steg-for"] a')].map((a) =>

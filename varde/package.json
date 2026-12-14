@@ -10,7 +10,9 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "check": "pnpm -r lint && pnpm -r test && pnpm -r build",
+    "check": "pnpm -r lint && pnpm -r --no-bail test && pnpm -r build",
+    "ci:local": "bash infra/ops/local-ci.sh -C",
+    "ai:preflight": "bash tools/invariants/ai-preflight.sh",
     "format": "prettier --write .",
     "secrets": "bash tools/secrets/run.sh",
     "secrets:selfcheck": "bash tools/secrets/selfcheck.sh",
@@ -40,7 +42,7 @@
     "globals": "17.13.0",
     "prettier": "3.9.10",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.71.1",
-    "vitest": "4.1.11"
+    "typescript-eslint": "8.75.0",
+    "vitest": "4.1.12"
   }
 }

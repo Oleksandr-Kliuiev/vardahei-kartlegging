@@ -135,11 +135,13 @@ export function Finish({
   answers,
   lang,
   client,
+  preview = false,
 }: {
   version: TemplateContent;
   answers: Answers;
   lang: Lang;
   client?: string;
+  preview?: boolean;
 }) {
   const scenarios = version.questions.filter((q) => 'scenario' in q && q.scenario !== undefined);
   const tips = selectedTips(version, answers),
@@ -150,7 +152,7 @@ export function Finish({
       <h1 class="anim" tabIndex={-1}>
         {ui(lang, 'takk')}
       </h1>
-      <p class="ingress anim">{ui(lang, 'sendt')}</p>
+      <p class="ingress anim">{ui(lang, preview ? 'noSend' : 'sendt')}</p>
       {scenarios.length > 0 && (
         <section data-section="scenarios" class="anim">
           <h2>{ui(lang, scenarios.length === 1 ? 'situasjonen' : 'situasjonane')}</h2>

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
+import { useFormDraft } from './form-draft.js';
 import { mutate } from './api.js';
 import { MerkelappFelt, tagsOf } from './merkelappar.js';
 import type { Client } from './models.js';
@@ -15,26 +16,34 @@ export function ClientForm({
 }) {
   const action = useAction();
   const clients = useClients();
-  const [tags, setTags] = useState<string[]>(client?.tags ?? []);
+  const draft = useFormDraft(
+    client ? null : 'client',
+    { name: client?.name ?? '', tags: client?.tags ?? [] },
+    action.isPending,
+  );
+  const { tags, name } = draft.value;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const element = e.currentTarget,
       data = new FormData(element);
     action.mutate(
-      () =>
-        mutate<Client>(
+      async () => {
+        const saved = await mutate<Client>(
           client ? `/api/admin/clients/${client.id}` : '/api/admin/clients',
           client ? 'PUT' : 'POST',
           {
             name: data.get('name'),
             tags,
           },
-        ),
+        );
+        // The write is complete even while the client lists are refreshing.
+        draft.finish();
+        return saved;
+      },
       {
         onSuccess: (saved) => {
           if (!client) {
             element.reset();
-            setTags([]);
           }
           onSaved?.(saved as Client);
         },
@@ -43,11 +52,22 @@ export function ClientForm({
   }
   return (
     <form className="editor-form" onSubmit={submit}>
+      {draft.notice}
       <label>
         Kundenamn
-        <input name="name" required maxLength={200} defaultValue={client?.name ?? ''} />
+        <input
+          name="name"
+          onChange={(e) => draft.field('name')(e.target.value)}
+          required
+          maxLength={200}
+          value={name}
+        />
       </label>
-      <MerkelappFelt value={tags} known={tagsOf(clients.data ?? [])} onChange={setTags} />
+      <MerkelappFelt
+        value={tags}
+        known={tagsOf(clients.data ?? [])}
+        onChange={draft.field('tags')}
+      />
       <button disabled={action.isPending}>{client ? 'Lagre kunde' : 'Opprett kunde'}</button>
       <ErrorMessage error={action.error} />
     </form>

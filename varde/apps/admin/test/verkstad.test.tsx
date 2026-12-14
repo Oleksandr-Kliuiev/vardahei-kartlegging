@@ -1,5 +1,6 @@
+import { activateSession, drafts } from '../src/draft-session.js';
 import { act } from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import {
   t,
@@ -23,6 +24,7 @@ import {
 import { settle } from './support.js';
 
 workshopTests();
+activateSession('synthetic');
 
 it('a published version is read-only and «Lag utkast» opens the next draft', async () => {
   const api = serve(versions('published'));
@@ -80,10 +82,15 @@ it('every key of a long run without a pause arrives: fast typing is no endless l
   });
   expect(field.value).toBe(before + sentence);
   expect(status(div)).toBe('Lagrar …');
-  await wait(800);
+  await vi.waitFor(
+    async () => {
+      await settle();
+      expect(status(div)).toMatch(/^Lagra kl\./);
+    },
+    { timeout: 2500 },
+  );
   expect(api.puts()).toHaveLength(1);
   expect(api.puts()[0]!.body.content!.questions[2]!.texts.text.nn).toBe(before + sentence);
-  expect(status(div)).toMatch(/^Lagra kl\./);
 });
 
 it('a letter typed and taken back inside the pause leaves nothing waiting and nothing to save', async () => {
@@ -127,7 +134,7 @@ it('a conflict keeps what was typed and saves over the other version only on pur
   expect($(div, '[role="alert"]').textContent).toContain('endra ein annan stad');
   expect(status(div)).toBe('Ikkje lagra');
   expect(question(div).value).toBe('Mi endring');
-  expect(localStorage.getItem('varde:verkstad:version')).toContain('Mi endring');
+  expect(drafts.getItem('varde:verkstad:version')).toContain('Mi endring');
   // While the conflict stands nothing is sent, and one click on «Hent» only asks again.
   type(question(div), 'Mi endring, meir');
   await wait(800);
@@ -190,9 +197,7 @@ it('a frozen question is locked until «Rett ordlyden»; the choice holds for th
   expect(title()).toBe('Du har endra ordlyden i F1. Kva slags endring er det?');
   act(() => $<HTMLInputElement>(div, 'input[name="merke-F1"]').click());
   expect(title()).toBe('Endringa i F1 er merkt som rettskriving.');
-  expect(Object.keys(JSON.parse(localStorage.getItem('varde:merke:version')!) as object)).toEqual([
-    'F1',
-  ]);
+  expect(Object.keys(JSON.parse(drafts.getItem('varde:merke:version')!) as object)).toEqual(['F1']);
   type(question(div), 'Brukar du MFA (to faktorar)?');
   expect(title()).toBe('Du har endra F1 etter at du valde «Rettskriving». Vel på nytt.');
   act(() => div.querySelectorAll<HTMLInputElement>('input[name="merke-F1"]')[1]!.click());
@@ -302,7 +307,7 @@ it('work kept in the browser from an older version goes through the conflict cho
   const store = versions();
   const kept = structuredClone(store['version']!.content);
   kept.questions[2]!.texts.text.nn = 'Frå førre gong';
-  localStorage.setItem(
+  drafts.setItem(
     'varde:verkstad:version',
     JSON.stringify({ content: kept, at: '2026-10-17T10:00:00.000Z', hash: hash(7) }),
   );

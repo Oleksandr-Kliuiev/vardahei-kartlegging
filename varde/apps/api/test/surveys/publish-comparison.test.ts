@@ -421,6 +421,7 @@ describe('2.16 acceptance: copies are made only from published versions', () => 
     const made = await editor.create(
       {
         title: 'acc-216 utkast',
+        with_role_question: true,
         audience: 'client_survey',
         identification: 'initials',
         required_languages: ['nn', 'en'],
@@ -432,6 +433,7 @@ describe('2.16 acceptance: copies are made only from published versions', () => 
       editor.create(
         {
           title: 'acc-216 kopi',
+          with_role_question: true,
           audience: 'client_survey',
           identification: 'initials',
           required_languages: ['nn', 'en'],

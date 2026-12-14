@@ -1,3 +1,4 @@
+import { useFormDraft } from './form-draft.js';
 import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
 import { Kundeval } from './kundeval.js';
@@ -29,22 +30,28 @@ export function LaunchForm({
   /** The round page takes over (its «Utsending» has the invitations); without it they show here. */
   onCreated?: (id: string, open: boolean) => void;
 }) {
-  const [selected, setSelected] = useState<string[]>(() =>
-    seminar ? clients.map((c) => c.id) : [],
-  );
-  // The deadline of each picked client lives here, not in the form: a client the search or a tag
-  // filter hides keeps what was written for it, and nothing is sent half-filled. No head count
-  // (01.12): the answers that come are the whole, so a round asks for none.
-  const [each, setEach] = useState<Record<string, { deadline: string }>>({});
   const [launched, setLaunched] = useState<{ id: string; name: string }[]>([]);
   const action = useAction();
+  const deadlines: Record<string, { deadline: string }> = {};
+  const draft = useFormDraft(
+    seminar ? null : 'round',
+    {
+      selected: seminar ? clients.map((c) => c.id) : [],
+      each: deadlines,
+      common: '',
+      open: false,
+      name: seminar ? `Etter seminaret: ${seminar.topic}`.slice(0, 200) : '',
+      version: version ?? '',
+    },
+    action.isPending,
+  );
+  const { selected, each, common, open, name } = draft.value;
+  const setEach = draft.field('each'),
+    setSelected = draft.field('selected'),
+    setCommon = draft.field('common'),
+    setOpen = draft.field('open');
+  const missingClient = selected.some((id) => !clients.some((c) => c.id === id));
   const empty = !seminar && selected.length === 0;
-  // One deadline for everyone (09.12): 48 clients are not 48 dates to type. A client keeps its own
-  // date once one is written for it; the others follow the common one.
-  const [common, setCommon] = useState('');
-  // The button says what it does (09.12): «Start runden» is for a round that opens at once; without
-  // that it made a round nobody could answer in, so there it says «Opprett runden».
-  const [open, setOpen] = useState(false);
   const detail = (id: string) => each[id] ?? { deadline: common };
   const forAll = (value: string) => {
     // Dates that only repeat the old common one, and emptied ones, follow the new one.
@@ -63,10 +70,13 @@ export function LaunchForm({
   /** A deadline that has passed: said at the field itself, before the round is made. */
   const past = (id: string) => (daysTo(detail(id).deadline || null) ?? 0) < 0;
   const late = selected.filter(past);
+  const [reset, setReset] = useState(0);
+  const focusId = late[0] ?? missing[0];
   /** Said at the client's own field only where the date is its own; the common one says it once. */
   const ownPast = (id: string) => past(id) && each[id] !== undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (missingClient) return;
     const form = new FormData(event.currentTarget);
     action.mutate(async () => {
       if (empty) {
@@ -74,6 +84,7 @@ export function LaunchForm({
           name: form.get('name'),
           template_version_id: form.get('version'),
         });
+        draft.finish();
         onCreated?.(round.id, false);
         return;
       }
@@ -91,8 +102,7 @@ export function LaunchForm({
           ...(seminar ? { seminar: seminar.id } : {}),
         },
       );
-      setSelected([]);
-      setEach({});
+      draft.finish();
       onLaunched?.();
       if (onCreated) {
         onCreated(result.id, result.status === 'open');
@@ -118,19 +128,38 @@ export function LaunchForm({
           samanliknast.
         </p>
       )}
+      {draft.notice}
+      {missingClient && (
+        <p role="alert">
+          Ein vald kunde er ikkje tilgjengeleg.{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => setSelected(selected.filter((id) => clients.some((c) => c.id === id)))}
+          >
+            Fjern frå utvalet
+          </button>
+        </p>
+      )}
       <form className="editor-form" onSubmit={submit}>
         <label>
           Namn på den nye runden{' '}
           <input
             required
             name="name"
+            onChange={(e) => draft.field('name')(e.target.value)}
             maxLength={200}
-            defaultValue={seminar ? `Etter seminaret: ${seminar.topic}`.slice(0, 200) : undefined}
+            value={name}
           />
         </label>
         <label>
           Versjon for den nye runden{' '}
-          <select name="version" required defaultValue={version ?? ''}>
+          <select
+            name="version"
+            onChange={(e) => draft.field('version')(e.target.value)}
+            required
+            defaultValue={draft.value.version}
+          >
             <option value="">Vel publisert versjon</option>
             {versions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -161,6 +190,7 @@ export function LaunchForm({
           )}
         </label>
         <Kundeval
+          key={reset}
           clients={clients}
           chosen={selected}
           onChange={setSelected}
@@ -172,6 +202,7 @@ export function LaunchForm({
                 type="date"
                 required
                 min={todayValue()}
+                id={`frist-kunde-${c.id}`}
                 value={detail(c.id).deadline}
                 aria-invalid={past(c.id) || undefined}
                 aria-describedby={ownPast(c.id) ? `frist-feil-${c.id}` : undefined}
@@ -198,6 +229,24 @@ export function LaunchForm({
             {missing.length > 3 ? ' og fleire' : ''}.
           </p>
         )}
+        {focusId && (
+          <p role="alert">
+            {late.length > 0 &&
+              `${late.length} av dei valde kundane har ein frist som har gått ut. `}
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                setReset((x) => x + 1);
+                window.requestAnimationFrame(() =>
+                  document.getElementById(`frist-kunde-${focusId}`)?.focus(),
+                );
+              }}
+            >
+              Vis kunden
+            </button>
+          </p>
+        )}
         {!empty && (
           <label>
             <input
@@ -209,8 +258,16 @@ export function LaunchForm({
             Opne med ein gong
           </label>
         )}
+        {!empty && (
+          <p className="under">
+            {selected.length} {selected.length === 1 ? 'kunde' : 'kundar'} · Eigen frist for{' '}
+            {selected.filter((id) => detail(id).deadline !== common).length} ·{' '}
+            {open ? 'Opnar med ein gong' : 'Blir oppretta som utkast'}
+          </p>
+        )}
         <button
           disabled={
+            missingClient ||
             action.isPending ||
             (!!seminar && !selected.length) ||
             missing.length > 0 ||
@@ -227,8 +284,8 @@ export function LaunchForm({
         </button>
         {!empty && !open && (
           <p className="forklaring">
-            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare
-            før du opnar kundane under «Utsending».
+            {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare før
+            du opnar kundane under «Utsending».
           </p>
         )}
         {empty && (

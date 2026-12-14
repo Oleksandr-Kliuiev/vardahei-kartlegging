@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FindingsService } from '../../src/modules/findings/findings.service.js';
+import { SeedTemplatesService } from '../../src/modules/surveys/seed-templates.js';
 import { osloInstant } from '../../src/modules/seminars/when.js';
 import { withPg } from '../support/rounds.js';
 import { SEED_DIR } from '../support/seed-dir.js';
@@ -347,8 +348,9 @@ describe('deleting a seminar', () => {
     expect((await t.call('DELETE', `/api/admin/seminars/${held.id}`)).statusCode).toBe(409);
     expect(await t.prisma.seminar.count({ where: { id: held.id } })).toBe(1);
     const planned = await createSeminar(t);
+    await t.app.get(SeedTemplatesService).seedTemplates(SEED_DIR, 'test:seminars');
     const version = await t.prisma.templateVersion.findFirstOrThrow({
-      where: { status: 'published' },
+      where: { status: 'published', template: { key: 'tryggleik' }, label: '2026-10-13' },
     });
     const round = await t.prisma.round.create({
       data: {

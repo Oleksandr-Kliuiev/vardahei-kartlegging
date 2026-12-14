@@ -103,8 +103,10 @@ describe('Live tab', () => {
       ],
     };
     view = mount(<Live seminar={seminar} />, true);
-    await settle();
-    expect(view.div.querySelector('select')?.value).toBe('v1');
+    await vi.waitFor(async () => {
+      await settle();
+      expect(view!.div.querySelector('select')?.value).toBe('v1');
+    });
     expect(view.div.textContent).toContain('Spørsmål T1 har ikkje svaralternativ.');
     act(() => button(view!.div, 'Lag live-spørsmål').click());
     await settle();

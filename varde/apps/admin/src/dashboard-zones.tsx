@@ -56,7 +56,7 @@ function Hero({ data }: { data: Zones }) {
           <b className="stor" data-testid="mean-score">
             {poengText(data.mean)}
           </b>
-          <div>poeng av 100</div>
+          <div>poeng av 100 · høgare er betre</div>
         </div>
       ) : (
         <div>
@@ -79,7 +79,7 @@ function Hero({ data }: { data: Zones }) {
       )}
       <div>
         <b className="stor">{percent(data.critical)}</b>
-        <div>av svara har høg risiko</div>
+        <div>av svara har høg risiko · lågare er betre</div>
       </div>
       <div>
         <ul className="sone-tal">

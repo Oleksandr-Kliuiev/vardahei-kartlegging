@@ -16,6 +16,9 @@ export class EventsController {
   stream(@Req() request: AdminRequest, @Res() reply: FastifyReply): void {
     reply.hijack();
     const response = reply.raw;
+    // A tab can leave while the async session guard runs. In that case the
+    // close event has already fired and cannot clean up a new subscription.
+    if (response.destroyed || response.writableEnded || response.socket?.destroyed) return;
     response.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',

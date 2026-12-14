@@ -76,7 +76,7 @@ test('admin opens a question → three phones answer → close → show → bars
   await form.getByLabel('Dato').fill(`${d.year}-${d.month}-${d.day}`);
   await form.getByLabel('Frå').fill('00:30');
   await form.getByLabel('Til').fill('23:30');
-  await form.getByLabel('Stad').fill('Vardahei IT, Sogndal');
+  await form.getByRole('textbox', { name: 'Stad', exact: true }).fill('Vardahei IT, Sogndal');
   await form.getByLabel('Syntetisk admin kunde').check();
   await form.getByRole('button', { name: 'Lag seminaret' }).click();
   await expect(page).toHaveURL(/\/admin\/seminars\/[0-9a-f-]{36}$/);

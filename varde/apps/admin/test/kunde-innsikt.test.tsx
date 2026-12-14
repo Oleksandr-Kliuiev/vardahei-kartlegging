@@ -163,7 +163,7 @@ async function press(b: HTMLButtonElement) {
 }
 
 describe('the client page: «Innsikt» (2.23)', () => {
-  it('has the tabs «Oversikt» and «Innsikt», each its own address', async () => {
+  it('keeps each of the six client views at its own address', async () => {
     await open();
     const tabs = [
       ...view!.div.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Kundesider"] a'),
@@ -171,7 +171,10 @@ describe('the client page: «Innsikt» (2.23)', () => {
     expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Oversikt', `/admin/clients/${C}`],
       ['Innsikt', `/admin/clients/${C}/innsikt`],
+      ['Samtale', `/admin/clients/${C}/samtalar`],
+      ['Dokument', `/admin/clients/${C}/dokument`],
       ['Samla kunderapport', `/admin/clients/${C}/rapport`],
+      ['Til kunden', `/admin/clients/${C}/til-kunden`],
     ]);
     expect(tabs[1]!.getAttribute('aria-current')).toBe('page');
     expect(region('Over tid')).toBeUndefined();
@@ -390,8 +393,8 @@ describe('«Innsikt» in one language (2.28)', () => {
       '1 moglegheit',
     ]);
     expect([...panel.querySelectorAll('.valt-liste small')].map((s) => s.textContent)).toEqual([
-      'Må følgjast opp · Kartlegging blant tilsette',
-      'Moglegheit · Kartlegging blant tilsette',
+      'Må følgjast opp · Kartlegging blant tilsette · Haust 2026 · 14.11.2026 · Funn og kommentarar',
+      'Moglegheit · Kartlegging blant tilsette · Haust 2026 · 14.11.2026 · Funn og kommentarar',
     ]);
   });
 
@@ -429,4 +432,33 @@ describe('«Innsikt» in one language (2.28)', () => {
     expect(region('Samtalar').textContent).toContain('ManglarHar de ein plan for hendingar?');
     expect(region('Rundar').textContent).toContain('ForbetringspotensialPassord');
   });
+});
+
+it('protects a highlight whose only edit is a private note and offers a reversible exclusion', async () => {
+  marks = [
+    {
+      id: 'h1',
+      kind: 'theme',
+      source: `${R}:T1`,
+      ref: { round: R, theme: 'T1' },
+      level: 'bor',
+      origin: 'runde',
+      title: 'Passord',
+      created_by: 'Test',
+      created_at: '2026-12-01',
+      has_comment: false,
+      edits: { item: 'row', fields: 'notat', included: true, version: '2026-12-01' },
+    },
+  ];
+  await open();
+  await press(toggle('Passord: bør rettast'));
+  const dialog = view!.div.querySelector('[role=dialog]')!;
+  expect(dialog.textContent).toContain('notat');
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  await press(
+    [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Ta ut av rapporten')!,
+  );
+  expect(fetcher.mock.calls.find(([p]) => p.endsWith('/report/items/row'))?.[1]?.body).toBe(
+    JSON.stringify({ field: 'included', value: false, expect: true }),
+  );
 });

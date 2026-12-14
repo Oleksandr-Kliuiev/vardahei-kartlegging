@@ -7,6 +7,7 @@ import {
   drawCamp,
   drawGround,
   drawHiker,
+  positionFjord,
   drawSignpost,
   drawTrees,
   mk,
@@ -38,6 +39,7 @@ export class Landscape {
   private camToken = 0;
   private camTween: Tween | null = null;
   private lastW = 0;
+  private resizeFrame: number | null = null;
   private n = 0;
   private xs: number[] = [];
   private dots: SVGCircleElement[] = [];
@@ -49,6 +51,7 @@ export class Landscape {
   private readonly topCairn: Cairn;
   private readonly walker: Walker;
   private readonly hiker: SVGGElement;
+  private readonly fjord: SVGGElement;
   private readonly gDots: SVGGElement;
   private readonly gCairns: SVGGElement;
   private readonly gCamp: SVGGElement;
@@ -65,7 +68,7 @@ export class Landscape {
     private readonly svg: SVGSVGElement,
     private readonly bubbleEl: HTMLElement,
   ) {
-    drawBackdrop(svg);
+    this.fjord = drawBackdrop(svg);
     // Cairns stand behind the ground, so their foot is hidden in the hillside.
     this.gCairns = mk('g', { class: 'varder' }, svg);
     drawGround(svg);
@@ -115,18 +118,17 @@ export class Landscape {
     this.bubbleTotal = span('', this.bubbleText);
     bubbleEl.dataset['skjult'] = 'true';
 
-    // Only width changes redraw. The camera tweens the height itself, and that must not be interrupted.
+    // The camera animates height. Ignore those notifications and resize on the next frame
+    // so writing the new height never triggers a second resize during observer delivery.
     this.ro =
       typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
-            const w = this.box.clientWidth;
-            if (Math.abs(w - this.lastW) < 1) return;
-            this.lastW = w;
-            this.camToken++;
-            this.camTween?.cancel();
-            this.camMoving = false;
-            const t = this.frame(this.mode);
-            this.apply(t.vb, t.h, t.z);
+            if (this.resizeFrame !== null || this.box.clientWidth === this.lastW) return;
+            this.resizeFrame = requestAnimationFrame(() => {
+              this.resizeFrame = null;
+              const width = this.box.clientWidth;
+              if (width > 0 && width !== this.lastW) void this.camera(this.mode, true);
+            });
           })
         : null;
     this.ro?.observe(box);
@@ -134,6 +136,7 @@ export class Landscape {
 
   destroy(): void {
     this.ro?.disconnect();
+    if (this.resizeFrame !== null) cancelAnimationFrame(this.resizeFrame);
     this.camTween?.cancel();
     this.layoutTween?.cancel();
     this.walker.halt();
@@ -162,6 +165,7 @@ export class Landscape {
 
   private apply(vb: ViewBox, h: number, z: number): void {
     this.vb = vb;
+    positionFjord(this.fjord, vb);
     this.svg.setAttribute('viewBox', vb.map((k) => k.toFixed(2)).join(' '));
     this.box.style.height = `${h.toFixed(1)}px`;
     this.zoom(z);
@@ -212,6 +216,7 @@ export class Landscape {
         Math.abs(t.z - this.z) > 0.0005
       ) {
         this.vb = t.vb;
+        positionFjord(this.fjord, t.vb);
         this.svg.setAttribute('viewBox', t.vb.map((k) => k.toFixed(2)).join(' '));
         this.zoom(t.z);
       }

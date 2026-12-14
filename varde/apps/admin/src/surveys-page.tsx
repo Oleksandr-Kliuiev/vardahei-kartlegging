@@ -4,8 +4,13 @@
 import { useState, type FormEvent, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
-import { Icon, type IconName } from './icons.js';
-import { goTo } from './nav.js';
+import { Finn } from './rom-element.js';
+import { NyttSkjema } from './nytt-skjema.js';
+import { Icon } from './icons.js';
+import { Seg } from './widgets.js';
+import { useFormSlot } from './form-draft.js';
+import { useListPosition, useListState } from './list-state.js';
+import { follow, goTo, mayLeave } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
 import { ErrorMessage, useSurveys } from './queries.js';
@@ -32,16 +37,27 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
     queryKey: ['surveys', 'trash'],
     queryFn: () => api<TrashedDraft[]>('/api/admin/surveys/trash'),
   });
-  const [making, setMaking] = useState(false);
+  const [interview, setInterview] = useState(
+    () =>
+      view === 'skjema' && new URLSearchParams(window.location.search).get('ny') === 'interview',
+  );
+  const slot = useFormSlot('survey');
+  useListPosition(!!surveys.data);
+  const [making, setMaking] = useState(interview);
   const [copyOf, setCopyOf] = useState<string | null>(null);
-  const [find, setFind] = useState('');
+  const [find, setFind] = useListState('survey-search', '');
+  const [phase, setPhase] = useListState<'all' | 'draft' | 'published'>('phase', 'all');
   const words = flatNorsk(find.trim());
   const all = [...(surveys.data ?? [])].sort((a, b) => byNorsk(a.title ?? a.key, b.title ?? b.key));
   // The search looks at what is on the card: the name and the kind of survey.
-  const list = all.filter(
+  const matching = all.filter(
     (s) =>
       flatNorsk(s.title ?? s.key).includes(words) ||
       flatNorsk(AUDIENCE[s.audience] ?? s.audience).includes(words),
+  );
+  const published = (s: SurveySummary) => s.versions.some((v) => v.status === 'published');
+  const list = matching.filter(
+    (s) => phase === 'all' || (phase === 'draft' ? s.draft : published(s)),
   );
   const trashed = trash.data ?? [];
   return (
@@ -54,7 +70,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               : 'Hentar papirkorga …'
             : !surveys.data
               ? 'Hentar skjema …'
-              : words
+              : words || phase !== 'all'
                 ? `${list.length} av ${all.length} skjema`
                 : `${all.length} skjema`}
         </p>
@@ -65,6 +81,13 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
             </button>
           ) : (
             <>
+              <a
+                className="btn ghost"
+                href="/admin/surveys/funn#tiltakskatalog"
+                onClick={(e) => follow(e, e.currentTarget.href)}
+              >
+                Tiltakskatalog
+              </a>
               {/* The trash has its own address and stays reachable when it is empty (wave C). */}
               <button
                 type="button"
@@ -77,31 +100,51 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               {!making && (
                 <button type="button" className="btn primary" onClick={() => setMaking(true)}>
                   <Icon name="pluss" small />
-                  Nytt skjema
+                  {slot.has() ? 'Hald fram med skjemaet' : 'Nytt skjema'}
                 </button>
               )}
             </>
           )}
         </div>
       </div>
-      {view === 'skjema' && all.length > 1 && (
+      {view === 'skjema' && (all.length > 1 || !!words || phase !== 'all') && (
         <div className="kundar-verktoy">
-          <input
-            className="input kundar-sok"
-            type="search"
-            placeholder="Finn skjema"
-            aria-label="Finn skjema"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
+          <Finn>
+            <input
+              className="input kundar-sok"
+              type="search"
+              placeholder="Finn skjema"
+              aria-label="Finn skjema"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
+          <Seg
+            label="Skjemastatus"
+            value={phase}
+            options={[
+              ['all', `Alle ${matching.length}`],
+              ['draft', `Med utkast ${matching.filter((s) => s.draft).length}`],
+              ['published', `Publiserte ${matching.filter(published).length}`],
+            ]}
+            onChange={setPhase}
           />
         </div>
       )}
       {view === 'skjema' && making && (
         <NyttSkjema
+          key={copyOf ?? 'new'}
+          interview={interview}
           // The copy source is every survey, not only the ones the search box leaves standing.
           surveys={all}
           {...(copyOf === null ? {} : { copyFrom: copyOf })}
           onClose={() => {
+            if (interview) {
+              setInterview(false);
+              const url = new URL(window.location.href);
+              url.searchParams.delete('ny');
+              window.history.replaceState(window.history.state, '', url);
+            }
             setMaking(false);
             setCopyOf(null);
           }}
@@ -114,7 +157,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
             <li className="bib-tom">
               {all.length === 0
                 ? 'Ingen skjema enno. Lag det første med «Nytt skjema».'
-                : 'Ingen skjema passar. Prøv eit anna ord.'}
+                : 'Ingen skjema passar. Prøv eit anna ord eller vel «Alle».'}
             </li>
           )}
           {list.map((s) => (
@@ -122,6 +165,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               <Kort
                 s={s}
                 onCopy={() => {
+                  if (making && !mayLeave()) return;
                   setCopyOf(s.id);
                   setMaking(true);
                 }}
@@ -293,7 +337,19 @@ function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
         href={`/admin/surveys/${target}`}
         onClick={(e) => open(e, target)}
       >
-        <span className="bib-type">{AUDIENCE[s.audience] ?? s.audience}</span>
+        <span className="bib-type bib-slag" data-slag={s.audience}>
+          <Icon
+            name={
+              s.audience === 'interview'
+                ? 'prat'
+                : s.audience.startsWith('seminar')
+                  ? 'folk'
+                  : 'skjema'
+            }
+            small
+          />
+          {AUDIENCE[s.audience] ?? s.audience}
+        </span>
         <span className="bib-namn">{title}</span>
         {/* A name given in Varde is not what respondents read: the card says so while they differ. */}
         {s.name && s.content_title && s.content_title !== s.name && (
@@ -324,6 +380,17 @@ function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
           )}
         </span>
       </a>
+      {!asking && !naming && s.audience === 'client_survey' && (
+        <a
+          className="bib-prove"
+          href={`/r?preview=${encodeURIComponent(target)}`}
+          target="_blank"
+          rel="noopener"
+        >
+          <Icon name="start" small />
+          Prøv skjema<span className="sr-only"> «{title}» i ny fane</span>
+        </a>
+      )}
       {!asking && !naming && (
         <div className="bib-kort-handlingar">
           <button
@@ -481,198 +548,5 @@ function EndreNamn({
         </button>
       </div>
     </form>
-  );
-}
-
-type Start = 'client_survey' | 'seminar_live' | 'seminar_after' | 'interview' | 'copy';
-const STARTS: { id: Start; title: string; text: string; icon: IconName }[] = [
-  {
-    id: 'client_survey',
-    title: 'Undersøking hos kundar',
-    text: 'Med eller utan initialar, del for leiarar, risiko og råd. Nynorsk og engelsk.',
-    icon: 'folk',
-  },
-  {
-    id: 'seminar_live',
-    title: 'Spørsmål på seminaret',
-    text: 'Korte spørsmål som deltakarane svarar på medan seminaret går.',
-    icon: 'graf',
-  },
-  {
-    id: 'seminar_after',
-    title: 'Etter seminaret',
-    text: 'Kort og utan namn, etter seminaret.',
-    icon: 'flagg',
-  },
-  {
-    id: 'interview',
-    title: 'Samtale med nøkkelpersonar',
-    text: 'Guide til samtalen hos kunden: dei 27 spørsmåla i Kartlegging nøkkelpersonar. Berre nynorsk.',
-    icon: 'prat',
-  },
-  {
-    id: 'copy',
-    title: 'Kopi av eit skjema',
-    text: 'Startar frå den nyaste publiserte versjonen av eit skjema du har.',
-    icon: 'kopi',
-  },
-];
-
-function NyttSkjema({
-  surveys,
-  copyFrom,
-  onClose,
-}: {
-  surveys: SurveySummary[];
-  /** «Kopier» on a card opens this form on that survey (wave C). */
-  copyFrom?: string | undefined;
-  onClose: () => void;
-}) {
-  const queries = useQueryClient();
-  const [start, setStart] = useState<Start>(copyFrom ? 'copy' : 'client_survey');
-  const [initials, setInitials] = useState(true);
-  const [english, setEnglish] = useState(false);
-  const [withRole, setWithRole] = useState(true);
-  const copies = surveys.filter((s) => s.versions.some((v) => v.status === 'published'));
-  const [copyOf, setCopyOf] = useState(copyFrom ?? copies[0]?.id ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const source = copies.find((s) => s.id === copyOf);
-  function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const field = new FormData(e.currentTarget).get('title');
-    const title = typeof field === 'string' ? field.trim() : '';
-    const published = source?.versions.find((v) => v.status === 'published');
-    const body =
-      start === 'copy'
-        ? {
-            title,
-            audience: source?.audience ?? 'client_survey',
-            identification: 'initials',
-            required_languages: source?.languages ?? ['nn', 'en'],
-            copy_from: published?.id,
-          }
-        : {
-            title,
-            audience: start,
-            identification: start === 'client_survey' && initials ? 'initials' : 'none',
-            required_languages: start === 'client_survey' || english ? ['nn', 'en'] : ['nn'],
-            with_role_question: withRole && start !== 'interview',
-          };
-    setBusy(true);
-    setError(null);
-    mutate<EditorVersion>('/api/admin/surveys', 'POST', body)
-      .then((v) => {
-        void queries.invalidateQueries({ queryKey: ['surveys'] });
-        goTo(`/admin/surveys/${v.id}`);
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
-      .finally(() => setBusy(false));
-  }
-  return (
-    <section className="del bib-ny" aria-labelledby="bib-ny-tittel">
-      <h2 id="bib-ny-tittel">Nytt skjema</h2>
-      <form onSubmit={create}>
-        <fieldset className="bib-startar">
-          <legend>Kva slags skjema?</legend>
-          <div className="bib-rutenett">
-            {STARTS.map((s) => (
-              <label key={s.id} className="bib-start">
-                <input
-                  type="radio"
-                  name="start"
-                  value={s.id}
-                  checked={start === s.id}
-                  disabled={s.id === 'copy' && !copies.length}
-                  onChange={() => setStart(s.id)}
-                />
-                <span className="bib-start-ikon" aria-hidden="true">
-                  <Icon name={s.icon} small />
-                </span>
-                <span className="bib-start-tekst">
-                  <b>{s.title}</b>
-                  <small>{s.text}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="bib-felt">
-          {start === 'copy' && (
-            <label>
-              Kopi av
-              <select className="input" value={copyOf} onChange={(e) => setCopyOf(e.target.value)}>
-                {copies.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title ?? s.key}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="bib-namnfelt">
-            <label htmlFor="bib-namn">Namn på skjemaet</label>
-            <input
-              id="bib-namn"
-              key={start === 'copy' ? `kopi-${copyOf}` : 'ny'}
-              className="input"
-              name="title"
-              required
-              maxLength={120}
-              defaultValue={
-                start === 'copy' && source ? `${source.title ?? source.key} (kopi)` : ''
-              }
-              aria-describedby="bib-namn-hint"
-            />
-            <small id="bib-namn-hint">Tittelen dei som svarar ser. Han kan endrast seinare.</small>
-          </div>
-          {start === 'client_survey' && (
-            <fieldset className="bib-val">
-              <legend>Identifikasjon</legend>
-              <label>
-                <input type="radio" checked={initials} onChange={() => setInitials(true)} />
-                Med initialar
-              </label>
-              <label>
-                <input type="radio" checked={!initials} onChange={() => setInitials(false)} />
-                Utan namn
-              </label>
-            </fieldset>
-          )}
-          {start !== 'copy' && start !== 'interview' && (
-            <label
-              className="bib-sjekk"
-              title="Av, om ingen her skal skiljast etter rolle (til dømes eit intervju med éin nøkkelperson)."
-            >
-              <input
-                type="checkbox"
-                checked={withRole}
-                onChange={(e) => setWithRole(e.target.checked)}
-              />
-              Rollespørsmål
-            </label>
-          )}
-          {(start === 'seminar_live' || start === 'seminar_after') && (
-            <label className="bib-sjekk">
-              <input
-                type="checkbox"
-                checked={english}
-                onChange={(e) => setEnglish(e.target.checked)}
-              />
-              Òg på engelsk
-            </label>
-          )}
-        </div>
-        <ErrorMessage error={error} />
-        <div className="knappar">
-          <button type="submit" className="btn primary" disabled={busy}>
-            Lag skjemaet
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Avbryt
-          </button>
-        </div>
-      </form>
-    </section>
   );
 }

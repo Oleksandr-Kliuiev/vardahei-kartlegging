@@ -126,6 +126,22 @@ const tab = async () => {
 };
 
 describe('«Før og etter»', () => {
+  it('emphasises a set of bars without hiding the other figures', async () => {
+    body = ready([q({})]);
+    const div = await tab();
+    const row = div.querySelector('.sem-fordeling')!;
+    const baseline = row.textContent;
+    for (const [label, side] of [
+      ['Etter', 'after'],
+      ['Før', 'before'],
+      ['Begge', 'both'],
+    ] as const) {
+      act(() => button(div, label).click());
+      expect(row.getAttribute('data-vekt')).toBe(side);
+      expect(row.textContent).toBe(baseline);
+    }
+  });
+
   it('before both rounds are chosen: the caveats and what to do, no numbers', async () => {
     body = {
       class: 'aggregate',

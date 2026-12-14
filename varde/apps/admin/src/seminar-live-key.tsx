@@ -101,6 +101,10 @@ export function PresenterKey({
         )}
       </div>
       <div className="kort-innhald">
+        <p className="under">
+          Berre for den som styrer storskjermen. Lenkja blir vist éin gong. Ikkje del henne med
+          deltakarane.
+        </p>
         {issued ? (
           <div className="live-ny-nokkel" role="status">
             <p>

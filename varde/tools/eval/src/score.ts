@@ -31,7 +31,7 @@ import {
   type RunRecord,
   variantLabel,
 } from './record.js';
-import { renderReport } from './report.js';
+import { currentReport, renderReport } from './report.js';
 
 export interface Thresholds {
   /** Number of briefs the profile is defined for. */
@@ -244,7 +244,11 @@ function fail(message: string): never {
 }
 
 function main(): void {
-  const { values } = parseArgs({ args: cliArgs(), options: { select: { type: 'string' } } });
+  const { values } = parseArgs({
+    args: cliArgs(),
+    options: { select: { type: 'string' }, check: { type: 'boolean' } },
+  });
+  if (values.check && values.select !== undefined) fail('--check cannot select a model');
   const config = loadConfig(MODELS_FILE);
   const t = THRESHOLDS[config.thresholds];
   const base = { prompt_hash: promptHash(PROMPT_FILE), briefs_version: briefsVersion(BRIEFS_DIR) };
@@ -311,10 +315,25 @@ function main(): void {
     file: repoPath(f),
     sha256: sha256(readFileSync(f)),
   }));
-  writeFileSync(
-    REPORT_FILE,
-    renderReport({ config, thresholds: t, base, results, inputs, selected: model ?? null }),
-  );
+  const report = renderReport({
+    config,
+    thresholds: t,
+    base,
+    results,
+    inputs,
+    selected: model ?? null,
+  });
+  if (values.check) {
+    if (!model || !existsSync(MODEL_CONFIG_FILE)) fail('No current choice in config/model.json');
+    const chosen = ModelConfig.parse(JSON.parse(readFileSync(MODEL_CONFIG_FILE, 'utf8')));
+    if (chosen.effort !== model.effort || chosen.report !== repoPath(REPORT_FILE))
+      fail('Model effort or report path does not match config/model.json');
+    if (!existsSync(REPORT_FILE) || !currentReport(readFileSync(REPORT_FILE, 'utf8'), report))
+      fail('Saved evaluation report does not match the current runs and ratings');
+    console.log('0.14: current evaluation, thresholds and model choice verified');
+    return;
+  }
+  writeFileSync(REPORT_FILE, report);
   console.log(`wrote ${repoPath(REPORT_FILE)}`);
   for (const r of results)
     console.log(

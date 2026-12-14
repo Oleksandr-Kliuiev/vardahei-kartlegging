@@ -8,6 +8,7 @@ import type { klar } from './rapport-models.js';
 export interface Sending {
   /** The report has been saved as PDF at least once: only then can it be marked as sent. */
   exported: boolean;
+  version?: number | null;
   sent: { by: string | null; at: string } | null;
   busy: boolean;
   onSent: (sent: boolean) => void;
@@ -39,9 +40,21 @@ export function Klar({
     </li>
   );
   const sent = sending.sent;
+  const approved = gate.count - gate.drafts - gate.missing;
   return (
-    <section className="kort klar" aria-label="Klar til sending">
+    <section tabIndex={-1} className="kort klar" aria-label="Klar til sending">
       <div className="kort-innhald">
+        {gate.count > 0 && (
+          <div className="klar-steg" aria-live="polite">
+            <span>Godkjende kommentarar</span>
+            <b>
+              {approved} av {gate.count}
+            </b>
+            <span className="klar-spor" aria-hidden="true">
+              <i style={{ transform: `scaleX(${approved / gate.count})` }} />
+            </span>
+          </div>
+        )}
         <ul className="sjekk">
           {line(gate.count > 0, `${gate.count} høgdepunkt er med i rapporten`)}
           {gate.count > 0 &&
@@ -94,6 +107,7 @@ export function Klar({
         )}
         {(sending.exported || sent) && (
           <div className="klar-rad klar-sendt">
+            {sending.version && <strong>Versjon {sending.version}</strong>}
             <span role="status" className={sent ? 'chip ok' : 'chip warn'}>
               {sent && <Icon name="hake" small />}
               {sent ? `Sendt ${longDate(new Date(sent.at))}` : 'Ikkje sendt'}

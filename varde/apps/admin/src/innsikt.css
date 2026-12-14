@@ -326,3 +326,12 @@
     justify-self: start;
   }
 }
+
+/* A selection enters Høgdepunkt only once it is present in the server result. */
+.innsikt .merk { transition: color var(--t-quick), border-color var(--t-base), background-color var(--t-base); }
+.innsikt .merk[aria-pressed="true"] svg, .innsikt .valt .chip.tnum { animation: merke-val var(--t-move) var(--ease-sprett); }
+.innsikt .valt-liste li { animation: merke-inn var(--t-move) var(--ease-inn); }
+.innsikt .stolpe span { transform-origin: left; animation: innsikt-stolpe var(--t-spring) var(--ease-inn); }
+@keyframes merke-val { from { transform: scale(.78); } }
+@keyframes merke-inn { from { opacity: .3; transform: translateY(8px); } }
+@keyframes innsikt-stolpe { from { transform: scaleX(0); } }

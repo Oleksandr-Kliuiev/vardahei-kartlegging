@@ -121,3 +121,15 @@ export function renderReport(i: ReportInput): string {
   lines.push('', '## Машиночитаемый итог', '', '```json', JSON.stringify(summary, null, 2), '```');
   return `${lines.join('\n')}\n`;
 }
+
+/** Compare a fresh calculation with the evidence without rewriting it.
+ * The two date stamps vary by run. Scores, source digests, effort, limits
+ * and the recorded choice must match the current inputs. */
+export function currentReport(saved: string, rebuilt: string): boolean {
+  function undated(report: string) {
+    return report.replace(/^(Сформирован |- Выбор Oleksandr: ).+$/gm, (line) =>
+      line.replace(/\b\d{4}-\d{2}-\d{2}\b/g, 'DATE'),
+    );
+  }
+  return undated(saved) === undated(rebuilt);
+}

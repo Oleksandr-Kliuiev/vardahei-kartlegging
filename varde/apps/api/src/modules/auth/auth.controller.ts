@@ -1,15 +1,49 @@
 // /auth/login, /auth/callback, /auth/logout, /auth/me (task 0.7, ADR-008).
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Controller, Get, Inject, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { EntraSettings } from '../../config/auth-config.js';
-import { sessionTtlSeconds } from '../../config/auth-config.js';
-import { type AdminRequest, AdminSessionGuard } from './admin-session.guard.js';
+import { sessionSecret, sessionTtlSeconds } from '../../config/auth-config.js';
+import { type AdminRequest, AdminSessionGuard, draftScope } from './admin-session.guard.js';
 import { ENTRA_SETTINGS, OIDC_CLIENT } from './auth.tokens.js';
 import { OIDC_COOKIE, oidcCookie } from './cookies.js';
 import { type IdClaims, isAdmin, type OidcClient } from './oidc.client.js';
 import { ConsumedTransactions, newTransaction, parseTransaction } from './oidc-transaction.js';
 import { returnTo } from './return-to.js';
 import { SessionService } from './session.service.js';
+import type { StoredSession } from './session.store.js';
+
+// A fresh tag per session. It can only establish continuity of a local draft
+// after a new Entra sign-in. Neither the tag nor the scope grants access.
+const fallbackKey = randomBytes(32);
+function recovery(
+  session: StoredSession,
+  settings: EntraSettings | null,
+  claim: string | string[] | undefined,
+) {
+  if (session.via !== 'entra' || !session.oid || !settings)
+    return { draftProof: null, resumeScope: null };
+  const sign = (scope: string) =>
+    createHmac('sha256', sessionSecret() ?? fallbackKey)
+      .update(
+        JSON.stringify([
+          'varde:draft:v1',
+          settings.tenantId,
+          settings.clientId,
+          session.oid,
+          scope,
+        ]),
+      )
+      .digest('hex');
+  const parts = typeof claim === 'string' && /^([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(claim);
+  return {
+    draftProof: sign(draftScope(session)),
+    resumeScope:
+      parts && timingSafeEqual(Buffer.from(parts[2]!), Buffer.from(sign(parts[1]!)))
+        ? parts[1]!
+        : null,
+  };
+}
 
 export const NOT_MEMBER_TEXT = 'Du har ikkje tilgang til Varde.';
 
@@ -95,9 +129,22 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AdminSessionGuard)
-  me(@Req() request: AdminRequest): { name: string | null; via: string; expiresAt: string } {
+  me(@Req() request: AdminRequest): {
+    name: string | null;
+    via: string;
+    expiresAt: string;
+    draftScope: string;
+    draftProof: string | null;
+    resumeScope: string | null;
+  } {
     const s = request.adminSession;
     if (s === undefined) throw new Error('guard did not attach a session');
-    return { name: s.name, via: s.via, expiresAt: s.expiresAt.toISOString() };
+    return {
+      name: s.name,
+      via: s.via,
+      expiresAt: s.expiresAt.toISOString(),
+      draftScope: draftScope(s),
+      ...recovery(s, this.settings, request.headers['x-varde-resume']),
+    };
   }
 }

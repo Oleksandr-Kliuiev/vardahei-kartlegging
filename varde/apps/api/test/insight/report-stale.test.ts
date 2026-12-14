@@ -181,9 +181,12 @@ describe('the read-through mark and the approval hold for what was read (2.24)',
   it('exports only the sheet that was read: a highlight taken away since refuses and takes the mark away', async () => {
     expect((await markRead()).statusCode).toBe(200);
     const second = (await get()).items[1]!;
+    const rowBefore = await t.prisma.clientReportItem.findUniqueOrThrow({
+      where: { id: second.id },
+    });
     const gone = await call(
       'DELETE',
-      `/api/admin/clients/${client}/highlights/${second.highlight}`,
+      `/api/admin/clients/${client}/highlights/${second.highlight}?confirm=${encodeURIComponent(rowBefore.updated_at.toISOString())}`,
     );
     expect(gone.statusCode, gone.body).toBeLessThan(300);
     expect((await get()).report.read).toBeNull();

@@ -85,8 +85,8 @@ export function Utlogga({ store }: { store: Lagring }) {
   return (
     <div className="sm-melding sm-varsel" role="alert">
       <span>
-        Du er logga ut. Det du har skrive, ligg trygt på denne maskina og blir lagra når du har
-        logga inn igjen.
+        Du er logga ut. Hald denne fana open og logg inn igjen med same konto for å halde fram.
+        Kopier teksten først dersom nettlesaren ikkje tillèt lokal lagring.
       </span>
       {/* Read at the click: the question may have changed since this was drawn. */}
       <a
@@ -268,11 +268,26 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const questions = useMemo(() => i?.guide.questions ?? [], [i]);
   const [cur, setCur] = useState(0);
   const [moved, setMoved] = useState(false);
+  const [direction, setDirection] = useState<'fram' | 'bak'>('fram');
   useEffect(() => {
     const asked = new URLSearchParams(search).get('q');
-    const n = questions.findIndex((x) => x.id === asked);
-    if (n >= 0) setCur(n);
-  }, [questions, search]);
+    if (!questions.length || !store) return;
+    const key = ['work', 'interview', id];
+    const last = queries.getQueryData<{ question: string }>(key);
+    let n = questions.findIndex((x) => x.id === (asked ?? last?.question));
+    if (n < 0 && !store.locked) n = questions.findIndex((x) => !store.rating(x.id));
+    const index = Math.max(0, n);
+    const question = questions[index]!.id;
+    setCur(index);
+    queries.setQueryData(key, { question, index });
+    // A reload starts with a fresh query cache. Keep even the initial question in the URL
+    // so rating it does not move the person to the next unanswered one on reload.
+    if (i?.status === 'in_progress' && asked !== question) {
+      const params = new URLSearchParams(search);
+      params.set('q', question);
+      replaceTo(`/admin/samtalar/${id}?${params.toString()}${window.location.hash}`);
+    }
+  }, [questions, search, queries, id, store, i?.status]);
   const { reopen, error } = useReopen(i, store);
   const minutes = useMinutes(i?.started_at ?? null, i?.status === 'in_progress');
   const v = useVurdering();
@@ -291,6 +306,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const go = (n: number) => {
     if (n < 0) return;
     if (n >= questions.length) return goTo(`/admin/samtalar/${id}/oppsummering`);
+    setDirection(n < cur ? 'bak' : 'fram');
     setCur(n);
     setMoved(true);
     replaceTo(`/admin/samtalar/${id}?q=${questions[n]!.id}`);
@@ -417,7 +433,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
         <nav className="sm-stripe" aria-label="Spørsmål">
           {questions.map((q, n) => item(q, n, true))}
         </nav>
-        <div className="sm-flate">
+        <div className="sm-flate" data-steg={moved ? direction : undefined}>
           <nav className="sm-liste" aria-label="Spørsmål">
             {sections.map((s) => (
               <div key={`${s.title}-${s.items[0]!.n}`}>

@@ -1,5 +1,7 @@
 // SVG art for the landscape, drawn once with DOM calls (the scene is animated per frame, outside Preact).
-import { FAR, MID, SNOW, XMAX, XMIN, XS, YS, pathD, pts, tile, y, type Point } from './geometry.js';
+import { drawFjord } from '@varde/ui/fjord';
+import '@varde/ui/fjord.css';
+import { XMAX, XMIN, XS, YS, pathD, pts, y, type Point } from './geometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 type Attrs = Record<string, string | number>;
@@ -14,20 +16,24 @@ export function mk<K extends keyof SVGElementTagNameMap>(
   parent?.appendChild(el);
   return el;
 }
-const polyPoints = (p: readonly Point[]) => p.map((q) => q.join(',')).join(' ');
 
-/** Sky, sun, stars, ridges with snow, and drifting fog for broken links. */
-export function drawBackdrop(svg: SVGSVGElement): void {
-  const defs = mk('defs', {}, svg);
-  // The sky fades into the page background at the top, so there is no hard edge above the summit.
-  const lg = mk(
-    'linearGradient',
-    { id: 'himmel', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 6, x2: 0, y2: 150 },
-    defs,
+/** The fjord moves less than the trail under the camera. Keep the waterline in the frame
+ * when the foreground zooms in or the viewport changes between portrait and landscape. */
+export function positionFjord(
+  fjord: SVGGElement,
+  [x, top, w, h]: readonly [number, number, number, number],
+) {
+  const span = Math.max(660, Math.min(1080, (w / h) * 285));
+  const centre = Math.min(1118 - span / 2, 624 + (x + w / 2 - 200) * 0.24);
+  fjord.setAttribute(
+    'transform',
+    `translate(${x} ${top}) scale(${w / span} ${h / 300}) translate(${span / 2 - centre} 0)`,
   );
-  mk('stop', { offset: '0', 'stop-color': 'var(--bg)' }, lg);
-  mk('stop', { offset: '.3', 'stop-color': 'var(--sky-1)' }, lg);
-  mk('stop', { offset: '1', 'stop-color': 'var(--sky-2)' }, lg);
+}
+
+export function drawBackdrop(svg: SVGSVGElement): SVGGElement {
+  const fjord = drawFjord(svg, 'survey');
+  const defs = mk('defs', {}, svg);
   const rg = mk('radialGradient', { id: 'glodgrad' }, defs);
   mk('stop', { offset: '0', 'stop-color': 'var(--glod)', 'stop-opacity': '.8' }, rg);
   mk('stop', { offset: '1', 'stop-color': 'var(--glod)', 'stop-opacity': '0' }, rg);
@@ -47,50 +53,6 @@ export function drawBackdrop(svg: SVGSVGElement): void {
   );
   mk('feGaussianBlur', { stdDeviation: 6 }, blur);
 
-  mk(
-    'rect',
-    { class: 'kveld', x: XMIN, y: -80, width: XMAX - XMIN, height: 330, fill: 'url(#himmel)' },
-    svg,
-  );
-  // The sun stands over the dip left of the summit (never behind the bubble) and sets towards the ridge.
-  mk('circle', { class: 'sol', cx: 228, cy: 42, r: 11 }, svg);
-  const stars = mk('g', { class: 'stjerner' }, svg);
-  let seed = 7;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++)
-    mk(
-      'circle',
-      {
-        class: `s${i % 7}`,
-        cx: (-1100 + rand() * 2600).toFixed(1),
-        cy: (4 + rand() * 58).toFixed(1),
-        r: i % 3 ? 0.7 : 1.05,
-      },
-      stars,
-    );
-  mk(
-    'polygon',
-    { class: 'as-bak', points: polyPoints([...tile(FAR), [XMAX, 260], [XMIN, 260]]) },
-    svg,
-  );
-  for (const [px, py] of SNOW.flatMap(([px, py]): Point[] => [
-    [px - 920, py],
-    [px, py],
-    [px + 920, py],
-  ]))
-    mk(
-      'polygon',
-      {
-        class: 'sno',
-        points: `${px - 7},${py + 6} ${px},${py} ${px + 7},${py + 5} ${px + 3},${py + 7} ${px},${py + 4} ${px - 3},${py + 8}`,
-      },
-      svg,
-    );
-  mk(
-    'polygon',
-    { class: 'as-midt', points: polyPoints([...tile(MID), [XMAX, 260], [XMIN, 260]]) },
-    svg,
-  );
   const fog = mk('g', { class: 'take' }, svg);
   mk(
     'rect',
@@ -102,11 +64,38 @@ export function drawBackdrop(svg: SVGSVGElement): void {
     { class: 't2', x: 80, y: 140, width: 460, height: 30, rx: 15, fill: 'url(#takegrad)' },
     fog,
   );
+  return fjord;
 }
 
 /** The ground in front and the dotted trail to the summit. */
 export function drawGround(svg: SVGSVGElement): void {
-  mk('path', { class: 'as-fram', d: pathD(pts(XMIN, XMAX, 4)) + `L${XMAX},260L${XMIN},260Z` }, svg);
+  const ground = pts(XMIN, XMAX, 4);
+  const ridge = (name: string, depth: number, roughness: number) => {
+    const edge = ground.map(([x, height]): Point => [
+      x,
+      height + depth + roughness * (Math.sin(x * 0.084) + Math.sin(x * 0.21) * 0.32),
+    ]);
+    mk('path', { class: name, d: pathD(edge) + `L${XMAX},460L${XMIN},460Z` }, svg);
+  };
+  ridge('as-fram', 0, 0);
+  ridge('as-fot', 9, 5);
+  ridge('as-skog', 29, 10);
+  const pine = svg.querySelector('.fjord defs g[id$="-pine"]');
+  if (pine) {
+    const wood = mk('g', { class: 'as-tre' }, svg);
+    for (let i = 0; i < 88; i++) {
+      const x = 8 + 5 * i + Math.sin(i) * 2;
+      const h = 9 + ((i * 19) % 16);
+      mk(
+        'use',
+        {
+          href: '#' + pine.id,
+          transform: `translate(${x} ${y(x) + 34 + ((i * 13) % 8)}) scale(${h / 100})`,
+        },
+        wood,
+      );
+    }
+  }
   mk('path', { class: 'sti-att', d: pathD(pts(4, XS, 2)) }, svg);
 }
 
@@ -321,6 +310,7 @@ export interface HikerParts {
 /** The hiker: legs swing only while he walks; the other arm (behind the body) only shows when he waves. */
 export function drawHiker(svg: SVGSVGElement): HikerParts {
   const root = mk('g', { class: 'gaar' }, svg);
+  mk('ellipse', { rx: 6, ry: 1.3, fill: '#10374b', opacity: 0.42 }, root);
   const body = mk('g', { class: 'kropp' }, root);
   const leg = (name: string, opacity: number) => {
     const b = mk('g', { class: `bein ${name}` }, mk('g', { transform: 'translate(0,-8.5)' }, body));
@@ -331,7 +321,7 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
         y1: 0,
         x2: 0,
         y2: 8.5,
-        stroke: 'var(--ink-strong)',
+        stroke: '#162d40',
         'stroke-width': 2.2,
         'stroke-linecap': 'round',
         opacity,
@@ -341,6 +331,7 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
   };
   leg('b', 0.75);
   mk('rect', { x: -4.6, y: -16.6, width: 3.6, height: 6.4, rx: 1.4, fill: 'var(--sekk)' }, body);
+  mk('path', { d: 'M-4.5,-14h3.5', stroke: '#ffba5a', 'stroke-width': 1.1 }, body);
   const wave = mk('g', { class: 'vinkearm' }, mk('g', { transform: 'translate(0.3,-14.4)' }, body));
   mk(
     'line',
@@ -349,7 +340,7 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
       y1: 0,
       x2: 0,
       y2: -6.6,
-      stroke: 'var(--accent)',
+      stroke: 'var(--jakke)',
       'stroke-width': 2,
       'stroke-linecap': 'round',
     },
@@ -363,7 +354,7 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
       y1: -8.5,
       x2: 0.8,
       y2: -15.5,
-      stroke: 'var(--accent)',
+      stroke: 'var(--jakke)',
       'stroke-width': 3.6,
       'stroke-linecap': 'round',
     },
@@ -391,7 +382,7 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
       y1: 0,
       x2: 3.6,
       y2: 3,
-      stroke: 'var(--accent)',
+      stroke: 'var(--jakke)',
       'stroke-width': 2,
       'stroke-linecap': 'round',
     },
@@ -399,7 +390,11 @@ export function drawHiker(svg: SVGSVGElement): HikerParts {
   );
   mk('circle', { cx: 1.4, cy: -19, r: 2.6, fill: 'var(--hud)' }, body);
   mk('path', { d: 'M-1.3,-19.4 A2.75,2.75 0 0 1 4.1,-19.4 Z', fill: 'var(--lue)' }, body);
-  mk('circle', { cx: 1.4, cy: -22.4, r: 1, fill: 'var(--lue)' }, body);
+  mk(
+    'path',
+    { d: 'M-1.2,-19.3l6,-.6', stroke: '#ff8533', 'stroke-width': 1.3, 'stroke-linecap': 'round' },
+    body,
+  );
   return { root, arm };
 }
 /** Shoulder and hand of the front arm in body units (the arm rotates around the shoulder). */

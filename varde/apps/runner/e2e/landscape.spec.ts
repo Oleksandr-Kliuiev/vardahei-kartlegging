@@ -3,7 +3,11 @@ import { rendererSurvey } from './support.js';
 import { draftAt } from './submission-support.js';
 
 const hikerY = async (page: import('@playwright/test').Page) =>
-  Number((await page.locator('#landskap .gaar').getAttribute('transform'))?.match(/translate\([\d.]+,([\d.]+)\)/)?.[1]);
+  Number(
+    (await page.locator('#landskap .gaar').getAttribute('transform'))?.match(
+      /translate\([\d.]+,([\d.]+)\)/,
+    )?.[1],
+  );
 
 test('hiker walks up the trail when a question is answered', async ({ page }) => {
   await rendererSurvey(page);
@@ -34,7 +38,9 @@ test('camp appears only after both requested parts are acknowledged', async ({ p
   await expect(page.locator('#landskap .boble')).toHaveText('Du er på toppen');
   await expect(page.locator('#landskap')).toHaveAttribute('data-kamera', 'topp');
 });
-test('reduced motion: nothing moves in the landscape and the camp stands at once', async ({ page }) => {
+test('reduced motion: nothing moves in the landscape and the camp stands at once', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await draftAt(page, 'nn', { K0: 'ZZTEST', K1: 'kontor' }, 'review');
   await page.locator('#send').click();
@@ -52,4 +58,30 @@ test('reduced motion: nothing moves in the landscape and the camp stands at once
   }
   await expect(page.locator('.telt')).toHaveCSS('opacity', '1');
   await expect(page.locator('.vinkearm')).toHaveCSS('opacity', '0');
+});
+
+test('theme and motion can change without losing the current step, including on a phone', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await rendererSurvey(page);
+  const step = page.locator('[data-question-id]');
+  const id = await step.getAttribute('data-question-id');
+  await expect(page.locator('#landskap .fjord .sail')).toBeVisible();
+  await expect(page.locator('.sp-steg i')).toBeVisible();
+  await page.getByRole('button', { name: 'Slå av rørsle' }).click();
+  await expect(page.locator('#landskap .birds')).toHaveCSS('animation-name', 'none');
+  await page.getByRole('button', { name: 'Mørkt tema' }).click();
+  await expect(page.locator('#landskap .lunar')).toHaveCSS('opacity', '1');
+  await expect(step).toHaveAttribute('data-question-id', id!);
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('survey-dark.png') });
+  await page.getByRole('button', { name: 'Lyst tema' }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator('#landskap .lunar')).toHaveCSS('opacity', '0');
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('survey-light.png') });
+  await page.setViewportSize({ width: 320, height: 680 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole('button', { name: 'Slå på rørsle' }).click();
+  await expect(page.locator('#landskap .birds')).toHaveCSS('animation-name', 'fjord-fuglar');
 });

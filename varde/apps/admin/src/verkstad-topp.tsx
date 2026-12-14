@@ -204,6 +204,8 @@ export function Topp(p: {
             <button
               type="button"
               className="btn sm ghost vk-telefonknapp"
+              disabled={p.view === 'omsetjing'}
+              aria-haspopup="dialog"
               aria-pressed={p.phone}
               onClick={p.onPhone}
             >
@@ -259,7 +261,7 @@ export function Meldingar(p: {
         <div className="vk-melding vk-varsel" role="status">
           <Icon name="info" small />
           <span>
-            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} i denne nettlesaren.
+            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} i denne fana.
             {p.backupOutdated &&
               ' Utkastet er lagra på nytt sidan då; du får velje før noko blir skrive over.'}
           </span>

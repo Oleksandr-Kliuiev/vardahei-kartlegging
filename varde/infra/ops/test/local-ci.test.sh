@@ -8,22 +8,23 @@ WF="$ROOT/.github/workflows/varde.yml"
 CI="$HERE/../local-ci.sh"
 fail=0
 bash -n "$CI"
+grep -qF 'pg_isready -h 127.0.0.1' "$CI" || { echo 'FAIL must wait for the final TCP server'; exit 1; }
 # one-line commands; install of browsers/system packages and the pnpm setup differ on purpose
 while IFS= read -r cmd; do
   case "$cmd" in
-    "pnpm install --frozen-lockfile" | "pnpm --filter @varde/admin exec playwright install --with-deps chromium") continue ;;
+    "pnpm install --frozen-lockfile" | "pnpm --filter @varde/admin exec playwright install --with-deps chromium webkit") continue ;;
   esac
   case "$cmd" in
     "pnpm invariants:"*) # run in `for inv in …` loops
-      grep -E "^for inv in" "$CI" | tr ' ;' '\n\n' | grep -qxF -- "${cmd#pnpm invariants:}" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
+      grep -E "^for inv in" "$CI" | tr ' ;' '\n' | grep -qxF -- "${cmd#pnpm invariants:}" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
       continue ;;
   esac
   grep -qF -- "$cmd" "$CI" || { echo "FAIL local-ci.sh misses: $cmd"; fail=1; }
 done < <(sed -n 's/^ *- run: \([^>|].*\)$/\1/p' "$WF" | grep -vE "^(PGPASSWORD|DATABASE_URL)=")
 # multi-line steps
-for key in "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
+for key in "pdftotext -v" "pdftoppm -v" "tesseract --list-langs" "grep -qx nor" "grep -qx eng" "migrate deploy" "break-glass-env.test.sh" "compose-config.test.sh" "caddy-log.test.sh" "caddy-edge.test.sh" \
   "vps-sample.test.sh" "db-budget.json" "static/runner/index.html" "@varde/schema/metrics/populations" \
-  "parity:golden --check" "playwright test" "varde_e2e_runner" "VARDE_RESTORE_DOCKER" \
+  "parity:golden --check" "playwright test" "varde_e2e_runner" "varde_e2e_mobile" "--project=iphone --project=ipad" "VARDE_RESTORE_DOCKER" \
   "backup.test.sh" "pnpm secrets" "secrets:selfcheck" '"status\":\"ok\",\"version\":\"ci\"'; do
   grep -qF -- "$key" "$CI" || { echo "FAIL local-ci.sh misses: $key"; fail=1; }
   case "$key" in

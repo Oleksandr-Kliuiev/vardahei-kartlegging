@@ -2,9 +2,10 @@
 // følgjast opp» and the counts in the portal's words, «Over tid» with the zone as a word and points or the
 // share of answers with high risk, and the new card «Til kunden»: every document to the client with one
 // state, what is not sent first, «Samla kunderapport» last, and a calm line when there is nothing.
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KundePage } from '../src/kunde-page.js';
-import { mount, settle } from './support.js';
+import { button, mount, pending, settle } from './support.js';
 
 const C = 'c1';
 const counts = { ivaretatt: 8, forbetring: 9, manglar: 6, ikkje_aktuelt: 1, none: 3 };
@@ -172,8 +173,20 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
       [...p.children].map((c) => c.textContent),
     );
     expect(tal).toEqual([
-      ['54 av 100', 'Må følgjast opp 6', 'Bør rettast 9', 'I orden 8'],
-      ['48 av 100', 'Må følgjast opp 6', 'Bør rettast 9', 'I orden 8'],
+      [
+        '24 av 27 vurderte · førebels',
+        '54 av 100',
+        'Må følgjast opp 6',
+        'Bør rettast 9',
+        'I orden 8',
+      ],
+      [
+        '24 av 27 vurderte · førebels',
+        '48 av 100',
+        'Må følgjast opp 6',
+        'Bør rettast 9',
+        'I orden 8',
+      ],
     ]);
     // The referat is sent from «Til kunden», not from here.
     expect(samtalar.textContent).not.toContain('Samtalereferat');
@@ -195,6 +208,7 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
     await open();
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
+      '24 av 27 vurderte · førebels',
       '6 av 23 punkt: må følgjast opp',
       'Må følgjast opp 6',
       'Bør rettast 9',
@@ -211,6 +225,7 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
     await open();
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
+      '24 av 27 vurderte · førebels',
       '6 av 23 punkt: raud',
       'Raud 6',
       'Gul 9',
@@ -221,6 +236,54 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
 });
 
 describe('«Til kunden» (2.28)', () => {
+  it.each(['insight', 'report', 'error'])(
+    'does not announce an empty list during a pending or failed %s',
+    async (source) => {
+      rounds = [];
+      talks = [];
+      exported = { at: '2026-12-08T09:00:00.000Z', by: 'A' };
+      const gate = pending();
+      let failed = source === 'error';
+      vi.stubGlobal('fetch', async (path: string) => {
+        if (path.endsWith(source === 'insight' ? '/insight' : '/report')) {
+          await gate.wait;
+          if (failed)
+            return new Response(JSON.stringify({ message: 'Feil ved henting' }), { status: 500 });
+        }
+        return fetcher(path);
+      });
+      view = mount(<KundePage id={C} tab="til-kunden" />, true);
+      for (let i = 0; i < 4; i++) await settle();
+      const card = region('Til kunden');
+      expect(card.textContent).toContain('Hentar dokument');
+      expect(card.textContent).not.toContain('Ingenting å sende');
+      gate.release();
+      await settle();
+      await settle();
+      if (failed) {
+        expect(card.textContent).not.toContain('Ingenting å sende');
+        expect(card.textContent).toContain('ufullstendig');
+        failed = false;
+        act(() => button(card, 'Prøv igjen').click());
+        await settle();
+      }
+      expect(rows().map((r) => r[1])).toEqual(['Ikkje sendt']);
+    },
+  );
+
+  it('filters waiting and sent documents separately from drafts and older unmarked reports', async () => {
+    view = mount(<KundePage id={C} tab="til-kunden" />, true);
+    for (let i = 0; i < 5; i++) await settle();
+    const card = region('Til kunden');
+    const original = rows();
+    act(() => button(card, 'Ventar 2').click());
+    expect(rows().map((row) => row[1])).toEqual(['Ikkje sendt', 'Ikkje sendt']);
+    act(() => button(card, 'Sende').click());
+    expect(rows().map((row) => row[1])).toEqual(['Sendt 4. des.', 'Sendt 6. mai']);
+    act(() => button(card, 'Alle').click());
+    expect(rows()).toEqual(original);
+  });
+
   it('lists what goes to the client: not sent first, newest first, then sent, the client report last', async () => {
     await open();
     const card = region('Til kunden');
@@ -233,7 +296,7 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/rounds/r2/rapportar/rc-r2',
       ],
       [
-        'Samtalereferat' + 'Haust 2026 · 9. desember',
+        'Samtalereferat' + 'Haust 2026 · 9. desember · 24 av 27 vurderte',
         'Ikkje sendt',
         'Opne',
         '/admin/samtalar/i1/referat',
@@ -245,7 +308,7 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/rounds/ki/rapportar/rc-ki',
       ],
       [
-        'Samtalereferat' + 'Vår 2026 · 4. mai',
+        'Samtalereferat' + 'Vår 2026 · 4. mai · 24 av 27 vurderte',
         'Sendt 6. mai',
         'Opne',
         '/admin/samtalar/i0/referat',
@@ -306,10 +369,10 @@ describe('«Til kunden» (2.28)', () => {
     await open();
     const card = region('Til kunden');
     expect(card.querySelector('.dok-liste')).toBeNull();
-    expect(card.textContent).toBe(
-      'Til kunden' +
-        'Ingenting å sende enno. Rapporten frå ei runde og referatet frå ein samtale kjem hit når dei er klare.',
-    );
+    expect(card.textContent).toContain('Ingenting å sende enno.');
+    expect(card.querySelector('a[href$="/innsikt"]')?.textContent).toContain('Vel høgdepunkt');
+    expect(card.querySelector('a[href="/admin/samtalar"]')).toBeTruthy();
+    expect(card.querySelector('a[href="/admin/rounds"]')).toBeTruthy();
     expect(fetcher.mock.calls.some(([p]) => p === `/api/admin/clients/${C}/report`)).toBe(false);
   });
 });

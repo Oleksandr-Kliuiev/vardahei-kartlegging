@@ -1,3 +1,5 @@
+import { reauthenticate } from './api.js';
+import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
 // Saving the report (2.24) as conversations are saved (samtale-lagring.ts): every field goes to the server
 // on its own — texts a short pause after the last key, choices at once — one request at a time, naming
 // the value it replaces (409 with the current value when another screen changed it). A text the server
@@ -21,6 +23,8 @@ const isText = (key: Key) => TEXT.has(key.slice(key.lastIndexOf(':') + 1));
 export interface Conflict {
   theirs: Value;
   by: string | null;
+  /** A validation error leaves the draft in place until corrected or explicitly discarded. */
+  rejected?: string;
 }
 export type SaveState =
   { kind: 'saved' } | { kind: 'saving' } | { kind: 'offline' } | { kind: 'error'; message: string };
@@ -44,12 +48,16 @@ export function serverValues(r: Report): Record<Key, Value> {
 }
 
 type Sent =
-  | { ok: true }
+  | { ok: true; rev?: number }
+  | { auth: true }
   | { conflict: true; current: Value; by: string | null }
   | { offline: true }
-  | { error: string };
+  | { error: string; invalid: boolean };
 
 export class RapportLagring {
+  private readonly session = sessionSignal();
+  private reportId: string | null = null;
+  private revision = -1;
   private server = new Map<Key, Value>();
   private local = new Map<Key, Value>();
   private timers = new Map<Key, number>();
@@ -58,6 +66,7 @@ export class RapportLagring {
   private inflight: Key | null = null;
   private retry = 0;
   private listeners = new Set<() => void>();
+  rejected = new Map<Key, string>();
   conflicts = new Map<Key, Conflict>();
   state: SaveState = { kind: 'saved' };
   version = 0;
@@ -66,6 +75,17 @@ export class RapportLagring {
   onSaved: () => void = () => undefined;
 
   constructor(readonly client: string) {}
+
+  dispose() {
+    window.clearTimeout(this.retry);
+    for (const timer of this.timers.values()) window.clearTimeout(timer);
+    this.queue.length = 0;
+    this.local.clear();
+    this.server.clear();
+    this.conflicts.clear();
+    this.rejected.clear();
+    this.listeners.clear();
+  }
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -82,13 +102,35 @@ export class RapportLagring {
       this.timers.has(key) ||
       this.queue.includes(key) ||
       this.inflight === key ||
-      this.conflicts.has(key)
+      this.conflicts.has(key) ||
+      this.rejected.has(key)
     );
   }
 
   /** The server's values: taken for every field with nothing waiting; the first time, what this
    * browser kept from an earlier visit goes out again (or waits for a choice when it changed since). */
-  sync(values: Record<Key, Value>) {
+  sync(values: Record<Key, Value>, snapshot?: Pick<Report['report'], 'id' | 'rev'>) {
+    if (this.session.aborted) return;
+    // The GET triggered by an earlier field can arrive after a later PUT has
+    // left the queue. Never let it change either the screen or the next PUT's
+    // expected value. A recreated report starts a new sequence.
+    if (snapshot) {
+      if (this.reportId === snapshot.id && snapshot.rev < this.revision) return;
+      this.reportId = snapshot.id;
+      this.revision = snapshot.rev;
+    }
+    // A removed source also removes its pending edits. A late reply cannot restore them.
+    for (const key of this.server.keys()) {
+      if (Object.hasOwn(values, key)) continue;
+      window.clearTimeout(this.timers.get(key));
+      this.timers.delete(key);
+      this.local.delete(key);
+      this.rejected.delete(key);
+      this.server.delete(key);
+      this.conflicts.delete(key);
+      this.queue = this.queue.filter((waiting) => waiting !== key);
+      this.writeBackup();
+    }
     for (const [k, v] of Object.entries(values)) {
       if (this.busy(k) && this.loaded) continue;
       this.server.set(k, v);
@@ -105,7 +147,7 @@ export class RapportLagring {
         else this.conflicts.set(key, { theirs: now, by: null });
       }
       this.writeBackup();
-      void this.run();
+      if (this.queue.length) void this.run();
     }
     // Read while rendering: the new snapshot is seen by this render, no listener is told mid-render.
     this.version += 1;
@@ -122,9 +164,12 @@ export class RapportLagring {
   saved = (key: Key) => this.server.get(key) ?? null;
 
   set(key: Key, raw: Value) {
+    if (this.session.aborted || !this.server.has(key)) return;
     const value = typeof raw === 'string' ? clean(raw) : raw;
     if (this.value(key) === value) return;
+    if (this.conflicts.get(key)?.rejected) this.conflicts.delete(key);
     this.local.set(key, value);
+    this.rejected.delete(key);
     window.clearTimeout(this.timers.get(key));
     this.timers.set(
       key,
@@ -142,9 +187,31 @@ export class RapportLagring {
       window.clearTimeout(t);
       this.enqueue(key, false);
     }
-    while (this.running) await this.running;
+    // Join the active save. A second empty drain would mask a refusal, or
+    // navigate away while a newer edit is still waiting for its debounce.
     await this.run();
-    return this.conflicts.size === 0 && this.queue.length === 0;
+    return (
+      this.state.kind === 'saved' &&
+      !this.blocked &&
+      !this.queue.length &&
+      !this.timers.size &&
+      !this.running
+    );
+  }
+
+  get blocked() {
+    return !!(
+      this.rejected.size ||
+      this.conflicts.size ||
+      this.state.kind === 'offline' ||
+      this.state.kind === 'error'
+    );
+  }
+
+  retryRejected() {
+    for (const key of this.rejected.keys()) this.enqueue(key, false);
+    this.rejected.clear();
+    void this.run();
   }
 
   resolve(key: Key, keep: 'mine' | 'theirs') {
@@ -176,7 +243,7 @@ export class RapportLagring {
     window.clearTimeout(this.retry);
     let failed: string | null = null;
     let saved = false;
-    while (this.queue.length) {
+    while (this.queue.length && !this.session.aborted) {
       const key = this.queue[0]!;
       const value = this.local.get(key) ?? null;
       const expect = this.server.get(key) ?? null;
@@ -187,9 +254,16 @@ export class RapportLagring {
       this.inflight = key;
       this.state = { kind: 'saving' };
       this.bump();
-      const sent = await this.send(key, value, expect);
+      const limit = key.endsWith(':title') || key.endsWith(':action') ? 300 : 4000;
+      const sent: Sent =
+        isText(key) && typeof value === 'string' && value.length > limit
+          ? { error: `Kort ned teksten til ${limit} teikn.`, invalid: true }
+          : await this.send(key, value, expect);
       this.inflight = null;
+      if (this.session.aborted) return;
+      if (!this.server.has(key)) continue;
       if ('ok' in sent) {
+        if (sent.rev !== undefined) this.revision = Math.max(this.revision, sent.rev);
         this.server.set(key, value);
         saved = true;
         if (this.local.get(key) === value) this.queue.shift();
@@ -202,20 +276,41 @@ export class RapportLagring {
           this.local.set(key, sent.current);
           failed = 'Ein annan skjerm endra dette samtidig. Det som står no, er lagra.';
         } else this.conflicts.set(key, { theirs: sent.current, by: sent.by });
+      } else if ('auth' in sent) {
+        this.state = {
+          kind: 'error',
+          message: 'Logg inn igjen med same konto for å lagre teksten.',
+        };
+        this.writeBackup();
+        reauthenticate();
+        return;
       } else if ('offline' in sent) {
         this.state = { kind: 'offline' };
         this.retry = window.setTimeout(() => void this.run(), RETRY);
         this.writeBackup();
         return;
+      } else if (sent.invalid && isText(key)) {
+        // Never replace what the user typed with an older server value.
+        // A later edit queued during this request still gets its own attempt.
+        if (this.local.get(key) === value) {
+          this.queue.shift();
+          this.conflicts.set(key, { theirs: expect, by: null, rejected: sent.error });
+        }
       } else {
-        // Refused (too long, not allowed): the server's value stands again, and the screen says why.
+        // A newer edit may have arrived while this request was in flight.
+        if (this.local.get(key) !== value) continue;
         this.queue.shift();
-        this.local.set(key, expect);
+        this.rejected.set(key, sent.error);
         failed = sent.error;
       }
       this.writeBackup();
     }
-    this.state = failed ? { kind: 'error', message: failed } : { kind: 'saved' };
+    failed ??= this.rejected.values().next().value ?? null;
+    this.state = this.timers.size
+      ? { kind: 'saving' }
+      : failed
+        ? { kind: 'error', message: failed }
+        : { kind: 'saved' };
     if (saved) this.onSaved();
   }
 
@@ -229,14 +324,19 @@ export class RapportLagring {
     try {
       response = await fetch(url, {
         method: 'PUT',
+        signal: this.session,
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...sessionHeader() },
         body: JSON.stringify({ field: parts.at(-1), value, expect }),
       });
     } catch {
       return { offline: true };
     }
-    if (response.ok) return { ok: true };
+    if (response.ok) {
+      const saved = (await response.json().catch(() => null)) as { rev?: unknown } | null;
+      return typeof saved?.rev === 'number' ? { ok: true, rev: saved.rev } : { ok: true };
+    }
+    if (response.status === 401) return { auth: true };
     const body = (await response.json().catch(() => null)) as {
       message?: unknown;
       current?: Value;
@@ -246,19 +346,21 @@ export class RapportLagring {
       return { conflict: true, current: body.current ?? null, by: body.updated_by ?? null };
     if (response.status >= 500 || response.status === 0) return { offline: true };
     return {
+      invalid: response.status === 400,
       error: typeof body?.message === 'string' ? body.message : 'Noko gjekk gale. Prøv igjen.',
     };
   }
 
   private writeBackup() {
+    if (this.session.aborted) return;
     try {
       const kept: Record<Key, { value: Value; expect: Value }> = {};
       for (const [k, v] of this.local)
         if (isText(k) && v !== (this.server.get(k) ?? null))
           kept[k] = { value: v, expect: this.server.get(k) ?? null };
       if (Object.keys(kept).length)
-        localStorage.setItem(backupKey(this.client), JSON.stringify({ kept }));
-      else localStorage.removeItem(backupKey(this.client));
+        drafts.setItem(backupKey(this.client), JSON.stringify({ kept }));
+      else drafts.removeItem(backupKey(this.client));
     } catch {
       /* Storage may be full or off; the text is still on screen and the queue keeps trying. */
     }
@@ -267,7 +369,7 @@ export class RapportLagring {
 
 function readBackup(client: string): Record<Key, { value: Value; expect: Value }> {
   try {
-    const raw = localStorage.getItem(backupKey(client));
+    const raw = drafts.getItem(backupKey(client));
     if (!raw) return {};
     return (JSON.parse(raw) as { kept?: Record<Key, { value: Value; expect: Value }> }).kept ?? {};
   } catch {
@@ -277,6 +379,10 @@ function readBackup(client: string): Record<Key, { value: Value; expect: Value }
 
 // One store per client's report for the whole visit, so a save on its way is not lost on a tab change.
 const stores = new Map<string, RapportLagring>();
+onSessionChange(() => {
+  for (const store of stores.values()) store.dispose();
+  stores.clear();
+});
 export const rapportStore = (client: string) => {
   let s = stores.get(client);
   if (!s) stores.set(client, (s = new RapportLagring(client)));
@@ -287,7 +393,7 @@ export const rapportStore = (client: string) => {
 export function useRapportLagring(report: Report | undefined): RapportLagring {
   const store = rapportStore(report?.client.id ?? '');
   useMemo(() => {
-    if (report) store.sync(serverValues(report));
+    if (report) store.sync(serverValues(report), report.report);
   }, [report, store]);
   useSyncExternalStore(store.subscribe, () => store.version);
   return store;

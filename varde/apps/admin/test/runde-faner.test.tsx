@@ -50,13 +50,15 @@ beforeEach(() => {
       const body =
         url === '/api/admin/rounds'
           ? rounds
-          : url.startsWith('/api/admin/dashboard?')
-            ? dashboard
-            : url.includes('/quotes')
-              ? { quotes: [] }
-              : url.includes('/leader-answers')
-                ? { questions: [], findings: [], columns: [], rows: [], table: [] }
-                : [];
+          : url.endsWith('/progress')
+            ? { clients: [] }
+            : url.startsWith('/api/admin/dashboard?')
+              ? dashboard
+              : url.includes('/quotes')
+                ? { quotes: [] }
+                : url.includes('/leader-answers')
+                  ? { questions: [], findings: [], columns: [], rows: [], table: [] }
+                  : [];
       return Promise.resolve(new Response(JSON.stringify(body)));
     }),
   );
@@ -103,12 +105,13 @@ it('a client without a published report, or one not in the round, never reaches 
   view = mount(<RundePage id="r1" tab="resultat" rc={undefined} search="?kunde=rc-3" />, true);
   await settle();
   expect(view.div.querySelector<HTMLSelectElement>('#dashboard-client')!.value).toBe('c-3');
-  expect(tab('Rapportar')).toBe('/admin/rounds/r1/rapportar');
+  expect(tab('Rapportar')).toBe('/admin/rounds/r1/rapportar?vald=rc-3');
   view.close();
   view = mount(<RundePage id="r1" tab="resultat" rc={undefined} search="?kunde=nope" />, true);
   await settle();
   expect(view.div.querySelector<HTMLSelectElement>('#dashboard-client')!.value).toBe('');
   expect(tab('Resultat')).toBe('/admin/rounds/r1/resultat');
+  expect(view.div.textContent).toContain('Denne kunden er ikkje med');
 });
 
 it('«Rapportar» hands its client back to «Resultat»', async () => {
@@ -116,5 +119,16 @@ it('«Rapportar» hands its client back to «Resultat»', async () => {
   await settle();
   expect(tab('Resultat')).toBe('/admin/rounds/r1/resultat?kunde=rc-1');
   expect(tab('Rapportar')).toBe('/admin/rounds/r1/rapportar/rc-1');
-  expect(tab('Utsending')).toBe('/admin/rounds/r1/utsending');
+  expect(tab('Utsending')).toBe('/admin/rounds/r1/utsending?vald=rc-1');
+});
+
+it('carries the selection through progress, invitations and an unreleased report', async () => {
+  for (const tabName of ['framdrift', 'utsending', 'rapportar']) {
+    view = mount(<RundePage id="r1" tab={tabName} rc={undefined} search="?vald=rc-3" />, true);
+    await settle();
+    expect(tab('Resultat')).toBe('/admin/rounds/r1/resultat?kunde=rc-3');
+    expect(tab('Framdrift')).toBe('/admin/rounds/r1/framdrift?vald=rc-3');
+    view.close();
+    view = undefined;
+  }
 });

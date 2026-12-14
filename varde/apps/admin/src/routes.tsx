@@ -1,28 +1,53 @@
 // The pages of the admin by address (2.17, decision 1 of 17.10): five places for the work and two
 // below, each round and client with its own page, so nothing asks for the round or the client again.
 // Addresses from before 2.17 lead to their new place without a new history entry.
-import { useEffect, type ReactNode } from 'react';
-import { FindingsPage } from './funn-page.js';
+import { lazy, useEffect, type ComponentType, type ReactNode } from 'react';
 import { IdagPage } from './idag-page.js';
-import { KundarPage } from './kundar-page.js';
-import { KundePage } from './kunde-page.js';
 import { replaceTo } from './nav.js';
 import { PERSONVERN, PersonvernPage, personvernTab } from './personvern-page.js';
 import { useRounds } from './queries.js';
-import { RundarPage } from './rundar-page.js';
-import { RundePage } from './runde-page.js';
-import { SamtalarPage } from './samtalar-page.js';
-import { OppsummeringPage } from './samtale-oppsummering.js';
-import { OversiktPage } from './samtale-oversikt.js';
-import { SamtalePage } from './samtale-page.js';
-import { ReferatPage } from './samtale-referat.js';
-import { SamtaleRundePage } from './samtale-runde-page.js';
-import { SeminarPage } from './seminar-page.js';
-import { SettingsPage } from './settings-page.js';
 import { sectionOf } from './shell.js';
-import { SurveysPage } from './surveys-page.js';
-import { VerkstadPage } from './verkstad-page.js';
 import { Faner } from './widgets.js';
+
+// Keep I dag and navigation available if a later download fails (e.g. a new release).
+function pageOnDemand<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+  return lazy(async () => {
+    try {
+      return { default: await load() };
+    } catch {
+      return {
+        default: () => (
+          <section className="kort del" role="alert">
+            <p>Vi fekk ikkje lasta inn sida. Sjekk sambandet og prøv igjen.</p>
+            <button type="button" className="btn" onClick={() => window.location.reload()}>
+              Last inn på nytt
+            </button>
+          </section>
+        ),
+      };
+    }
+  });
+}
+
+const FindingsPage = pageOnDemand(async () => (await import('./funn-page.js')).FindingsPage);
+const KundarPage = pageOnDemand(async () => (await import('./kundar-page.js')).KundarPage);
+const KundePage = pageOnDemand(async () => (await import('./kunde-page.js')).KundePage);
+const RundarPage = pageOnDemand(async () => (await import('./rundar-page.js')).RundarPage);
+const RundePage = pageOnDemand(async () => (await import('./runde-page.js')).RundePage);
+const SamtalarPage = pageOnDemand(async () => (await import('./samtalar-page.js')).SamtalarPage);
+const OppsummeringPage = pageOnDemand(
+  async () => (await import('./samtale-oppsummering.js')).OppsummeringPage,
+);
+const OversiktPage = pageOnDemand(async () => (await import('./samtale-oversikt.js')).OversiktPage);
+const SamtalePage = pageOnDemand(async () => (await import('./samtale-page.js')).SamtalePage);
+const ReferatPage = pageOnDemand(async () => (await import('./samtale-referat.js')).ReferatPage);
+const SamtaleRundePage = pageOnDemand(
+  async () => (await import('./samtale-runde-page.js')).SamtaleRundePage,
+);
+const SeminarPage = pageOnDemand(async () => (await import('./seminar-page.js')).SeminarPage);
+const SurveysPage = pageOnDemand(async () => (await import('./surveys-page.js')).SurveysPage);
+const VerkstadPage = pageOnDemand(async () => (await import('./verkstad-page.js')).VerkstadPage);
+const SettingsPage = pageOnDemand(async () => (await import('./settings-page.js')).SettingsPage);
 
 export interface Page {
   element: ReactNode;
@@ -117,7 +142,7 @@ export function resolve(path: string, search: string): Page {
     return page(<FlyttRunde kind="resultat" />, { title: 'Flyttar …' });
   const report = match(path, `/admin/reports(?:/${ID})?`);
   if (report) return page(<FlyttRunde kind="rapportar" rc={report[1]} />, { title: 'Flyttar …' });
-  if (path === '/admin') return page(<IdagPage />);
+  if (path === '/admin') return page(<IdagPage />, null);
   if (path === '/admin/surveys')
     return page(
       <>
@@ -131,7 +156,11 @@ export function resolve(path: string, search: string): Page {
         <Faner label="Skjema" items={SKJEMA_FANER} current={path} />
         <FindingsPage />
       </>,
-      { title: 'Funn-reglar' },
+      {
+        title: 'Funn-reglar',
+        intro:
+          'Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon, og du ser med ein gong kva ho gjer med tala i ein runde.',
+      },
     );
   if (path === '/admin/surveys/papirkorg')
     return page(
@@ -159,8 +188,11 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />);
-  // A client has «Oversikt», «Innsikt» (2.23) and «Rapport» (2.24), each with its own address.
-  const client = match(path, `/admin/clients/${ID}(?:/(innsikt|rapport))?`);
+  // Deep links to the client's overview, findings, conversations, report and documents.
+  const client = match(
+    path,
+    `/admin/clients/${ID}(?:/(innsikt|samtalar|dokument|rapport|til-kunden))?`,
+  );
   if (client)
     return page(
       <KundePage key={client[1]} id={client[1]!} tab={client[2]} search={search} />,

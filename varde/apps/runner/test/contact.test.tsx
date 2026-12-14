@@ -3,7 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from 'preact';
-import { describe, expect, it } from 'vitest';
+import { act } from 'preact/test-utils';
+import { describe, expect, it, vi } from 'vitest';
 import { VARDAHEI_CONTACT } from '../src/contact.js';
 import { StateScreen } from '../src/screens.js';
 
@@ -36,4 +37,28 @@ describe('contact on the state screens', () => {
     expect(root.querySelector('.kontakt')).toBeNull();
     render(null, root);
   });
+});
+
+it('a clipboard rejection gives a manual option and distinguishes the two contacts', async () => {
+  const root = document.createElement('div');
+  const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  try {
+    await act(() => render(<StateScreen kind="invalid" lang="nn" />, root));
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.kontakt-rad button');
+    expect([...buttons].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Kopier telefonnummer',
+      'Kopier e-postadresse',
+    ]);
+    await act(async () => {
+      buttons[0]!.click();
+      await Promise.resolve();
+    });
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(root.textContent).not.toContain('Kopiert');
+    expect(root.textContent).toContain('Vel teksten');
+  } finally {
+    render(null, root);
+    vi.unstubAllGlobals();
+  }
 });

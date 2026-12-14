@@ -30,6 +30,8 @@ CREATE TABLE _prisma_migrations (id text PRIMARY KEY, migration_name text NOT NU
 INSERT INTO _prisma_migrations VALUES ('1', '20261014100000_a', now() - interval '1 day', NULL), ('2', '20261018100000_b', now(), NULL);
 CREATE TABLE response (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), body jsonb NOT NULL);
 INSERT INTO response (body) SELECT jsonb_build_object('n', g) FROM generate_series(1, 57) g;
+CREATE TABLE client_document (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, bytes bytea NOT NULL, text text NOT NULL);
+INSERT INTO client_document (name, bytes, text) VALUES ('syntetisk.pdf',decode('255044462d0000ff','hex'),'Syntetisk tekst');
 CREATE TABLE aggregate_snapshot (id serial PRIMARY KEY, cells jsonb);
 INSERT INTO aggregate_snapshot (cells) SELECT '{}' FROM generate_series(1, 12);
 CREATE TABLE deletion_request (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), requested_by text NOT NULL, reason text NOT NULL,
@@ -75,6 +77,7 @@ if run_backup bash "$KIT/backup.sh" nightly; then ok "nightly backup runs"; else
 N="$(find "$T/remote/nightly" -name meta.json -path '*/2026*' -o -name meta.json -path '*/20[3-9]*' | grep -v 2999 | head -1 | xargs dirname)"
 [ -n "$N" ] && [ -f "$N/varde.dump.age" ] && [ -f "$N/canary.age" ] && [ -f "$N/kit.tar.gz" ] && ok "nightly dir has dump, canary, kit, meta" || bad "nightly dir: $(ls -R "$T/remote")"
 [ "$(jq -r '.counts."public.response"' "$N/meta.json")" = 57 ] && ok "meta counts 57 responses" || bad "meta: $(cat "$N/meta.json")"
+[ "$(jq -r '.counts."public.client_document"' "$N/meta.json")" = 1 ] && ok "document counted in snapshot" || bad "document count"
 [ "$(jq -r .last_migration "$N/meta.json")" = 20261018100000_b ] && [ "$(jq -r .recipients "$N/meta.json")" = 3 ] && [ "$(jq -r .event_trigger_owner "$N/meta.json")" = atlas ] && ok "meta: last migration, 3 recipients, trigger owner" || bad "meta migration/recipients"
 [ "$(jq -r '.counts."varde_audit.connection_log"' "$N/meta.json")" -ge 1 ] && ok "login trigger logged connections, counted in the dump's snapshot" || bad "connection_log count"
 head -c 21 "$N/varde.dump.age" | grep -q 'age-encryption.org/v1' && ok "dump is age-encrypted" || bad "dump not age"
@@ -133,6 +136,8 @@ STUB
 chmod +x "$T/dbin/docker"
 restore() { env PATH="$T/dbin:$PATH" VARDE_RESTORE_CONTAINER=atlas-db-1 PGDATABASE=varde bash "$KIT/restore.sh" "$@" > "$T/restore" 2>&1; }
 if restore "$N" "$T/k1" "$T/remote/ledger"; then ok "restore.sh into a bootstrapped database"; else bad "restore.sh: $(cat "$T/restore")"; fi
+[ "$(NEW -d varde -c "SELECT encode(bytes,'hex') || text FROM client_document WHERE name='syntetisk.pdf'")" = '255044462d0000ffSyntetisk tekst' ] \
+  && ok "document bytes and text restored" || bad "document restore"
 grep -q 'requests +1, tombstones +0, participant tombstones +1' "$T/restore" && ok "restore.sh merges the ledger" || bad "restore merge: $(cat "$T/restore")"
 [ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'response'")" = varde_app ] \
   && [ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'connection_log'")" = varde_audit_owner ] \

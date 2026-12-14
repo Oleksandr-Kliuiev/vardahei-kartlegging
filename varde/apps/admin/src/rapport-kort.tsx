@@ -6,10 +6,51 @@
 // the sheet. The level is said in the portal's words (Eitt språk, 2.28).
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.js';
+import { goTo } from './nav.js';
 import { KJELDE, NIVA_REKKJE } from './innsikt-models.js';
 import { NivaMerke, useSprak } from './sprak-val.js';
 import { type Key, type RapportLagring } from './rapport-lagring.js';
 import { AREAS, DUES, NAAR, OMR, type Shown, STATUS } from './rapport-models.js';
+
+// Optional prompts share the actual client comment. There is only one draft, backup and approval.
+const prompts = [
+  'Kvifor er det viktig?',
+  'Kven har ansvaret?',
+  'Når skal det vere gjort?',
+  'Korleis veit vi at det er gjort?',
+];
+function FollowUp({ comment, write }: { comment: string; write: (value: string) => void }) {
+  const lines = comment.split('\n');
+  return (
+    <details className="bk-avtale">
+      <summary>Avtale med kunden · valfritt</summary>
+      <p className="muted">
+        Det du fyller ut, blir ein del av kommentaren ovanfor. Skriv berre det de har avklart.
+      </p>
+      {prompts.map((label) => {
+        const prefix = label + ' ';
+        const at = lines.findIndex((line) => line.startsWith(prefix));
+        return (
+          <label key={label}>
+            {label}
+            <input
+              type="text"
+              value={at < 0 ? '' : lines[at]!.slice(prefix.length)}
+              onChange={(e) => {
+                const text = e.currentTarget.value;
+                const next = comment ? [...lines] : [];
+                if (at < 0) next.push(prefix + text);
+                else if (text) next[at] = prefix + text;
+                else next.splice(at, 1);
+                write(next.join('\n'));
+              }}
+            />
+          </label>
+        );
+      })}
+    </details>
+  );
+}
 
 /** A textarea that grows with its text (the concept's `tilpass`). */
 function Tekst(p: {
@@ -18,6 +59,7 @@ function Tekst(p: {
   label: string;
   placeholder?: string;
   rows?: number;
+  limit?: number;
   autoFocus?: boolean;
   onChange: (v: string) => void;
   onFocus?: () => void;
@@ -43,24 +85,52 @@ function Tekst(p: {
     return () => seen.disconnect();
   }, [p.value]);
   return (
-    <textarea
-      ref={ref}
-      id={p.id}
-      rows={p.rows ?? 3}
-      aria-label={p.label}
-      placeholder={p.placeholder}
-      autoFocus={p.autoFocus}
-      value={p.value}
-      onChange={(e) => p.onChange(e.target.value)}
-      onFocus={p.onFocus}
-    />
+    <>
+      <textarea
+        aria-invalid={p.value.length > (p.limit ?? 4000) || undefined}
+        ref={ref}
+        id={p.id}
+        rows={p.rows ?? 3}
+        aria-label={p.label}
+        placeholder={p.placeholder}
+        autoFocus={p.autoFocus}
+        value={p.value}
+        onChange={(e) => p.onChange(e.target.value)}
+        onFocus={p.onFocus}
+      />
+      <small className="bk-lengd">
+        {p.value.length} / {p.limit ?? 4000}
+      </small>
+    </>
   );
 }
 
 /** A text another screen changed while this one had it open (the words of «Samtalar»). */
 export function Konflikt({ store, field }: { store: RapportLagring; field: Key }) {
+  const error = store.rejected.get(field);
+  if (error)
+    return (
+      <p role="alert" className="felt-feil">
+        Ikkje lagra. {error}
+      </p>
+    );
   const c = store.conflicts.get(field);
   if (!c) return null;
+  if (c.rejected)
+    return (
+      <div className="sm-konflikt" role="alert">
+        <p>
+          <b>Teksten er ikkje lagra.</b> {c.rejected} Du kan rette teksten her.
+        </p>
+        <button
+          type="button"
+          className="btn sm ghost"
+          onClick={() => store.resolve(field, 'theirs')}
+        >
+          Bruk sist lagra tekst
+        </button>
+      </div>
+    );
   return (
     <div className="sm-konflikt" role="alert">
       <p>
@@ -106,10 +176,43 @@ export function RapportKort({
   const [cls, word] = STATUS[state];
   const title = h.title.trim() || h.title_default || '';
   const base = `bk-${h.id}`;
+  const [blocked, blockLink] = useState(false);
+  const source =
+    '/admin/clients/' + store.client + '/dokument?punkt=' + encodeURIComponent(h.highlight);
+  async function openSource(link: HTMLAnchorElement) {
+    const saved = await store.flush();
+    if (!link.isConnected) return;
+    if (saved) goTo(source);
+    else blockLink(true);
+  }
+  const sourceLink = h.kind === 'document' && h.available && (
+    <>
+      <a
+        className="dok-kjelde"
+        href={source}
+        onClick={(e) => {
+          if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          void openSource(e.currentTarget);
+        }}
+      >
+        <Icon name="dok" small /> Vis i dokumentet
+      </a>
+      {blocked &&
+        (store.state.kind === 'offline' ||
+          store.state.kind === 'error' ||
+          store.conflicts.size > 0) && (
+          <p role="alert" className="dok-vent">
+            Endringane er ikkje lagra. Sjekk tilkoplinga og eventuelle felt i konflikt.
+          </p>
+        )}
+    </>
+  );
   // The title is the source's own until someone wants another: the field opens from the pencil.
-  const [titling, setTitling] = useState(false);
+  const [titling, setTitling] = useState(h.kind === 'document' && h.status === 'tom');
+  const [titleFocus, setTitleFocus] = useState(false);
   return (
-    <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title}>
+    <article className={`bk${med ? '' : ' av'}`} id={base} aria-label={title} tabIndex={-1}>
       <div className="bk-topp">
         <label className="hake">
           <input
@@ -128,7 +231,10 @@ export function RapportKort({
             aria-label={`Endre tittelen: ${title}`}
             aria-expanded={titling}
             title="Endre tittelen"
-            onClick={() => setTitling((v) => !v)}
+            onClick={() => {
+              setTitleFocus(true);
+              setTitling((v) => !v);
+            }}
           >
             <Icon name="blyant" small />
           </button>
@@ -148,15 +254,17 @@ export function RapportKort({
           </span>
         )}
       </div>
+      {!med && sourceLink}
       {med && (
         <>
           {titling && (
             <label className="bk-felt bk-tittel">
               <span>Tittel i rapporten</span>
               <Tekst
+                limit={300}
                 value={h.title}
                 rows={1}
-                autoFocus
+                autoFocus={titleFocus}
                 label={`Tittel i rapporten: ${title}`}
                 placeholder={h.title_default ?? ''}
                 onChange={(v) => store.set(key('title'), v.replace(/\s*\n+\s*/g, ' '))}
@@ -227,13 +335,27 @@ export function RapportKort({
                 <span>Tilrådd oppfølging</span>
                 <input
                   type="text"
+                  aria-invalid={h.action.length > 300 || undefined}
                   value={h.action}
                   onChange={(e) => store.set(key('action'), e.target.value)}
                   onFocus={onFocus}
                 />
+                <small className="bk-lengd">{h.action.length} / 300</small>
               </label>
+              {!h.due && h.action.trim() && (
+                <p className="muted">
+                  Tiltaket står under «Utan frist» når prioriterte tiltak er med.
+                </p>
+              )}
               <Konflikt store={store} field={key('action')} />
             </>
+          )}
+          {h.excerpt && (
+            <div className="dok-utdrag">
+              <b>Utdrag · berre for oss</b>
+              <blockquote>{h.excerpt}</blockquote>
+              {sourceLink}
+            </div>
           )}
           {writing ? (
             <div className="skriv" role="status">
@@ -247,27 +369,39 @@ export function RapportKort({
               id={`kom-${h.id}`}
               value={h.comment}
               label={`Kommentar til kunden: ${title}`}
-              placeholder="Skriv kommentaren til kunden, eller trykk «Skriv forslag»."
+              placeholder={
+                h.kind === 'document'
+                  ? 'Skriv med eigne ord kva kunden bør vite.'
+                  : 'Skriv kommentaren til kunden, eller trykk «Skriv forslag».'
+              }
               onChange={(v) => store.set(key('comment'), v)}
               onFocus={onFocus}
             />
           )}
           <Konflikt store={store} field={key('comment')} />
+          {!writing && h.level !== 'ok' && (
+            <FollowUp comment={h.comment} write={(v) => store.set(key('comment'), v)} />
+          )}
           {!writing && (
             <div className="bk-handl">
-              {h.shown === 'tom' && (
+              {h.kind !== 'document' && h.shown === 'tom' && (
                 <button type="button" className="btn sm ai" onClick={onDraft}>
                   <Icon name="gnist" small />
                   Skriv forslag
                 </button>
               )}
               {h.shown === 'utkast' && (
-                <button type="button" className="btn sm primary" onClick={onApprove}>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={store.blocked}
+                  onClick={onApprove}
+                >
                   <Icon name="hake" small />
                   Godkjenn
                 </button>
               )}
-              {h.shown !== 'tom' && (
+              {h.kind !== 'document' && h.shown !== 'tom' && (
                 <button type="button" className="btn sm" onClick={onDraft}>
                   <Icon name="gnist" small />
                   Skriv på nytt

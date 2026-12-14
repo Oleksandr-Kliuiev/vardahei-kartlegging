@@ -52,6 +52,7 @@ export type Resolved = (
       talk: { id: string; held_on: string | null };
       question: string;
     }
+  | { kind: 'document'; available: true; title: string; excerpt: string }
   | { kind: 'other'; available: false; title: null }
 ) & { mark: string | null };
 
@@ -71,6 +72,14 @@ export class ReportSources {
   /** A reader for one request: rounds are composed once however many items point at them. */
   reader(client: Client) {
     const blocks = new Map<string, Promise<RoundBlock | null>>();
+    // Several marks often point to the same long report. Reuse the last
+    // read in this client only, without keeping the entire report bank in memory.
+    const loadDocument = (id: string) =>
+      this.prisma.clientDocument.findFirst({
+        where: { id, client_id: client.id },
+        select: { text: true, digest: true },
+      });
+    let recent: { id: string; read: ReturnType<typeof loadDocument> } | undefined;
     let setting: Promise<DocSprak> | null = null;
     const sprak = () =>
       (setting ??= this.settings.sprak().then(({ ordsett, kunde }) => ({ ordsett, kunde })));
@@ -123,6 +132,21 @@ export class ReportSources {
           question: ref.question,
           mark: q.status === 'ok' ? markOf('interview', title, q.question.rating) : null,
         };
+      }
+      if (h.kind === 'document' && ref.document) {
+        if (recent?.id !== ref.document)
+          recent = { id: ref.document, read: loadDocument(ref.document) };
+        const doc = await recent.read;
+        const from = Number(ref.start),
+          to = Number(ref.end);
+        if (doc && from >= 0 && to > from && to <= doc.text.length && to - from <= 2500)
+          return {
+            kind: 'document',
+            available: true,
+            title: 'Teknisk vurdering',
+            excerpt: doc.text.slice(from, to),
+            mark: markOf('document', doc.digest, from, to),
+          };
       }
       return { kind: 'other', available: false, title: null, mark: null };
     };

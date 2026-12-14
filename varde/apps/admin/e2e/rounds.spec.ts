@@ -40,6 +40,10 @@ test('Steng from UI → audit and runner avslutta', async ({ page, context }) =>
   await client.getByRole('button', { name: 'Hent invitasjon' }).click();
   const link = await client.getByLabel('Lenkje til kartlegginga').inputValue();
   await client.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Steng for svar', exact: true })
+    .click();
   await expect(client.getByText('Stengd for svar', { exact: true })).toBeVisible();
   await expect(page.locator('.logg')).toContainText('Kunde stengd');
   const runner = await context.newPage();
@@ -84,6 +88,13 @@ test('the client page edits no head count, a new round client shows none, deadli
   await expect(client).not.toContainText('tilsette i denne runden');
   await page.goto(`/admin/clients/${fixture.client}`);
   await page.getByRole('button', { name: 'Endre kunden' }).click();
+  const nameField = page.getByLabel('Kundenamn', { exact: true });
+  const original = await nameField.inputValue();
+  await nameField.fill('Syntetisk endring');
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
+  await expect(nameField).toHaveValue('Syntetisk endring');
+  await nameField.fill(original);
   const edited = page.waitForResponse(
     (r) =>
       r.url().endsWith(`/api/admin/clients/${fixture.client}`) &&
@@ -112,6 +123,7 @@ test('the client page edits no head count, a new round client shows none, deadli
   await openRound(page, name, 'Utsending');
   await first.getByRole('button', { name: 'Opne', exact: true }).click();
   await first.getByLabel('Frist for Syntetisk admin kunde').fill('2099-07-01');
+  await first.getByRole('button', { name: 'Lagre fristen' }).click();
   await expect(page.locator('.logg')).toContainText('Frist endra');
   await first.getByRole('button', { name: 'Hent invitasjon' }).click();
   await first.getByRole('button', { name: 'English', exact: true }).click();

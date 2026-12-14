@@ -43,9 +43,20 @@ it('walks actual registered API routes; only named row channels can release iden
   const tested = new Set<string>();
   for (const route of routes) {
     if (!route.url.startsWith('/api/') || route.url === '/api/admin/events') continue;
-    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    const methods: readonly string[] = Array.isArray(route.method)
+      ? route.method
+      : [route.method];
     for (const method of methods) {
       if (method === 'HEAD' || method === 'OPTIONS') continue;
+      // Fastify also allows custom verbs. A new verb must get coverage here.
+      if (
+        method !== 'GET' &&
+        method !== 'POST' &&
+        method !== 'PUT' &&
+        method !== 'PATCH' &&
+        method !== 'DELETE'
+      )
+        throw new Error(`Unhandled HTTP method ${method}`);
       let url = route.url
         .replace(/:clientId\b/g, client.id)
         .replace(

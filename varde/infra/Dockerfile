@@ -17,7 +17,7 @@ WORKDIR /out
 RUN node node_modules/prisma/build/index.js generate
 
 FROM node:22-alpine
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-nor
 # Commit sha of the image; GET /health returns it as `version`.
 ARG VARDE_VERSION=dev
 ENV VARDE_VERSION=${VARDE_VERSION} \

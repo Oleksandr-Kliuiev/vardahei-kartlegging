@@ -119,7 +119,16 @@ export function parseExpect(body: unknown): string {
   return parse(ExpectComment, body, 'Teksten').expect;
 }
 /** «Merk som sendt» or «Angre» (2.29). */
-const SentInput = z.strictObject({ sent: z.boolean() });
-export function parseSent(body: unknown): boolean {
-  return parse(SentInput, body, 'Merket').sent;
+const fingerprint = z.string().regex(/^[a-f0-9]{32}$/);
+const SentInput = z.strictObject({
+  sent: z.boolean(),
+  seen: fingerprint,
+  version: z.number().int().positive(),
+});
+export type SentInput = z.infer<typeof SentInput>;
+export function parseSent(body: unknown): SentInput {
+  return parse(SentInput, body, 'Merket');
+}
+export function parsePrint(body: unknown) {
+  return parse(z.strictObject({ confirm: fingerprint.optional() }), body ?? {}, 'Merket').confirm;
 }

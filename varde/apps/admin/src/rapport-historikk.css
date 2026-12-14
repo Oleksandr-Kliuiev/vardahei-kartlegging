@@ -1,0 +1,19 @@
+.rapport-historikk { overflow-wrap: anywhere; min-width: 0; }
+.rapport-historikk summary { font-weight: 680; cursor: pointer; min-height: 44px; align-content: center; color: var(--ink-strong); }
+.rapport-historikk fieldset { margin: 16px 0; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.rapport-historikk legend { color: var(--ink-strong); padding: 0 6px; font-weight: 650; }
+.versjon-val { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); }
+.versjon-val label { display: grid; min-width: 0; gap: 6px; }
+.versjon-val select { width: 100%; min-height: 44px; min-width: 0; font-size: 16px; }
+.rapport-historikk ol, .versjon-skilnad { padding: 0; list-style: none; margin-bottom: 0; }
+.rapport-historikk ol { max-height: min(45vh, 400px); overflow: auto; }
+.rapport-historikk ol li { display: grid; justify-items: start; border-top: 1px solid var(--line); gap: 5px; padding: 12px 0; font-size: 14px; }
+.rapport-historikk .chip { white-space: normal; }
+.versjon-skilnad li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 6px 0; }
+.versjon-skilnad strong { color: var(--ink-strong); }
+@media print { .rapport-historikk { display: none !important; } }
+
+.rapport-bygg :is(.klar, .ark-ramme) { scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 1180px) {
+  .rapport-bygg.viser-ark .rapport-historikk { grid-column: 1 / -1; order: 2; }
+}

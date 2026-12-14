@@ -55,8 +55,14 @@ function valid(value: unknown): value is Draft {
 export function removeDraft(key: string, storage = browserStorage()): void {
   try { storage?.removeItem(key); } catch { /* Private browsing or a full store must not interrupt the survey. */ }
 }
-export function saveDraft(key: string, value: Draft, storage = browserStorage()): void {
-  try { storage?.setItem(key, JSON.stringify(value)); } catch { /* In-memory answers still work. */ }
+export function saveDraft(key: string, value: Draft, storage = browserStorage()): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
 }
 export function loadDraft(key: string, languages: readonly Lang[], expires: string | null, storage = browserStorage(), now = Date.now()): Draft | null {
   try {

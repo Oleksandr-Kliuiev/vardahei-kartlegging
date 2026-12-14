@@ -44,6 +44,8 @@ export function Sti(p: StiProps) {
   const [drop, setDrop] = useState<{ key: string; after: boolean } | null>(null);
   const sections = sectionsOf(p.content),
     leader = leaderOf(p.content);
+  const position = p.content.questions.findIndex((x) => x.id === p.selected) + 1;
+  const total = p.content.questions.length;
   const q = query.trim().toLowerCase();
   const match = (x: Question) =>
     !q || `${x.id} ${x.texts.text.nn} ${x.texts.text[p.lang] ?? ''}`.toLowerCase().includes(q);
@@ -216,6 +218,16 @@ export function Sti(p: StiProps) {
             : `${p.content.questions.length - leader.length} felles · ${leader.length} for leiarar · `}
           {sections.length} {sections.length === 1 ? 'seksjon' : 'seksjonar'}
         </p>
+        {total > 0 && (
+          <div className="vk-kart">
+            <span className="vk-strek" aria-hidden="true">
+              <i style={{ transform: `scaleX(${position / total})` }} />
+            </span>
+            <span className="tnum">
+              Heile skjemaet · {position > 0 ? `${position} av ${total}` : `${total} spørsmål`}
+            </span>
+          </div>
+        )}
       </div>
       <ul className="vk-liste">
         {!q && (

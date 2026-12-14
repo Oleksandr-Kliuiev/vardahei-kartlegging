@@ -42,3 +42,18 @@ it('ping is a comment every 25 seconds and a revoked session ends the stream', a
   expect(raw.write).toHaveBeenCalledTimes(1);
   events.onModuleDestroy();
 });
+
+it('a tab closed during session lookup leaves no listener or heartbeat', () => {
+  vi.useFakeTimers();
+  const events = new EventsService();
+  const raw = Object.assign(new Response(), { destroyed: true });
+  const session = { expiresAt: new Date(Date.now() + 120_000) };
+  const controller = new EventsController(events, { resolve: vi.fn() } as unknown as SessionService);
+  controller.stream(
+    { adminSession: session } as AdminRequest,
+    { hijack: vi.fn(), raw } as unknown as FastifyReply,
+  );
+  expect(events.connections).toBe(0);
+  expect(raw.writeHead).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});

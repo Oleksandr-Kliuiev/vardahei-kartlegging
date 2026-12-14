@@ -272,6 +272,7 @@ function Phones({ poll }: { poll: LiveSnapshot }) {
         </h2>
       </div>
       <div className="kort-innhald">
+        <p className="under">Til deltakarane · del denne lenkja med alle i salen.</p>
         {poll.link ? (
           <>
             <div className="sem-lenkje">

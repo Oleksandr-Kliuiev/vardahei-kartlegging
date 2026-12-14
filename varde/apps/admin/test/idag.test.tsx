@@ -1,14 +1,66 @@
+import { activateSession, drafts } from '../src/draft-session.js';
 // «I dag», the journal areas and «Hald fram» (2.17): what waits and in which order, what is left
 // out, calendar days to a deadline, and the place in the workshop kept in this browser.
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
 import { IdagPage, todos } from '../src/idag-page.js';
-import { areaOf } from '../src/logg.js';
+import { coverage } from '../src/idag-runde.js';
 import type { Progress, Round } from '../src/models.js';
 import { daysTo } from '../src/overview.js';
 import type { SurveySummary } from '../src/survey-models.js';
-import { mount, settle } from './support.js';
+import { button, mount, pending, settle } from './support.js';
+
+it.each(['contacts', 'archive', 'error'])(
+  'shows no false empty queue while waiting for %s',
+  async (source) => {
+    const response = pending();
+    let failed = source === 'error';
+    const archive = '/api/admin/cutover/reminder';
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === (source === 'archive' ? archive : '/api/admin/seminars')) {
+        await response.wait;
+        if (failed)
+          return new Response(JSON.stringify({ message: 'Prøv om litt' }), { status: 500 });
+        return new Response(
+          JSON.stringify(
+            source === 'archive'
+              ? { delete_by: '2026-12-09', overdue: true }
+              : { seminars: [], contacts_to_review: 1 },
+          ),
+        );
+      }
+      return new Response(path === archive ? 'null' : path === '/api/admin/seminars' ? '{}' : '[]');
+    });
+    const view = mount(<IdagPage />, true);
+    try {
+      await settle();
+      const check = () => {
+        expect(view.div.textContent).not.toContain('Ingenting ventar');
+        expect(view.div.querySelector('.idag-ventar .idag-tal')).toBeNull();
+        expect(view.div.querySelector('.idag-ventar .tom')).toBeNull();
+      };
+      check();
+      response.release();
+      await settle();
+      if (failed) {
+        check();
+        expect(view.div.querySelector('[role="alert"]')?.textContent).toContain('ufullstendig');
+        failed = false;
+        act(() => button(view.div, 'Prøv igjen').click());
+        await settle();
+      }
+      expect(view.div.querySelector('.idag-ventar .idag-tal')?.textContent).toBe('1');
+      expect(view.div.textContent).toContain(
+        source === 'archive' ? 'Arkivet frå kartlegging' : 'Éin kontakt ventar',
+      );
+    } finally {
+      view.close();
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 const NOW = new Date('2026-10-17T15:00:00').getTime();
 const day = (n: number) => {
@@ -90,6 +142,21 @@ const surveys = [
 ] as unknown as SurveySummary[];
 
 describe('«I dag»', () => {
+  it('counts clients with responses separately from the total and never infers a zero from a missing row', () => {
+    const round = {
+      ...rounds[0]!,
+      round_clients: [rc('one', 'Fjord', null), rc('two', 'Fjell', null)],
+    };
+    const progress = new Map([answered('one', 12)]);
+    expect(coverage({ round, progress })).toBeNull();
+    expect(todos({ rounds: [round], progress, surveys: [], contacts: 0, reminder: null })).toEqual(
+      [],
+    );
+    progress.set('two', answered('two', 0)[1]);
+    expect(coverage({ round, progress })).toEqual({ responses: 12, reached: 1 });
+    progress.set('two', answered('two', 3)[1]);
+    expect(coverage({ round, progress })).toEqual({ responses: 15, reached: 2 });
+  });
   it('separates publishable and suppressed results within the same closed round', () => {
     const closed = rounds.find((r) => r.id === 'closed')!;
     const low = rc('low', 'Prøvekunde', null, {
@@ -113,7 +180,12 @@ describe('«I dag»', () => {
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
     const items = todos({
       rounds,
-      progress: new Map([answered('soon', 6), answered('late', 3), answered('done', 10)]),
+      progress: new Map([
+        answered('soon', 6),
+        answered('late', 3),
+        answered('done', 10),
+        answered('far', 0),
+      ]),
       surveys,
       contacts: 2,
       reminder: null,
@@ -133,7 +205,7 @@ describe('«I dag»', () => {
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[3]!.to).toBe('/admin/rounds/open/utsending');
+    expect(items[3]!.to).toBe('/admin/rounds/open/utsending?kunde=far&tekst=invitasjon');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
     expect(items[5]!.text).toBe('2 ting att før publisering.');
   });
@@ -176,7 +248,7 @@ describe('«I dag»', () => {
     ] as Round[];
     const items = todos({
       rounds: open,
-      progress: new Map([answered('e', 2)]),
+      progress: new Map([answered('e', 2), answered('c', 0)]),
       surveys: [],
       contacts: 0,
       reminder: null,
@@ -187,7 +259,24 @@ describe('«I dag»', () => {
       '2 kundar er ikkje opna for svar',
       'Invitasjonen til Daco er ikkje merkt som send',
     ]);
-    expect(items.every((t) => t.to === '/admin/rounds/open/utsending')).toBe(true);
+    expect(items.map((t) => t.to)).toEqual([
+      '/admin/rounds/open/utsending?oppgave=opne',
+      '/admin/rounds/open/utsending?kunde=c&tekst=invitasjon',
+    ]);
+  });
+  it('has only one next step for an unconfirmed invitation and no suggested reminder on error', () => {
+    const input = {
+      rounds: [{ ...rounds[0]!, round_clients: [rc('check', 'Testfirma', day(0))] }],
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    };
+    const list = todos({ ...input, progress: new Map([answered('check', 0)]) });
+    expect(list).toHaveLength(1);
+    expect(list[0]!.text).toContain('Sjekk om invitasjonen');
+    expect(list[0]!.to).toContain('kunde=check&tekst=invitasjon');
+    expect(todos({ ...input, progress: new Map() })).toHaveLength(0);
   });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
     const [first] = todos({
@@ -243,40 +332,31 @@ describe('«I dag»', () => {
   });
 });
 
-describe('the journal', () => {
-  it('sorts entries into areas by what happened', () => {
-    expect(areaOf('rounds.client.open')).toBe('rundar');
-    expect(areaOf('clients.update')).toBe('rundar');
-    expect(areaOf('surveys.publish')).toBe('skjema');
-    expect(areaOf('settings.update')).toBe('skjema');
-    expect(areaOf('seminars.invitation')).toBe('seminar');
-    expect(areaOf('privacy.rows')).toBe('personvern');
-    expect(areaOf('retention.forget')).toBe('personvern');
-    expect(areaOf('leader.read')).toBe('personvern');
-  });
-});
-
 describe('«Hald fram»', () => {
-  const store = new Map<string, string>();
   beforeEach(() => {
-    store.clear();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    });
+    sessionStorage.clear();
+    activateSession('synthetic');
   });
   afterEach(() => vi.unstubAllGlobals());
   const content = { questions: [{ id: 'F5' }] } as unknown as TemplateContent;
   it('starts the same version on the node left last time, if it is still there', () => {
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F5', at: '' }));
+    drafts.setItem(
+      'varde:hald-fram',
+      JSON.stringify({ id: 'v1', title: 'IT', node: 'F5', at: '' }),
+    );
     expect(lastNode('v1', content)).toBe('F5');
     expect(lastNode('v2', content)).toBeNull();
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: 'F9', at: '' }));
+    drafts.setItem(
+      'varde:hald-fram',
+      JSON.stringify({ id: 'v1', title: 'IT', node: 'F9', at: '' }),
+    );
     expect(lastNode('v1', content)).toBeNull();
-    store.set('varde:hald-fram', JSON.stringify({ id: 'v1', title: 'IT', node: ':slutt', at: '' }));
+    drafts.setItem(
+      'varde:hald-fram',
+      JSON.stringify({ id: 'v1', title: 'IT', node: ':slutt', at: '' }),
+    );
     expect(lastNode('v1', content)).toBe(':slutt');
-    store.set('varde:hald-fram', '{not json');
+    drafts.setItem('varde:hald-fram', '{not json');
     expect(lastNode('v1', content)).toBeNull();
   });
   it('names the place and the time in words', () => {
@@ -289,4 +369,33 @@ describe('«Hald fram»', () => {
     expect(sidan(new Date(NOW - 26 * 3_600_000).toISOString(), NOW)).toBe('i går');
     expect(sidan(new Date(NOW - 5 * 86_400_000).toISOString(), NOW)).toBe('for 5 dagar sidan');
   });
+});
+
+it('keeps ongoing talks and outstanding documents on the home page without a survey', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.endsWith('/work/pending')
+              ? [
+                  { kind: 'talk', id: 'one', client: 'Test AS', round: 'Vinter' },
+                  { kind: 'referat', id: 'two', client: 'Test AS', round: 'Haust' },
+                  { kind: 'report', id: 'client', client: 'Test AS', round: '' },
+                ]
+              : [],
+          ),
+        ),
+      ),
+    ),
+  );
+  const view = mount(<IdagPage />, true);
+  await settle();
+  expect(view.div.textContent).not.toContain('Ingenting ventar på deg');
+  for (const path of ['samtalar/one', 'samtalar/two/referat', 'clients/client/rapport']) {
+    expect(view.div.querySelector(`a[href="/admin/${path}"]`)).toBeTruthy();
+  }
+  view.close();
+  vi.unstubAllGlobals();
 });

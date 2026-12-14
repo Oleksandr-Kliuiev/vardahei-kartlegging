@@ -3,6 +3,7 @@
 // it starts). Newest round first. With two finished ones, a line says how the latest compares (3.2).
 // Eitt språk (2.28): points, or how many of the rated points must be followed up, as the person chose,
 // and the counts in the portal's words, most urgent first. The referat is sent from «Til kunden».
+import { ErrorMessage } from './queries.js';
 import { follow } from './nav.js';
 import { Icon } from './icons.js';
 import { Fordeling } from './samtale-felt.js';
@@ -26,6 +27,10 @@ function SamtaleTal({ counts, score }: { counts: Counts; score: number | null })
   const rated = counts.ivaretatt + counts.forbetring + counts.manglar;
   return (
     <p className="sm-kunde-tal">
+      <span>
+        {rated + counts.ikkje_aktuelt} av {rated + counts.ikkje_aktuelt + counts.none} vurderte
+        {counts.none > 0 && ' · førebels'}
+      </span>
       {s.poeng ? (
         <span>
           <b>{score ?? '–'}</b>
@@ -64,15 +69,39 @@ export function Tilstand({ status }: { status: Status }) {
   return <span className="sm-status">{STATUS.planned}</span>;
 }
 
-export function KundeSamtalar({ client }: { client: string }) {
+export function KundeSamtalar({ client, full = false }: { client: string; full?: boolean }) {
   const q = useClientInterviews(client);
   const list = Array.isArray(q.data) ? q.data : [];
   return (
-    <section className="kort" aria-labelledby="kunde-samtalar">
+    <section
+      className={full ? 'kort samtalar-hos-kunden' : 'kort'}
+      aria-labelledby="kunde-samtalar"
+    >
       <div className="kort-hovud">
         <h2 id="kunde-samtalar">Samtalar</h2>
+        {full && (
+          <a
+            className="btn sm"
+            href="/admin/samtalar"
+            onClick={(e) => follow(e, '/admin/samtalar')}
+          >
+            Alle samtalerunder
+            <Icon name="pil" small />
+          </a>
+        )}
       </div>
       <div className="kort-innhald">
+        {full && (
+          <>
+            <ErrorMessage error={q.error} />
+            {q.isLoading && <p role="status">Hentar samtalar …</p>}
+            {list.length > 0 && (
+              <p className="under">
+                {list.filter((i) => i.status === 'done').length} av {list.length} fullførte
+              </p>
+            )}
+          </>
+        )}
         {q.data && !list.length && <p className="muted">Ingen samtalar med nøkkelpersonar enno.</p>}
         <ForEtterLinje list={list} />
         <ul className="sm-kundesamtalar">

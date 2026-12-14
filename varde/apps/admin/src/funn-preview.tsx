@@ -2,7 +2,7 @@
 // dashboard reads for one round and «alle» or one client. Only the fields that decide the outcome go
 // to the server, after a short pause in typing; text edits never trigger a new read.
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { animate, ease } from '@varde/ui/motion';
 import { api } from './api.js';
 import {
@@ -124,8 +124,17 @@ export function FindingPreview({
     (draft.minimum_hours === undefined || draft.minimum_hours >= 0);
   const body = JSON.stringify(evalPart(draft));
   const settled = useDebounced(body, 350);
+  // Keep results during edits only within the same rule version, round and client.
+  const context = [
+    'findings',
+    'preview',
+    detail.key,
+    detail.rule.version,
+    round?.id,
+    scope,
+  ] as const;
   const result = useQuery({
-    queryKey: ['findings', 'preview', detail.key, detail.rule.version, round?.id, scope, settled],
+    queryKey: [...context, settled],
     queryFn: ({ signal }) =>
       api<Preview>(`/api/admin/finding-rules/${encodeURIComponent(detail.key)}/preview`, {
         method: 'POST',
@@ -138,10 +147,11 @@ export function FindingPreview({
       }),
     // Only a settled draft is read: no request with a half-typed or just-fixed value.
     enabled: !!round && ready && body === settled,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) =>
+      context.every((value, i) => value === query?.queryKey[i]) ? previous : undefined,
   });
-  const data = result.data;
-  const waiting = body !== settled || result.isFetching;
+  const data = ready && round && !result.isError ? result.data : undefined;
+  const waiting = !!round && ready && (body !== settled || result.isFetching);
   const share =
     data?.draft.outcome.kind === 'finding' || data?.draft.outcome.kind === 'none'
       ? data.draft.outcome.share
@@ -186,22 +196,36 @@ export function FindingPreview({
             </select>
           </label>
         </div>
-        {!round && <p className="muted">Ingen rundar med dette skjemaet enno.</p>}
-        <ErrorMessage error={result.error} />
+        {!round && rounds.isSuccess && versions.isSuccess && (
+          <p className="muted">Ingen rundar med dette skjemaet enno.</p>
+        )}
+        <ErrorMessage error={rounds.error ?? versions.error ?? result.error} />
+        {((!round && (rounds.isPending || versions.isPending)) || (waiting && !data)) && (
+          <p className="muted" role="status">
+            Hentar tal …
+          </p>
+        )}
+        {result.isError && round && ready && (
+          <button type="button" className="linkbtn" onClick={() => void result.refetch()}>
+            Prøv igjen
+          </button>
+        )}
         {!ready && <p className="muted">Rett felta for å sjå kva endringa gjer.</p>}
         {data && (
           <>
+            <p className="under">
+              {round?.name} ·{' '}
+              {clients.find((c) => c.client_id === scope)?.client.name ?? 'Alle kundar'}
+            </p>
             <div className="samanlikning" aria-live="polite" aria-busy={waiting}>
               <Line
                 label={`Versjon ${data.current.version}`}
                 outcome={data.current.outcome}
                 severity={detail.rule.severity}
               />
-              <Line
-                label={dirty ? 'Med endringa' : 'Utan endringar'}
-                outcome={data.draft.outcome}
-                severity={draft.severity}
-              />
+              {dirty && (
+                <Line label="Med endringa" outcome={data.draft.outcome} severity={draft.severity} />
+              )}
             </div>
             {!draft.computed && draft.channel === 'aggregate' && (
               <Scale rule={draft} share={share} />

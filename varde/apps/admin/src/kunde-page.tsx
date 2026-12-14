@@ -4,26 +4,28 @@
 // the client is chosen once, by opening it. The numbers come from the same aggregate API as «Resultat»;
 // the contacts only on request, through privacy. Eitt språk (2.28): the zone in the portal's words, and
 // points or the share of answers with high risk as the person chose.
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { ClientForm } from './clients-form.js';
 import { ArkiverKunde } from './kunde-arkiv.js';
 import type { Dashboard } from './dashboard-models.js';
 import { dashboardQuery } from './dashboard-page.js';
+import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { roundsOf } from './kundar-page.js';
 import { KundeFunn } from './kunde-funn.js';
+import { KundeDokument } from './kunde-dokument.js';
 import { KundeInnsikt } from './kunde-innsikt.js';
 import { KundeKontaktar } from './kunde-kontaktar.js';
 import { KundeRapport } from './kunde-rapport.js';
 import { useInsight } from './innsikt-models.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
-import { TilKunden } from './kunde-til-kunden.js';
+import { ClientNextStep, TilKunden } from './kunde-til-kunden.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
 import type { Round } from './models.js';
-import { follow, useTitle } from './nav.js';
+import { follow, mayLeave, useTitle } from './nav.js';
 import { shortDate } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { Faner } from './widgets.js';
@@ -32,6 +34,13 @@ import type { SeminarList } from './seminar-models.js';
 import { poeng, riskText } from './sprak.js';
 import { SoneMerke, useSprak } from './sprak-val.js';
 import './dashboard.css';
+
+const phone = () => window.matchMedia?.('(max-width: 640px)');
+function watchWidth(onChange: () => void) {
+  const screen = phone();
+  screen?.addEventListener('change', onChange);
+  return () => screen?.removeEventListener('change', onChange);
+}
 
 const query = (round: string, client: string) => new URLSearchParams({ round, client }).toString();
 
@@ -47,21 +56,25 @@ export function KundePage({
   tab?: string | undefined;
   search?: string;
 }) {
+  const compact = useSyncExternalStore(watchWidth, () => phone()?.matches ?? false);
   const clients = useClients(),
     rounds = useRounds();
   const params = new URLSearchParams(search);
   const asked = params.get('runde');
   const toFunn = asked !== null || params.has('funn');
   const seminars = useQuery({
+    enabled: !tab,
     queryKey: ['seminars', 'list'],
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const client = clients.data?.find((c) => c.id === id);
-  useTitle(client?.name);
+  const section =
+    tab === 'innsikt' ? 'Innsikt' : tab === 'rapport' ? 'Samla kunderapport' : 'Oversikt';
+  useTitle(client ? `${section} · ${client.name}` : undefined);
   const mine = roundsOf(rounds.data, id);
   const answered = mine.filter((r) => r.has_data);
   const results = useQueries({
-    queries: answered.map((r) => dashboardQuery(query(r.id, id))),
+    queries: tab ? [] : answered.map((r) => dashboardQuery(query(r.id, id))),
   });
   const result = new Map(answered.map((r, i) => [r.id, results[i]]));
   const [editing, setEditing] = useState(false);
@@ -69,6 +82,17 @@ export function KundePage({
   const insight = useInsight(id);
   // A page of the client may load before (or without) the insight: no count then.
   const marked = insight.data?.highlights?.length ?? 0;
+  const documents = {
+    client: id,
+    rounds: mine,
+    highlights: marked,
+    ready: rounds.isSuccess && insight.isSuccess,
+    sourceError: rounds.error ?? insight.error,
+    retrySources: () => {
+      if (rounds.isError) void rounds.refetch();
+      if (insight.isError) void insight.refetch();
+    },
+  };
   const back = (
     <a className="rom-tilbake" href="/admin/clients" onClick={(e) => follow(e, '/admin/clients')}>
       <Icon name="tilbake" small />
@@ -103,24 +127,27 @@ export function KundePage({
       <div className="rom-topp">
         {back}
         <div className="sidetittel">
-          <div>
-            <h1>{client.name}</h1>
-            <p>
-              {client.archived_at !== null && (
-                <>
-                  <span className="chip">Arkivert</span>
-                  {' · '}
-                </>
-              )}
-              {mine.length} {mine.length === 1 ? 'runde' : 'rundar'}
-            </p>
-            {/* The tags sort the cohorts of a campaign, so the client's own page has to show which
+          <div className="rad-profil">
+            <Monogram name={client.name} />
+            <div>
+              <h1>{client.name}</h1>
+              <p>
+                {client.archived_at !== null && (
+                  <>
+                    <span className="chip">Arkivert</span>
+                    {' · '}
+                  </>
+                )}
+                {mine.length} {mine.length === 1 ? 'runde' : 'rundar'}
+              </p>
+              {/* The tags sort the cohorts of a campaign, so the client's own page has to show which
                 ones he carries — not only the form that sets them. */}
-            <Merkelappar tags={client.tags} />
+              <Merkelappar tags={client.tags} />
+            </div>
           </div>
           {!editing &&
-            (rapport ? (
-              <details className="kunde-handlingar">
+            (rapport || compact ? (
+              <details key={tab ?? 'oversikt'} className="kunde-handlingar">
                 <summary className="btn">
                   Kundehandlingar
                   <Icon name="chev" small />
@@ -135,7 +162,13 @@ export function KundePage({
       {editing && (
         <section className="del smal rom-ny" aria-label={`Endre ${client.name}`}>
           <ClientForm key={client.name} client={client} onSaved={() => setEditing(false)} />
-          <button type="button" className="btn" onClick={() => setEditing(false)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (mayLeave()) setEditing(false);
+            }}
+          >
             Avbryt
           </button>
         </section>
@@ -143,12 +176,39 @@ export function KundePage({
       <Faner
         label="Kundesider"
         items={[
-          [base, 'Oversikt'],
-          [`${base}/innsikt`, 'Innsikt'],
+          [
+            base,
+            <>
+              <Icon name="bygg" small />
+              Oversikt
+            </>,
+          ],
+          [
+            `${base}/innsikt`,
+            <>
+              <Icon name="graf" small />
+              Innsikt
+            </>,
+          ],
+          [
+            `${base}/samtalar`,
+            <>
+              <Icon name="prat" small />
+              Samtale
+            </>,
+          ],
+          [
+            `${base}/dokument`,
+            <>
+              <Icon name="mappe" small />
+              Dokument
+            </>,
+          ],
           [
             `${base}/rapport`,
             <>
-              Samla kunderapport
+              <Icon name="dok" small />
+              <span className="kunde-rapport-namn">Samla kunderapport</span>
               {marked > 0 && (
                 <span className="fane-tal">
                   {marked}
@@ -157,15 +217,41 @@ export function KundePage({
               )}
             </>,
           ],
+          [
+            `${base}/til-kunden`,
+            <>
+              <Icon name="send" small />
+              Til kunden
+            </>,
+          ],
         ]}
-        current={innsikt ? `${base}/innsikt` : rapport ? `${base}/rapport` : base}
+        current={tab ? `${base}/${tab}` : base}
       />
-      {innsikt ? (
+      {tab === 'samtalar' ? (
+        <KundeSamtalar client={client.id} full />
+      ) : tab === 'til-kunden' ? (
+        <TilKunden {...documents} full />
+      ) : tab === 'dokument' ? (
+        <KundeDokument
+          key={client.id}
+          client={client.id}
+          file={params.get('fil')}
+          point={params.get('punkt')}
+          insight={insight}
+        />
+      ) : innsikt ? (
         <KundeInnsikt key={client.id} client={client.id} />
       ) : rapport ? (
-        <KundeRapport key={client.id} client={client.id} innsikt={`${base}/innsikt`} />
+        <KundeRapport
+          key={client.id}
+          client={client.id}
+          innsikt={`${base}/innsikt`}
+          step={params.get('steg')}
+          point={params.get('punkt')}
+        />
       ) : (
         <div className="flate">
+          {!client.archived_at && <ClientNextStep {...documents} />}
           <div className="s7 rom-side">
             <KundeSamtalar client={client.id} />
             <section className="kort" aria-labelledby="kunde-tid">
@@ -187,7 +273,7 @@ export function KundePage({
             <KundeKontaktar key={client.id} client={client} />
           </div>
           <div className="s5 rom-side">
-            <TilKunden client={client.id} rounds={mine} ready={!!rounds.data} highlights={marked} />
+            <TilKunden {...documents} />
             <KundeFunn
               key={`${client.id}:${search}`}
               client={id}

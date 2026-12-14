@@ -338,9 +338,14 @@ describe('heading and tab title', () => {
     expect(view.div.querySelector('h1')?.textContent).toBe('Seminar');
     expect(document.title).toBe('Seminar – Varde');
     const open = async () => {
-      act(() => {
-        view!.div.querySelector<HTMLAnchorElement>(`a[href="/admin/seminars/${ID}"]`)!.click();
+      // The section heading appears before the seminar module and list have loaded.
+      const link = () =>
+        view!.div.querySelector<HTMLAnchorElement>(`a[href="/admin/seminars/${ID}"]`);
+      await vi.waitFor(async () => {
+        await settle();
+        expect(link()).not.toBeNull();
       });
+      act(() => link()!.click());
       await settle();
     };
     await open();

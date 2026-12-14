@@ -76,26 +76,28 @@ function Comparison({
           {s.kunde === 'poeng' && (
             <tr>
               <th scope="row">{t.poeng}</th>
-              <td>{poengOf(c.before.mean)}</td>
-              <td>{poengOf(c.now.mean)}</td>
-              <td>{poengChange(c.before.mean, c.now.mean, c.change.mean, lang)}</td>
+              <td data-kolonne={t.before}>{poengOf(c.before.mean)}</td>
+              <td data-kolonne={t.now}>{poengOf(c.now.mean)}</td>
+              <td data-kolonne={t.change}>
+                {poengChange(c.before.mean, c.now.mean, c.change.mean, lang)}
+              </td>
             </tr>
           )}
           <tr>
             <th scope="row">{t.critical}</th>
-            <td>{percent(c.before.critical, lang)}</td>
-            <td>{percent(c.now.critical, lang)}</td>
-            <td>{changeText(c.change.critical, lang, true)}</td>
+            <td data-kolonne={t.before}>{percent(c.before.critical, lang)}</td>
+            <td data-kolonne={t.now}>{percent(c.now.critical, lang)}</td>
+            <td data-kolonne={t.change}>{changeText(c.change.critical, lang, true)}</td>
           </tr>
           <tr>
             <th scope="row">{zoneLabel(t, s)}</th>
-            <td>
+            <td data-kolonne={t.before}>
               <Zone level={c.before.zone} s={s} lang={lang} />
             </td>
-            <td>
+            <td data-kolonne={t.now}>
               <Zone level={c.now.zone} s={s} lang={lang} />
             </td>
-            <td />
+            <td data-kolonne={t.change} />
           </tr>
         </tbody>
       </table>
@@ -127,13 +129,15 @@ function Questions({ report, t, s }: { report: ClientReport; t: ReportTexts; s: 
           {report.questions.map((q) => (
             <tr key={q.id}>
               <th scope="row">{q.label}</th>
-              <td>
+              <td data-kolonne={zoneLabel(t, s)}>
                 <Zone level={q.zone} s={s} lang={lang} />
               </td>
-              {poeng && <td>{poengOf(q.mean)}</td>}
-              <td>{percent(q.critical, lang)}</td>
+              {poeng && <td data-kolonne={t.poeng}>{poengOf(q.mean)}</td>}
+              <td data-kolonne={t.critical}>{percent(q.critical, lang)}</td>
               {previous && (
-                <td>{poeng ? poengOf(q.before?.mean) : percent(q.before?.critical, lang)}</td>
+                <td data-kolonne={t.previous}>
+                  {poeng ? poengOf(q.before?.mean) : percent(q.before?.critical, lang)}
+                </td>
               )}
             </tr>
           ))}
