@@ -9,10 +9,10 @@
     "build": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@typescript-eslint/parser": "8.71.1",
-    "@typescript-eslint/rule-tester": "8.71.1",
+    "@typescript-eslint/parser": "8.75.0",
+    "@typescript-eslint/rule-tester": "8.75.0",
     "eslint": "9.39.5",
     "typescript": "5.9.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }
