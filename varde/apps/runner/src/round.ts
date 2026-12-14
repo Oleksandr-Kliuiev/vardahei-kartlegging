@@ -20,6 +20,7 @@ export interface LiveRound {
 export const isLive = (r: RunnerRound | LiveRound): r is LiveRound => 'type' in r && r.type === 'live';
 
 export async function loadRound(code: string, signal?: AbortSignal): Promise<RunnerRound | LiveRound> {
+  if (!code.trim()) throw new RunnerError(403, 'Lenkja er ikkje gyldig.');
   const res = await fetch('/api/runner/round', { headers: { Authorization: `Bearer ${code}` }, cache: 'no-store', signal: signal ?? null });
   if (!res.ok) {
     const error = await res.json() as { message?: string };

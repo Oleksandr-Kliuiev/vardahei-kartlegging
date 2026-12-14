@@ -45,6 +45,7 @@ export class SeminarError extends Error {
 const auth = (code: string) => ({ Authorization: `Bearer ${code}` });
 
 async function call(path: string, code: string, init: RequestInit = {}): Promise<Response> {
+  if (!code.trim()) throw new SeminarError(403);
   let res: Response;
   try {
     res = await fetch(path, {
