@@ -62,12 +62,14 @@ export function HoldButton({
   const start = () => {
     if (disabled || timer.current) return;
     fired.current = false;
+    // The hint of an earlier short press stays while the button is held: taking it away moved the
+    // button from under the pointer in a centred box, and the hold never completed (14.12).
     setHeld(true);
-    setTold(false);
     timer.current = window.setTimeout(() => {
       timer.current = 0;
       fired.current = true;
       setHeld(false);
+      setTold(false);
       onConfirm();
     }, 1200);
   };
@@ -82,7 +84,7 @@ export function HoldButton({
     <span className="hald-wrap">
       <button
         type="button"
-        className={`hald ${className}${held ? ' held' : ''}${told ? ' kort' : ''}`}
+        className={`hald ${className}${held ? ' held' : told ? ' kort' : ''}`}
         disabled={disabled}
         aria-describedby={id}
         onPointerDown={(e) => {

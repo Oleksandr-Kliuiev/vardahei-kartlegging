@@ -25,7 +25,7 @@ interface Version {
   acceptance_basis: Record<string, { by: string; texts: Record<string, Record<string, string>> }>;
   people: Record<string, string>;
 }
-const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
+const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
   t.app
     .getHttpAdapter()
     .getInstance()
@@ -282,5 +282,56 @@ describe('survey library, new surveys and settings (2.16)', () => {
       (await call('PUT', `/api/admin/surveys/${randomUUID()}/name`, { name: 'Finst ikkje' }))
         .statusCode,
     ).toBe(404);
+  });
+
+  it('a survey nobody uses is deleted whole, published versions too; the trigger still guards the rest', async () => {
+    const key = `test_${randomUUID().replaceAll('-', '')}`;
+    const made = (
+      await call('POST', '/api/admin/surveys', {
+        key,
+        audience: 'client_survey',
+        identification: 'none',
+        required_languages: ['nn', 'en'],
+      })
+    ).json<Version>();
+    const saved = (
+      await call('PUT', path(made.id), {
+        content_hash: made.content_hash,
+        content: editorContent(key),
+      })
+    ).json<Version>();
+    const template = (await db.templateVersion.findUniqueOrThrow({ where: { id: made.id } }))
+      .template_id;
+    // A published version cannot be deleted by anyone else, before or after.
+    await publish(saved.id);
+    await expect(db.templateVersion.delete({ where: { id: saved.id } })).rejects.toThrow(
+      /template_version_immutable/,
+    );
+    // A draft in the trash goes with the survey: the library counts it, so the question can say so (15.12).
+    const trashed = (
+      await call('POST', `/api/admin/surveys/${template}/drafts`, { copy_from: saved.id })
+    ).json<Version>();
+    const thrown = await call('DELETE', path(trashed.id), { content_hash: trashed.content_hash });
+    expect(thrown.statusCode, thrown.body).toBe(200);
+    const draft = await call('POST', `/api/admin/surveys/${template}/drafts`, {
+      copy_from: saved.id,
+    });
+    expect(draft.statusCode, draft.body).toBe(201);
+    const listed = (await call('GET', '/api/admin/surveys')).json<
+      { id: string; trashed: number; versions: unknown[] }[]
+    >();
+    expect(listed.find((x) => x.id === template)).toMatchObject({ trashed: 1 });
+    expect(listed.find((x) => x.id === template)?.versions).toHaveLength(2);
+
+    const gone = await call('DELETE', `/api/admin/surveys/${template}`);
+    expect(gone.statusCode, gone.body).toBe(200);
+    expect(await db.surveyTemplate.count({ where: { id: template } })).toBe(0);
+    expect(await db.templateVersion.count({ where: { template_id: template } })).toBe(0);
+    const log = await db.auditLog.findFirst({
+      where: { who, what: 'surveys.delete', target: `survey_template:${template}` },
+      select: { details: true },
+    });
+    expect(log?.details).toMatchObject({ key, versions: ['v3:draft', 'v2:draft', 'v1:published'] });
+    expect((await call('DELETE', `/api/admin/surveys/${template}`)).statusCode).toBe(404);
   });
 });
