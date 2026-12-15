@@ -16,7 +16,9 @@
 .bib-rutenett > li { display: grid; }
 .bib-kort { display: grid; align-content: start; gap: 8px; padding: 18px 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1), var(--edge); color: var(--ink); text-decoration: none; transition: border-color var(--t-base), box-shadow var(--t-base); }
 .bib-kortvegg { position: relative; display: grid; min-height: 148px; } /* rommar sporsmalet om sletting utan at rutenettet hoppar */
-.bib-kortvegg > .bib-kort { min-width: 0; }
+/* The question and the name form share the card's cell, so the card grows with them: laid over it
+   as absolute boxes they were cut at both ends on a phone once the hint of the hold showed (14.12). */
+.bib-kortvegg > :is(.bib-kort, .bib-sporsmal, .bib-namnskjema) { grid-area: 1 / 1; min-width: 0; }
 /* The icon buttons in the top right corner (34 px each, 2 px apart, 10 px from the edge) would cover
    the type line and the first line of the name; the card keeps clear of as many as it has (11.11). */
 .bib-kort[data-ikon] { --bib-ikon: 34px; --bib-ikonar: 1; }
@@ -31,12 +33,12 @@
 .bib-kort-handlingar .ikonknapp { color: var(--ink-muted); }
 .bib-kort-handlingar .ikonknapp:hover, .bib-kort-handlingar .ikonknapp:focus-visible { color: var(--accent-text); background: var(--accent-soft); }
 .bib-kort-handlingar .ikonknapp[aria-label^="Slett"]:hover, .bib-kort-handlingar .ikonknapp[aria-label^="Slett"]:focus-visible { color: var(--danger-fg); background: var(--danger-bg); }
-.bib-sporsmal { position: absolute; inset: 0; display: grid; align-content: center; gap: 10px; padding: 12px 20px; overflow: auto; border-radius: var(--r-lg); background: var(--danger-bg); border: 1px solid var(--danger-line); }
+.bib-sporsmal { position: relative; display: grid; align-content: center; gap: 10px; padding: 12px 20px; border-radius: var(--r-lg); background: var(--danger-bg); border: 1px solid var(--danger-line); }
 .bib-sporsmal p { margin: 0; font-size: 13.5px; color: var(--ink); }
 .bib-sporsmal .bib-feil { color: var(--danger-fg); font-weight: 600; }
 .bib-sporsmal-knappar { display: flex; gap: 8px; flex-wrap: wrap; }
 /* «Endre namn» (11.11): over the card like the delete question, in the card's own colours. */
-.bib-namnskjema { position: absolute; inset: 0; display: grid; align-content: center; gap: 6px; padding: 12px 20px; overflow: auto; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-2); }
+.bib-namnskjema { position: relative; display: grid; align-content: center; gap: 6px; padding: 12px 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-2); }
 .bib-namnskjema label { font-size: 13.5px; font-weight: 700; color: var(--ink-strong); }
 .bib-namnskjema p { margin: 0; font-size: 13px; color: var(--ink-muted); }
 .bib-namnskjema .bib-feil { color: var(--danger-fg); font-weight: 600; }
