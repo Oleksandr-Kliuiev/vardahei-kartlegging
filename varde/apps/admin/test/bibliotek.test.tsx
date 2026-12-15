@@ -338,18 +338,61 @@ it('«Endre namn» renames a survey in Varde without a new version and says what
   expect(view.div.textContent).toContain('Tittel i skjemaet: Etter KI-seminaret');
 });
 
-it('after «Slett utkastet» the card is as it was, without the draft and without the question', async () => {
-  let rows: unknown[] = [library[0]];
+it('a survey nobody uses is deleted whole by a held press; one in use offers no such thing', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let rows = [
+    { ...library[1]!, interview_rounds: 0 },
+    { ...library[0]!, id: 't3', title: 'Brukt guide', rounds: 0, interview_rounds: 2, draft: null },
+  ];
   const calls = serve((url, method) => {
-    if (url.endsWith('/trash')) return [];
-    if (url === '/api/admin/surveys/versions/d1')
-      if (method === 'GET') return { id: 'd1', version_no: 3, content_hash: 'h3' };
-      else {
-        rows = [{ ...library[0]!, draft: null, versions: library[0]!.versions.slice(1) }];
-        return { survey_removed: false };
-      }
-    return rows;
+    if (method === 'DELETE' && url === '/api/admin/surveys/t2') {
+      rows = rows.filter((s) => s.id !== 't2');
+      return { id: 't2' };
+    }
+    return url.endsWith('/trash') ? [] : rows;
   });
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  expect(view.div.querySelector('button[aria-label="Slett Brukt guide"]')).toBeNull();
+  act(() =>
+    view!.div
+      .querySelector<HTMLButtonElement>('button[aria-label="Slett Etter KI-seminaret"]')!
+      .click(),
+  );
+  const panel = view.div.querySelector<HTMLElement>(
+    '[aria-label="Stadfest sletting for Etter KI-seminaret"]',
+  )!;
+  expect(panel.textContent).toContain(
+    '«Etter KI-seminaret» blir sletta for godt, med den eine versjonen.',
+  );
+  expect(panel.textContent).toContain('Det kan ikkje angrast.');
+  const hold = byText(panel, 'Slett heile skjemaet') as HTMLButtonElement;
+  act(() => hold.click());
+  await settle();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  act(() => {
+    hold.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(1300);
+    await Promise.resolve();
+  });
+  await settle();
+  expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual([
+    '/api/admin/surveys/t2',
+  ]);
+  expect(document.body.textContent).toContain('«Etter KI-seminaret» er sletta.');
+  vi.useRealTimers();
+});
+
+/** The card of «IT-sikkerheit i kvardagen», with its draft v3, and the question about deleting it open. */
+async function askAboutDraft(answer: (url: string, method: string) => unknown) {
+  const calls = serve(answer);
   view = mount(
     <Toasts>
       <SurveysPage />
@@ -364,19 +407,66 @@ it('after «Slett utkastet» the card is as it was, without the draft and withou
       )!
       .click(),
   );
-  act(() => byText(view!.div, 'Slett utkastet v3').click());
+  const panel = () =>
+    view!.div.querySelector<HTMLElement>(
+      '[aria-label="Stadfest sletting for IT-sikkerheit i kvardagen"]',
+    );
+  return { calls, panel };
+}
+const draftless = () => ({ ...library[0]!, interview_rounds: 0, rounds: 0, draft: null });
+
+it('after «Slett utkastet» the card is as it was, without the draft and without the question', async () => {
+  let rows: unknown[] = [{ ...library[0]!, interview_rounds: 0 }];
+  const { calls, panel } = await askAboutDraft((url, method) => {
+    if (url.endsWith('/trash')) return [];
+    if (url === '/api/admin/surveys/versions/d1')
+      if (method === 'GET') return { id: 'd1', version_no: 3, content_hash: 'h3' };
+      else {
+        rows = [{ ...draftless(), versions: library[0]!.versions.slice(1) }];
+        return { survey_removed: false };
+      }
+    return rows;
+  });
+  expect(panel()!.textContent).toContain('Utkastet v3 blir sletta.');
+  act(() => byText(panel()!, 'Slett utkastet v3').click());
   await settle();
   expect(calls.filter((c) => c.method === 'DELETE')).toEqual([
     { url: '/api/admin/surveys/versions/d1', method: 'DELETE', body: { content_hash: 'h3' } },
   ]);
-  expect(view.div.querySelector('.bib-sporsmal')).toBeNull();
-  const buttons = [...view.div.querySelectorAll<HTMLButtonElement>('.bib-kort-handlingar button')];
-  expect(buttons.map((b) => b.title)).toEqual(['Endre namn', 'Kopier skjemaet']);
-  expect(view.div.textContent).toContain('Prøv skjema');
+  expect(panel()).toBeNull();
+  expect(document.body.textContent).toContain('Utkastet v3 er flytta til papirkorga.');
+  expect(view!.div.textContent).not.toContain('blir sletta for godt');
+  const buttons = [...view!.div.querySelectorAll<HTMLButtonElement>('.bib-kort-handlingar button')];
+  expect(buttons.map((b) => [b.title, b.disabled])).toEqual([
+    ['Endre namn', false],
+    ['Kopier skjemaet', false],
+    ['Slett skjemaet', false],
+  ]);
+  expect(view!.div.textContent).toContain('Prøv skjema');
 });
 
-it('the list is asked anew at every visit: somebody else may have made or deleted a survey meanwhile', async () => {
-  const calls = serve((url) => (url.endsWith('/trash') ? [] : library));
+it('a question about a draft that is published meanwhile closes, and asks about nothing else', async () => {
+  let rows: unknown[] = [{ ...library[0]!, interview_rounds: 0, rounds: 0 }];
+  const { calls, panel } = await askAboutDraft((url) => (url.endsWith('/trash') ? [] : rows));
+  expect(panel()!.textContent).toContain('Utkastet v3 blir sletta.');
+  rows = [
+    {
+      ...draftless(),
+      versions: [{ ...library[0]!.versions[0]!, status: 'published' }, library[0]!.versions[1]],
+    },
+  ];
+  await act(() => view!.client.invalidateQueries({ queryKey: ['surveys'] }));
+  await settle();
+  expect(panel()).toBeNull();
+  expect(document.body.textContent).toContain(
+    '«IT-sikkerheit i kvardagen» er endra ein annan stad. Sjå over kortet før du slettar.',
+  );
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+});
+
+it('the question about a whole survey names the drafts in the trash that go with it', async () => {
+  const rows = [{ ...library[1]!, interview_rounds: 0, trashed: 1 }];
+  serve((url) => (url.endsWith('/trash') ? [] : rows));
   view = mount(
     <Toasts>
       <SurveysPage />
@@ -384,15 +474,14 @@ it('the list is asked anew at every visit: somebody else may have made or delete
     true,
   );
   await settle();
-  view.rerender(<p>Heim</p>);
-  view.rerender(
-    <Toasts>
-      <SurveysPage />
-    </Toasts>,
+  act(() =>
+    view!.div
+      .querySelector<HTMLButtonElement>('button[aria-label="Slett Etter KI-seminaret"]')!
+      .click(),
   );
-  await settle();
-  expect(calls.filter((c) => c.url === '/api/admin/surveys').length).toBe(2);
-  expect(calls.filter((c) => c.url === '/api/admin/surveys/trash').length).toBe(2);
+  expect(view.div.querySelector('.bib-sporsmal')!.textContent).toContain(
+    '«Etter KI-seminaret» blir sletta for godt, med den eine versjonen og eitt utkast i papirkorga.',
+  );
 });
 
 it('the question is about the draft it was asked for: a later draft does not bring it back', async () => {
@@ -437,4 +526,24 @@ it('the question is about the draft it was asked for: a later draft does not bri
   expect(question()).toBeNull();
   ask();
   expect(question()).toContain('Utkastet v4 blir sletta');
+});
+
+it('the list is asked anew at every visit: somebody else may have made or deleted a survey meanwhile', async () => {
+  const calls = serve((url) => (url.endsWith('/trash') ? [] : library));
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  view.rerender(<p>Heim</p>);
+  view.rerender(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+  );
+  await settle();
+  expect(calls.filter((c) => c.url === '/api/admin/surveys').length).toBe(2);
+  expect(calls.filter((c) => c.url === '/api/admin/surveys/trash').length).toBe(2);
 });
