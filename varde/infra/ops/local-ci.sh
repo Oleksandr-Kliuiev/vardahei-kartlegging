@@ -76,7 +76,7 @@ step "build" pnpm -r build
 step "budget" pnpm budget
 step "budget:selfcheck" pnpm budget:selfcheck
 step "lint:privacy:selfcheck" pnpm lint:privacy:selfcheck
-step "ops tests" bash -c 'bash infra/ops/test/ci-scope.test.sh && bash infra/ops/test/local-ci.test.sh'
+step "ops tests" bash -c 'bash infra/ops/test/ci-scope.test.sh && bash infra/ops/test/local-ci.test.sh && bash infra/ops/test/remote-backup.test.sh'
 
 # job integration (VARDE_RESTORE_DOCKER=1 or the forget-restore test is skipped)
 mkdb varde_ci

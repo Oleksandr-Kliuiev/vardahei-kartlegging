@@ -27,9 +27,12 @@ getent passwd 1000 || echo 'uid 1000: нет пользователя на хо�
 install -d -m 2770 /var/lib/varde/run && chown 1000:docker /var/lib/varde/run && chmod 2770 /var/lib/varde/run   # install -o не принимает uid без пользователя на хосте
 # экспорт журнала удалений из приложения (0.10e, не используется: журнал выгружает backup.sh ledger, §9)
 install -d -m 0750 /var/lib/varde/ledger-out && chown 1000:0 /var/lib/varde/ledger-out
-# публичные ключи age (0.10, отложен): до получения ключей — заглушка без ключей
+# публичные ключи age (§9.1): три ключа нужны ночному бэкапу и копии перед выкаткой (§3.1); пока их нет,
+# deploy.sh останавливается на копии данных. До получения ключей — заглушка без ключей
 test -e /etc/varde/recipients.txt || printf '# age recipients: pending (backup deferred 13.10)\n' > /etc/varde/recipients.txt
 chmod 0644 /etc/varde/recipients.txt
+# age на хосте: им deploy.sh шифрует копию базы перед выкаткой (0.6, §3.1)
+command -v age > /dev/null || apt-get install -y age
 stat -c '%a %u:%g %n' /var/lib/varde/run /var/lib/varde/ledger-out /etc/varde/recipients.txt
 # → 2770 1000:<gid docker> …run; 750 1000:0 …ledger-out; 644 0:0 …recipients.txt
 ```
@@ -38,9 +41,9 @@ stat -c '%a %u:%g %n' /var/lib/varde/run /var/lib/varde/ledger-out /etc/varde/re
 
 ## 2. Образ коммита (на Mac оператора) и перенос
 
-**Готовые скрипты (с 16.10): `infra/ops/`.** Образ и перенос — `bash infra/ops/ship-image.sh <sha12>`; деплой (проверка чистого checkout и того, что коммит уже в `origin/main`, копия данных, rsync, миграции, переключение версии, ожидание healthy и версии в `/health`) — `bash infra/ops/deploy.sh <sha12>`; откат — `bash infra/ops/rollback.sh <прежний sha12> [<миграция> …]`. Версию, которой нет в `main`, скрипт не выкатывает: следующая выкатка из `main` молча вернула бы старый код поверх новых миграций. Разрешённое исключение — `VARDE_DEPLOY_OFF_MAIN=1`. Любая ошибка останавливает скрипт; `.env` и `VERSION` на VPS пишутся только после успешных миграций. Тест без VPS: `bash infra/ops/test/deploy.test.sh`.
+**Готовые скрипты (с 16.10): `infra/ops/`.** Образ и перенос — `bash infra/ops/ship-image.sh <sha12>`; деплой (проверка чистого checkout и того, что коммит уже в `origin/main`, зашифрованная копия данных (§3.1), rsync, миграции, переключение версии, ожидание healthy и версии в `/health`) — `bash infra/ops/deploy.sh <sha12>`; откат — `bash infra/ops/rollback.sh <прежний sha12> [<миграция> …]`. Версию, которой нет в `main`, скрипт не выкатывает: следующая выкатка из `main` молча вернула бы старый код поверх новых миграций. Разрешённое исключение — `VARDE_DEPLOY_OFF_MAIN=1`. Любая ошибка останавливает скрипт; `.env` и `VERSION` на VPS пишутся только после успешных миграций. Тесты без VPS: `bash infra/ops/test/deploy.test.sh` и `bash infra/ops/test/remote-backup.test.sh` (копия перед выкаткой).
 
-**Место на диске (с 14.12).** Каждая версия занимает на VPS около 550 МБ (слой приложения 350 МБ и архив в `images/` 200 МБ), перед выкаткой ещё и копия базы вместе с загруженными документами. Поэтому `ship-image.sh` и `deploy.sh` останавливаются, если на диске свободно меньше 10 ГБ (`VARDE_MIN_FREE_GB`), а после удачной выкатки скрипт убирает старые образы и их архивы: остаются текущая версия, предыдущая и пять новейших (`VARDE_KEEP_IMAGES`). Повторная выкатка того же коммита образы не трогает: предыдущей версии скрипт в этом случае не знает. Откат дальше — сначала `ship-image.sh` из checkout той версии. Копии базы `/root/deploy-*` скрипт не удаляет: их срок — решение Oleksandr (план 0.6). Если места нет: `docker system df`, затем старые образы и копии, что старше недели.
+**Место на диске (с 14.12).** Каждая версия занимает на VPS около 550 МБ (слой приложения 350 МБ и архив в `images/` 200 МБ), перед выкаткой ещё и копия базы вместе с загруженными документами. Поэтому `ship-image.sh` и `deploy.sh` останавливаются, если на диске свободно меньше 10 ГБ (`VARDE_MIN_FREE_GB`), а после удачной выкатки скрипт убирает старые образы и их архивы: остаются текущая версия, предыдущая и пять новейших (`VARDE_KEEP_IMAGES`). Повторная выкатка того же коммита образы не трогает: предыдущей версии скрипт в этом случае не знает. Откат дальше — сначала `ship-image.sh` из checkout той версии. Копий базы `/root/deploy-*` остаётся не больше трёх и не старше 7 дней: их убирает сам `remote-backup.sh` после удачной новой копии (§3.1, план 0.6). Если места нет: `docker system df`, затем старые образы.
 
 Ручные команды ниже — то, что скрипты делают по шагам.
 
@@ -74,6 +77,62 @@ docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) ч�
 ```
 
 3. Проверки журнала `sql/README.md` (г).
+
+### 3.1 Копия перед выкаткой: открыть и восстановить (план 0.6)
+
+`deploy.sh` перед каждой выкаткой снимает копию базы (`infra/ops/remote-backup.sh`). `pg_dump -Fc` идёт сразу в age на все ключи `/etc/varde/recipients.txt`: это те же три ключа X25519, что у ночного бэкапа (§9.1). На VPS лежит только `/root/deploy-<UTC>/varde-pre.dump.age` (каталог `0700`, файл `0600`), открытого дампа на диске нет ни в какой момент. Скрипт печатает префикс sha256 открытого дампа, строку файла с размером, число ключей, ответов и снимков и `dir:`. Без `age` на хосте, без трёх ключей в `recipients.txt` или с постквантовым ключом он останавливает выкатку до любых изменений. На уже настроенном VPS `age` ставится один раз, перед первой такой выкаткой (строка в §1). Вторая копия в ту же минуту тоже отказ: прежняя не перезаписывается.
+
+Срок. После удачной копии остаются три новейших каталога `deploy-*` не старше 7 дней. Остальные скрипт удаляет, но только каталог, где лежит один файл копии (`varde-pre.dump.age` или открытый `varde-pre.dump` до 0.6), и пишет строку о каждом. Каталог с чем-то ещё остаётся, скрипт пишет и о нём. Срок проверяется только при выкатке: если выкаток нет, последние копии лежат дольше 7 дней.
+
+Открыть копию может только держатель одного из трёх приватных ключей (Oleksandr, Asbjørn, Bjarte). Ключ лежит на его устройстве и на VPS не попадает, у хостинг-оператора ключа нет. Поэтому восстановление из копии идёт вместе с держателем ключа. Обычно копия не нужна: откат — `rollback.sh` (раздел «Откат деплоя»). Копия — для случая, когда данные испорчены и `down.sql` не помогает. Так же устроен `RESTORE.nn.md` §5 для ночной копии. Шаги 2–4 (без ssh) проверяет `infra/backup/test/backup.test.sh` на настоящих age и PostgreSQL.
+
+1. Оператор, на VPS. Копия — строки `dir:` и `sha256 of the dump before age:` в выводе `deploy.sh`, все копии — `ls -la /root/deploy-*`. Приложение и таймеры бэкапа, если они включены, — стоп:
+
+   ```bash
+   docker compose -f /opt/varde/compose.yml stop app
+   systemctl stop varde-backup.timer varde-ledger.timer 2> /dev/null || true
+   ```
+
+2. Оператор, на VPS: старая база — в сторону (в ней журнал удалений, сделанных после копии), новая — пустая:
+
+   ```bash
+   OLD=varde_old_$(date -u +%Y%m%d)
+   # «is being accessed by other users» у ALTER — кто-то ещё подключён: SU -d postgres -c "SELECT pg_terminate_backend(pid)
+   # FROM pg_stat_activity WHERE datname = 'varde' AND pid <> pg_backend_pid()"
+   SU() { docker exec -i atlas-db-1 sh -c 'exec psql -X -q -U "${POSTGRES_USER:-postgres}" -v ON_ERROR_STOP=1 "$@"' psql "$@"; }
+   SU -d postgres -c "ALTER DATABASE varde RENAME TO $OLD"
+   SU -d postgres -c "CREATE DATABASE varde OWNER varde_app" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" \
+     -c "GRANT CONNECT ON DATABASE varde TO varde_app, varde_backup"
+   SU -d varde < /opt/varde/sql/varde-db.sql
+   # копия приносит свой журнал подключений и login-триггер, пустые из varde-db.sql убираются
+   SU -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit CASCADE"
+   ```
+
+3. Держатель ключа — сам, на своём устройстве с `ssh vardahei-vps` и ключом `~/varde-age.key` из §9.1. Сначала сверка, потом восстановление. Открытый дамп идёт через ssh прямо в `pg_restore` и на диск не пишется нигде. Каждый проход качает копию целиком, а она растёт с банком документов (723 МБ файлов дают дамп 864 МБ, план 0.6).
+
+   ```bash
+   D=/root/deploy-20261216-1012   # строка dir: из вывода deploy.sh
+   ssh vardahei-vps "cat $D/varde-pre.dump.age" | age -d -i ~/varde-age.key | shasum -a 256 | cut -c1-16
+   # → тот же префикс, что в строке sha256 вывода deploy.sh; другой — стоп
+   ssh vardahei-vps "cat $D/varde-pre.dump.age" | age -d -i ~/varde-age.key |
+     ssh -T vardahei-vps "docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U \"\${POSTGRES_USER:-postgres}\" -d varde --exit-on-error --single-transaction'"
+   ```
+
+   Восстановление идёт одной транзакцией: при ошибке база остаётся пустой, команду можно повторить. Ключ не из `recipients.txt` копию не откроет (`no identity matched any of the recipients`).
+
+4. Оператор, на VPS: журнал удалений из старой базы, иначе удалённое после копии вернётся (ADR-017). `OLD` — имя из шага 2:
+
+   ```bash
+   L=$(mktemp -d)
+   for t in deletion_request deletion_tombstone participant_tombstone; do
+     docker exec atlas-db-1 sh -c 'exec psql -X -U "${POSTGRES_USER:-postgres}" -d "$0" -c "COPY (SELECT * FROM public.$1 ORDER BY id) TO STDOUT WITH (FORMAT csv, HEADER true)"' "$OLD" "$t" > "$L/$t.csv"
+   done
+   VARDE_RESTORE_CONTAINER=atlas-db-1 PGDATABASE=varde bash /opt/varde/backup/ledger-merge.sh "$L"   # → ledger merged: requests +N, …
+   rm -rf "$L"
+   ```
+
+5. Оператор, с Mac: версия, при которой снята копия (`previous` в выводе `deploy.sh`), без миграций — `bash infra/ops/rollback.sh <прежний sha12>`. Затем на VPS удаления и сроки, как `RESTORE.nn.md` §4, шаг 6: `docker exec varde-app node dist/cli.js ledger apply-db` и `docker exec varde-app node dist/cli.js retention run`. Проверка: ответов и снимков столько же, сколько в строках `responses:` и `snapshots:` копии (`SU -d varde -tAc 'select count(*) from response'`), `/health` — прежняя версия. Таймеры бэкапа, если их останавливали, — снова `systemctl start`.
+6. `$OLD` удалить после проверки, но не позже чем через 7 дней: в ней персональные данные (`SU -d postgres -c "DROP DATABASE $OLD"`). Сама копия остаётся и уходит по сроку выше.
 
 ## 4. Проверки без DNS (0.6)
 
@@ -293,4 +352,4 @@ docker compose -f /opt/varde/compose.yml up -d
 docker exec -i atlas-db-1 sh -c 'psql -X -U "${POSTGRES_USER:-postgres}" -d varde -v ON_ERROR_STOP=1' < /opt/varde/<down.sql из репо>
 ```
 
-`down.sql` лежит в `varde/apps/api/prisma/migrations/<имя>/down.sql` репозитория (в `/opt/varde` его нет — скопировать `scp`). Caddyfile — вернуть `.bak` и reload.
+`down.sql` лежит в `varde/apps/api/prisma/migrations/<имя>/down.sql` репозитория (в `/opt/varde` его нет — скопировать `scp`). Caddyfile — вернуть `.bak` и reload. Данные испорчены и `down.sql` не помогает — восстановление из копии перед выкаткой, §3.1 (нужен держатель ключа age).

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests of ship-image.sh / deploy.sh / rollback.sh without a VPS: `ssh` is a stub that runs the remote command string
 # locally in bash (so `set -euo pipefail` and pipes behave as on the VPS), against a temp REMOTE_DIR,
-# with stub `docker`, `rsync` and `curl`. The test that matters: a failing migration stops the deploy
-# and leaves .env/VERSION of the running version untouched.
+# with stub `docker`, `rsync`, `curl` and `age`. The test that matters: a failing migration stops the deploy
+# and leaves .env/VERSION of the running version untouched. The copy itself: remote-backup.test.sh.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OPS="$(cd "$HERE/.." && pwd)"
@@ -54,6 +54,13 @@ cat > "$T/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 echo "{\"status\":\"ok\",\"db\":\"ok\",\"version\":\"${STUB_VERSION:?}\"}"
 STUB
+cat > "$T/bin/age" <<'STUB'
+#!/usr/bin/env bash
+# age -R <recipients> -o <out>: a header like age's (one X25519 stanza per key), then the input in base64
+echo "age $*" >> "$STUB_LOG"
+{ echo age-encryption.org/v1; grep '^age1' "$2" | while read -r _; do echo '-> X25519 stub'; echo c3R1Ygo; done; echo '--- stubmac'; base64; } > "$4"
+STUB
+printf 'age1%058d\n' 1 2 3 > "$T/recipients.txt" # made-up public keys of the right shape
 command -v sha256sum >/dev/null 2>&1 || printf '#!/usr/bin/env bash\nshasum -a 256 "$@"\n' > "$T/bin/sha256sum"
 chmod +x "$T/bin/"*
 
@@ -66,7 +73,7 @@ new_remote() {
 }
 run_deploy() {
   env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION="$SHA" VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" \
-    BACKUP_ROOT="$T/backups" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/deploy.sh" "${DEPLOY_SHA:-$SHA}" > "$T/out" 2>&1
+    BACKUP_ROOT="$T/backups" VARDE_RECIPIENTS="$T/recipients.txt" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/deploy.sh" "${DEPLOY_SHA:-$SHA}" > "$T/out" 2>&1
 }
 
 # 1. green path: migration before the switch, new version written, health checked
@@ -75,7 +82,15 @@ if run_deploy && grep -q "VARDE_SHA=$SHA" "$T/opt/.env" && [ "$(cat "$T/opt/VERS
 m=$(grep -n 'migrate deploy' "$T/log" | head -1 | cut -d: -f1); u=$(grep -n 'up -d' "$T/log" | head -1 | cut -d: -f1)
 if [ -n "$m" ] && [ -n "$u" ] && [ "$m" -lt "$u" ]; then ok "migrate runs before up -d"; else bad "order migrate/up"; fi
 if grep -q -- "--exclude ops/" "$T/log"; then ok "ops/ is not copied to the VPS"; else bad "rsync excludes ops/"; fi
-if ls "$T/backups"/deploy-*/varde-pre.dump >/dev/null 2>&1; then ok "backup made before the deploy"; else bad "backup"; fi
+a=$(grep -n '^age -R' "$T/log" | head -1 | cut -d: -f1); r=$(grep -n '^rsync' "$T/log" | head -1 | cut -d: -f1)
+if ls "$T/backups"/deploy-*/varde-pre.dump.age >/dev/null 2>&1 && [ -n "$a" ] && [ -n "$r" ] && [ "$a" -lt "$r" ]; then ok "encrypted copy made before the deploy"; else bad "backup"; cat "$T/out"; fi
+if [ -z "$(find "$T/backups" -name varde-pre.dump)" ] && ! grep -rq PGDMP "$T/backups"; then ok "no plain dump on the VPS"; else bad "plain dump left"; fi
+
+# 1b. no copy, no deploy: a refused copy (two keys only) stops before rsync, migrations and the switch
+new_remote
+head -2 "$T/recipients.txt" > "$T/two.txt"
+if run_deploy VARDE_RECIPIENTS="$T/two.txt"; then bad "deploy without a copy"; else ok "a refused copy stops the deploy"; fi
+if grep -q 'has 2 age keys, 3 needed' "$T/out" && ! grep -qE '^rsync|migrate deploy|up -d' "$T/log" && [ "$(cat "$T/opt/VERSION")" = prev1234abcd ] && [ -z "$(ls "$T/backups")" ]; then ok "nothing changed without a copy"; else bad "changed without a copy"; cat "$T/out" "$T/log"; fi
 
 # 2. the old bug: the migration fails -> deploy stops, nothing is switched
 new_remote

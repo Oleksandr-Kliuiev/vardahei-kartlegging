@@ -60,6 +60,7 @@ describe('retention config (0.19)', () => {
       'master-analyse-xlsx',
       'kartlegging-data-backups',
       'cutover-archive',
+      'deploy-kopi',
       'varde-backup-copies',
       'restore-kopi',
     ]);

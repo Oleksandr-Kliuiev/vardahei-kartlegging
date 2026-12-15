@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2015  # `check && ok || bad`: ok never fails
+# shellcheck disable=SC2015,SC2016  # `check && ok || bad`: ok never fails; the sh -c bodies are single-quoted on purpose
 # Inside the varde-backup image (backup.test.sh starts it): a source PostgreSQL with the varde roles, the
 # login event trigger and the ledger tables, an rclone "local" remote instead of SharePoint, three test age
 # keys. Real backup.sh → real restore-check.sh, plus the failures that must stop a run.
@@ -168,6 +168,38 @@ run_backup env VARDE_BACKUP_RECIPIENTS="$T/pq.txt" bash "$KIT/backup.sh" nightly
 SU -d varde -c "CREATE TABLE secret (x int)"
 run_backup bash "$KIT/backup.sh" nightly && bad "unreadable table passed" || { grep -q 'permission denied' "$T/out" && ok "unreadable table stops the backup" || bad "unreadable table stops the backup: $(cat "$T/out")"; }
 [ "$(find "$T/remote/nightly" -type f | wc -l)" = "$before" ] && ok "failed runs uploaded nothing" || bad "failed run uploaded files"
+
+# The copy before a deploy (infra/ops/remote-backup.sh, IMPROVEMENT-PLAN 0.6): the real pg_dump and age, through the
+# docker stub against the instance restored above. Then the way back of infra/README.md §3.1: a holder's key opens it,
+# the sha256 is the one the copy printed, the old database goes aside, the copy goes into a fresh one, the ledger of
+# the old one is merged.
+mkdir -m 0700 "$T/pre"
+pre() { env PATH="$T/dbin:$PATH" BACKUP_ROOT="$T/pre" VARDE_RECIPIENTS="$T/recipients.txt" bash -s < /ops/remote-backup.sh > "$T/pre.out" 2>&1; }
+if pre; then ok "copy before a deploy: pg_dump into age"; else bad "remote-backup.sh: $(cat "$T/pre.out")"; fi
+P="$(find "$T/pre" -name varde-pre.dump.age)"
+[ -n "$P" ] && [ "$(find "$T/pre" -type f | wc -l)" = 1 ] && [ -z "$(find /tmp -maxdepth 2 -name plain 2> /dev/null)" ] && ok "only the encrypted copy is on disk" || bad "copy files: $(find "$T/pre")"
+grep -qx "age: 3 keys of $T/recipients.txt" "$T/pre.out" && grep -qx 'responses: 57' "$T/pre.out" && grep -qx 'snapshots: 12' "$T/pre.out" && ok "the copy printed 3 keys, 57 responses, 12 snapshots" || bad "copy output: $(cat "$T/pre.out")"
+sum="$(age -d -i "$T/k2" "$P" | sha256sum | cut -c1-16)"
+grep -qxF "sha256 of the dump before age: $sum" "$T/pre.out" && ok "key 2 opens the copy, sha256 as printed" || bad "sha256 $sum: $(cat "$T/pre.out")"
+age -d -i "$T/other" "$P" > /dev/null 2>&1 && bad "a foreign key opened the copy" || ok "a foreign key does not open the copy"
+# A deletion between the copy and the way back: it is in the old database only.
+NEW -d varde -c "SET ROLE varde_app; WITH r AS (INSERT INTO deletion_request (requested_by, reason, scope, scope_ref) VALUES ('admin', 'after the copy', 'participant', '{}') RETURNING id) INSERT INTO participant_tombstone (request_id, contact_id, registrations) SELECT id, gen_random_uuid(), 1 FROM r;" > /dev/null
+SU3() { env PATH="$T/dbin:$PATH" docker exec -i atlas-db-1 sh -c 'exec psql -X -q -U "${POSTGRES_USER:-postgres}" -v ON_ERROR_STOP=1 "$@"' psql "$@"; }
+{ SU3 -d postgres -c "ALTER DATABASE varde RENAME TO varde_old_test" &&
+  SU3 -d postgres -c "CREATE DATABASE varde OWNER varde_app" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" -c "GRANT CONNECT ON DATABASE varde TO varde_app, varde_backup" &&
+  SU3 -d varde < /sql/varde-db.sql &&
+  SU3 -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit CASCADE"; } > "$T/pre.sql" 2>&1 && ok "§3.1: old database aside, a fresh one" || bad "fresh database: $(cat "$T/pre.sql")"
+# What the holder runs; the ssh hops are left out.
+if age -d -i "$T/k3" "$P" | env PATH="$T/dbin:$PATH" docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U "${POSTGRES_USER:-postgres}" -d varde --exit-on-error --single-transaction' > "$T/pre.restore" 2>&1; then ok "§3.1: key 3 and pg_restore bring the copy back"; else bad "pg_restore: $(cat "$T/pre.restore")"; fi
+[ "$(NEW -d varde -c 'SELECT count(*) FROM response')" = 57 ] && [ "$(NEW -d varde -c "SELECT encode(bytes,'hex') || text FROM client_document")" = '255044462d0000ffSyntetisk tekst' ] && ok "responses and documents as in the copy" || bad "restored data"
+[ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'connection_log'")" = varde_audit_owner ] && [ "$(NEW -d varde -c "SELECT evtowner::regrole::text FROM pg_event_trigger WHERE evtname = 'varde_login'")" = atlas ] && [ "$(PGPASSWORD=b1 psql -X -At -h /tmp -p 5433 -U varde_backup -d varde -c 'SELECT count(*) FROM response')" = 57 ] && ok "owners, login trigger and backup reads as before" || bad "owners or trigger after the copy"
+L="$T/pre-ledger"
+mkdir -m 0700 "$L"
+for t in deletion_request deletion_tombstone participant_tombstone; do
+  env PATH="$T/dbin:$PATH" docker exec atlas-db-1 sh -c 'exec psql -X -U "${POSTGRES_USER:-postgres}" -d "$0" -c "COPY (SELECT * FROM public.$1 ORDER BY id) TO STDOUT WITH (FORMAT csv, HEADER true)"' varde_old_test "$t" > "$L/$t.csv"
+done
+env PATH="$T/dbin:$PATH" VARDE_RESTORE_CONTAINER=atlas-db-1 PGDATABASE=varde bash "$KIT/ledger-merge.sh" "$L" > "$T/pre.merge" 2>&1
+grep -q 'requests +1, tombstones +0, participant tombstones +1' "$T/pre.merge" && ok "§3.1: the ledger of the old database brings the later deletion back" || bad "ledger after the copy: $(cat "$T/pre.merge")"
 
 echo "roundtrip: $FAILS failed"
 [ "$FAILS" -eq 0 ]
