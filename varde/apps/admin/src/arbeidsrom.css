@@ -120,7 +120,7 @@
 .samtalar-hos-kunden .sm-kundesamtalar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:14px; }
 .samtalar-hos-kunden .sm-kundesamtalar > li { padding:16px; border:1px solid var(--line); border-radius:14px; }
 .side > .til-kunden .seg { margin-bottom:14px; }
-.sm-tomt .btn { margin-top:12px; text-decoration:none; }
+.sm-tomt .btn { margin-top:12px; text-decoration:none; justify-self:start; }
 .side .bib-topp { gap:10px; margin-bottom:14px; }
 .side .bib-tal { color:var(--ink); font-weight:620; font-variant-numeric:tabular-nums; }
 .side .kundar-verktoy { margin-bottom:18px; }
@@ -158,8 +158,9 @@
   }
   .side[data-rom="bygg"] > .faner a .icon { display:none; }
   .side[data-rom="bygg"] > .faner a[href$="/rapport"] { overflow-wrap:anywhere; }
-  .side[data-rom="bygg"] > .faner .kunde-rapport-namn { font-size:0; }
-  .side[data-rom="bygg"] > .faner .kunde-rapport-namn::after { content:"Rapport"; font-size:13.5px; }
+  /* The short name takes the place of the long one, for a screen reader too. */
+  .side[data-rom="bygg"] > .faner .fane-namn > span { display:none; }
+  .side[data-rom="bygg"] > .faner .fane-namn::after { content:attr(data-smal); }
   .side[data-rom="bygg"] > .faner a[aria-current] {
     background:var(--surface); box-shadow:var(--shadow-1),var(--edge);
   }

@@ -92,7 +92,11 @@ afterEach(() => {
 
 async function page(tab?: string) {
   view = mount(<SamtaleRundePage id="r1" tab={tab} search="" />, true);
-  await settle();
+  // The page waits for several answers: one `settle()` is too short on a loaded machine.
+  await vi.waitFor(async () => {
+    await settle();
+    expect(view!.div.textContent).not.toContain('Hentar');
+  });
   return view.div;
 }
 const typeInto = (field: HTMLInputElement, text: string) =>

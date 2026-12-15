@@ -12,6 +12,15 @@ ROOT="${VARDE_ROOT:-$(cd "$HERE/../.." && pwd)}"
 cd "$ROOT"
 [ "$(git rev-parse --short=12 HEAD)" = "$SHA" ] || die "HEAD is not $SHA"
 [ -z "$(git status --porcelain)" ] || die "the working tree is not clean"
+# Production runs what main has. A version that lives only on a branch is silently taken back by the next
+# deploy from main, and its migrations are then ahead of the code (13.12.2026). An approved exception
+# is said out loud: VARDE_DEPLOY_OFF_MAIN=1.
+git fetch -q origin main || die "cannot read origin/main"
+if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+  [ "${VARDE_DEPLOY_OFF_MAIN:-0}" = 1 ] || die "$SHA is not in origin/main; merge it first (or VARDE_DEPLOY_OFF_MAIN=1 for an approved exception)"
+  echo "== WARNING: $SHA is not in origin/main (VARDE_DEPLOY_OFF_MAIN=1)"
+fi
+require_space
 PREV="$(remote "cat $REMOTE_DIR/VERSION")"
 echo "== previous $PREV -> new $SHA"
 remote "docker image inspect varde-api:$SHA --format '{{.Id}}' >/dev/null"
@@ -33,3 +42,11 @@ remote "printf 'VARDE_SHA=%s\n' $SHA > $REMOTE_DIR/.env && echo $SHA > $REMOTE_D
 remote "$COMPOSE up -d"
 wait_healthy "$SHA" || die "the new version is not healthy; rollback.sh $PREV <migration of this release, if any>"
 echo "== deployed $SHA"
+if [ "$PREV" = "$SHA" ]; then
+  # The second try of a deploy that was not healthy at once: VERSION no longer names the version to go back to.
+  echo "== old images stay: $SHA was deployed before, so the version to go back to is not known here"
+  exit 0
+fi
+echo "== old images"
+ssh -T "$HOST" "bash -s -- $REMOTE_DIR ${VARDE_KEEP_IMAGES:-5} $SHA $PREV" < "$HERE/remote-prune.sh" ||
+  echo "== WARNING: the old images are still there; the deploy itself is done"

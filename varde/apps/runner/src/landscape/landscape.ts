@@ -24,6 +24,7 @@ import {
   pts,
   y,
   type CameraMode,
+  type Frame,
   type ViewBox,
 } from './geometry.js';
 import { STOP, Walker, type Cairn, type WalkOptions } from './walker.js';
@@ -33,12 +34,14 @@ export type Mood = '' | 'take' | 'kveld';
 
 export class Landscape {
   private vb: ViewBox = [0, 0, 400, 200];
+  private sky: ViewBox = [0, 0, 400, 200];
   private z = 1;
   private camMoving = false;
   private mode: CameraMode = 'hero';
   private camToken = 0;
   private camTween: Tween | null = null;
   private lastW = 0;
+  private lastRoom = 0;
   private resizeFrame: number | null = null;
   private n = 0;
   private xs: number[] = [];
@@ -61,6 +64,7 @@ export class Landscape {
   private readonly bubbleNo: HTMLSpanElement;
   private readonly bubbleOf: HTMLSpanElement;
   private readonly bubbleTotal: HTMLSpanElement;
+  private readonly room: HTMLElement;
   private readonly ro: ResizeObserver | null;
 
   constructor(
@@ -117,21 +121,27 @@ export class Landscape {
     this.bubbleText.append(' ');
     this.bubbleTotal = span('', this.bubbleText);
     bubbleEl.dataset['skjult'] = 'true';
+    // As high as the trail strip may be in a low window (landscape.css); 0 when there is room enough.
+    this.room = span('rom', box);
 
     // The camera animates height. Ignore those notifications and resize on the next frame
     // so writing the new height never triggers a second resize during observer delivery.
     this.ro =
       typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
-            if (this.resizeFrame !== null || this.box.clientWidth === this.lastW) return;
+            if (this.resizeFrame !== null || !this.resized()) return;
             this.resizeFrame = requestAnimationFrame(() => {
               this.resizeFrame = null;
-              const width = this.box.clientWidth;
-              if (width > 0 && width !== this.lastW) void this.camera(this.mode, true);
+              if (this.box.clientWidth > 0 && this.resized()) void this.camera(this.mode, true);
             });
           })
         : null;
     this.ro?.observe(box);
+    this.ro?.observe(this.room);
+  }
+
+  private resized(): boolean {
+    return this.box.clientWidth !== this.lastW || this.room.offsetHeight !== this.lastRoom;
   }
 
   destroy(): void {
@@ -157,18 +167,25 @@ export class Landscape {
   }
 
   /** Framing for a camera mode; the trail strip follows the hiker on long trails. */
-  private frame(mode: CameraMode): { vb: ViewBox; h: number; z: number } {
+  private frame(mode: CameraMode): Frame {
     const w = this.box.clientWidth || 360,
       base = fit(mode, w);
-    return mode === 'sti' ? follow(base, w, this.n, this.pose.x) : { ...base, z: 1 };
+    return mode === 'sti'
+      ? follow(base, w, this.n, this.pose.x, this.room.offsetHeight || Infinity)
+      : { ...base, z: 1, sky: base.vb };
   }
 
-  private apply(vb: ViewBox, h: number, z: number): void {
+  private look({ vb, sky, z }: Frame): void {
     this.vb = vb;
-    positionFjord(this.fjord, vb);
+    this.sky = sky;
+    positionFjord(this.fjord, sky);
     this.svg.setAttribute('viewBox', vb.map((k) => k.toFixed(2)).join(' '));
-    this.box.style.height = `${h.toFixed(1)}px`;
     this.zoom(z);
+  }
+
+  private apply(f: Frame): void {
+    this.look(f);
+    this.box.style.height = `${f.h.toFixed(1)}px`;
     this.draw();
   }
 
@@ -184,23 +201,34 @@ export class Landscape {
     this.mode = mode;
     this.box.dataset['kamera'] = mode;
     this.lastW = this.box.clientWidth;
+    this.lastRoom = this.room.offsetHeight;
     const token = ++this.camToken;
     this.camTween?.cancel();
     if (instant || reduced()) {
       this.camMoving = false;
-      const t = this.frame(mode);
-      this.apply(t.vb, t.h, t.z);
+      this.apply(this.frame(mode));
       return Promise.resolve();
     }
-    const from = [...this.vb, this.box.clientHeight || this.frame(mode).h, this.z];
+    const from = [
+      ...this.vb,
+      ...this.sky,
+      this.box.clientHeight || this.frame(mode).h,
+      this.z,
+    ] as const;
     this.camMoving = true;
     // The target is read every frame: the hiker may walk while the camera moves.
     this.camTween = tween(0, 1, 700, 'sti', (p) => {
       if (token !== this.camToken) return;
       const t = this.frame(mode),
-        to = [...t.vb, t.h, t.z],
-        v = from.map((a, k) => a + (to[k]! - a) * p);
-      this.apply([v[0]!, v[1]!, v[2]!, v[3]!], v[4]!, v[5]!);
+        to = [...t.vb, ...t.sky, t.h, t.z],
+        v = from.map((a, k) => a + (to[k]! - a) * p),
+        [x, top, vw, vh] = v.slice(0, 4) as ViewBox,
+        sky = v.slice(4, 8) as ViewBox,
+        h = v[8]!;
+      // Between two framings width and height change unevenly: the picture still fills the box, edge to edge.
+      const high = (vw * h) / (this.box.clientWidth || 360);
+      const vb: ViewBox = [x, Math.max(sky[1], top + (vh - high) / 2), vw, high];
+      this.apply({ vb, sky, h, z: v[9]! });
     });
     return this.camTween.then(() => {
       if (token === this.camToken) this.camMoving = false;
@@ -211,15 +239,8 @@ export class Landscape {
   private place(): void {
     if (this.mode === 'sti' && !this.camMoving) {
       const t = this.frame('sti');
-      if (
-        t.vb.some((k, i) => Math.abs(k - this.vb[i]!) > 0.01) ||
-        Math.abs(t.z - this.z) > 0.0005
-      ) {
-        this.vb = t.vb;
-        positionFjord(this.fjord, t.vb);
-        this.svg.setAttribute('viewBox', t.vb.map((k) => k.toFixed(2)).join(' '));
-        this.zoom(t.z);
-      }
+      if (t.vb.some((k, i) => Math.abs(k - this.vb[i]!) > 0.01) || Math.abs(t.z - this.z) > 0.0005)
+        this.look(t);
     }
     this.draw();
   }
@@ -234,8 +255,9 @@ export class Landscape {
       head = (y(p.x) - 27 / this.z - this.vb[1]) * s;
     const bw = this.bubbleEl.offsetWidth || 60,
       bh = this.bubbleEl.offsetHeight || 24;
+    // Whole under the top edge, with a little air: it used to hang 4 px out of the picture, with its top cut off.
     const ideal = head - bh - 8,
-      missing = Math.max(0, -4 - ideal);
+      missing = Math.max(0, 4 - ideal);
     const top = ideal + missing,
       shift = Math.min(bw / 2 + 12, missing * 3);
     const left = Math.min(W - bw - 4, Math.max(4, px - bw / 2 - shift));

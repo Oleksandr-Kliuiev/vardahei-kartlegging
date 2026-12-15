@@ -93,6 +93,15 @@ export class EditorService {
       this.prisma,
       templates.flatMap((t) => t.versions.map((v) => v.published_by)),
     );
+    // A draft in the trash keeps its number and its name, so the next draft goes on after it (14.12).
+    const last = new Map(
+      (
+        await this.prisma.templateVersion.groupBy({
+          by: ['template_id'],
+          _max: { version_no: true },
+        })
+      ).map((row) => [row.template_id, row._max.version_no ?? 0]),
+    );
     return templates
       .filter((t) => t.versions.length > 0)
       .map((t) => {
@@ -114,6 +123,7 @@ export class EditorService {
           // Drafts in the trash: deleting the whole survey takes them too, and the question says so (15.12).
           trashed: t._count.versions,
           draft: draft ? { id: draft.id, version_no: draft.version_no, left: leftOf(draft) } : null,
+          next_version_no: (last.get(t.id) ?? 0) + 1,
           versions: t.versions.map((v) => ({
             id: v.id,
             label: v.label,
@@ -460,7 +470,7 @@ export class EditorService {
     return this.locked(id, hash, async (tx, v) => {
       const rounds = await tx.round.count({ where: { template_version_id: id } });
       if (rounds > 0)
-        throw new ConflictException('Utkastet er brukt i ei runde og kan ikkje slettast.');
+        throw new ConflictException('Utkastet er brukt i ein runde og kan ikkje slettast.');
       const siblings = await tx.templateVersion.count({
         where: { template_id: v.template_id, id: { not: id }, deleted_at: null },
       });

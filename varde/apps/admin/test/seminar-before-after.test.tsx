@@ -58,6 +58,7 @@ const ready = (questions: QuestionPair[]): BeforeAfter => ({
     before: { id: 'r1', name: 'Runde 2', status: 'closed', source: 'released' },
     after: { id: 'r2', name: 'Etter seminaret', status: 'open', source: 'live' },
   },
+  group_note: 'Før: Grupper med færre enn 3 svar er ikkje viste. Etter: Alle svar er med.',
   client: null,
   cohort: [
     { slug: 'daco', name: 'Daco' },
@@ -297,7 +298,10 @@ describe('«Før og etter»', () => {
     ]);
     expect(f12.querySelector<HTMLElement>('.etter')!.style.transform).toBe('scaleX(0)');
     expect(f12.textContent).toContain('Etter: talet er skjult.');
-    expect(f12.textContent).toContain('Grupper med færre enn tre svar');
+    // What is hidden comes from the server: an open round shows every answer.
+    expect(f12.textContent).toContain(
+      'Før: Grupper med færre enn 3 svar er ikkje viste. Etter: Alle svar er med.',
+    );
     const f14 = div.querySelector('[data-testid="fe-F14"]')!;
     expect(f14.querySelector('.sem-merke')?.textContent).toBe(
       'Kan ikkje samanliknast. Svaralternativa er endra.',

@@ -49,6 +49,11 @@ describe('protected admin SPA (1.23)', () => {
     expect((await t.get('/admin/a.b')).headers.location).toBe('/auth/login');
     const asset = readdirSync(resolve(dir, 'assets'))[0]!;
     expect((await t.get(`/admin/assets/${asset}`)).statusCode).toBe(401);
+    // However the address is written: it is the route that is protected.
+    expect((await t.get(`/%61dmin/assets/${asset}`)).statusCode).toBe(401);
+    const page = await t.get('/%61dmin/rounds');
+    expect(page.statusCode).toBe(302);
+    expect(page.headers).toMatchObject({ 'x-frame-options': 'DENY', 'cache-control': 'no-store' });
   });
   it('all History API routes use the built index and unchanged restrictive CSP', async () => {
     for (const path of [

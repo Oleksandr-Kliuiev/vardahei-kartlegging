@@ -1,6 +1,7 @@
 import { type Prisma } from '@prisma/client';
-import { type ZipWriter, Uint8ArrayReader, TextReader } from '@zip.js/zip.js';
+import { type ZipWriter, TextReader } from '@zip.js/zip.js';
 import { csv } from '../exports/csv.js';
+import { eraseUploads, PIECE } from './documents.service.js';
 
 type Db = Prisma.TransactionClient;
 export async function forgetDocuments(
@@ -11,6 +12,7 @@ export async function forgetDocuments(
   dry: boolean,
 ) {
   if (!client) throw new Error('Client required');
+  if (!dry) eraseUploads(client);
   const ids = (
     await tx.clientDocument.findMany({ where: { client_id: client }, select: { id: true } })
   ).map((r) => r.id);
@@ -55,25 +57,45 @@ export async function applyDocumentLedger(tx: Db) {
   return count;
 }
 
-// Stable paths contain no user-provided names. Read one original at a time.
+/** A stored original, read by pieces as fast as it is taken. */
+function original(db: Pick<Db, '$queryRaw'>, id: string) {
+  let from = 1;
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(out) {
+        const [row] = await db.$queryRaw<
+          { part: Uint8Array }[]
+        >`SELECT substring(bytes FROM ${from}::int FOR ${PIECE}::int) AS part FROM client_document WHERE id = ${id}::uuid`;
+        if (!row) throw new Error('The document was deleted while it was being handed over');
+        if (row.part.length) out.enqueue(row.part);
+        from += row.part.length;
+        if (row.part.length < PIECE) out.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
+// Stable paths contain no user-provided names. Returns how many there are, so that the archive's
+// LES-MEG can say it.
 export async function handoverDocuments(
-  db: Pick<Db, 'clientDocument'>,
+  db: Pick<Db, 'clientDocument' | '$queryRaw'>,
   client: string,
-  zip: ZipWriter<Uint8Array>,
-) {
+  zip: ZipWriter<unknown>,
+): Promise<number> {
   const docs = await db.clientDocument.findMany({
     where: { client_id: client },
     select: { id: true, name: true, format: true },
     orderBy: { id: 'asc' },
   });
-  if (!docs.length) return;
+  if (!docs.length) return 0;
   for (const { id, format } of docs) {
-    const doc = await db.clientDocument.findFirstOrThrow({
+    const { text } = await db.clientDocument.findFirstOrThrow({
       where: { id, client_id: client },
-      select: { bytes: true, text: true },
+      select: { text: true },
     });
-    await zip.add('dokument/' + id + '.' + format, new Uint8ArrayReader(doc.bytes));
-    await zip.add('dokument/' + id + '.txt', new TextReader(doc.text));
+    await zip.add('dokument/' + id + '.' + format, { readable: original(db, id) });
+    await zip.add('dokument/' + id + '.txt', new TextReader(text));
   }
   await zip.add(
     'dokument.csv',
@@ -84,4 +106,5 @@ export async function handoverDocuments(
       ),
     ),
   );
+  return docs.length;
 }

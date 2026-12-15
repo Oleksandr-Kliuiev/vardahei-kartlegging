@@ -48,15 +48,50 @@ it('distinguishes read-through, export and actual manual delivery', () => {
 
 it('picks a real destination for a new client, an open round and a pending interview', () => {
   expect(nextStep(base)?.to).toBe('/admin/clients/demo/dokument');
-  const rounds = [
-    {
-      id: 'r',
-      status: 'open',
-      name: 'Runde',
-      round_clients: [{ client_id: 'demo', status: 'open', invitation_sent_at: null }],
-    },
-  ] as Round[];
-  expect(nextStep({ ...base, rounds })?.to).toBe('/admin/rounds/r');
+  const rounds = [round({})];
+  expect(nextStep({ ...base, rounds })?.to).toBe('/admin/rounds/r/utsending?vald=rc');
   const talks = [{ status: 'in_progress', id: 't', round: { name: 'Runde' } }] as ClientInterview[];
   expect(nextStep({ ...base, rounds, talks })?.to).toBe('/admin/samtalar/t');
+});
+
+const day = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const round = (rc: object, over: object = {}) =>
+  ({
+    id: 'r',
+    status: 'open',
+    name: 'Runde',
+    round_clients: [{ id: 'rc', client_id: 'demo', status: 'open', deadline: day(5), ...rc }],
+    ...over,
+  }) as unknown as Round;
+
+it('says the same about a round as «I dag», and opens the client in it', () => {
+  const step = (rc: object, n?: number, over?: object) =>
+    nextStep({
+      ...base,
+      rounds: [round(rc, over)],
+      answers: new Map(n === undefined ? [] : [['rc', n]]),
+    });
+  expect(step({}, 0)).toMatchObject({
+    title: 'Sjekk invitasjonen',
+    to: '/admin/rounds/r/utsending?kunde=rc&tekst=invitasjon',
+  });
+  // An answer, a mark or a reminder says that the invitation has arrived.
+  const follow = { title: 'Følg med på svara', to: '/admin/rounds/r/utsending?vald=rc' };
+  expect(step({}, 3)).toMatchObject(follow);
+  expect(step({}, 3)?.detail).toContain('3 svar');
+  expect(step({ invitation_sent_at: '2026-12-01' }, 0)).toMatchObject(follow);
+  expect(step({ reminder_sent_at: '2026-12-01' }, 0)).toMatchObject(follow);
+  // The number of answers is not known: nothing is claimed about the invitation.
+  expect(step({})).toMatchObject(follow);
+  expect(step({ deadline: day(-1) }, 3)).toMatchObject({
+    title: 'Steng for svar eller flytt fristen',
+    to: '/admin/rounds/r/utsending?vald=rc',
+  });
+  for (const over of [{}, { status: 'draft' }])
+    expect(step({ status: 'draft' }, undefined, over)?.title).toBe('Opne for svar');
+  expect(step({ status: 'closed' }, 3)).toBeNull();
 });

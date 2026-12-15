@@ -20,6 +20,8 @@ export function ClientForm({
     client ? null : 'client',
     { name: client?.name ?? '', tags: client?.tags ?? [] },
     action.isPending,
+    undefined,
+    'client',
   );
   const { tags, name } = draft.value;
   function submit(e: FormEvent<HTMLFormElement>) {

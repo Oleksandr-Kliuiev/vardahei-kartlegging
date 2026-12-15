@@ -14,6 +14,7 @@ import { useListPosition, useListState } from './list-state.js';
 import { follow, goTo, mayLeave } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { ROUND_STATUS } from './runde-page.js';
+import './bibliotek.css';
 import './kundar.css';
 
 /** The rounds of a client, newest first (the API lists rounds by creation, newest first). */
@@ -60,13 +61,16 @@ export function KundarPage() {
     batch = useFormSlot('batch');
   useListPosition(!!clients.data);
   const [find, setFind] = useListState('client-search', '');
-  const [tag, setTag] = useListState<string | null>('tag', null);
-  const [arkiv, setArkiv] = useListState('archived', false);
+  const [askedTag, setTag] = useListState<string | null>('tag', null);
+  const [askedArkiv, setArkiv] = useListState('archived', false);
   const everyone = clients.data ?? [];
-  // Archived clients (wave B) are kept, but out of the way: they show only when asked for.
-  const all = everyone.filter((c) => (c.archived_at !== null) === arkiv);
   const arkiverte = everyone.filter((c) => c.archived_at !== null).length;
+  // Archived clients (wave B) are kept, but out of the way: they show only when asked for. What the list
+  // was filtered by may be gone when one comes back to it: the last archived client, the last with a tag.
+  const arkiv = askedArkiv && arkiverte > 0;
+  const all = everyone.filter((c) => (c.archived_at !== null) === arkiv);
   const tags = tagsOf(all);
+  const tag = askedTag !== null && tags.includes(askedTag) ? askedTag : null;
   const words = flatNorsk(find.trim());
   // What the eye should land on: the clients that match the search and the chosen tag.
   const list = all.filter(
@@ -96,7 +100,7 @@ export function KundarPage() {
           </div>
         )}
       </div>
-      {(all.length > 1 || arkiverte > 0) && (
+      {(all.length > 1 || arkiverte > 0 || find !== '') && (
         <div className="kundar-verktoy">
           <Finn>
             <input

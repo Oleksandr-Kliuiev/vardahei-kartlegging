@@ -123,7 +123,13 @@ test('the client page edits no head count, a new round client shows none, deadli
   await openRound(page, name, 'Utsending');
   await first.getByRole('button', { name: 'Opne', exact: true }).click();
   await first.getByLabel('Frist for Syntetisk admin kunde').fill('2099-07-01');
+  // A date that is only typed is not a deadline: the card says so, and leaving asks first.
+  await expect(first.getByText('Ikkje lagra enno. Gjeldande frist: 1. juni 2099.')).toBeVisible();
+  page.once('dialog', (d) => void d.dismiss());
+  await menu(page, 'Kundar');
+  await expect(first.getByLabel('Frist for Syntetisk admin kunde')).toHaveValue('2099-07-01');
   await first.getByRole('button', { name: 'Lagre fristen' }).click();
+  await expect(page.getByText('Ny frist for Syntetisk admin kunde: 1. juli 2099.')).toBeVisible();
   await expect(page.locator('.logg')).toContainText('Frist endra');
   await first.getByRole('button', { name: 'Hent invitasjon' }).click();
   await first.getByRole('button', { name: 'English', exact: true }).click();

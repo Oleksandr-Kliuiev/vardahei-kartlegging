@@ -27,6 +27,8 @@ describe('audit labels', () => {
     );
     expect(auditTarget('round:99999999-9999-4999-8999-999999999999', names)).toBe('Runde');
     expect(auditTarget(null, names)).toBe('');
+    expect(auditTarget('cutover-archive', names)).toBe('Arkivet frå kartlegging');
+    expect(auditTarget('document:99999999-9999-4999-8999-999999999999', names)).toBe('Dokument');
     expect(auditTarget('thing:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', names)).toBe('thing:…');
   });
   it('formats the time the same in every locale', () => {
@@ -37,10 +39,12 @@ describe('audit labels', () => {
 
 /**
  * Every action the server writes to the journal needs Norwegian words; a raw key would show.
- * Two shapes reach the column: a literal `what: 'rounds.close'`, and a key a service builds from
- * its own prefix and the word a call site passes — `what: \`surveys.${what}\`` with
- * `this.audit(tx, who, 'trash', id)` somewhere else in the same file. The second shape is what
- * «surveys.trash» slipped through as, raw, in production on 09.11.
+ * Three shapes reach the column: every key in the expression after `what:`, so also both sides of
+ * `version ? 'insight.report.export' : 'insight.report.print'` (the second showed raw until 14.12);
+ * a constant `ROWS_AUDIT = 'privacy.rows'`; and a key a service builds from its own prefix and the
+ * word a call site passes — `what: \`surveys.${what}\`` with `this.audit(tx, who, 'trash', id)`
+ * somewhere else in the same file. The last is what «surveys.trash» slipped through as, raw, in
+ * production on 09.11.
  */
 const LANGS = ['nn', 'en', 'nb'];
 function serverActions(): string[] {
@@ -56,8 +60,15 @@ function serverActions(): string[] {
       }
       if (!entry.name.endsWith('.ts')) continue;
       const source = readFileSync(path, 'utf8');
-      for (const m of source.matchAll(/what: *'([a-z_][a-z_.]*)'/g)) found.add(m[1]!);
-      const prefixes = [...source.matchAll(/what: *`([a-z_][a-z_.]*)\.\$\{/g)].map((m) => `${m[1]!}.`);
+      const written = [
+        ...source.matchAll(/\bwhat:\s*(\{[^}]*\}|[^,;]*)/g),
+        ...source.matchAll(/\b[A-Z_]+_AUDIT\s*=\s*([^,;]*)/g),
+      ];
+      for (const [, expression] of written)
+        for (const m of expression!.matchAll(/'([a-z_]+(?:\.[a-z_-]+)+)'/g)) found.add(m[1]!);
+      const prefixes = [...source.matchAll(/what: *`([a-z_][a-z_.]*)\.\$\{/g)].map(
+        (m) => `${m[1]!}.`,
+      );
       if (!prefixes.length) continue;
       const suffixes = [
         ...source.matchAll(
@@ -79,6 +90,9 @@ describe('the journal has words for every action', () => {
   it('leaves no raw key from the server without Norwegian text', () => {
     const actions = serverActions();
     expect(actions.length).toBeGreaterThan(40);
+    expect(actions).toEqual(
+      expect.arrayContaining(['insight.report.print', 'privacy.rows', 'cutover.archive-deleted']),
+    );
     expect(actions.filter((a) => auditWhat(a) === a)).toEqual([]);
   });
 });

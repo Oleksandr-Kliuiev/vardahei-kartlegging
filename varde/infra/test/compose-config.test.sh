@@ -24,6 +24,12 @@ for (const t of ["/etc/varde/recipients.txt", "/etc/varde/entra"]) if (!binds.fi
 if (JSON.stringify(Object.keys(app.networks).sort()) !== JSON.stringify(["atlas_edge", "atlas_internal"])) fail("app networks");
 for (const n of ["atlas_edge", "atlas_internal"]) if (!c.networks[n].external) fail(n + " must be external");
 if (app.logging.driver !== "json-file" || app.logging.options["max-size"] !== "10m" || app.logging.options["max-file"] !== "3") fail("logging");
+// 1.5: the app opens files from outside, so it has no writable root, no capabilities, no new privileges.
+if (app.read_only !== true) fail("app root must be read-only");
+if (JSON.stringify(app.cap_drop) !== JSON.stringify(["ALL"]) || (app.cap_add || []).length) fail("app capabilities");
+if (JSON.stringify(app.security_opt) !== JSON.stringify(["no-new-privileges:true"])) fail("app no-new-privileges");
+if (!(app.tmpfs || []).some((t) => t.startsWith("/tmp:") && t.includes("noexec") && t.includes("size="))) fail("app /tmp");
+if (!app.pids_limit || Number(app.mem_limit) !== 768 * 1024 * 1024) fail("app limits");
 if (backup.entrypoint != null) fail("backup must not set entrypoint");
 if (JSON.stringify(backup.profiles) !== JSON.stringify(["backup"])) fail("backup profile");
 if (JSON.stringify(backup.networks ? Object.keys(backup.networks) : []) !== JSON.stringify(["atlas_internal"])) fail("backup networks");

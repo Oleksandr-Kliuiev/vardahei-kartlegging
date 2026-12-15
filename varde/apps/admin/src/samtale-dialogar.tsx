@@ -6,6 +6,7 @@ import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { Kundeval } from './kundeval.js';
 import type { Client } from './models.js';
+import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import type { Guide } from './samtale-models.js';
 
@@ -57,6 +58,7 @@ export function NyRunde(p: {
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const release = useDraftGuard(!!name || chosen.length > 0);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
@@ -66,7 +68,10 @@ export function NyRunde(p: {
       template_version_id: guide,
       clients: chosen,
     })
-      .then((r) => p.onCreated(r.id))
+      .then((r) => {
+        release();
+        p.onCreated(r.id);
+      })
       .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
       .finally(() => setBusy(false));
   };
@@ -118,12 +123,16 @@ export function LeggTilKundar(p: {
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const release = useDraftGuard(chosen.length > 0);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     mutate(`/api/admin/interview-rounds/${p.round.id}/clients`, 'POST', { clients: chosen })
-      .then(p.onDone)
+      .then(() => {
+        release();
+        p.onDone();
+      })
       .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
       .finally(() => setBusy(false));
   };

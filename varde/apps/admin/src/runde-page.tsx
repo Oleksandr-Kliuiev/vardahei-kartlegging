@@ -7,7 +7,7 @@ import { DashboardRound } from './dashboard-page.js';
 import { Icon } from './icons.js';
 import { Logg } from './logg.js';
 import { versionNo, versionText, versionTitle, type Client, type Round } from './models.js';
-import { follow, goTo, replaceTo, useTitle } from './nav.js';
+import { follow, goTo, replaceTo, useDraftGuard, useTitle } from './nav.js';
 import { longDate, todayValue } from './overview.js';
 import { progressQuery, ProgressRound } from './progress-page.js';
 import { ErrorMessage, useAction, useClients, useRounds, useVersions } from './queries.js';
@@ -57,6 +57,7 @@ function RundeNamn({ round, facts }: { round: Round; facts: string }) {
   const toast = useToast();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState(round.name);
+  useDraftGuard(naming && name.trim() !== round.name);
   const id = `runde-namn-${round.id}`;
   const close = () => {
     setNaming(false);
@@ -111,6 +112,7 @@ function RundeNamn({ round, facts }: { round: Round; facts: string }) {
         id={id}
         className="input"
         value={name}
+        readOnly={action.isPending}
         maxLength={200}
         autoFocus
         aria-describedby={`${id}-hint`}
@@ -380,6 +382,18 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
               (p) => p.round_client_id === rc.id && p.responses_total === 0,
             ),
       );
+  // What a card offers depends on its answers («Ta ut av runden»), and the form below them on the list of
+  // clients. Shown before both are known, the buttons moved away under the pointer (14.12). Once shown they
+  // stay: the first «Opne» makes the round ask for its answers, and what is typed in the cards must not go.
+  const [shown, setShown] = useState(false);
+  const known = !progress.isLoading && (done || !clients.isLoading);
+  if (!shown && known) setShown(true);
+  if (!shown && !known)
+    return (
+      <section className="del runde" aria-label="Kundar i runden">
+        <p role="status">Hentar kundane og svara …</p>
+      </section>
+    );
   return (
     <>
       <section className="del runde" aria-label="Kundar i runden">
@@ -396,8 +410,7 @@ function Utsending({ round, asked, task }: { round: Round; asked: string | null;
         {group && (
           <div className="handlingar">
             <span role="status">
-              {task === 'opne' ? 'Ikkje opna' : 'Utan svar og sendemerke'} ·{' '}
-              {progress.isLoading ? '…' : clientsToShow.length}
+              {task === 'opne' ? 'Ikkje opna' : 'Utan svar og sendemerke'} · {clientsToShow.length}
             </span>
             <button className="btn sm" onClick={() => setExpanded(true)}>
               Vis alle kundane

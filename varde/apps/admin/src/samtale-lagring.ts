@@ -1,15 +1,12 @@
-import {
-  drafts,
-  prepareRecovery,
-  onSessionChange,
-  sessionSignal,
-  sessionHeader,
-} from './draft-session.js';
+import { requestHeaders } from './api.js';
+import { drafts, onSessionChange, sessionSignal } from './draft-session.js';
+import { askBeforeClosing } from './nav.js';
 // Saving a conversation (2.20): every field goes to the server on its own, a short pause after the last
 // key, one request at a time, naming the value it replaces (409 when another screen changed it). Until
-// the server has a change, it is kept in this browser with the value it was written on, so a lost
+// the server has a change, it is kept in this tab with the value it was written on, so a lost
 // connection, a closed lid or a session that ran out never loses what was typed: it is sent when the
-// network is back, or offered again when the conversation is opened next time.
+// network is back, or offered again when the conversation is opened next time in the tab. Closing the
+// tab would lose it, so that asks first.
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Interview, Rating } from './samtale-models.js';
 
@@ -21,7 +18,7 @@ type Value = string | null;
 export type SaveState =
   | { kind: 'saved'; at: Date | null }
   | { kind: 'saving' }
-  /** No network: the changes wait in this browser and go out when it is back. */
+  /** No network: the changes wait in this tab and go out when it is back. */
   | { kind: 'offline' }
   /** The session ran out: the changes wait here until the person has signed in again. */
   | { kind: 'auth' }
@@ -301,8 +298,6 @@ export class Lagring {
         this.writeBackup();
         return;
       } else if ('auth' in sent) {
-        // Only this tab and the same identity can resume after reauthentication.
-        prepareRecovery();
         this.remember(key, value);
         this.state = { kind: 'auth' };
         this.writeBackup();
@@ -353,7 +348,9 @@ export class Lagring {
       response = await fetch(url, {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...sessionHeader() },
+        // The last words go through also when the tab is closed or put away.
+        keepalive: document.hidden,
+        headers: { 'Content-Type': 'application/json', ...requestHeaders() },
         body: JSON.stringify({ field: fieldOf(key), value, expect }),
         signal: stop.signal,
       });
@@ -449,10 +446,20 @@ export const storeOf = (id: string) => {
   if (!s) stores.set(id, (s = new Lagring(id)));
   return s;
 };
-if (typeof window !== 'undefined')
+/** Sends everything that waits now; true when something did, or waits for a choice. */
+function sendAll() {
+  const unsent = [...stores.values()].filter((s) => s.waiting() > 0 || s.conflicts.size > 0);
+  for (const s of unsent) void s.flush();
+  return unsent.length > 0;
+}
+if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     for (const s of stores.values()) void s.flush();
   });
+  // On a phone or tablet a tab can end without a question: what waits goes when it leaves the screen.
+  document.addEventListener('visibilitychange', () => document.hidden && sendAll());
+  askBeforeClosing(sendAll);
+}
 
 /** The store of a loaded conversation, re-rendering the caller on every change. */
 export function useLagring(interview: Interview | undefined): Lagring | null {

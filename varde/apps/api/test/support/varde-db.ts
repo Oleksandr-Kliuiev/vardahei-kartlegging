@@ -9,7 +9,7 @@ import pg from 'pg';
 import { readDbBudget } from '../../src/config/db-budget.js';
 import { API_DIR, databaseUrl, withDatabase } from './prisma-cli.js';
 
-export const PG_IMAGE = 'postgres:17.6-bookworm';
+export const PG_IMAGE = 'postgres:17.12-bookworm';
 export const SQL_DIR = join(API_DIR, '..', '..', 'infra', 'sql');
 export const VARDE_ROLES = ['varde_app', 'varde_backup', 'varde_audit_owner'] as const;
 

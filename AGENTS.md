@@ -3,7 +3,7 @@
 Oleksandr (безопасность и ИТ, Vardahei IT — MSP в Согндале). Команда: Oleksandr, Asbjørn (шеф), Bjarte. Клиенты: Daco, Gasta, Kviknes, Maskinsenteret, SFHS, Tharaso.
 
 В репо два продукта:
-- `kartlegging/` — работающие опросники, дашборд и админка (Node 22, один `server.js`). Живёт на https://kartlegging.vardahei.tech. Правки только по прямому заданию.
+- `kartlegging/` — старые опросники, дашборд и админка (Node 22, один `server.js`). Остановлены после cutover 16.10; код нужен для сверки (parity). Правки только по прямому заданию.
 - `varde/` — новая платформа (pnpm workspace: `apps/api`, `apps/admin`, `apps/runner`, `packages/*`, `tools/*`). Живёт на https://varde.vardahei.tech. Сюда идёт основная разработка.
 
 ## Что читать

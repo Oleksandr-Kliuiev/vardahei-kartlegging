@@ -31,6 +31,32 @@ Til protokollen til Vardahei, som eiga oppføring (utkast 16.10.2026, sjekkpunkt
 > - **Sletting:** Påmeldinga blir sletta 90 dagar etter seminaret. Kontaktopplysningar utan samtykke til invitasjonar blir sletta saman med den siste påmeldinga. Med samtykke blir dei sjekka éin gong i året og sletta når samtykket blir trekt tilbake eller nokon ber om det.
 > - **Tiltak:** Påmeldingslenkja kan ikkje gjettast og kan bytast ut. Berre dei tre tilsette i Vardahei IT ser namnelista, og kvar lesing blir logga. Talet på påmeldingar frå same nettadresse er avgrensa. All trafikk er kryptert (HTTPS).
 
+Til protokollen til Vardahei, som eiga oppføring (utkast 14.12.2026, ikkje godkjent; gjeld samtalane i Varde frå november 2026):
+
+> **Samtalar med nøkkelpersonar hos kundar**
+>
+> - **Rolle:** Vardahei IT er databehandlar for kunden (behandlingsansvarleg).
+> - **Føremål:** Finne ut korleis kunden tek vare på IT-tryggleiken i dag, og bli samde om kva som bør gjerast.
+> - **Kven det gjeld:** Leiarar og andre nøkkelpersonar hos kundane som er med i ein samtale.
+> - **Opplysningar:** Rolla til den som er med, og namnet når det er skrive inn. Dato for samtalen. Kva personen fortel på kvart spørsmål, vurderinga og konklusjonen til Vardahei IT, tiltak og avtalar. Interne notat til Vardahei IT.
+> - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging. Kunden får eit referat med rolle og namn, det som vart fortalt, vurderinga og konklusjonen. Dei interne notata kjem ikkje med i referatet. I samlerapporten til kunden står berre vurdering og tiltak, utan namn, rolle eller ordrette svar. Krev kunden alle data sine utleverte, følgjer dei interne notata med.
+> - **Lagring:** Eigen server hos Hostinger i Düsseldorf (EU). All trafikk er kryptert (HTTPS).
+> - **Sletting:** Samtalane blir lagra til kunden ber om sletting. Varde slettar dei ikkje av seg sjølv. Ein samtale eller alt om ein kunde kan slettast når som helst, og slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
+> - **Overføring til tredjeland:** Nei. Samtalane går ikkje til KI-assistenten.
+
+Til protokollen til Vardahei, som eiga oppføring (utkast 14.12.2026, ikkje godkjent; gjeld dokumentbanken i Varde frå 13.12.2026):
+
+> **Dokument om kunden i Varde**
+>
+> - **Rolle:** Vardahei IT er databehandlar for kunden (behandlingsansvarleg).
+> - **Føremål:** Samle rapportar og andre dokument om IT-tryggleiken hos kunden på éin stad, og hente fram funn til rapporten kunden får.
+> - **Kven det gjeld:** Personar som er nemnde i dokumenta, til dømes tilsette og kontaktpersonar hos kunden.
+> - **Opplysningar:** Det som står i dokumenta, til dømes namn, rolle og kontaktinformasjon. Varde lagrar originalen (PDF eller Word), teksten i han, filnamnet, når dokumentet vart lasta opp og av kven.
+> - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging. Kvar gong nokon opnar eit dokument, blir det logga. I rapporten får kunden berre dei tekstane Vardahei IT har skrive og godkjent. Krev kunden alle data sine utleverte, følgjer originalane, teksten og filnamna med.
+> - **Lagring:** Eigen server hos Hostinger i Düsseldorf (EU). Skanna sider blir lesne på same serveren; ingenting blir sendt til andre. All trafikk er kryptert (HTTPS).
+> - **Sletting:** Dokumenta blir lagra til nokon i Vardahei IT slettar dei, eller til kunden ber om sletting. Varde slettar dei ikkje av seg sjølv. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
+> - **Overføring til tredjeland:** Nei. Dokumenta går ikkje til KI-assistenten.
+
 ## Пометки для Oleksandr
 
 - Черновик, не утверждён. Каждый факт об Anthropic — из чек-листа 0.13 (`docs/varde/evidence/stage-0/0.13-anthropic-checklist.md`, ссылки проверены 16.10.2026); пока там `pending`, запись не вносится в протокол.
@@ -41,3 +67,7 @@ Til protokollen til Vardahei, som eiga oppføring (utkast 16.10.2026, sjekkpunkt
 - «Berre dei tre tilsette i Vardahei IT har tilgang» — подтвердить строкой `access` (роли в Console). «Forslag … etter 12 månader» — класс `proposal` в `varde/config/retention.json`.
 - Уведомление респондентам v2 (`notice.common.ai_processing`, 0.18) уже говорит, что модель получает только сводные цифры; передачу в США оно не называет — решить, нужна ли правка текста уведомления.
 - Семинары (запись выше, 3a): для них Vardahei IT — behandlingsansvarleg (свои мероприятия), а не databehandlar клиента, как в опросах. Проверь, так ли вы это видите. Основание — согласие двумя галочками (решение 16.10). Строку «Lagring» допиши сам: провайдер VPS и страна. Тексты согласия `pamelding-v1` и `invitasjon-v1` (в коде runner; список — `evidence/stage-3/3a-evidence.md`) ждут утверждения, в том числе обещание «vi deler dei ikkje med andre».
+- Samtalar и документы клиентов (две записи выше, 14.12): раньше их в реестре не было, хотя беседы идут с 07.11, а банк документов в проде с 13.12. Проверь роль «databehandlar»: беседу ведёт Vardahei по своей инициативе, и если договор с клиентом её не покрывает, роль может быть другой (вместе с Asbjørn).
+- Срок у обеих записей описывает то, что Varde делает на деле: хранит до запроса на удаление. GDPR ждёт критерия («пока действует договор», «три месяца после конца договора»); выбрать и подставить нужно тебе, потом обновить `docs/varde/RETENTION.md`.
+- В документы клиента могут попасть сведения о здоровье или другие особые категории. Технического запрета нет; нужно внутреннее правило «такие файлы не загружаем».
+- Копии VPS у Hostinger (раз в неделю, весь сервер) тоже содержат эти данные: удалённое по запросу остаётся в них, пока копию не сменит следующая.

@@ -4,10 +4,12 @@ import {
   NotFoundException,
   ConflictException,
   PayloadTooLargeException,
+  RequestTimeoutException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
@@ -34,20 +36,68 @@ const selection = z.strictObject({
   area: z.enum(AREAS as [Area, ...Area[]]),
 });
 const missing = () => new NotFoundException('Dokumentet finst ikkje hos denne kunden.');
+const tooLarge = () => new PayloadTooLargeException('Vel ei fil på høgst 20 MB.');
+const known = () => new ConflictException('Kunden har dette dokumentet frå før.');
 
-function safeName(raw: string, format: string) {
-  let name = '';
+/** Prisma carries bytes as base64 in JSON, in several copies: a whole file of 20 MB took 350 of the
+ * container's 512 MB, and two at once killed the app (14.12). So files go in and out by pieces. */
+export const PIECE = 4 * 1024 * 1024;
+
+/** Uploads on their way. An erasure takes them too: a file that was still being read when the client
+ * was erased would otherwise be stored right after it. */
+interface Upload {
+  client: string;
+  erased: boolean;
+}
+const uploads = new Set<Upload>();
+export function eraseUploads(client: string) {
+  for (const upload of uploads) if (upload.client === client) upload.erased = true;
+}
+
+/** The body of an upload. One that has stopped gives its place back after half a minute. */
+export async function receive(body: unknown) {
+  if (!(body instanceof Readable)) throw new BadRequestException('Vel ei PDF- eller DOCX-fil.');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  const idle = setTimeout(
+    () => body.destroy(new RequestTimeoutException('Opplastinga stoppa. Prøv igjen.')),
+    30_000,
+  );
   try {
-    name = decodeURIComponent(raw).normalize('NFC').trim();
-  } catch {
-    /* Invalid header */
+    for await (const part of body as AsyncIterable<Buffer>) {
+      idle.refresh();
+      size += part.length;
+      if (size > NAME_LINE + MAX_FILE) throw tooLarge();
+      chunks.push(part);
+    }
+  } finally {
+    clearTimeout(idle);
   }
+  return Buffer.concat(chunks);
+}
+
+/** An upload is one line of JSON with the file's name, then the file. File names hold people's names,
+ * and a header ends up in the error log of the proxy when the app is away (14.12). */
+const NAME_LINE = 2048;
+function unpack(sent: Buffer<ArrayBuffer>) {
+  const end = sent.subarray(0, NAME_LINE).indexOf('\n');
+  try {
+    const line = JSON.parse(sent.toString('utf8', 0, Math.max(end, 0))) as { name?: unknown };
+    if (typeof line.name === 'string') return { raw: line.name, bytes: sent.subarray(end + 1) };
+  } catch {
+    /* A page from before this change sends the file alone. */
+  }
+  throw new BadRequestException('Last inn sida på nytt, og prøv igjen.');
+}
+
+function safeName(raw: string) {
+  const name = raw.normalize('NFC').trim();
   if (!name || name.length > 220 || /[\\/\p{Cc}\p{Cf}]/u.test(name))
     throw new BadRequestException('Vel eit kortare filnamn utan spesialteikn.');
-  const base = name.replace(/\.(?:pdf|docx)$/i, '').trim();
-  return (base || 'Dokument') + '.' + format;
+  return name.replace(/\.(?:pdf|docx)$/i, '').trim() || 'Dokument';
 }
-const target = (id: string) => 'document:' + id;
+// The journal names the client, as for every other entry of «Innsikt»; the document is in `details`.
+const target = (client: string) => 'client:' + client;
 
 @Injectable()
 export class DocumentsService {
@@ -56,6 +106,7 @@ export class DocumentsService {
     private readonly events: EventsService,
   ) {}
   private active = 0;
+  private turn: Promise<unknown> = Promise.resolve();
   private async client(client: string) {
     const c = await this.db.client.findFirst({
       where: { id: client, kind: 'client' },
@@ -78,65 +129,83 @@ export class DocumentsService {
     });
     if (!doc) throw missing();
     await this.db.auditLog.create({
-      data: { who: actor.audit, what: 'insight.document.read', target: target(id) },
+      data: {
+        who: actor.audit,
+        what: 'insight.document.read',
+        target: target(client),
+        details: { document: id },
+      },
     });
     return { ...doc, suggestions: passages(doc.text) };
   }
-  async upload(client: string, raw: string, body: unknown, actor: Actor) {
+  async upload(client: string, body: unknown, actor: Actor) {
     await this.client(client);
     if (this.active >= 2)
       throw new ServiceUnavailableException('To dokument blir lesne. Prøv igjen om litt.');
+    const upload: Upload = { client, erased: false };
+    uploads.add(upload);
     this.active++;
     try {
-      if (!body || typeof body !== 'object' || !(Symbol.asyncIterator in body))
-        throw new BadRequestException('Vel ei PDF- eller DOCX-fil.');
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const part of body as AsyncIterable<Buffer>) {
-        size += part.length;
-        if (size > MAX_FILE) throw new PayloadTooLargeException('Vel ei fil på høgst 20 MB.');
-        chunks.push(part);
-      }
-      const bytes = Buffer.concat(chunks);
-      const digest = createHash('sha256').update(bytes).digest('hex');
-      const { format, text, ocr_pages, empty_pages } = await extract(bytes);
-      const name = safeName(raw, format);
-      const doc = await this.db.$transaction(async (tx) => {
+      const { raw, bytes } = unpack(await receive(body));
+      const name = safeName(raw);
+      // One file at a time: its copies and the reading tools share the memory of the container.
+      const mine = this.turn.then(() => this.store(upload, name, bytes, actor));
+      this.turn = mine.catch(() => undefined);
+      return await mine;
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw known();
+      throw e;
+    } finally {
+      this.active--;
+      uploads.delete(upload);
+    }
+  }
+  private async store(upload: Upload, name: string, bytes: Buffer<ArrayBuffer>, actor: Actor) {
+    const { client } = upload;
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    // Told before a scan is read for a minute; the unique index still decides.
+    if (await this.db.clientDocument.count({ where: { client_id: client, digest } })) throw known();
+    const { format, text, ocr_pages, empty_pages } = await extract(bytes);
+    const doc = await this.db.$transaction(
+      async (tx) => {
         await lockDocuments(tx, client);
-        const result = await tx.clientDocument.create({
+        if (upload.erased)
+          throw new ConflictException(
+            'Dataa om kunden vart sletta medan fila vart lesen. Fila er ikkje lagra.',
+          );
+        const { id } = await tx.clientDocument.create({
           data: {
             client_id: client,
-            name,
+            name: name + '.' + format,
             format,
-            bytes,
-            size,
+            bytes: bytes.subarray(0, PIECE),
+            size: Math.min(PIECE, bytes.length),
             digest,
             text,
             ocr_pages,
             empty_pages,
             created_by: actor.name,
           },
-          select: fields,
+          select: { id: true },
         });
+        for (let at = PIECE; at < bytes.length; at += PIECE) {
+          const part = bytes.subarray(at, at + PIECE);
+          await tx.$executeRaw`UPDATE client_document SET bytes = bytes || ${part}, size = size + ${part.length} WHERE id = ${id}::uuid`;
+        }
         await tx.auditLog.create({
           data: {
             who: actor.audit,
             what: 'insight.document.add',
-            target: target(result.id),
-            details: { client, format, size },
+            target: target(client),
+            details: { document: id, format, size: bytes.length },
           },
         });
-        return result;
-      });
-      this.events.changed('innsikt');
-      return doc;
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
-        throw new ConflictException('Kunden har dette dokumentet frå før.');
-      throw e;
-    } finally {
-      this.active--;
-    }
+        return tx.clientDocument.findUniqueOrThrow({ where: { id }, select: fields });
+      },
+      { maxWait: 10_000, timeout: 60_000 },
+    );
+    this.events.changed('innsikt');
+    return doc;
   }
   async mark(client: string, id: string, body: unknown, actor: Actor) {
     const parsed = selection.safeParse(body);
@@ -207,8 +276,8 @@ export class DocumentsService {
         data: {
           who: actor.audit,
           what: 'insight.document.delete',
-          target: target(id),
-          details: { client, highlights: expected },
+          target: target(client),
+          details: { document: id, highlights: expected },
         },
       });
     });

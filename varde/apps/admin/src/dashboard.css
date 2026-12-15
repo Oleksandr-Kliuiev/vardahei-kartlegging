@@ -238,7 +238,7 @@
   font-family: monospace;
   letter-spacing: 0.03em;
 }
-.tilsette .merk,
+.tilsette .markert,
 .tilsette .m3 {
   color: var(--kritisk);
   font-weight: 700;
@@ -350,6 +350,10 @@ blockquote {
 .samanlikning-tittel {
   margin: 24px 0 8px;
   font-size: 15px;
+}
+/* The heading over the cards that only Vardahei IT sees: with room above, not glued to the last card. */
+.dashboard-intern {
+  margin: 32px 0 4px;
 }
 /* «Alle svar, person for person» (19.11): questions down, one column per person, every answer. */
 .alle-svar-wrap {

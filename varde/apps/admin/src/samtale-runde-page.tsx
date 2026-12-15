@@ -9,7 +9,7 @@ import { mutate } from './api.js';
 import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { Tilstand } from './kunde-samtalar.js';
-import { follow, goTo, useTitle } from './nav.js';
+import { follow, goTo, useDraftGuard, useTitle } from './nav.js';
 import { byNorsk } from './norsk.js';
 import { ErrorMessage, useClients } from './queries.js';
 import { framdrift, rundeStatus } from './samtalar-page.js';
@@ -471,6 +471,8 @@ function Innstillingar({ round }: { round: RoundSummary }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [saved, setSaved] = useState(false);
+  const [written, setWritten] = useState(false);
+  useDraftGuard(written && name.trim() !== round.name);
   const open = round.status === 'open';
   const left = round.counts.total - round.counts.done;
   const pending = `/admin/samtalar/runde/${round.id}/kundar`;
@@ -490,8 +492,12 @@ function Innstillingar({ round }: { round: RoundSummary }) {
   };
   const rename = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    run(mutate(`/api/admin/interview-rounds/${round.id}/name`, 'PUT', { name: name.trim() }), () =>
-      setSaved(true),
+    run(
+      mutate(`/api/admin/interview-rounds/${round.id}/name`, 'PUT', { name: name.trim() }),
+      () => {
+        setSaved(true);
+        setWritten(false);
+      },
     );
   };
   return (
@@ -507,8 +513,10 @@ function Innstillingar({ round }: { round: RoundSummary }) {
               className="input"
               aria-labelledby="sm-runde-namn"
               value={name}
+              readOnly={busy}
               onChange={(e) => {
                 setName(e.target.value);
+                setWritten(true);
                 setSaved(false);
               }}
             />

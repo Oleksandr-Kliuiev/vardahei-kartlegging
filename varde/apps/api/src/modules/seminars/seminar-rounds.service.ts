@@ -16,6 +16,7 @@ import {
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
+import { versionFacts, withTitle } from '../surveys/version-facts.js';
 
 export type RoundSlot = 'before' | 'after';
 const COLUMN = { before: 'round_before_id', after: 'round_after_id' } as const;
@@ -32,7 +33,7 @@ export const REFUSAL = {
 } as const;
 
 const roundInclude = {
-  template_version: { select: { label: true, template: { select: { key: true } } } },
+  template_version: { select: versionFacts },
   round_clients: {
     select: {
       id: true,
@@ -54,9 +55,7 @@ function step(r: RoundRow, own: ReadonlySet<string>) {
     name: r.name,
     type: r.type,
     status: r.status,
-    template: r.template_version
-      ? `${r.template_version.template.key} · ${r.template_version.label}`
-      : null,
+    version: r.template_version ? withTitle(r.template_version) : null,
     opened_at: r.opened_at?.toISOString() ?? null,
     closed_at: r.closed_at?.toISOString() ?? null,
     round_clients: mine.map((rc) => ({
@@ -134,7 +133,7 @@ export class SeminarRoundsService {
         status: 'published',
         template: { audience: { in: ['client_survey', 'seminar_after'] } },
       },
-      select: { id: true, label: true, template: { select: { key: true } } },
+      select: versionFacts,
       orderBy: [{ template: { key: 'asc' } }, { version_no: 'desc' }],
     });
     return {
@@ -152,7 +151,7 @@ export class SeminarRoundsService {
           )
           .map(choice),
       },
-      versions,
+      versions: versions.map(withTitle),
     };
   }
 

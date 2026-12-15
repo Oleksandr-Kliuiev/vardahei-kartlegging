@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { PassThrough, Writable, type Readable } from 'node:stream';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { ZipWriter, TextReader, Uint8ArrayWriter } from '@zip.js/zip.js';
+import { ZipWriter, TextReader } from '@zip.js/zip.js';
 import { PrivacyService, type PrivacySession } from '../privacy/privacy.service.js';
 import { analyseRows, analyseCsv } from '../exports/analyse.js';
 import { csv } from '../exports/csv.js';
@@ -16,12 +18,18 @@ import { interviewsCsv } from '../interviews/interview-retention.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const TTL = 10 * 60_000;
+/** A handover waiting for its one download: the answers as text, the documents still in the database. */
+interface Ready {
+  client: { id: string; name: string };
+  password: string;
+  files: Record<string, string>;
+  expires: number;
+  timer: NodeJS.Timeout;
+}
 @Injectable()
 export class HandoverService implements OnModuleDestroy {
-  private readonly files = new Map<
-    string,
-    { bytes: Uint8Array; expires: number; timer: NodeJS.Timeout }
-  >();
+  private readonly logger = new Logger('handover');
+  private readonly ready = new Map<string, Ready>();
   constructor(
     private readonly privacy: PrivacyService,
     private readonly prisma: PrismaService,
@@ -70,13 +78,6 @@ export class HandoverService implements OnModuleDestroy {
             }),
         ),
       );
-    const password = randomBytes(18).toString('base64url');
-    const zip = new ZipWriter(new Uint8ArrayWriter(), {
-      password,
-      encryptionStrength: 3,
-      useWebWorkers: false,
-      level: 0,
-    });
     const files = {
       'svar.csv': details('common'),
       'leiar.csv': details('leader'),
@@ -100,32 +101,62 @@ export class HandoverService implements OnModuleDestroy {
       'hogdepunkt.csv': await highlightsCsv(this.prisma, client),
       // The report built from them (2.24): the approved comments only, never drafts or «Til oss».
       'rapport.csv': await reportCsv(this.prisma, client),
-      'LES-MEG.txt':
-        'Data frå Vardahei IT til ' +
-        data.client.name +
-        '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nKommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv.\r\nSamla publiserte tal for dykkar verksemd er i samla.csv. Tomme felt er undertrykte av omsyn til personvern.\r\nFila er kryptert med AES-256. Opne med 7-Zip og passordet som vart vist ved utleveringa.\r\nOppbevar data trygt og del dei berre med den godkjende mottakaren.\r\n',
     };
-    for (const [name, text] of Object.entries(files)) await zip.add(name, new TextReader(text));
-    await handoverDocuments(this.prisma, client, zip);
-    const bytes = await zip.close();
+    const password = randomBytes(18).toString('base64url');
     const id = randomUUID();
     const timer = setTimeout(() => {
-      this.files.delete(id);
+      this.ready.delete(id);
     }, TTL);
     timer.unref();
-    this.files.set(id, { bytes, expires: Date.now() + TTL, timer });
+    const expires = Date.now() + TTL;
+    this.ready.set(id, { client: data.client, password, files, expires, timer });
     return { handover_id: id, password };
   }
-  take(id: string, now = Date.now()): Uint8Array {
-    const file = this.files.get(id);
+  /** The one download. The archive is made while it is sent: with a client's documents in it, a whole
+   * archive in memory killed the app (14.12). */
+  take(id: string, now = Date.now()): Readable {
+    const file = this.ready.get(id);
     if (!file) throw new NotFoundException('Fila finst ikkje lenger.');
-    this.files.delete(id);
+    this.ready.delete(id);
     clearTimeout(file.timer);
     if (file.expires <= now) throw new NotFoundException('Fila har gått ut på tid.');
-    return file.bytes;
+    const out = new PassThrough();
+    this.write(file, out).catch((e: unknown) => {
+      // The download breaks off, so half an archive never looks like a whole one.
+      if (!out.destroyed) this.logger.error(`not sent: ${(e as Error).message}`);
+      out.destroy(e as Error);
+    });
+    return out;
+  }
+  private async write({ client, password, files }: Ready, out: PassThrough) {
+    const zip = new ZipWriter(Writable.toWeb(out) as WritableStream, {
+      password,
+      encryptionStrength: 3,
+      useWebWorkers: false,
+      level: 0,
+    });
+    for (const [name, text] of Object.entries(files)) await zip.add(name, new TextReader(text));
+    const documents = await handoverDocuments(this.prisma, client.id, zip);
+    await zip.add(
+      'LES-MEG.txt',
+      new TextReader(
+        'Data frå Vardahei IT til ' +
+          client.name +
+          '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nKommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv.\r\n' +
+          (documents
+            ? 'Rapportane og dokumenta Vardahei IT har lagra for dykk, ligg i mappa dokument, kvart som original og som rein tekst. Filnamna står i dokument.csv.\r\n'
+            : '') +
+          'Samla publiserte tal for dykkar verksemd er i samla.csv. Tomme felt er undertrykte av omsyn til personvern.\r\nFila er kryptert med AES-256. Opne med 7-Zip og passordet som vart vist ved utleveringa.\r\nOppbevar data trygt og del dei berre med den godkjende mottakaren.\r\n',
+      ),
+    );
+    await zip.close();
+  }
+  /** After an erasure: an archive made before it still holds what was erased. */
+  clear() {
+    for (const f of this.ready.values()) clearTimeout(f.timer);
+    this.ready.clear();
   }
   onModuleDestroy() {
-    for (const f of this.files.values()) clearTimeout(f.timer);
-    this.files.clear();
+    this.clear();
   }
 }

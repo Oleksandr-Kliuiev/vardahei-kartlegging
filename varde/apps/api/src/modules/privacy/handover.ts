@@ -34,6 +34,7 @@ export async function handover(
       common: all.filter((r) => r.part === 'common').length,
       leader: all.filter((r) => r.part === 'leader').length,
       snapshots: snapshots.length,
+      documents: await tx.clientDocument.count({ where: { client_id: clientId } }),
     };
     await tx.auditLog.create({
       data: {

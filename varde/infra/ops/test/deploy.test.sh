@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of deploy.sh / rollback.sh without a VPS: `ssh` is a stub that runs the remote command string
+# Tests of ship-image.sh / deploy.sh / rollback.sh without a VPS: `ssh` is a stub that runs the remote command string
 # locally in bash (so `set -euo pipefail` and pipes behave as on the VPS), against a temp REMOTE_DIR,
 # with stub `docker`, `rsync` and `curl`. The test that matters: a failing migration stops the deploy
 # and leaves .env/VERSION of the running version untouched.
@@ -17,6 +17,9 @@ echo 'down;' > "$T/repo/varde/apps/api/prisma/migrations/20260101000000_x/down.s
 git -C "$T/repo" init -q && git -C "$T/repo" -c user.email=t@t -c user.name=t add -A >/dev/null
 git -C "$T/repo" -c user.email=t@t -c user.name=t commit -q -m init --allow-empty
 SHA="$(git -C "$T/repo" rev-parse --short=12 HEAD)"
+git init -q --bare "$T/origin.git"
+git -C "$T/repo" remote add origin "$T/origin.git"
+git -C "$T/repo" push -q origin HEAD:refs/heads/main
 
 cat > "$T/bin/ssh" <<'STUB'
 #!/usr/bin/env bash
@@ -33,7 +36,15 @@ case "$*" in
   *"ps --format"*) echo "${STUB_PS:-Up 5 seconds (healthy)}" ;;
   "exec atlas-db-1 sh -c pg_dump"*) echo "PGDMP" ;;
   "exec atlas-db-1"*) echo 3 ;;
+  "image inspect varde-api:${STUB_MISSING:-none} "*) echo "No such image" >&2; exit 1 ;;
+  "images varde-api"*) printf '%s\n' ${STUB_TAGS:-} ;;
+  "image rm "*) [ "$*" != "image rm varde-api:${STUB_IN_USE:-none}" ] || { echo "conflict: in use" >&2; exit 1; } ;;
 esac
+STUB
+cat > "$T/bin/df" <<'STUB'
+#!/usr/bin/env bash
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/sda1 100000000 1 ${STUB_FREE_KB:-25165824} 1% /"
 STUB
 cat > "$T/bin/rsync" <<'STUB'
 #!/usr/bin/env bash
@@ -87,8 +98,43 @@ touch "$T/repo/varde/dirty.txt"
 if run_deploy; then bad "dirty tree accepted"; else ok "dirty working tree is refused"; fi
 rm "$T/repo/varde/dirty.txt"
 
+# 5b. a commit that is not in origin/main stays off production unless that is said out loud
+git -C "$T/repo" -c user.email=t@t -c user.name=t commit -q -m branch-only --allow-empty
+OFF="$(git -C "$T/repo" rev-parse --short=12 HEAD)"
+new_remote
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF"; then bad "a commit outside origin/main accepted"; else ok "a commit outside origin/main is refused"; fi
+if [ "$(cat "$T/opt/VERSION")" = prev1234abcd ] && [ ! -s "$T/log" ]; then ok "nothing touched on the VPS before that check"; else bad "the VPS was touched"; cat "$T/log"; fi
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF" VARDE_DEPLOY_OFF_MAIN=1 && grep -q "WARNING: $OFF is not in origin/main" "$T/out"; then ok "the approved exception deploys and says so"; else bad "exception"; cat "$T/out"; fi
+git -C "$T/repo" push -q origin HEAD:refs/heads/main
+new_remote
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF"; then ok "the same commit deploys once main has it"; else bad "commit in main refused"; cat "$T/out"; fi
+git -C "$T/repo" remote set-url origin "$T/missing.git"
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF"; then bad "unreadable origin/main accepted"; else ok "an unreadable origin/main stops the deploy"; fi
+git -C "$T/repo" remote set-url origin "$T/origin.git"
+
+# 5c. the disk: a deploy needs room before anything is written, and takes old images away after it
+new_remote
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF" STUB_FREE_KB=5000000; then bad "a full disk accepted"; else ok "too little space stops the deploy"; fi
+if grep -q "4 GB free on the VPS, 10 needed" "$T/out" && [ ! -s "$T/log" ] && [ -z "$(ls "$T/backups")" ]; then ok "nothing written before the space check"; else bad "space check"; cat "$T/out" "$T/log"; fi
+if env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_FREE_KB=5000000 VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" bash "$OPS/ship-image.sh" "$OFF" > "$T/out" 2>&1 || [ -s "$T/log" ]; then bad "image shipped to a full disk"; cat "$T/out" "$T/log"; else ok "too little space stops the image before it is built"; fi
+new_remote
+mkdir -p "$T/opt/images" "$T/backups/deploy-old"
+for v in "$OFF" v5 v4 v3 v2 v1 prev1234abcd v0; do : > "$T/opt/images/varde-api-$v.tar.gz"; done
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF" STUB_TAGS="$OFF v5 v4 v3 v2 v1 prev1234abcd v0" STUB_IN_USE=v1 && grep -q "== deployed $OFF" "$T/out"; then ok "an image in use does not fail the deploy"; else bad "prune"; cat "$T/out"; fi
+if [ "$(grep 'image rm' "$T/log" | tr '\n' ' ')" = "docker image rm varde-api:v1 docker image rm varde-api:v0 " ]; then ok "only versions past the newest five go, never the previous one"; else bad "images removed"; cat "$T/log"; fi
+left=("$T/opt/images"/*)
+if [ "${#left[@]}" = 6 ] && [ -e "$T/opt/images/varde-api-prev1234abcd.tar.gz" ] && [ ! -e "$T/opt/images/varde-api-v0.tar.gz" ]; then ok "their archives go with them"; else bad "archives: ${left[*]}"; fi
+if [ -d "$T/backups/deploy-old" ]; then ok "copies of the data stay"; else bad "a copy of the data is gone"; fi
+new_remote
+echo "$OFF" > "$T/opt/VERSION" # the first try switched, but the app was not healthy in time
+if DEPLOY_SHA=$OFF run_deploy STUB_VERSION="$OFF" STUB_TAGS="$OFF v5 v4 v3 v2 v1 prev1234abcd v0" && grep -q "== deployed $OFF" "$T/out" && ! grep -q 'image rm' "$T/log"; then ok "a second try of the same commit leaves every image"; else bad "repeated deploy"; cat "$T/out" "$T/log"; fi
+
 # 6. rollback needs the down.sql and fails closed
 new_remote
 if env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION=prev1234abcd VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 bash "$OPS/rollback.sh" prev1234abcd no_such_migration >/dev/null 2>&1; then bad "rollback without down.sql"; else ok "rollback refuses a migration without down.sql"; fi
+echo now1234abcde > "$T/opt/VERSION"
+rollback() { env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION=prev1234abcd VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/rollback.sh" prev1234abcd > "$T/out" 2>&1; }
+if rollback STUB_MISSING=prev1234abcd || [ "$(cat "$T/opt/VERSION")" != now1234abcde ]; then bad "rollback to an image that is gone"; else ok "rollback stops before the switch when the image is gone"; fi
+if rollback && [ "$(cat "$T/opt/VERSION")" = prev1234abcd ]; then ok "rollback switches back"; else bad "rollback"; cat "$T/out"; fi
 
 if [ "$FAILS" -eq 0 ]; then echo "all ok"; else echo "$FAILS failed"; exit 1; fi

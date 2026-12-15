@@ -527,3 +527,23 @@ it('the question is about the draft it was asked for: a later draft does not bri
   ask();
   expect(question()).toContain('Utkastet v4 blir sletta');
 });
+
+it('the list is asked anew at every visit: somebody else may have made or deleted a survey meanwhile', async () => {
+  const calls = serve((url) => (url.endsWith('/trash') ? [] : library));
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  view.rerender(<p>Heim</p>);
+  view.rerender(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+  );
+  await settle();
+  expect(calls.filter((c) => c.url === '/api/admin/surveys').length).toBe(2);
+  expect(calls.filter((c) => c.url === '/api/admin/surveys/trash').length).toBe(2);
+});

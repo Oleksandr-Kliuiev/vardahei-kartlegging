@@ -4,7 +4,7 @@
 // so every text that reaches the sheet is editable here too (area, level, due, «Tilrådd oppfølging»,
 // and the title behind its pencil), and the note «Til oss» is a field of its own that never reaches
 // the sheet. The level is said in the portal's words (Eitt språk, 2.28).
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.js';
 import { goTo } from './nav.js';
 import { KJELDE, NIVA_REKKJE } from './innsikt-models.js';
@@ -19,13 +19,23 @@ const prompts = [
   'Når skal det vere gjort?',
   'Korleis veit vi at det er gjort?',
 ];
-function FollowUp({ comment, write }: { comment: string; write: (value: string) => void }) {
+function FollowUp({
+  comment,
+  interview,
+  write,
+}: {
+  comment: string;
+  /** The point comes from a conversation: the report never says who said it (08.12). */
+  interview: boolean;
+  write: (value: string) => void;
+}) {
   const lines = comment.split('\n');
   return (
     <details className="bk-avtale">
       <summary>Avtale med kunden · valfritt</summary>
-      <p className="muted">
+      <p className="forklaring">
         Det du fyller ut, blir ein del av kommentaren ovanfor. Skriv berre det de har avklart.
+        {interview && ' Punktet kjem frå ein samtale: skriv ikkje kven som sa det.'}
       </p>
       {prompts.map((label) => {
         const prefix = label + ' ';
@@ -65,6 +75,7 @@ function Tekst(p: {
   onFocus?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const counter = useId();
   useLayoutEffect(() => {
     const t = ref.current;
     if (!t) return;
@@ -92,13 +103,14 @@ function Tekst(p: {
         id={p.id}
         rows={p.rows ?? 3}
         aria-label={p.label}
+        aria-describedby={counter}
         placeholder={p.placeholder}
         autoFocus={p.autoFocus}
         value={p.value}
         onChange={(e) => p.onChange(e.target.value)}
         onFocus={p.onFocus}
       />
-      <small className="bk-lengd">
+      <small className="bk-lengd" id={counter}>
         {p.value.length} / {p.limit ?? 4000}
       </small>
     </>
@@ -258,7 +270,7 @@ export function RapportKort({
       {med && (
         <>
           {titling && (
-            <label className="bk-felt bk-tittel">
+            <div className="bk-felt bk-tittel">
               <span>Tittel i rapporten</span>
               <Tekst
                 limit={300}
@@ -270,7 +282,7 @@ export function RapportKort({
                 onChange={(v) => store.set(key('title'), v.replace(/\s*\n+\s*/g, ' '))}
                 onFocus={onFocus}
               />
-            </label>
+            </div>
           )}
           <Konflikt store={store} field={key('title')} />
           <div className="bk-meta">
@@ -331,17 +343,22 @@ export function RapportKort({
           </div>
           {h.level !== 'ok' && (
             <>
-              <label className="bk-felt">
-                <span>Tilrådd oppfølging</span>
-                <input
-                  type="text"
-                  aria-invalid={h.action.length > 300 || undefined}
-                  value={h.action}
-                  onChange={(e) => store.set(key('action'), e.target.value)}
-                  onFocus={onFocus}
-                />
-                <small className="bk-lengd">{h.action.length} / 300</small>
-              </label>
+              <div className="bk-felt">
+                <label>
+                  <span>Tilrådd oppfølging</span>
+                  <input
+                    type="text"
+                    aria-invalid={h.action.length > 300 || undefined}
+                    aria-describedby={`${base}-tiltak-lengd`}
+                    value={h.action}
+                    onChange={(e) => store.set(key('action'), e.target.value)}
+                    onFocus={onFocus}
+                  />
+                </label>
+                <small className="bk-lengd" id={`${base}-tiltak-lengd`}>
+                  {h.action.length} / 300
+                </small>
+              </div>
               {!h.due && h.action.trim() && (
                 <p className="muted">
                   Tiltaket står under «Utan frist» når prioriterte tiltak er med.
@@ -352,7 +369,7 @@ export function RapportKort({
           )}
           {h.excerpt && (
             <div className="dok-utdrag">
-              <b>Utdrag · berre for oss</b>
+              <b>Utdrag · kjem ikkje med i rapporten</b>
               <blockquote>{h.excerpt}</blockquote>
               {sourceLink}
             </div>
@@ -380,7 +397,11 @@ export function RapportKort({
           )}
           <Konflikt store={store} field={key('comment')} />
           {!writing && h.level !== 'ok' && (
-            <FollowUp comment={h.comment} write={(v) => store.set(key('comment'), v)} />
+            <FollowUp
+              comment={h.comment}
+              interview={h.kind === 'interview'}
+              write={(v) => store.set(key('comment'), v)}
+            />
           )}
           {!writing && (
             <div className="bk-handl">
@@ -409,7 +430,7 @@ export function RapportKort({
               )}
             </div>
           )}
-          <label className="internt">
+          <div className="internt">
             <b>Til oss · kjem ikkje med i rapporten</b>
             <Tekst
               value={h.note}
@@ -417,7 +438,7 @@ export function RapportKort({
               label={`Til oss: ${title}`}
               onChange={(v) => store.set(key('note'), v)}
             />
-          </label>
+          </div>
           <Konflikt store={store} field={key('note')} />
         </>
       )}

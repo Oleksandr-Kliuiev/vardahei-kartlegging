@@ -1,5 +1,5 @@
 // Login transaction of the Authorization Code + PKCE flow (0.7): state, nonce and verifier live
-// in the signed, HttpOnly cookie varde_oidc (≤ 10 min) and are accepted once per process.
+// in the signed, HttpOnly cookie varde_oidc_<state> (≤ 10 min) and are accepted once per process.
 import { randomUUID } from 'node:crypto';
 import * as client from 'openid-client';
 import { OIDC_TTL_SECONDS } from './cookies.js';
@@ -40,7 +40,7 @@ export function parseTransaction(raw: string): OidcTransaction | null {
   }
 }
 
-/** One use per transaction id (a replayed varde_oidc cookie → 400). */
+/** One use per transaction id (a replayed login cookie → 400). */
 export class ConsumedTransactions {
   private readonly used = new Map<string, number>();
 

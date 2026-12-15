@@ -121,13 +121,16 @@ export function PhonePreview({
   const asked = useRef<string | null>(null);
   const here = useRef(onHere);
   here.current = onHere;
+  const posted = useRef<TemplateContent | null>(null);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
-      const m = e.data as { type?: unknown; at?: unknown } | null;
+      const m = e.data as { type?: unknown; at?: unknown; redrafted?: unknown } | null;
       if (m?.type === 'varde:forhand-klar') setReady(true);
       else if (m?.type === 'varde:forhand-her' && typeof m.at === 'string') {
         heard.current = m.at;
+        // The draft changed under it, nobody went anywhere: the workshop stays where it is.
+        if (m.redrafted) return;
         if (m.at !== asked.current) here.current?.(m.at);
         asked.current = null;
       }
@@ -139,11 +142,14 @@ export function PhonePreview({
   const post = (data: object) => frame.current?.contentWindow?.postMessage(data, location.origin);
   // The draft first, then the question: a question added a moment ago exists in the phone only after it.
   // The phone already shows what it just reported, so asking for that again would only fight its own step.
+  // An edited question with a condition is asked for all the same: the phone says the condition in words.
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => {
+      const edited = posted.current !== content;
+      posted.current = content;
       post({ type: 'varde:forhand-innhald', content });
-      if (at && at !== heard.current) {
+      if (at && (at !== heard.current || (edited && note))) {
         asked.current = at;
         post({ type: 'varde:forhand-ga', to: at, ...(note ? { note } : {}) });
       }

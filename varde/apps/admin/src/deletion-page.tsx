@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
+import { useDraftGuard } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { HoldButton } from './widgets.js';
 
@@ -52,6 +53,9 @@ export function DeletionPage() {
     [busy, setBusy] = useState(false),
     [done, setDone] = useState(false),
     [receipt, setReceipt] = useState('');
+  // The reason stays in the field for the next deletion; a used one is no loss.
+  const [used, setUsed] = useState('');
+  useDraftGuard(!!reason.trim() && reason !== used);
   const input = () => ({
     reason,
     scope:
@@ -107,6 +111,7 @@ export function DeletionPage() {
         );
         setPreview(null);
         setDone(true);
+        setUsed(reason);
         await queries.invalidateQueries({
           queryKey: [scope === 'participant' ? 'seminars' : 'responses'],
         });

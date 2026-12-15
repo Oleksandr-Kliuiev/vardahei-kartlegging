@@ -101,7 +101,7 @@ export class ReportService {
           updated_at: r.updated_at,
         };
       }),
-      sheet: await this.store.sheet(client, reader, report, rows, resolved, false),
+      sheet: await this.store.sheet(client, reader, report, rows, resolved, false, print.at),
     };
   }
 

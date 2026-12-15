@@ -3,7 +3,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RundePage } from '../src/runde-page.js';
-import { mount, settle } from './support.js';
+import { button, mount, settle } from './support.js';
 
 const rc = (n: number, released: boolean) => ({
   id: `rc-${n}`,
@@ -120,6 +120,91 @@ it('«Rapportar» hands its client back to «Resultat»', async () => {
   expect(tab('Resultat')).toBe('/admin/rounds/r1/resultat?kunde=rc-1');
   expect(tab('Rapportar')).toBe('/admin/rounds/r1/rapportar/rc-1');
   expect(tab('Utsending')).toBe('/admin/rounds/r1/utsending?vald=rc-1');
+});
+
+it('«Utsending» shows a client when its buttons are known: none comes in under the pointer', async () => {
+  // Also the list of clients may be the last to answer: the form for one more stands above «Avslutt».
+  for (const last of ['/api/admin/rounds/r1/progress', '/api/admin/clients']) {
+    const open = [{ ...rounds[0]!, status: 'open', round_clients: [{ ...rc(1, false), status: 'open' }] }];
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === last) await held;
+        const body =
+          url === '/api/admin/rounds'
+            ? open
+            : url.endsWith('/progress')
+              ? { clients: [{ round_client_id: 'rc-1', responses_total: 0 }] }
+              : url === '/api/admin/clients'
+                ? [{ id: 'c-9', name: 'Kunde 9' }]
+                : [];
+        return new Response(JSON.stringify(body));
+      }),
+    );
+    view = mount(<RundePage id="r1" tab="utsending" rc={undefined} search="" />, true);
+    await settle();
+    const section = () => view!.div.querySelector('[aria-label="Kundar i runden"]')!;
+    const names = () => [...section().querySelectorAll('button')].map((b) => b.textContent);
+    expect(section().textContent).toBe('Hentar kundane og svara …');
+    expect(names()).toEqual([]);
+    await act(async () => {
+      answer();
+      await held;
+    });
+    await settle();
+    expect(names()).toEqual(
+      expect.arrayContaining(['Ny lenkje', 'Ta ut av runden', 'Legg til kunde', 'Avslutt heile runden']),
+    );
+    view.close();
+    view = undefined;
+  }
+});
+
+it('the first «Opne» of a round leaves what is typed in the other cards', async () => {
+  const card = (n: number, status: string) => ({ ...rc(n, false), status, deadline: '2099-06-01' });
+  let opened = false;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') opened = true;
+      // A draft asks for no answers; once it is open, the first ones are on their way.
+      if (url.endsWith('/progress')) await held;
+      const clients = [card(1, opened ? 'open' : 'draft'), card(2, 'draft')];
+      const body =
+        url === '/api/admin/rounds'
+          ? [{ ...rounds[0]!, status: opened ? 'open' : 'draft', round_clients: clients }]
+          : url.endsWith('/progress')
+            ? { clients: [{ round_client_id: 'rc-1', responses_total: 0 }] }
+            : [];
+      return new Response(JSON.stringify(body));
+    }),
+  );
+  view = mount(<RundePage id="r1" tab="utsending" rc={undefined} search="" />, true);
+  await settle();
+  const of = (name: string) => view!.div.querySelector<HTMLElement>(`article[aria-label="${name}"]`)!;
+  const field = () => of('Kunde 2').querySelector<HTMLInputElement>('input[type=date]')!;
+  act(() => {
+    const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+    own.set!.call(field(), '2099-07-01');
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  act(() => button(of('Kunde 1'), 'Opne').click());
+  await settle();
+  await settle();
+  expect(of('Kunde 1').textContent).toContain('Steng for svar');
+  expect(of('Kunde 1').textContent).not.toContain('Svar er ikkje tilgjengelege');
+  expect(field().value).toBe('2099-07-01');
+  await act(async () => {
+    answer();
+    await held;
+  });
+  await settle();
+  expect(field().value).toBe('2099-07-01');
+  expect(of('Kunde 2').textContent).toContain('Ikkje lagra enno.');
 });
 
 it('carries the selection through progress, invitations and an unreleased report', async () => {

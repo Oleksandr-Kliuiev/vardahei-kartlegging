@@ -1,51 +1,34 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { drafts, formKey } from './draft-session.js';
 import { useDraftGuard } from './nav.js';
 
-// No names, input or credentials in keys. The scope changes on every login,
-// including a new login by the same person in the same browser tab.
-export const DraftScope = createContext('');
-const prefix = 'varde:form:1:';
-const lifetime = 8 * 60 * 60 * 1000;
-
-export function clearFormDrafts(keep?: string) {
-  try {
-    for (let i = sessionStorage.length - 1; i >= 0; i--) {
-      const key = sessionStorage.key(i);
-      if (key?.startsWith(prefix) && !(keep && key.startsWith(prefix + keep + ':')))
-        sessionStorage.removeItem(key);
-    }
-  } catch {
-    /* Storage can be disabled. The guard works without it. */
-  }
-}
-
+// New forms are kept like the text of the editors (draft-session.ts): in this tab, for this person, also
+// through a new sign-in. No names, input or credentials in keys.
 function remove(key: string) {
   try {
-    if (key) sessionStorage.removeItem(key);
+    if (key) drafts.removeItem(key);
   } catch {
     /* No storage. */
   }
 }
 
 function read(key: string): unknown {
-  if (!key) return null;
   try {
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return null;
-    const data = JSON.parse(raw) as { until: number; value: unknown };
-    if (typeof data.until === 'number' && data.until > Date.now()) return data.value;
+    const raw = key && drafts.getItem(key);
+    return raw ? (JSON.parse(raw) as unknown) : null;
   } catch {
-    /* Invalid, expired or unavailable. */
+    /* Invalid or unavailable. */
+    return null;
   }
-  remove(key);
-  return null;
 }
 
 export function useFormSlot(name: string | null) {
-  const scope = useContext(DraftScope);
-  const key = name && scope ? prefix + scope + ':' + name : '';
+  const key = name ? formKey(name) : '';
   return { key, has: () => !!read(key), discard: () => remove(key) };
 }
+
+/** What is on its way to the server, by slot: the same form opened again must not send it a second time. */
+const going = new Map<string, string>();
 
 // All form fields are primitives or lists of strings, except per-client dates.
 function matches(example: unknown, value: unknown): boolean {
@@ -64,27 +47,45 @@ function matches(example: unknown, value: unknown): boolean {
   );
 }
 
+/** What this person has written stays; a field they have not touched says what the record says now. */
+function follow<T extends object>(was: T, value: T, now: T): T {
+  const same = (k: keyof T) => JSON.stringify(value[k]) === JSON.stringify(was[k]);
+  const next = { ...value };
+  for (const k of Object.keys(now) as (keyof T)[]) if (same(k)) next[k] = now[k];
+  return next;
+}
+
 /** Only new forms use a recovery slot. Edits of existing records still use
- * the normal guard, so a later server revision cannot be overwritten silently. */
+ * the normal guard, so a later server revision cannot be overwritten silently. An open edit follows the
+ * record: when somebody else saves it meanwhile, saving here does not put the old values back (14.12).
+ * `fit` takes a kept draft as far as it still fits here; null starts the form anew. `part`: its name when
+ * it is closed alone (`mayLeave`). */
 export function useFormDraft<T extends object>(
   name: string | null,
   initial: T,
   busy: boolean,
-  accept?: (v: T) => boolean,
+  fit: (v: T) => T | null = (v) => v,
+  part = name ?? '',
 ) {
   const slot = useFormSlot(name);
-  const [start] = useState(() => {
-    const value = read(slot.key);
-    if (value && matches(initial, value) && (!accept || accept(value as T))) {
-      return { initial, value: value as T, restored: true };
-    }
-    return { initial, value: initial, restored: false };
+  const [start, setStart] = useState(() => {
+    const kept = read(slot.key);
+    const value = kept && matches(initial, kept) ? fit(kept as T) : null;
+    return { initial, value: value ?? initial, restored: value !== null };
   });
   const [value, setValue] = useState(start.value);
+  if (!name && JSON.stringify(initial) !== JSON.stringify(start.initial)) {
+    setStart({ ...start, initial });
+    setValue(follow(start.initial, value, initial));
+  }
   const [failed, setFailed] = useState(false);
   const done = useRef(false);
   const dirty = JSON.stringify(value) !== JSON.stringify(start.initial);
-  const release = useDraftGuard(!done.current && (dirty || busy), !!slot.key && !failed && !busy);
+  const release = useDraftGuard(
+    !done.current && (dirty || busy),
+    !!slot.key && !failed && !busy,
+    part,
+  );
   useLayoutEffect(() => {
     if (!slot.key || done.current) return;
     if (!dirty) {
@@ -92,8 +93,8 @@ export function useFormDraft<T extends object>(
       return;
     }
     try {
-      sessionStorage.setItem(slot.key, JSON.stringify({ until: Date.now() + lifetime, value }));
-      setFailed(false);
+      drafts.setItem(slot.key, JSON.stringify(value));
+      setFailed(drafts.getItem(slot.key) === null);
     } catch {
       remove(slot.key);
       setFailed(true);
@@ -113,6 +114,35 @@ export function useFormDraft<T extends object>(
     slot.discard();
     release();
   }
+  /** For a form that stays open after it is sent: what went is no draft any more, in the tab or on the
+   * screen, also when the person has left this place meanwhile or come back to it. What has been written
+   * since stays. */
+  async function send(work: () => Promise<unknown>) {
+    const text = JSON.stringify(value);
+    going.set(slot.key, text);
+    let arrived = false;
+    try {
+      await work();
+      arrived = true;
+      if (JSON.stringify(read(slot.key)) === text) slot.discard();
+    } finally {
+      if (going.get(slot.key) === text) going.delete(slot.key);
+      const detail = { key: slot.key, text, arrived };
+      window.dispatchEvent(new CustomEvent('varde:sendt', { detail }));
+    }
+  }
+  const [, answered] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const hear = (e: Event) => {
+      const went = (e as CustomEvent<{ key: string; text: string; arrived: boolean }>).detail;
+      if (went.key !== slot.key) return;
+      if (went.arrived)
+        setValue((now) => (JSON.stringify(now) === went.text ? start.initial : now));
+      answered();
+    };
+    window.addEventListener('varde:sendt', hear);
+    return () => window.removeEventListener('varde:sendt', hear);
+  }, [slot.key]);
   const notice =
     !name || !dirty || done.current ? null : failed || !slot.key ? (
       <p className="under" role="alert">
@@ -124,5 +154,6 @@ export function useFormDraft<T extends object>(
         «Avbryt» for å slette det.
       </p>
     );
-  return { value, field, finish, notice };
+  const sending = going.get(slot.key) === JSON.stringify(value);
+  return { value, field, finish, send, sending, notice };
 }

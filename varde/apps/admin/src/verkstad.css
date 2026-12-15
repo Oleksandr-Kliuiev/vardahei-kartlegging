@@ -24,15 +24,13 @@
 .vk .vk-chipknapp:hover { border-color: var(--warning-fg); background: var(--warning-bg); }
 .vk-tal-merke { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--on-accent); color: var(--accent); font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
 .vk-telefonknapp { display: none !important; }
-.vk-melding { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink); font-size: 14px; }
-.vk-melding.vk-varsel { background: var(--warning-bg); }
-.vk-melding.vk-feilmelding { background: var(--danger-bg); color: var(--ink-strong); }
-.vk-melding > span { flex: 1 1 280px; }
 .vk-flate { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr) 330px; gap: 14px; }
 .vk-rute { position: relative; min-height: 0; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1), var(--edge); overscroll-behavior: contain; }
 .vk-redigering-flate { container: vk-red / inline-size; }
-.vk-telefon { min-height: 0; display: grid; align-content: start; justify-items: center; overflow-y: auto; }
-.vk-telefon .telefon { height: min(640px, calc(100dvh - 190px)); }
+.vk-telefon { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center; overflow-y: auto; }
+/* Telefonen tek det teksten under han ikkje treng: med ei melding øvst blei teksten før skoren av på midten */
+.vk-telefon .telefon-wrap { min-height: 0; grid-template-rows: minmax(250px, 640px) auto; align-content: start; }
+.vk-telefon .telefon { height: 100%; }
 .vk-telefon-lukk { display: none !important; }
 /* Stien */
 .vk-sti { display: flex; flex-direction: column; min-height: 100%; }
@@ -251,12 +249,14 @@
 /* Mellombreidd (bærbar 1280–1366): smalare sti og ein mindre telefon, så spørsmålet held breidda */
 @container (max-width: 1130px) {
   .vk-flate { grid-template-columns: minmax(196px, 220px) minmax(0, 1fr) 264px; }
+  .vk-telefon .telefon-wrap { grid-template-rows: minmax(250px, 525px) auto; }
   .vk-telefon .telefon { zoom: 0.82; }
 }
 /* Smalare vindauge: telefonen bak knappen; så éi kolonne med stien øvst */
 @container (max-width: 900px) {
   .vk-flate { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
-  .vk-telefon { display: none; }
+  .vk-telefon { display: none; grid-template-rows: none; }
+  .vk-telefon .telefon-wrap { grid-template-rows: none; }
   .vk-telefon .telefon { zoom: 1; }
   .vk.med-telefon .vk-telefon { display:grid; position:fixed; z-index:40; inset:0; margin:auto; width:min(356px,calc(100vw - 12px)); height:fit-content; max-height:calc(100dvh - 12px); padding:8px; border-radius:var(--r-xl); background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow-3),0 0 0 100vmax color-mix(in oklab,var(--ink-strong) 28%,transparent); overscroll-behavior:contain; }
   .vk.med-telefon .telefon { width:min(320px,calc(100vw - 32px)); height:min(640px,calc(100dvh - 148px)); min-height:250px; }

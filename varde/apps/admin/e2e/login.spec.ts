@@ -32,7 +32,8 @@ test('a non-member gets 403 with the Nynorsk text', async ({ page }) => {
   await scenario(['other-group']);
   const response = await page.goto('/auth/login');
   expect(response?.status()).toBe(403);
-  await expect(page.locator('body')).toContainText('Du har ikkje tilgang til Varde.');
+  await expect(page.locator('body')).toContainText('Du har ikkje tilgang til Varde');
+  await expect(page.getByRole('link', { name: 'Vel ein annan konto' })).toBeVisible();
   expect((await page.request.get('/auth/me')).status()).toBe(401);
 });
 

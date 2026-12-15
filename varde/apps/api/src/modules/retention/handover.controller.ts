@@ -36,11 +36,12 @@ export class HandoverController {
   }
   @Get('handover/:id.zip')
   download(@Param('id', ParseUUIDPipe) id: string, @Res() reply: FastifyReply) {
-    const bytes = this.handover.take(id);
+    // Before the headers: an error is answered as JSON.
+    const file = this.handover.take(id);
     return reply
       .header('Cache-Control', 'no-store')
       .header('Content-Disposition', 'attachment; filename="varde-data.zip"')
       .type('application/zip')
-      .send(Buffer.from(bytes));
+      .send(file);
   }
 }

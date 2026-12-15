@@ -3,17 +3,17 @@ import { execFileSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';
 import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 
-export async function word(body?: string) {
+export async function word(body?: string, part = 'document') {
   const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
   await zip.add(
     '[Content_Types].xml',
     new TextReader(
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     ),
   );
   const p = (s: string) => '<w:p><w:r><w:t>' + s + '</w:t></w:r></w:p>';
   await zip.add(
-    'word/document.xml',
+    `word/${part}.xml`,
     new TextReader(
       body ??
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -50,16 +50,17 @@ export function pdf(value = 'Kontroll av kopi') {
   );
 }
 
-// A real bitmap on the second page. No text operator or alternate text on that page.
-export function mixedPdf(count = 1) {
+// A real bitmap on the second page. No text operator or alternate text on that page, unless a
+// `stamp` is given: then the picture is as large as a sheet, with the stamp as text below.
+export function mixedPdf(count = 1, stamp = '') {
   const pgm = execFileSync('pdftoppm', ['-singlefile', '-scale-to', '1600', '-gray', '-'], {
     input: pdf('Kontroll av kopi'),
   });
   const raster = deflateSync(pgm.subarray(-1600 * 400)).toString('latin1');
   const stream = (content: string) =>
     '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream';
-  const scan =
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 100] /Resources << /XObject << /S 7 0 R >> >> /Contents 6 0 R >>';
+  const [width, height] = stamp ? [1200, 300] : [400, 100];
+  const scan = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 4 0 R >> /XObject << /S 7 0 R >> >> /Contents 6 0 R >>`;
   const refs = Array.from({ length: count }, (_, i) => i + 8 + ' 0 R');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -67,7 +68,10 @@ export function mixedPdf(count = 1) {
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 100] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     stream('BT /F1 12 Tf 16 80 Td (Samandrag) Tj ET'),
-    stream('q 400 0 0 100 0 0 cm /S Do Q'),
+    stream(
+      `q ${width} 0 0 ${height} 0 0 cm /S Do Q` +
+        (stamp && ` BT /F1 12 Tf 16 8 Td (${stamp}) Tj ET`),
+    ),
     stream(raster).replace(
       '<<',
       '<< /Type /XObject /Subtype /Image /Width 1600 /Height 400 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode',

@@ -194,7 +194,15 @@ export function Publiser(p: PubliserProps) {
     <aside className="vk-skuff" role="dialog" aria-modal="true" aria-labelledby="vk-pub-tittel">
       <header className="vk-skuff-topp">
         <h2 id="vk-pub-tittel">Klar til å publisere v{no}?</h2>
-        <button ref={close} type="button" className="iconbtn" aria-label="Lukk" onClick={p.onClose}>
+        {/* While a step is on its way the panel stays: the page behind it could be changed meanwhile. */}
+        <button
+          ref={close}
+          type="button"
+          className="iconbtn"
+          aria-label="Lukk"
+          aria-disabled={p.busy || undefined}
+          onClick={p.onClose}
+        >
           <Icon name="lukk" />
         </button>
       </header>

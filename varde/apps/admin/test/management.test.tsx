@@ -54,7 +54,9 @@ it('launch selects all/none, uses defaults, submits once and shows invitation li
   input(view.div.querySelector('[name="name"]')!, 'Ny runde');
   input(felt('Frist for'), '2099-01-01');
   act(() => {
-    view!.div.querySelector<HTMLSelectElement>('[name="version"]')!.value = 'v';
+    const version = view!.div.querySelector<HTMLSelectElement>('[name="version"]')!;
+    version.value = 'v';
+    version.dispatchEvent(new Event('change', { bubbles: true }));
     view!.div.querySelector<HTMLInputElement>('[name="open"]')!.click();
     view!.div
       .querySelector('form')!
@@ -185,5 +187,25 @@ it('client edits save the name and tags, and no head count (01.12)', async () =>
       method: 'PUT',
       body: JSON.stringify({ name: 'Endra', tags: [] }),
     }),
+  );
+});
+
+it('an open edit follows what somebody else saves meanwhile, and keeps what is written here', async () => {
+  const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
+  vi.stubGlobal('fetch', fetcher);
+  const client = { id: 'c', name: 'Test', slug: 'test', tags: ['kommune'], archived_at: null };
+  view = mount(<ClientForm client={client} />, true);
+  input(view.div.querySelector('[name="name"]')!, 'Test AS');
+  view.rerender(<ClientForm client={{ ...client, name: 'Test ASA', tags: ['kommune', 'it'] }} />);
+  expect(view.div.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe('Test AS');
+  act(() => {
+    view!.div
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/admin/clients/c',
+    expect.objectContaining({ body: JSON.stringify({ name: 'Test AS', tags: ['kommune', 'it'] }) }),
   );
 });

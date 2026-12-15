@@ -7,6 +7,10 @@
 }
 @media (max-width: 56rem) { .landskap { border-radius: 0; margin-top: 6px; } }
 .landskap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* In a low window the question and the first answer come first. This unseen box says how high the trail strip
+   may then be; landscape.ts reads it and frames the picture for that height, so it still fills the width. */
+.landskap .rom { position: absolute; visibility: hidden; pointer-events: none; width: 0; height: 0; }
+@media (max-height: 740px) { .landskap .rom { height: clamp(64px, calc(42svh - 142px), 155px); } }
 .boble {
   position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap;
   font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
@@ -17,6 +21,8 @@
 .boble::after { content: ""; position: absolute; left: var(--pil, 50%); bottom: -4px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--accent); }
 .boble[data-skjult="true"] { opacity: 0; }
 .boble .rull { display: inline-block; min-width: 1.2ch; text-align: right; }
+/* A text without a number («Du er på toppen») stands in the middle, not beside an empty place for one. */
+.boble .rull:empty { display: none; }
 /* Teksten blir klipt når bobla endrar breidd (pila utanfor blir ikkje klipt); litt luft over og under for p og g */
 .boble-tekst { display: block; overflow: hidden; padding: 2px 0; margin: -2px 0; }
 

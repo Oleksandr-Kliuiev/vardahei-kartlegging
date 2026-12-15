@@ -1,16 +1,22 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Lang } from '@varde/schema/template/texts';
 import { reduced, setMotion, setTheme, viewTransition } from '@varde/ui/motion';
 import { ui } from './i18n/ui.js';
 
 /** Choices apply to this page only. A respondent's preferences never touch the draft. */
 export function Display({ lang }: { lang: Lang }) {
-  const [dark, setDark] = useState(
-    () =>
-      document.documentElement.dataset['theme'] === 'dark' ||
-      (!document.documentElement.dataset['theme'] &&
-        !!window.matchMedia?.('(prefers-color-scheme: dark)').matches),
-  );
+  const shown = () =>
+    document.documentElement.dataset['theme'] === 'dark' ||
+    (!document.documentElement.dataset['theme'] &&
+      !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const [dark, setDark] = useState(shown);
+  // Until somebody chooses here, the page follows the device, and so does the button.
+  useEffect(() => {
+    const device = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const follow = () => setDark(shown);
+    device?.addEventListener?.('change', follow);
+    return () => device?.removeEventListener?.('change', follow);
+  }, []);
   const [still, setStill] = useState(reduced);
   const theme = ui(lang, dark ? 'lystTema' : 'morktTema');
   const motion = ui(lang, still ? 'startRorsle' : 'stoppRorsle');

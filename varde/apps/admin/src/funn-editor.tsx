@@ -82,7 +82,7 @@ function EditorForm({
   const dirty = sorted(draft) !== sorted(rule);
   const issues = problems(draft, detail);
   const set = (change: Partial<Rule>) => setDraft((d) => ({ ...d, ...change }));
-  useDraftGuard(dirty || busy);
+  useDraftGuard(dirty || busy, false, 'regel');
   useEffect(() => {
     if (busy || dirty || latest.version <= rule.version) return;
     setRule(latest);
@@ -91,7 +91,7 @@ function EditorForm({
   }, [latest, rule.version, dirty, busy]);
 
   async function takeLatest() {
-    if (busy || !mayLeave()) return;
+    if (busy || !mayLeave('regel')) return;
     setBusy(true);
     try {
       const fresh = await client.fetchQuery({
@@ -270,7 +270,7 @@ function EditorForm({
                   className="linkbtn"
                   disabled={busy}
                   onClick={() => {
-                    if (mayLeave()) setDraft({ ...v.rule, version: rule.version });
+                    if (mayLeave('regel')) setDraft({ ...v.rule, version: rule.version });
                   }}
                 >
                   Hent inn i redigeringa

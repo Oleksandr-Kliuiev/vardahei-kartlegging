@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { clientFields } from './clients.service.js';
 import { PrivacyService } from '../modules/privacy/privacy.service.js';
 import { namesOf } from '../modules/auth/people.js';
+import { versionFacts, withTitle } from '../modules/surveys/version-facts.js';
 
 // Only known area keys enter the query. Events outside the three named
 // groups (including retention, reads and exports) belong to Personvern.
@@ -50,30 +51,9 @@ export class AdminService {
     const rows = await this.prisma.templateVersion.findMany({
       where: { status: 'published', template: { audience: { not: 'interview' } } },
       orderBy: [{ template_id: 'asc' }, { version_no: 'desc' }],
-      select: {
-        id: true,
-        label: true,
-        // «v2», the number «Skjema» shows (09.12): the wizard names a version the same way.
-        version_no: true,
-        // An import from before Varde is history, not a newer form: the wizard says so.
-        origin: true,
-        published_at: true,
-        template: { select: { key: true, name: true } },
-        content: true,
-      },
+      select: versionFacts,
     });
-    return rows.map(({ content, ...v }) => {
-      const c = content as { questions?: unknown; intro?: { title?: { nn?: unknown } } } | null;
-      const title = c?.intro?.title?.nn;
-      return {
-        ...v,
-        // The title people read (2.17): new surveys have keys made from their titles.
-        // A name given in Varde (11.11) comes first.
-        title:
-          v.template.name?.trim() || (typeof title === 'string' && title.trim() ? title : null),
-        question_count: Array.isArray(c?.questions) ? c.questions.length : 0,
-      };
-    });
+    return rows.map(withTitle);
   }
 
   /** Rounds with their clients; `released` says a client report can be made (5.1). */

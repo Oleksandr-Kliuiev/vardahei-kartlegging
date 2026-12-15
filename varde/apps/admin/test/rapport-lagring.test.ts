@@ -1,6 +1,6 @@
 import { activateSession, drafts } from '../src/draft-session.js';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { RapportLagring } from '../src/rapport-lagring.js';
+import { RapportLagring, rapportStore } from '../src/rapport-lagring.js';
 
 const field = 'i:item:comment';
 const other = 'i:item:note';
@@ -106,5 +106,93 @@ describe('report drafts when following source links', () => {
     expect(store.saved(field)).toBe('Nyare');
     expect(store.conflicts.size).toBe(0);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  /** The server of one report: it can save and lose the answer, or have no session. */
+  function server(values: Record<string, string>) {
+    const state = { mode: 'ok' as 'ok' | 'lost' | 'signed out', values, puts: 0 };
+    const answer = (_url: string, init: RequestInit) => {
+      state.puts += 1;
+      if (state.mode === 'signed out') return Promise.resolve(new Response('{}', { status: 401 }));
+      const put = JSON.parse(init.body as string) as Record<'field' | 'value' | 'expect', string>;
+      const current = state.values[put.field];
+      if (current !== put.expect)
+        return Promise.resolve(Response.json({ current }, { status: 409 }));
+      state.values[put.field] = put.value;
+      return state.mode === 'lost'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(Response.json({}));
+    };
+    vi.stubGlobal('fetch', vi.fn(answer));
+    vi.stubGlobal('location', { pathname: '/admin', search: '', assign: vi.fn() });
+    return state;
+  }
+
+  it.each(['typing on', 'a reload'])(
+    'a save whose answer is lost is no change by somebody else (%s)',
+    async (then) => {
+      const api = server({ comment: 'Før', note: '' });
+      let store = await open();
+      api.mode = 'lost';
+      store.set(field, 'Første setning.');
+      expect(await store.flush()).toBe(false);
+      expect(api.values.comment).toBe('Første setning.');
+      store.set(field, 'Første setning. Andre setning.');
+      api.mode = 'ok';
+      if (then === 'a reload') {
+        store.dispose();
+        store = new RapportLagring('synthetic');
+        store.sync({ ...initial, [field]: 'Første setning.' });
+      }
+      expect(await store.flush()).toBe(true);
+      expect(store.conflicts.size).toBe(0);
+      expect(api.values.comment).toBe('Første setning. Andre setning.');
+      expect(store.unsent).toBe(false);
+      expect(drafts.getItem(backup)).toBeNull();
+    },
+  );
+
+  it('sends what waits as soon as the network is back, not when the next attempt is due', async () => {
+    const send = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', send);
+    const store = rapportStore('synthetic');
+    store.sync(initial);
+    store.set(field, 'Utan nett');
+    expect(await store.flush()).toBe(false);
+    expect(store.state.kind).toBe('offline');
+    send.mockImplementation(() => Promise.resolve(Response.json({ rev: 2 })));
+    window.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(store.saved(field)).toBe('Utan nett'), 1000);
+    expect(store.state.kind).toBe('saved');
+  });
+
+  it('a choice made as the session ended is sent after the sign-in, unless it was changed since', async () => {
+    const api = server({ level: 'bra' });
+    const choice = 'i:item:level';
+    const opened = (level: string) => {
+      const store = new RapportLagring('synthetic');
+      store.sync({ [choice]: level });
+      return store;
+    };
+    api.mode = 'signed out';
+    const store = opened('bra');
+    store.set(choice, 'kritisk');
+    expect(await store.flush()).toBe(false);
+    expect(store.unsent).toBe(true);
+    const copy = drafts.getItem(backup)!;
+    api.mode = 'ok';
+    expect(await opened('bra').flush()).toBe(true);
+    expect(api.values.level).toBe('kritisk');
+    expect(drafts.getItem(backup)).toBeNull();
+    // Another screen chose something else in the meantime: theirs stands, and there is nothing to ask.
+    drafts.setItem(backup, copy);
+    api.values.level = 'merk';
+    api.puts = 0;
+    const later = opened('merk');
+    expect(await later.flush()).toBe(true);
+    expect(later.value(choice)).toBe('merk');
+    expect(later.conflicts.size).toBe(0);
+    expect(api.puts).toBe(0);
+    expect(drafts.getItem(backup)).toBeNull();
   });
 });

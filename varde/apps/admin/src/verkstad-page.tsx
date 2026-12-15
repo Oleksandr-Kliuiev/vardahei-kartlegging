@@ -5,19 +5,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import type { Question } from '../../../packages/schema/src/template/question.js';
-import { api, mutate } from './api.js';
+import { ApiError, api, mutate } from './api.js';
 import { goTo } from './nav.js';
 import { WorkshopPhone, BackToTrail, focusEditor } from './phone-preview.js';
-import { ErrorMessage } from './queries.js';
+import { useSurveys } from './queries.js';
 import { useToast } from './shell.js';
 import type { EditorVersion, SurveySummary } from './survey-models.js';
 import { LANG_NAME, type Issue } from './verkstad-felt.js';
 import { useHistory } from './verkstad-historikk.js';
-import { dropBackup, readBackup, savesOf, useAutosave } from './verkstad-lagring.js';
+import { savesOf, useOwner } from './verkstad-lagring.js';
 import {
   NODE,
   addSection,
-  canonical,
   frozenChanges,
   insertQuestion,
   issueNode,
@@ -43,24 +42,28 @@ import {
 import { Invitasjon, Leiardel, OmSkjemaet, Seksjon, Slutt, Velkomen } from './verkstad-nodar.js';
 import { Publiser } from './verkstad-publiser.js';
 import { useSpelling } from './verkstad-merke.js';
-import { lastNode, useHaldFram } from './hald-fram.js';
+import { lastNode, useHaldFram, useStanding } from './hald-fram.js';
 import { Bank } from './verkstad-bank.js';
 import { Meir, notesQuery, openNotes } from './verkstad-meir.js';
 import { Omsetjing } from './verkstad-omsetjing.js';
 import { diffQuestions, withText } from './verkstad-tekst.js';
 import { duplicatedInto } from './verkstad-kopier.js';
 import { Versjonar } from './verkstad-versjonar.js';
+import { useHere, useNextDraft } from './verkstad-neste.js';
 import { useModal } from './widgets.js';
 import { emptyTexts } from '../../../packages/schema/src/template/respondent-texts.js';
 import { Meldingar, Topp } from './verkstad-topp.js';
 import { Sporsmal } from './verkstad-sporsmal.js';
 import { Sti } from './verkstad-sti.js';
+import { Uopna } from './verkstad-sletta.js';
+import { useUnsaved } from './verkstad-ulagra.js';
 import { expressionWords } from './verkstad-vilkar.js';
 import './verkstad.css';
 
 const nodeOf = nodeOfOwner;
 
 export function VerkstadPage({ id }: { id: string }) {
+  const mine = useOwner(id); // From now on no earlier visit saves this version while it is being read.
   // The workshop starts from what the server has now (never a cached copy), after any save of this
   // version that is still on its way.
   const version = useQuery({
@@ -72,21 +75,28 @@ export function VerkstadPage({ id }: { id: string }) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const list = useQuery({
-    queryKey: ['surveys'],
-    queryFn: () => api<SurveySummary[]>('/api/admin/surveys'),
-  });
-  if (!version.data || !version.isFetchedAfterMount || !list.data)
-    return (
-      <section className="del">
-        <ErrorMessage error={version.error ?? list.error} />
-        {!version.error && !list.error && <p role="status">Hentar skjemaet …</p>}
-      </section>
-    );
-  return <Verkstad key={version.data.id} initial={version.data} surveys={list.data} />;
+  const list = useSurveys();
+  const error = version.isFetchedAfterMount ? version.error : null;
+  const gone = error instanceof ApiError && error.status === 404;
+  // A version deleted since the last visit is not opened from the copy of that visit, and without an answer
+  // from the server it is not opened at all: the copy can be older than what the server has (15.12). Deleted
+  // while it is open, it stays on the screen with what has been written in it, and the save says so.
+  const opened = useRef('');
+  if (version.data && version.isFetchedAfterMount && !version.error) opened.current = id;
+  if (!version.data || opened.current !== id || !list.data)
+    return <Uopna id={id} error={error ?? list.error} gone={gone} />;
+  return <Verkstad key={version.data.id} initial={version.data} surveys={list.data} mine={mine} />;
 }
 
-function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: SurveySummary[] }) {
+function Verkstad({
+  initial,
+  surveys,
+  mine,
+}: {
+  initial: EditorVersion;
+  surveys: SurveySummary[];
+  mine: () => boolean;
+}) {
   const queries = useQueryClient();
   const toast = useToast();
   const template = surveys.find((s) => s.id === initial.template_id);
@@ -94,7 +104,6 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   const baseRef = versions.find(
     (v) => v.status === 'published' && v.version_no < initial.version_no,
   );
-  const draftRef = versions.find((v) => v.status === 'draft' && v.id !== initial.id);
   const base = useQuery({
     queryKey: ['surveys', 'version', baseRef?.id],
     queryFn: () => api<EditorVersion>(`/api/admin/surveys/versions/${baseRef!.id}`),
@@ -106,29 +115,28 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   const readOnly = saved.status !== 'draft';
   const languages = content.required_languages as Lang[];
   const [lang, setLang] = useState<Lang>('nn');
-  const [sel, setSel] = useState<string>(
+  const [sel, setSel] = useStanding(
     () => lastNode(initial.id, content) ?? content.questions[0]?.id ?? NODE.intro,
+    content,
   );
   useHaldFram(saved.id, content.intro.title.nn || content.key, sel);
   const [ask, setAsk] = useState(0);
   const [unlocked, setUnlocked] = useState<ReadonlySet<string>>(new Set());
   const [issues, setIssues] = useState<Issue[]>([]);
   // One side panel at a time: publishing or the versions; «Omsetjing» replaces the three panes.
-  const [panel, setPanel] = useState<'publiser' | 'versjonar' | 'bank' | null>(null);
+  const [panel, showPanel] = useState<'publiser' | 'versjonar' | 'bank' | null>(null);
   const [bankAt, setBankAt] = useState<number | 'leader'>(0);
   // Open notes per trail node (2.18): a mark on the trail, the notes at the question.
   const notes = useQuery(notesQuery(initial.id));
   const [view, setView] = useState<'verkstad' | 'omsetjing'>('verkstad');
   const [phone, setPhone] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A panel stays while a step from it is on its way: what was written meanwhile, publishing wiped (15.12).
+  const setPanel = (next: typeof panel) => {
+    if (next || !busy) showPanel(next);
+  };
   const [error, setError] = useState('');
-  const [confirmReload, setConfirmReload] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const [backup, setBackup] = useState(() => {
-    const b = readBackup(initial.id);
-    return b && !readOnly && canonical(b.content) !== canonical(initial.content) ? b : null;
-  });
-  // A saved version is what this page and the next visit start from.
   const keep = useCallback(
     (v: EditorVersion) => {
       setSaved(v);
@@ -136,8 +144,14 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
     },
     [queries],
   );
-  const onSaved = keep;
-  const save = useAutosave(saved, content, onSaved, !readOnly);
+  const { save, backup, notices, overtaken } = useUnsaved({
+    initial,
+    saved,
+    history,
+    onSaved: keep,
+    mine,
+    say: toast,
+  });
 
   useEffect(() => {
     document.title = `${content.intro.title.nn || content.key} – Skjema – Varde`;
@@ -243,6 +257,9 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
     );
     setSel(`:seksjon:${(at < 0 ? sections.length - 1 : at) + 1}`);
   };
+  // «Angre» belongs to this page and the draft on it: the notice goes with them, or the press does nothing.
+  const undoing = useRef<(() => void)[]>([]);
+  useEffect(() => () => undoing.current.forEach((dismiss) => dismiss()), [readOnly]);
   const remove = (q: Question) => {
     const order = ordered(content);
     const i = order.findIndex((x) => x.id === q.id);
@@ -255,17 +272,19 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
     const used = content.questions.filter(
       (x) => x.visible_if !== undefined && ref.test(JSON.stringify(x.visible_if)),
     );
-    toast(
-      used.length
-        ? `${q.id} er sletta. Vilkåret til ${used.map((u) => u.id).join(', ')} viser no til eit spørsmål som ikkje finst.`
-        : `${q.id} er sletta.`,
-      {
-        label: 'Angre',
-        run: () => {
-          change((c) => (c === after ? before : restoreQuestion(c, before, q.id)));
-          select(q.id);
+    undoing.current.push(
+      toast(
+        used.length
+          ? `${q.id} er sletta. Vilkåret til ${used.map((u) => u.id).join(', ')} viser no til eit spørsmål som ikkje finst.`
+          : `${q.id} er sletta.`,
+        {
+          label: 'Angre',
+          run: () => {
+            change((c) => (c === after ? before : restoreQuestion(c, before, q.id)));
+            select(q.id);
+          },
         },
-      },
+      ),
     );
   };
   const duplicate = (q: Question) => {
@@ -275,32 +294,49 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   };
   const move = (id: string, place: Place) => change((c) => moveQuestion(c, id, place));
 
-  const accept = async (l: Lang) => {
+  const here = useHere();
+  /** A step on the saved draft. Somebody else can have been first: then the page shows what there is now. */
+  const step = async (failed: string, work: () => Promise<void>) => {
     setBusy(true);
     setError('');
     try {
+      await work().catch(async (e: unknown) => {
+        // What the server has instead can be a save from here whose answer was lost: then the step goes again.
+        if (!(e instanceof ApiError && e.status === 409 && (await save.settle()))) throw e;
+        await work();
+      });
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      const elsewhere = status === 409 ? await overtaken().catch(() => '') : '';
+      const said = e instanceof Error ? e.message : failed;
+      setError(elsewhere || (status === 404 ? 'Utkastet er sletta ein annan stad.' : said));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const path = `/api/admin/surveys/versions/${saved.id}`;
+  const accept = (l: Lang) =>
+    step('Kunne ikkje godkjenne.', async () => {
       const current = await save.flush();
       if (!current) throw new Error('Utkastet må vere lagra før du godkjenner.');
-      await mutate(`/api/admin/surveys/versions/${current.id}/accept`, 'POST', {
-        content_hash: current.content_hash,
-        lang: l,
-      });
-      keep(await api<EditorVersion>(`/api/admin/surveys/versions/${current.id}`));
+      const { content_hash } = current;
+      await mutate(`${path}/accept`, 'POST', { content_hash, lang: l });
+      const next = await api<EditorVersion>(path);
+      // Saved by somebody else right after: with that the approval is gone, and their text is not on this page.
+      if (next.content_hash !== content_hash)
+        throw new ApiError(409, 'Utkastet er endra ein annan stad.');
+      keep(next);
       toast(
         l === 'nn'
           ? 'Korrekturen på nynorsk er merkt som gjort.'
           : `Teksten på ${LANG_NAME[l]} er godkjend.`,
       );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Kunne ikkje godkjenne.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const publish = async () => {
-    setBusy(true);
-    setError('');
-    try {
+    });
+  const publish = () =>
+    step('Kunne ikkje publisere.', async () => {
+      // Afterwards the version is locked, and kept work could only go to a new draft.
+      if (backup)
+        throw new Error('Vel først om du vil hente inn dei ulagra endringane, øvst på sida.');
       const current = await save.flush();
       if (!current) throw new Error('Utkastet må vere lagra før du publiserer.');
       // Only what was chosen: an unchosen change is refused by the server as well.
@@ -309,74 +345,53 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
           .filter((f) => f.semantic || spelling[f.id])
           .map((f) => [f.id, f.semantic ? 'semantic' : 'orthographic']),
       );
-      await mutate(`/api/admin/surveys/versions/${current.id}/publish`, 'POST', {
-        content_hash: current.content_hash,
+      const { content_hash } = current;
+      await mutate(`${path}/publish`, 'POST', {
+        content_hash,
         confirmed: true,
         frozen_changes: changes,
       });
-      const next = await api<EditorVersion>(`/api/admin/surveys/versions/${current.id}`);
+      // It is published whether or not the server answers the next question.
+      const published_at = new Date().toISOString();
+      const next = await api<EditorVersion>(path).catch((): EditorVersion => ({
+        ...current,
+        status: 'published',
+        published_at,
+      }));
       keep(next);
       history.reset(next.content);
       void queries.invalidateQueries({ queryKey: ['surveys'] });
       void queries.invalidateQueries({ queryKey: ['rounds'] });
       forget();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Kunne ikkje publisere.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const discard = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const current = await save.flush();
-      if (!current) throw new Error('Utkastet må vere lagra før det kan sletast.');
-      const done = await mutate<{ survey_removed: boolean }>(
-        `/api/admin/surveys/versions/${current.id}`,
-        'DELETE',
-        { content_hash: current.content_hash },
-      );
+    });
+  const discard = () =>
+    step('Kunne ikkje slette utkastet.', async () => {
+      // What cannot be saved does not keep the draft from being deleted: it stays in the tab.
+      const { content_hash } = (await save.flush()) ?? save.known();
+      const done = await mutate<{ survey_removed: boolean }>(path, 'DELETE', {
+        content_hash,
+      }).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      });
       forget();
       void queries.invalidateQueries({ queryKey: ['surveys'] });
       toast(
-        done.survey_removed
-          ? 'Skjemaet er flytta til papirkorga.'
-          : `Utkastet v${saved.version_no} er flytta til papirkorga.`,
+        !done
+          ? 'Utkastet var alt sletta ein annan stad.'
+          : done.survey_removed
+            ? 'Skjemaet er flytta til papirkorga.'
+            : `Utkastet v${saved.version_no} er flytta til papirkorga.`,
       );
       const last = versions
-        .filter((v) => v.status === 'published' && v.id !== current.id)
+        .filter((v) => v.status === 'published' && v.id !== saved.id)
         .sort((a, b) => b.version_no - a.version_no)[0];
-      goTo(done.survey_removed || !last ? '/admin/surveys' : `/admin/surveys/${last.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Kunne ikkje slette utkastet.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  /** A new draft, built on the version asked for — by default the one open (2.16, wave C: the
-   * «Versjonar» panel offers any published version, so going back is one press, not a hunt). */
-  const newDraft = async (from = saved.id) => {
-    if (draftRef) return goTo(`/admin/surveys/${draftRef.id}`);
-    setBusy(true);
-    try {
-      const max = Math.max(...versions.map((v) => v.version_no), saved.version_no);
-      const draft = await mutate<EditorVersion>(
-        `/api/admin/surveys/${saved.template_id}/drafts`,
-        'POST',
-        {
-          label: `v${max + 1}`,
-          copy_from: from,
-        },
-      );
-      void queries.invalidateQueries({ queryKey: ['surveys'] });
-      goTo(`/admin/surveys/${draft.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Kunne ikkje lage utkast.');
-    } finally {
-      setBusy(false);
-    }
-  };
+      if (here())
+        goTo(
+          !done || done.survey_removed || !last ? '/admin/surveys' : `/admin/surveys/${last.id}`,
+        );
+    });
+  const nextDraft = useNextDraft({ saved, survey: template, here, setBusy, say: toast });
 
   // ⌘Z / ⇧⌘Z everywhere in the workshop; Alt+↑/↓ moves the chosen question when no field has focus.
   useEffect(() => {
@@ -389,7 +404,7 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
         e.key.toLowerCase() === 'z' &&
         !target?.classList.contains('vk-json')
       ) {
-        if (readOnly) return;
+        if (readOnly || busy) return;
         e.preventDefault();
         if (e.shiftKey) history.redo();
         else history.undo();
@@ -397,7 +412,8 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
         e.altKey &&
         (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
         !field &&
-        !readOnly
+        !readOnly &&
+        !busy
       ) {
         if (!content.questions.some((q) => q.id === sel)) return;
         e.preventDefault();
@@ -422,6 +438,8 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
         : section !== null
           ? (sectionsOf(content)[section]?.questions[0]?.id ?? ':intro')
           : ':intro');
+  const now = useRef(content);
+  now.current = content;
   const onHere = useCallback((at: string) => {
     if (at === ':intro')
       setSel((s) =>
@@ -429,7 +447,8 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
       );
     else if (at === ':leiar') setSel(NODE.leader);
     else if (at === ':slutt') setSel(NODE.end);
-    else if (!at.startsWith(':')) setSel(at);
+    // A press in the phone just after its question was deleted here: the phone does not know yet.
+    else if (now.current.questions.some((x) => x.id === at)) setSel(at);
   }, []);
   const baseLabel = baseRef ? `v${baseRef.version_no}` : 'førre versjon';
   const nodeProps = {
@@ -442,6 +461,7 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   const editor = q ? (
     <Sporsmal
       key={q.id}
+      versionId={saved.id}
       content={content}
       q={q}
       lang={lang}
@@ -467,6 +487,7 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
   ) : sel === NODE.settings ? (
     <OmSkjemaet
       {...nodeProps}
+      versionId={saved.id}
       versionLabel={`${readOnly ? 'Publisert' : 'Utkast'} v${saved.version_no}`}
     />
   ) : sel === NODE.intro ? (
@@ -520,43 +541,22 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
         phone={phone}
         onPhone={() => setPhone(!phone)}
         busy={busy}
-        draftNo={draftRef?.version_no ?? null}
-        nextNo={Math.max(...versions.map((v) => v.version_no), saved.version_no) + 1}
+        draftNo={nextDraft.known?.version_no ?? null}
+        nextNo={nextDraft.no}
         left={left}
-        onNewDraft={() => void newDraft()}
+        onNewDraft={() => void nextDraft.open()}
         onPanel={() => openPanel('publiser')}
         view={view}
         onView={setView}
         onVersions={() => openPanel('versjonar')}
       />
       <Meldingar
+        saved={saved}
         readOnly={readOnly}
-        versionNo={saved.version_no}
-        backup={backup}
-        backupOutdated={!!backup && backup.hash !== saved.content_hash}
-        onRestore={() => {
-          if (backup) {
-            save.restore(backup.hash);
-            change(() => backup.content);
-          }
-          setBackup(null);
-        }}
-        onDiscard={() => {
-          dropBackup(initial.id);
-          setBackup(null);
-        }}
-        conflict={save.state.kind === 'conflict'}
-        confirmReload={confirmReload}
-        onReload={() => {
-          if (!confirmReload) return setConfirmReload(true);
-          void save.fetchLatest().then((fresh) => {
-            save.resolved(fresh);
-            keep(fresh);
-            history.reset(fresh.content);
-            setConfirmReload(false);
-          });
-        }}
-        onOverwrite={() => void save.overwrite()}
+        {...notices}
+        nextNo={nextDraft.no}
+        busy={busy}
+        onCarry={() => void nextDraft.open()}
       />
       {view === 'omsetjing' ? (
         <Omsetjing
@@ -670,10 +670,10 @@ function Verkstad({ initial, surveys }: { initial: EditorVersion; surveys: Surve
         <Versjonar
           versions={versions}
           current={saved.id}
-          hasDraft={draftRef !== undefined || saved.status === 'draft'}
+          hasDraft={nextDraft.known !== undefined || saved.status === 'draft'}
           busy={busy}
           onOpen={(id) => goTo(`/admin/surveys/${id}`)}
-          onDraftFrom={(id) => void newDraft(id)}
+          onDraftFrom={(id) => void nextDraft.open(id)}
           onClose={() => setPanel(null)}
         />
       )}

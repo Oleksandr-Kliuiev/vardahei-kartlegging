@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import fastifyCookie from '@fastify/cookie';
+import { UnsupportedMediaTypeException } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { registerAdminStatic } from './admin/static.js';
 import { registerRunnerStatic } from './runner/static.js';
@@ -23,7 +24,7 @@ export async function configureApp<T extends NestFastifyApplication>(app: T): Pr
   // buffered, and ordinary JSON endpoints keep Fastify's usual body limit.
   http.addContentTypeParser('application/vnd.varde.document', (req, stream, done) => {
     if (req.method !== 'POST' || !/^\/api\/admin\/clients\/[\da-f-]+\/documents$/i.test(req.url))
-      return done(Object.assign(new Error('Ugyldig filtype.'), { statusCode: 415 }));
+      return done(new UnsupportedMediaTypeException('Ugyldig filtype.'));
     done(null, stream);
   });
   app.useGlobalFilters(new QuerySafeExceptionFilter());

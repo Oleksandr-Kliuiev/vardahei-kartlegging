@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { Icon, type IconName } from './icons.js';
 import { LaunchForm } from './launch-form.js';
-import type { Progress } from './models.js';
+import { type Progress, versionNo, versionTitle } from './models.js';
 import { ErrorMessage, useClients } from './queries.js';
 import type { LivePanel } from './seminar-live-models.js';
 import { go, type SeminarDetail } from './seminar-models.js';
@@ -104,12 +104,7 @@ function Choose({
   if (linked)
     return (
       <span className="sem-kople">
-        <button
-          type="button"
-          className="btn sm ghost"
-          disabled={busy}
-          onClick={() => void link(null)}
-        >
+        <button type="button" className="btn sm" disabled={busy} onClick={() => void link(null)}>
           Ta bort koplinga
         </button>
         <ErrorMessage error={error} />
@@ -249,6 +244,10 @@ function AfterLaunch({
   );
 }
 
+/** «IT-sikkerheit i kvardagen · v3», as «Rundar» names the survey of a round. */
+const surveyOf = (step: RoundStep | null) =>
+  step?.version && `${versionTitle(step.version)} · ${versionNo(step.version)}`;
+
 export function RoundsCard({ seminar, onLive }: { seminar: SeminarDetail; onLive: () => void }) {
   const card = useQuery({
     queryKey: roundsKey(seminar.id),
@@ -273,7 +272,7 @@ export function RoundsCard({ seminar, onLive }: { seminar: SeminarDetail; onLive
                 icon="flagg"
                 eyebrow="Før seminaret"
                 title={data.before?.name ?? 'Inga undersøking er kopla til'}
-                lines={[data.before?.template]}
+                lines={[surveyOf(data.before)]}
                 state={state(data.before)}
               >
                 {data.before && <RoundLine step={data.before} slot="before" />}
@@ -290,7 +289,7 @@ export function RoundsCard({ seminar, onLive }: { seminar: SeminarDetail; onLive
                 icon="send"
                 eyebrow="Etter seminaret"
                 title={data.after?.name ?? 'Inga undersøking enno'}
-                lines={[data.after?.template]}
+                lines={[surveyOf(data.after)]}
                 state={state(data.after)}
               >
                 {data.after && <RoundLine step={data.after} slot="after" />}

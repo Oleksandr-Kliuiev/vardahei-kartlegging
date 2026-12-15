@@ -90,6 +90,13 @@ describe('scale and NPS renderers (1.13b)', () => {
     expect(root.textContent).toContain('Låg');
     expect(root.textContent).toContain('Høg');
     expect(root.querySelector('.fri')).not.toBeNull();
+    expect(root.textContent).toContain('Neste rad utan svar · a');
+  });
+  it('a scale with one row has no next row to go to', () => {
+    const scale = questions[3]!;
+    mount({ ...scale, rows: [{ id: 'a', texts: { text: { nn: '', en: '' } } }] } as typeof scale);
+    expect(root.querySelectorAll('[role="radiogroup"]')).toHaveLength(1);
+    expect(root.textContent).not.toContain('Neste rad');
   });
   for (const n of [0, 10]) it(`NPS accepts ${n} without treating zero as missing`, () => {
     expect(canContinue(questions[4]!, n)).toBe(true);

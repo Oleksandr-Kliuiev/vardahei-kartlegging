@@ -51,8 +51,7 @@ export function ArkiverKunde({ client }: { client: Client }) {
     <div className="sem-sporsmal" role="group" aria-label={`Stadfest arkivering av ${client.name}`}>
       <p>
         {client.name} blir verande med alt han har, men kjem ikkje opp i kundelista eller når du vel
-        kundar til ei runde, eit seminar eller ei samtalerunde. Du kan hente han attende når som
-        helst.
+        kundar til rundar, seminar eller samtalar. Du kan hente han attende når som helst.
       </p>
       <ErrorMessage error={error} />
       <div className="handlingar">

@@ -84,7 +84,9 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   await expect(page.locator('.dok-merkt')).toHaveCount(1);
 });
 
-test('ending a login hides the other tab and discards recovery data', async ({ page }) => {
+test('signing out asks about the other tab, hides it and deletes what was half-written there', async ({
+  page,
+}) => {
   await login(page);
   const other = await page.context().newPage();
   await other.goto('/admin/clients');
@@ -93,7 +95,7 @@ test('ending a login hides the other tab and discards recovery data', async ({ p
   await other.getByLabel('Kundenamn', { exact: true }).fill('Ulagra prøve');
   const drafts = () =>
     other.evaluate(
-      () => Object.keys(sessionStorage).filter((k) => k.startsWith('varde:form:')).length,
+      () => Object.keys(sessionStorage).filter((k) => k.includes(':varde:skjema:')).length,
     );
   await expect.poll(drafts).toBeGreaterThan(0);
   const logout = page.getByRole('button', { name: 'Logg ut' });
@@ -102,8 +104,18 @@ test('ending a login hides the other tab and discards recovery data', async ({ p
       .getByRole('button', { name: /Opne meny|Vis meny|Meny/ })
       .first()
       .click();
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
   await logout.click();
-  await expect(other.getByRole('heading', { name: 'Du har ikkje tilgang' })).toBeVisible();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('Ei anna Varde-fane har endringar');
+  await expect(other.getByLabel('Kundenamn', { exact: true })).toHaveValue('Ulagra prøve');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await logout.click();
+  await expect(other.getByRole('heading', { name: 'Du er logga ut' })).toBeVisible();
   await expect.poll(drafts).toBe(0);
   await other.close();
 });

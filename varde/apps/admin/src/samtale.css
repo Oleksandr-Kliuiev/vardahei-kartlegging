@@ -271,6 +271,7 @@ h3.sm-label { margin-bottom: 6px; }
 /* The start dialog (concept): in the middle of the screen over a veil; also «Endre» of a conversation. */
 .sm-dlg-slor { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; display: grid; place-items: start center; padding: max(48px, 10vh) 16px 24px; background: color-mix(in oklab, var(--graa-950) 42%, transparent); }
 .sm-dlg { width: min(540px, 100%); padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-3); animation: skaler-inn var(--t-base) var(--ease-inn); }
+.sm-dlg:focus-visible { outline: none; }
 .sm-dlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .sm-dlg h2 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 760; overflow-wrap: anywhere; }
 .sm-dlg-guide { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; font-size: 14px; color: var(--ink); border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
@@ -380,6 +381,8 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-steg a[aria-current="step"] .sm-steg-nr { background: var(--accent); color: var(--on-accent); }
 .sm-steg .sm-steg-gjort .sm-steg-nr { background: var(--sm-iv); color: var(--sm-on-iv); }
 .sm-steg .sm-steg-gjort { color: var(--ink); }
+.sm-kunde-bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 16px; border-bottom: 1px solid var(--line); }
+.sm-kunde-bar h1 { font-size: 22px; overflow-wrap: anywhere; }
 .btn.sm-kundevising-pa { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .sm-forebels { color: var(--ink-muted); }
 .sm-melding.sm-varsel > details { flex: 1; min-width: 0; }

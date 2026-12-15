@@ -5,7 +5,10 @@
 import type { CookieSerializeOptions } from '@fastify/cookie';
 
 export const SESSION_COOKIE = '__Host-varde_session';
-export const OIDC_COOKIE = 'varde_oidc';
+/** One cookie per sign-in on its way, named after its state: two tabs that start together (both wake after
+ * a pause) would overwrite each other's, and the first one back met «bad login state» (14.12). */
+export const OIDC_COOKIE = 'varde_oidc_';
+export const oidcCookieName = (state: string) => OIDC_COOKIE + state.slice(0, 16);
 /** Lifetime of the login transaction cookie (state, nonce, PKCE verifier). */
 export const OIDC_TTL_SECONDS = 600;
 

@@ -301,7 +301,7 @@ export function QuestionRenderer({
           )}
         </div>
       )}
-      {q.type === 'scale' && missing >= 0 && (
+      {q.type === 'scale' && q.rows.length > 1 && missing >= 0 && (
         <button
           type="button"
           class="linkbtn"

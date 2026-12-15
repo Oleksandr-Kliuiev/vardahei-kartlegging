@@ -7,7 +7,8 @@ export interface RoundStep {
   name: string;
   type: string;
   status: string;
-  template: string | null;
+  /** The survey it was made from, named as in the round wizard. */
+  version: Version | null;
   opened_at: string | null;
   closed_at: string | null;
   /** Round clients that are on the seminar (the others are only counted). */
@@ -155,6 +156,8 @@ export type BeforeAfter =
       caveats: string[];
       ready: true;
       rounds: { before: RoundInfo; after: RoundInfo };
+      /** What these numbers hide, as the server counted them: an open round shows every answer. */
+      group_note: string;
       client: string | null;
       cohort: { slug: string; name: string }[];
       not_both: { name: string; before: boolean; after: boolean }[];
@@ -173,9 +176,6 @@ export const DEGREE: Record<Degree, string> = {
 
 /** «12 svar»; a hidden group (below k, or one that could give a small group away) has no number. */
 export const svar = (n: number | null) => (n === null ? 'talet er skjult' : `${n} svar`);
-
-export const HIDDEN_NOTE =
-  'Grupper med færre enn tre svar, og grupper som kan røpe ei lita gruppe, blir ikkje viste.';
 
 /** Where a client of the seminar is missing: «berre før», «berre etter» or «ingen svar». */
 export const whereMissing = (c: { before: boolean; after: boolean }) =>

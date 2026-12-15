@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
-import { readerKey } from './document-keys.js';
+import { lineAt, readerKey } from './document-keys.js';
 import { locationOf, markedPassages, type Excerpt, type Marked } from './document-passages.js';
 import { DocumentSearch } from './document-search.js';
 import { Icon } from './icons.js';
@@ -45,35 +45,9 @@ export function DocumentReader(props: ReaderProps) {
   );
 }
 
-// Setting the selection in a readonly textarea does not scroll to it in Chromium.
-// Measure the prefix once per jump, with the same wrapping and font as the reader.
 function scrollToExcerpt(input: HTMLTextAreaElement, start: number) {
   if (input.scrollHeight <= input.clientHeight) return;
-  const measure = input.cloneNode(false) as HTMLTextAreaElement;
-  measure.removeAttribute('id');
-  measure.removeAttribute('aria-describedby');
-  measure.tabIndex = -1;
-  measure.setAttribute('aria-hidden', 'true');
-  const style = getComputedStyle(input);
-  Object.assign(measure.style, {
-    position: 'fixed',
-    inset: '0 auto auto 0',
-    visibility: 'hidden',
-    overflow: 'hidden',
-    boxSizing: 'border-box',
-    border: '0',
-    width: input.clientWidth + 'px',
-    height: '0',
-    minHeight: '0',
-    fontSize: style.fontSize,
-    lineHeight: style.lineHeight,
-    padding: style.padding,
-  });
-  measure.value = input.value.slice(0, start) + '\u200b';
-  input.after(measure);
-  const top = measure.scrollHeight - parseFloat(style.lineHeight) - parseFloat(style.paddingBottom);
-  measure.remove();
-  input.scrollTop = Math.max(0, top - input.clientHeight / 4);
+  input.scrollTop = Math.max(0, lineAt(input, start).top - input.clientHeight / 4);
 }
 
 function ReportLink({

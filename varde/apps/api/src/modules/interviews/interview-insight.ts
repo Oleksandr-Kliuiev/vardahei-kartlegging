@@ -2,7 +2,8 @@
 // highlights — the latest finished conversation with its counts and its rated questions, and one rated
 // question by reference. Data class `samtale` stays admin-only and inside this module: the insight module
 // gets the guide's question text, the rating and the day, never the answer, the notes, the names or the
-// action text. Only roles of who took part leave, as the client page already shows them to admins.
+// action text (of «Konklusjon og tiltak» just a fingerprint, to see that it was changed). Only roles of who took part leave, as the client page already shows them to admins.
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -43,6 +44,8 @@ export type QuestionResult =
       /** The guide's short name of the question, when it has one: a heading in the client's report. */
       short: string | null;
       held_on: string | null;
+      /** A fingerprint of «Konklusjon og tiltak» and the chosen actions, which a comment may build on. */
+      written: string;
     };
 
 const day = (d: Date | null) => (d === null ? null : d.toISOString().slice(0, 10));
@@ -143,20 +146,26 @@ export class InterviewInsight {
         status: true,
         held_on: true,
         round: { select: { template_version: { select: { content: true } } } },
-        answers: { where: { question_id: question }, select: { question_id: true, rating: true } },
+        answers: {
+          where: { question_id: question },
+          select: { rating: true, action: true, actions: { select: { action_id: true } } },
+        },
       },
     });
     if (!i || i.client_id !== client) return { status: 'missing' };
     const q = guideQuestions(i.round.template_version.content).find((x) => x.id === question);
     if (!q) return { status: 'missing' };
     if (i.status !== 'done') return { status: 'not_done' };
-    const rating = i.answers.find((a) => a.question_id === question)?.rating;
+    const answer = i.answers[0];
+    const rating = answer?.rating;
     if (!rating || !RATED.includes(rating)) return { status: 'unrated' };
+    const written = [answer.action.trim(), ...answer.actions.map((a) => a.action_id).sort()];
     return {
       status: 'ok',
       question: { id: q.id, text: q.text, rating: rating as RatedLevel },
       short: ownShort(q),
       held_on: day(i.held_on),
+      written: createHash('sha256').update(JSON.stringify(written)).digest('hex'),
     };
   }
 }

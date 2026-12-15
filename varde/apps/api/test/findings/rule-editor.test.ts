@@ -324,6 +324,8 @@ describe('2.5 preview on the input the dashboard reads', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({
       source: 'released',
+      group_note:
+        'Grupper med færre enn 3 svar og grupper som kan røpe små grupper, er ikkje viste.',
       fixed_version: 1,
       current: { version: 1, outcome: { kind: 'finding', tal: shown.tal, level: shown.level } },
     });
@@ -379,6 +381,17 @@ describe('2.5 preview on the input the dashboard reads', () => {
       });
       expect(JSON.stringify(r.json<{ current: unknown }>().current)).not.toMatch(/tal|share/);
     }
+    // With admin_k = 1, as privacy.json sets it, the same two answers show, and the note says so.
+    const privacy = f.app.get(PrivacyService);
+    vi.spyOn(privacy, 'adminK', 'get').mockReturnValue(1);
+    const body = { rule: draftOf(rule), round: round.id, client: 'daco' };
+    const two = await preview('tryggleik.f12', body);
+    vi.spyOn(privacy, 'adminK', 'get').mockReturnValue(3);
+    expect(two.json()).toMatchObject({
+      group_note:
+        'Alle svar er med, også frå éin person. Berre for Vardahei IT: kunden får tal frå minst 3 personar.',
+      current: { outcome: { tal: '2 av 2' } },
+    });
     await answer('ZZC');
     const three = await preview('tryggleik.f12', {
       rule: draftOf(rule),

@@ -1,11 +1,12 @@
-import { reauthenticate } from './api.js';
-import { drafts, onSessionChange, sessionSignal, sessionHeader } from './draft-session.js';
+import { reauthenticate, requestHeaders } from './api.js';
+import { drafts, onSessionChange, sessionSignal } from './draft-session.js';
+import { askBeforeClosing } from './nav.js';
 // Saving the report (2.24) as conversations are saved (samtale-lagring.ts): every field goes to the server
 // on its own — texts a short pause after the last key, choices at once — one request at a time, naming
-// the value it replaces (409 with the current value when another screen changed it). A text the server
-// does not have yet is kept in this browser with the value it was written on, so a lost connection or a
-// reload never loses it. What the server changes itself (a draft, another admin) comes in through `sync`
-// for every field that has nothing waiting.
+// the value it replaces (409 with the current value when another screen changed it). A change the server
+// does not have yet is kept in this tab with the value it was made on, so a lost connection, a reload or a
+// new sign-in never loses it; closing the tab asks first. What the server changes itself (a draft,
+// another admin) comes in through `sync` for every field that has nothing waiting.
 import { useMemo, useSyncExternalStore } from 'react';
 import { clean } from './samtale-lagring.js';
 import type { Report } from './rapport-models.js';
@@ -19,6 +20,14 @@ const RETRY = 4000;
 const TEXT = new Set(['title', 'action', 'comment', 'note']);
 const backupKey = (client: string) => `varde:rapport:${client}`;
 const isText = (key: Key) => TEXT.has(key.slice(key.lastIndexOf(':') + 1));
+/** One change kept in the tab; `sent`: what went out without an answer (see `maybe`). */
+interface Kept {
+  value: Value;
+  expect: Value;
+  sent?: Value[];
+}
+/** How many unanswered values of one field are remembered. */
+const MAYBE = 10;
 
 export interface Conflict {
   theirs: Value;
@@ -63,7 +72,10 @@ export class RapportLagring {
   private timers = new Map<Key, number>();
   private queue: Key[] = [];
   private running: Promise<void> | null = null;
-  private inflight: Key | null = null;
+  private inflight: { key: Key; value: Value } | null = null;
+  /** Values sent without an answer since the last confirmed one. The server may have any of them, so
+   * finding one there is no change by somebody else. */
+  private maybe = new Map<Key, Value[]>();
   private retry = 0;
   private listeners = new Set<() => void>();
   rejected = new Map<Key, string>();
@@ -84,6 +96,7 @@ export class RapportLagring {
     this.server.clear();
     this.conflicts.clear();
     this.rejected.clear();
+    this.maybe.clear();
     this.listeners.clear();
   }
 
@@ -101,7 +114,7 @@ export class RapportLagring {
     return (
       this.timers.has(key) ||
       this.queue.includes(key) ||
-      this.inflight === key ||
+      this.inflight?.key === key ||
       this.conflicts.has(key) ||
       this.rejected.has(key)
     );
@@ -128,6 +141,7 @@ export class RapportLagring {
       this.rejected.delete(key);
       this.server.delete(key);
       this.conflicts.delete(key);
+      this.maybe.delete(key);
       this.queue = this.queue.filter((waiting) => waiting !== key);
       this.writeBackup();
     }
@@ -142,9 +156,15 @@ export class RapportLagring {
         if (!this.server.has(key)) continue;
         const now = this.server.get(key) ?? null;
         if (kept.value === now) continue;
+        const sent = Array.isArray(kept.sent) ? kept.sent : [];
+        const known = kept.expect === now || sent.includes(now);
+        // A choice another screen has made since: theirs stands, nothing typed is lost.
+        if (!known && !isText(key)) continue;
         this.local.set(key, kept.value);
-        if (kept.expect === now) this.queue.push(key);
-        else this.conflicts.set(key, { theirs: now, by: null });
+        if (known) {
+          if (sent.length) this.maybe.set(key, [...sent]);
+          this.queue.push(key);
+        } else this.conflicts.set(key, { theirs: now, by: null });
       }
       this.writeBackup();
       if (this.queue.length) void this.run();
@@ -199,6 +219,12 @@ export class RapportLagring {
     );
   }
 
+  /** Is there a change the server does not have, or one that waits for a choice? */
+  get unsent() {
+    if (this.timers.size || this.queue.length || this.inflight || this.conflicts.size) return true;
+    return [...this.local].some(([k, v]) => v !== (this.server.get(k) ?? null));
+  }
+
   get blocked() {
     return !!(
       this.rejected.size ||
@@ -247,12 +273,15 @@ export class RapportLagring {
       const key = this.queue[0]!;
       const value = this.local.get(key) ?? null;
       const expect = this.server.get(key) ?? null;
-      if (value === expect || this.conflicts.has(key)) {
+      // A value that may have reached the server is sent again even when it looks saved: the answer says.
+      const settled = value === expect && !this.maybe.has(key);
+      if (settled || this.conflicts.has(key)) {
         this.queue.shift();
         continue;
       }
-      this.inflight = key;
+      this.inflight = { key, value };
       this.state = { kind: 'saving' };
+      this.writeBackup();
       this.bump();
       const limit = key.endsWith(':title') || key.endsWith(':action') ? 300 : 4000;
       const sent: Sent =
@@ -264,19 +293,32 @@ export class RapportLagring {
       if (!this.server.has(key)) continue;
       if ('ok' in sent) {
         if (sent.rev !== undefined) this.revision = Math.max(this.revision, sent.rev);
+        this.maybe.delete(key);
         this.server.set(key, value);
         saved = true;
         if (this.local.get(key) === value) this.queue.shift();
       } else if ('conflict' in sent) {
-        this.queue.shift();
-        if (sent.current === value) this.server.set(key, value);
-        else if (!isText(key)) {
+        const ours = sent.current === value || (this.maybe.get(key) ?? []).includes(sent.current);
+        const mine = this.local.get(key) ?? null;
+        this.maybe.delete(key);
+        if (ours || sent.current === mine) {
+          // The server has what this screen sent (its answer was lost on the way): that is the new
+          // base, and what was typed since goes on top of it.
+          this.server.set(key, sent.current);
+          saved = true;
+          if (mine === sent.current) this.queue.shift();
+        } else if (!isText(key)) {
           // A choice another screen made: take it (the screen says so), nothing typed is lost.
+          this.queue.shift();
           this.server.set(key, sent.current);
           this.local.set(key, sent.current);
           failed = 'Ein annan skjerm endra dette samtidig. Det som står no, er lagra.';
-        } else this.conflicts.set(key, { theirs: sent.current, by: sent.by });
+        } else {
+          this.queue.shift();
+          this.conflicts.set(key, { theirs: sent.current, by: sent.by });
+        }
       } else if ('auth' in sent) {
+        this.remember(key, value);
         this.state = {
           kind: 'error',
           message: 'Logg inn igjen med same konto for å lagre teksten.',
@@ -285,6 +327,7 @@ export class RapportLagring {
         reauthenticate();
         return;
       } else if ('offline' in sent) {
+        this.remember(key, value);
         this.state = { kind: 'offline' };
         this.retry = window.setTimeout(() => void this.run(), RETRY);
         this.writeBackup();
@@ -314,6 +357,11 @@ export class RapportLagring {
     if (saved) this.onSaved();
   }
 
+  private remember(key: Key, value: Value) {
+    const sent = (this.maybe.get(key) ?? []).filter((v) => v !== value);
+    this.maybe.set(key, [...sent, value].slice(-MAYBE));
+  }
+
   private async send(key: Key, value: Value, expect: Value): Promise<Sent> {
     const parts = key.split(':');
     const url =
@@ -326,7 +374,9 @@ export class RapportLagring {
         method: 'PUT',
         signal: this.session,
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...sessionHeader() },
+        // The last words go through also when the tab is closed or put away.
+        keepalive: document.hidden,
+        headers: { 'Content-Type': 'application/json', ...requestHeaders() },
         body: JSON.stringify({ field: parts.at(-1), value, expect }),
       });
     } catch {
@@ -354,10 +404,15 @@ export class RapportLagring {
   private writeBackup() {
     if (this.session.aborted) return;
     try {
-      const kept: Record<Key, { value: Value; expect: Value }> = {};
-      for (const [k, v] of this.local)
-        if (isText(k) && v !== (this.server.get(k) ?? null))
-          kept[k] = { value: v, expect: this.server.get(k) ?? null };
+      const kept: Record<Key, Kept> = {};
+      for (const [k, value] of this.local) {
+        const expect = this.server.get(k) ?? null;
+        const sent = [...(this.maybe.get(k) ?? [])];
+        if (this.inflight?.key === k && !sent.includes(this.inflight.value))
+          sent.push(this.inflight.value);
+        if (value !== expect || sent.length)
+          kept[k] = { value, expect, ...(sent.length ? { sent } : {}) };
+      }
       if (Object.keys(kept).length)
         drafts.setItem(backupKey(this.client), JSON.stringify({ kept }));
       else drafts.removeItem(backupKey(this.client));
@@ -367,11 +422,11 @@ export class RapportLagring {
   }
 }
 
-function readBackup(client: string): Record<Key, { value: Value; expect: Value }> {
+function readBackup(client: string): Record<Key, Kept> {
   try {
     const raw = drafts.getItem(backupKey(client));
     if (!raw) return {};
-    return (JSON.parse(raw) as { kept?: Record<Key, { value: Value; expect: Value }> }).kept ?? {};
+    return (JSON.parse(raw) as { kept?: Record<Key, Kept> }).kept ?? {};
   } catch {
     return {};
   }
@@ -388,6 +443,19 @@ export const rapportStore = (client: string) => {
   if (!s) stores.set(client, (s = new RapportLagring(client)));
   return s;
 };
+
+/** Sends everything that waits now; true when something did, or waits for a choice. */
+const sendAll = () => {
+  const unsent = [...stores.values()].filter((s) => s.unsent);
+  for (const s of unsent) void s.flush();
+  return unsent.length > 0;
+};
+if (typeof window !== 'undefined') {
+  // At once when the network is back, not when the next attempt is due.
+  window.addEventListener('online', sendAll);
+  document.addEventListener('visibilitychange', () => document.hidden && sendAll());
+  askBeforeClosing(sendAll);
+}
 
 /** The store of a loaded report, synced with every read and re-rendering the caller on every change. */
 export function useRapportLagring(report: Report | undefined): RapportLagring {

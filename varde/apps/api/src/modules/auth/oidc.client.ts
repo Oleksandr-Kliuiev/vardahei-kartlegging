@@ -61,7 +61,8 @@ export class OidcClient {
     return config;
   }
 
-  async loginUrl(t: OidcTransaction): Promise<URL> {
+  /** `choose`: the person picks the account, also when Microsoft knows just one. */
+  async loginUrl(t: OidcTransaction, choose = false): Promise<URL> {
     const config = await this.configuration();
     return client.buildAuthorizationUrl(config, {
       redirect_uri: this.redirectUri,
@@ -71,6 +72,7 @@ export class OidcClient {
       code_challenge_method: 'S256',
       state: t.state,
       nonce: t.nonce,
+      ...(choose ? { prompt: 'select_account' } : {}),
     });
   }
 

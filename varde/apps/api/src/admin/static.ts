@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { returnTo } from '../modules/auth/return-to.js';
+import { routePath } from '../route-path.js';
 import { SessionService } from '../modules/auth/session.service.js';
 import { RUNNER_CSP } from '../runner/static.js';
 
@@ -13,8 +14,10 @@ export async function registerAdminStatic(app: NestFastifyApplication): Promise<
   const server = app.getHttpAdapter().getInstance();
   const sessions = app.get(SessionService);
   server.addHook('onRequest', async (request, reply) => {
-    const path = request.url.split('?')[0]!;
-    if (path.startsWith('/api/admin/')) void reply.header('cache-control', 'no-store');
+    const path = routePath(request);
+    // Also the sign-in: a browser that replays its redirect comes back with a used state (14.12).
+    if (path.startsWith('/api/admin/') || path.startsWith('/auth/'))
+      void reply.header('cache-control', 'no-store');
     if (path !== '/admin' && !path.startsWith('/admin/')) return;
     // Poster has its own, narrower CSP; retain it rather than replacing its policy.
     if (path.startsWith('/admin/poster/')) return;

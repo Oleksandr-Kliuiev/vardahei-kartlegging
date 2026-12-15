@@ -1,5 +1,6 @@
 // Preview of a rule draft (2.5): the current version and the draft on the same input the dashboard
-// reads. Aggregate rules: view cells from PrivacyService (k = 3, suppressed cells give no outcome).
+// reads. Aggregate rules: view cells from PrivacyService (k for a closed round, admin_k for an open
+// one, as `group_note` says; suppressed cells give no outcome).
 // Leader rules: the audited leader endpoint per client, `leaders_all` at «alle», and F12 × B13 at
 // «alle» through one audited leader read per client, exactly as LeaderView does (ADR-021 (a)).
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -45,10 +46,12 @@ export class RulePreview {
         )?.version ?? null)
       : current.version;
     const [now, next] = await this.outcomes(scope, [current, draft], session);
+    const source = closed ? ('released' as const) : ('live' as const);
     return {
       round: { id: scope.round.id, name: scope.round.name, status: scope.round.status },
       client: scope.client ?? null,
-      source: closed ? ('released' as const) : ('live' as const),
+      source,
+      group_note: this.privacy.groupNote(source),
       fixed_version: fixed,
       audited: current.channel === 'leader' && (!!scope.client || current.computed === 'f12_b13'),
       current: { version: current.version, outcome: now! },

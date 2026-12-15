@@ -23,12 +23,15 @@ export function EndringMerke({ value }: { value: Endring | null }) {
 /** Points (with the word) or the word alone, then the share of answers with high risk. */
 function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
   const s = useSprak();
-  const side = (x: ComparisonRow['now']) => (
-    <td>
-      {s.poeng && `${poengText(x.mean)} `}
-      <SoneMerke zone={x.zone} />
-    </td>
-  );
+  const side = (x: ComparisonRow['now']) =>
+    x.zone === null ? (
+      <td>–</td>
+    ) : (
+      <td>
+        {s.poeng && `${poengText(x.mean)} `}
+        <SoneMerke zone={x.zone} />
+      </td>
+    );
   return (
     <div
       className="tabell-wrap"

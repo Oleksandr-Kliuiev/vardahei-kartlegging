@@ -61,7 +61,7 @@ export class RoundsService {
       throw new BadRequestException('Vel ein publisert versjon.');
     // A conversation guide (2.20) is filled in by Vardahei in «Samtalar»; no respondent gets it.
     if (version.template.audience === 'interview')
-      throw new BadRequestException('Ein samtaleguide blir brukt i «Samtalar», ikkje i ei runde.');
+      throw new BadRequestException('Ein samtaleguide blir brukt i «Samtalar», ikkje i ein runde.');
     return version;
   }
 
@@ -314,7 +314,7 @@ export class RoundsService {
       this.prisma.$transaction(async (tx) => {
         const round = await this.lockRound(tx, id);
         if (round.status !== 'draft')
-          throw new ConflictException('Berre ei runde som ikkje er opna, kan slettast.');
+          throw new ConflictException('Berre ein runde som ikkje er opna, kan slettast.');
         if ((await this.privacy.roundTraces(tx, id)) > 0)
           throw new ConflictException(
             'Runden har kundar, tal eller eit seminar som peikar på han, og kan ikkje slettast.',

@@ -256,6 +256,20 @@ describe('«Før og etter» (3.9)', () => {
     expect(JSON.stringify(v)).not.toContain(C.slug);
   });
 
+  it('says what the numbers hide: the closed round keeps k, an open one shows every answer (19.11)', async () => {
+    const hidden =
+      'Grupper med færre enn 3 svar og grupper som kan røpe små grupper, er ikkje viste.';
+    expect((await view(seminars.s1)).group_note).toBe(hidden);
+    const privacy = t.app.get(PrivacyService);
+    vi.spyOn(privacy, 'adminK', 'get').mockReturnValue(1);
+    const note = (await view(seminars.s1)).group_note;
+    vi.spyOn(privacy, 'adminK', 'get').mockReturnValue(3);
+    expect(note).toBe(
+      `Før: ${hidden} Etter: Alle svar er med, også frå éin person. Berre for Vardahei IT: kunden får tal frå minst 3 personar.`,
+    );
+    expect(findBokmal(note)).toEqual([]);
+  });
+
   it('per client: k and complementary suppression of the round; a hidden client has no numbers', async () => {
     const v = await view(seminars.s1);
     const a = v.clients.find((c) => c.slug === A.slug)!,

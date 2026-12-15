@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import type { Lang } from '@varde/schema/template/texts';
 import { Preview } from './preview.js';
 import { expireCodeDrafts } from './draft.js';
 import type { Landscape } from './landscape/landscape.js';
@@ -26,6 +27,7 @@ const EMPTY = { sections: [], marks: [], at: 0, lastCommon: 0, no: 0, total: 0, 
 function LiveApp() {
   const [round, setRound] = useState<RunnerRound | LiveRound | null>(null);
   const [error, setError] = useState<RunnerError | null>(null);
+  const [lang, setLang] = useState<Lang>('nn');
   const [land, setLand] = useState<Landscape | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -47,16 +49,26 @@ function LiveApp() {
   useEffect(() => {
     if (land && kind) direct(land, kind, EMPTY, { of: '', top: '' }, kind === 'loading');
   }, [land, kind]);
+  useEffect(() => {
+    // From a survey somebody was answering, the new screen is read out from its heading.
+    if (round && error) document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+  }, [round, error]);
   if (round && !error)
     return isLive(round) ? (
       <LivePoll code={new URLSearchParams(location.search).get('c') ?? ''} />
     ) : (
-      <Survey round={round} />
+      <Survey
+        round={round}
+        onEnd={(e, spoken) => {
+          setLang(spoken);
+          setError(e);
+        }}
+      />
     );
   return (
-    <Shell lang="nn" onLand={setLand}>
+    <Shell lang={lang} onLand={setLand}>
       <main id="main" class="app">
-        <StateScreen kind={kind ?? 'loading'} lang="nn" />
+        <StateScreen kind={kind ?? 'loading'} lang={lang} />
       </main>
     </Shell>
   );

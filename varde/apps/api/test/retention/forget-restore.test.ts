@@ -49,7 +49,7 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
             'host',
             '-e',
             'DATABASE_URL=' + url,
-            'postgres:17.6-bookworm',
+            'postgres:17.12-bookworm',
             'sh',
             '-c',
             command.join(' '),
@@ -64,15 +64,13 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
       const jobs = t.app.get(JobsService);
       for (let i = 0; i < 100 && !jobs.running; i++) await new Promise((r) => setTimeout(r, 100));
       await jobs.stop();
-      await t.app
-        .get(SeedService)
-        .seedAll({
-          clients: clients(),
-          kundar: kundar(),
-          tilgang: tilgang(),
-          seedDir: SEED_DIR,
-          who: 'test:restore',
-        });
+      await t.app.get(SeedService).seedAll({
+        clients: clients(),
+        kundar: kundar(),
+        tilgang: tilgang(),
+        seedDir: SEED_DIR,
+        who: 'test:restore',
+      });
       const dump = docker(['pg_dump', '-d', '"$DATABASE_URL"', '-Fc', '-N', 'pgboss']);
       expect(dump.length).toBeGreaterThan(1000);
       const line = fixtureText('svar.synthetic.jsonl')
@@ -129,8 +127,7 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
       const docs = t.app.get(DocumentsService);
       const document = await docs.upload(
         client.id,
-        'syntetisk.pdf',
-        Readable.from([original]),
+        Readable.from([Buffer.from('{"name":"syntetisk.pdf"}\n'), original]),
         actor,
       );
       const postImport = docker(['pg_dump', '-d', '"$DATABASE_URL"', '-Fc', '-N', 'pgboss']);

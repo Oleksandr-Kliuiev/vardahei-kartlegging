@@ -16,7 +16,9 @@
 .rapport-bygg .lengd { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; flex-wrap: wrap; }
 .rapport-bygg .lengd .seg button { min-height: 32px; padding: 5px 12px; font-size: 13.5px; font-weight: 600; border: 0; background: none; border-radius: var(--r-full); color: var(--ink); }
 .rapport-bygg .lengd .seg button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
-.rapport-bygg .hake { display: inline-flex; align-items: flex-start; gap: 10px; min-height: 24px; cursor: pointer; }
+.rapport-bygg .hake { display: inline-flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; min-height: 24px; cursor: pointer; }
+.rapport-bygg .hake b { min-width: 0; }
+.rapport-bygg .forklaring { margin: 0 0 12px; }
 .rapport-bygg .hake input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
 .rapport-bygg .hake input:disabled { cursor: default; }
 .rapport-bygg .sek { display: grid; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
@@ -40,7 +42,7 @@
 .rapport-bygg .bk-val { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
 /* Two to a row: «Når» (the longest options) takes the whole row under area and level. */
 .rapport-bygg .bk-val label:nth-child(3):last-child { grid-column: 1 / -1; }
-.rapport-bygg .bk-val label, .rapport-bygg .bk-felt { display: grid; gap: 3px; min-width: 0; }
+.rapport-bygg .bk-val label, .rapport-bygg .bk-felt, .rapport-bygg .bk-felt > label { display: grid; gap: 3px; min-width: 0; }
 .rapport-bygg .bk-val span, .rapport-bygg .bk-felt span { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
 .rapport-bygg .bk select, .rapport-bygg .bk input[type='text'] { width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background-color: var(--surface); color: var(--ink-strong); font: inherit; font-size: 13.5px; }
 .rapport-bygg .bk select { padding-inline-end: 36px; }
@@ -68,7 +70,7 @@
 /* Tight (09.12): it stood 208 px over a 900 px window, a quarter of the builder it floats on. The
    tick and the button share a row where both fit, and a field reached with Tab stops above it. */
 .rapport-bygg .klar .kort-innhald { padding-block: 12px; display: grid; gap: 8px; }
-.rapport-bygg .klar-rad > .hake { flex: 1 1 180px; min-width: 0; flex-wrap: nowrap; }
+.rapport-bygg .klar-rad > .hake { flex: 1 1 180px; min-width: 0; }
 .rapport-bygg .klar-rad > .hake > span { min-width: 0; }
 .rapport-bygg .klar-rad > .btn { flex: none; }
 html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }

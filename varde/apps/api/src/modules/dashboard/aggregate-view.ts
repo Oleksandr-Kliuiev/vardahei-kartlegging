@@ -246,12 +246,10 @@ export class AggregateView {
       role: selectedRole ?? null,
       roles,
       // An open round is counted live with admin_k (19.11: every answer); released numbers keep k.
-      suppression_note: ['closed', 'archived'].includes(scope.round.status)
-        ? `Roller med færre enn ${this.privacy.minimumGroupSize} svar og grupper som kan røpe små grupper, er ikkje viste.`
-        : this.privacy.adminK > 1
-          ? `Roller med færre enn ${this.privacy.adminK} svar og grupper som kan røpe små grupper, er ikkje viste.`
-          : 'Alle svar er med, også frå éin person. Berre for Vardahei IT: kunden får tal frå minst ' +
-            `${this.privacy.minimumGroupSize} personar.`,
+      suppression_note: this.privacy.groupNote(
+        ['closed', 'archived'].includes(scope.round.status) ? 'released' : 'live',
+        'Roller',
+      ),
       zones:
         prefix === 'tryggleik'
           ? {

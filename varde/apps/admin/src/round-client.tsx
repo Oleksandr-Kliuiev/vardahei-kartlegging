@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import type { Invitation, Progress, RoundClient } from './models.js';
-import { follow } from './nav.js';
+import { follow, useDraftGuard } from './nav.js';
 import { dayText, daysTo, todayValue } from './overview.js';
 import { ErrorMessage, useAction } from './queries.js';
 import { SendtListe } from './sendt.js';
+import { useToast } from './shell.js';
 import { Dialog } from './samtale-start.js';
 import { ResponseCount } from './widgets.js';
 
@@ -18,7 +19,7 @@ export function reminderText(lang: string, link: string, deadline: string | null
       })
     : '';
   if (lang === 'en')
-    return `A reminder to answer the survey${date ? ` before ${date}` : ''}. It only takes a few minutes.\n\n${link}`;
+    return `A reminder to answer the survey${date ? ` by ${date}` : ''}. It only takes a few minutes.\n\n${link}`;
   return `Hugs å svare på undersøkinga${date ? ` innan ${date}` : ''}. Det tek berre nokre minutt.\n\n${link}`;
 }
 
@@ -162,14 +163,18 @@ export function RoundClientCard({
   asked?: boolean;
 }) {
   const action = useAction();
+  const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
   const dateField = useRef<HTMLInputElement>(null);
   const current = rc.deadline?.slice(0, 10) ?? '';
   const [date, setDate] = useState(current);
   const [since, setSince] = useState(current);
+  const editable = ['draft', 'open'].includes(rc.status);
   const dirty = date !== since;
   const changed = dirty && since !== current;
+  // A new date is not a new deadline until it is saved: leaving the page asks first (14.12).
+  useDraftGuard(dirty && editable);
   useEffect(() => {
     if (!dirty) {
       setDate(current);
@@ -266,10 +271,10 @@ export function RoundClientCard({
             min={todayValue()}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? lateId : undefined}
-            disabled={!['draft', 'open'].includes(rc.status) || action.isPending}
+            disabled={!editable || action.isPending}
             onChange={(e) => setDate(e.target.value)}
           />
-          {invalid && ['draft', 'open'].includes(rc.status) && (
+          {invalid && editable && (
             <small className="felt-feil" id={lateId}>
               {changed
                 ? 'Fristen er endra på ein annan skjerm. Hent gjeldande frist.'
@@ -281,14 +286,20 @@ export function RoundClientCard({
             </small>
           )}
         </label>
-        {dirty && ['draft', 'open'].includes(rc.status) && (
+        {dirty && editable && (
           <>
-            <span className="muted">Gjeldande frist: {current || 'Ikkje sett'}</span>
+            <span className="muted" role="status">
+              Ikkje lagra enno.{' '}
+              {current ? `Gjeldande frist: ${dayText(current)}.` : 'Ingen frist er sett.'}
+            </span>
             <button
               disabled={action.isPending || invalid}
               onClick={() => {
                 action.mutate(() => mutate(`${base}/deadline`, 'PATCH', { deadline: date }), {
-                  onSuccess: () => setSince(date),
+                  onSuccess: () => {
+                    setSince(date);
+                    toast(`Ny frist for ${rc.client.name}: ${dayText(date)}.`);
+                  },
                 });
               }}
             >

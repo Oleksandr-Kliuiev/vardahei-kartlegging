@@ -475,6 +475,15 @@ export class PrivacyService {
     return this.config.admin_k ?? this.config.k;
   }
 
+  /** What an admin screen says about small groups, from the limit its numbers really kept: k for
+   * released ones, admin_k for an open round. Written here, so no screen promises more than it hides. */
+  groupNote(source: 'live' | 'released', groups = 'Grupper'): string {
+    const min = source === 'live' ? this.adminK : this.config.k;
+    return min > 1
+      ? `${groups} med færre enn ${min} svar og grupper som kan røpe små grupper, er ikkje viste.`
+      : `Alle svar er med, også frå éin person. Berre for Vardahei IT: kunden får tal frå minst ${this.config.k} personar.`;
+  }
+
   employeeHistory(
     query: RowsQuery,
     previous: string | undefined,

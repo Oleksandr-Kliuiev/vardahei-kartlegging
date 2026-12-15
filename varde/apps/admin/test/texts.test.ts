@@ -8,7 +8,7 @@ describe('reminder text', () => {
     expect(nn).toContain('Hugs å svare på undersøkinga innan');
     expect(nn.endsWith('https://x.test/r?c=1')).toBe(true);
     const en = reminderText('en', 'https://x.test/r?c=1', '2026-06-01');
-    expect(en).toContain('A reminder to answer the survey before');
+    expect(en).toContain('A reminder to answer the survey by');
     expect(reminderText('nn', 'https://x.test/r', null)).not.toContain('innan');
   });
 });

@@ -4,16 +4,17 @@
 // (and on any cross-origin request), so a request from another origin is refused; a request with no Origin
 // does not come from a browser page and is judged by its session cookie as before.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { routePath } from '../../route-path.js';
 import { publicOrigin } from '../seminars/seminars.service.js';
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function originAllowed(
-  request: Pick<FastifyRequest, 'method' | 'url' | 'headers'>,
+  request: Pick<FastifyRequest, 'method' | 'url' | 'headers' | 'routeOptions'>,
   publicHost: string | null,
 ): boolean {
   if (!UNSAFE.has(request.method)) return true;
-  const path = request.url.split('?')[0] ?? '';
+  const path = routePath(request);
   if (!path.startsWith('/api/admin/') && !path.startsWith('/auth/')) return true;
   const origin = request.headers.origin;
   if (origin === undefined) return true;

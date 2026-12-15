@@ -51,7 +51,8 @@ export function useListPosition(ready: boolean) {
         event.altKey
       )
         return;
-      if (event.target.closest('a.rad-lenkje, .bib-kort button, .bib-kort a')) save(window.scrollY);
+      if (event.target.closest('a.rad-lenkje, .sem-rad a, .bib-kort button, .bib-kort a'))
+        save(window.scrollY);
     };
     document.addEventListener('click', remember, true);
     return () => document.removeEventListener('click', remember, true);

@@ -3,6 +3,7 @@ import { resolve, sep } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { routePath } from '../route-path.js';
 
 export const RUNNER_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
@@ -21,10 +22,10 @@ export async function registerRunnerStatic(app: NestFastifyApplication): Promise
   const fastify = app.getHttpAdapter().getInstance();
   // API errors also must not be cached; a closed/revoked code must never use a cached round.
   fastify.addHook('onRequest', (request, reply, done) => {
-    const path = request.url.split('?')[0]!;
+    const path = routePath(request);
     if (path.startsWith('/r/assets/') || path.startsWith('/admin/assets/')) {
       try {
-        const decoded = decodeURIComponent(path);
+        const decoded = decodeURIComponent(request.url.split('?')[0]!);
         if (decoded.includes('..') || decoded.includes('\\')) {
           void reply.status(404).send();
           return;

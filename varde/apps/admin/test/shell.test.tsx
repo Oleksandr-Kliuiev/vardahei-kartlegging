@@ -117,6 +117,18 @@ describe('admin shell', () => {
     });
     expect(view.div.querySelector('h1')?.textContent).toBe('Rundar');
   });
+  it('«Hopp til innhald» moves the focus and leaves the address alone', async () => {
+    view = mount(<App />);
+    await settle();
+    const before = [window.location.href, window.history.length];
+    const main = view.div.querySelector<HTMLElement>('#innhald')!;
+    act(() => view!.div.querySelector<HTMLAnchorElement>('.hopp')!.click());
+    expect(document.activeElement).toBe(main);
+    expect([window.location.href, window.history.length]).toEqual(before);
+    // Only for the jump: a click on the page later must not give it the focus.
+    act(() => main.blur());
+    expect(main.hasAttribute('tabindex')).toBe(false);
+  });
   it('old addresses lead to their new places without a new history entry (2.17)', async () => {
     view = mount(<App />);
     await settle();

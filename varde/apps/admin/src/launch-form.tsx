@@ -30,7 +30,7 @@ export function LaunchForm({
   /** The round page takes over (its «Utsending» has the invitations); without it they show here. */
   onCreated?: (id: string, open: boolean) => void;
 }) {
-  const [launched, setLaunched] = useState<{ id: string; name: string }[]>([]);
+  const [launched, setLaunched] = useState<{ id: string; name: string; deadline: string }[]>([]);
   const action = useAction();
   const deadlines: Record<string, { deadline: string }> = {};
   const draft = useFormDraft(
@@ -44,6 +44,10 @@ export function LaunchForm({
       version: version ?? '',
     },
     action.isPending,
+    // «Start ein runde med v3» decides the survey. A draft begun for another one keeps its clients and
+    // dates, not the name, which said what that round was about.
+    (v) =>
+      !version || v.version === version ? v : { ...v, version, name: v.version ? '' : v.name },
   );
   const { selected, each, common, open, name } = draft.value;
   const setEach = draft.field('each'),
@@ -113,6 +117,7 @@ export function LaunchForm({
           ? result.round_client_ids.map((id, i) => ({
               id,
               name: clients.find((c) => c.id === selected[i])?.name ?? '',
+              deadline: detail(selected[i]!).deadline,
             }))
           : [],
       );
@@ -158,7 +163,7 @@ export function LaunchForm({
             name="version"
             onChange={(e) => draft.field('version')(e.target.value)}
             required
-            defaultValue={draft.value.version}
+            value={draft.value.version}
           >
             <option value="">Vel publisert versjon</option>
             {versions.map((v) => (
@@ -168,17 +173,19 @@ export function LaunchForm({
             ))}
           </select>
         </label>
-        <label>
-          Frist for alle kundane{' '}
-          <input
-            type="date"
-            name="common-deadline"
-            min={todayValue()}
-            value={common}
-            aria-invalid={commonPast || undefined}
-            aria-describedby="frist-alle-hjelp"
-            onChange={(e) => forAll(e.target.value)}
-          />
+        <div className="start-steg">
+          <label>
+            Frist for alle kundane{' '}
+            <input
+              type="date"
+              name="common-deadline"
+              min={todayValue()}
+              value={common}
+              aria-invalid={commonPast || undefined}
+              aria-describedby="frist-alle-hjelp"
+              onChange={(e) => forAll(e.target.value)}
+            />
+          </label>
           {commonPast ? (
             <small className="felt-feil" id="frist-alle-hjelp" role="alert">
               Fristen har gått ut. Vel i dag eller seinare.
@@ -188,7 +195,7 @@ export function LaunchForm({
               Gjeld alle kundane du vel under. Ein kunde kan få si eiga frist der.
             </small>
           )}
-        </label>
+        </div>
         <Kundeval
           key={reset}
           clients={clients}
@@ -302,10 +309,10 @@ export function LaunchForm({
       {launched.length > 0 && (
         <div>
           <h3>Invitasjonar til den nye runden</h3>
-          {launched.map(({ id, name }) => (
+          {launched.map(({ id, name, deadline }) => (
             <article key={id}>
               <h3>{name}</h3>
-              <SendOut id={id} />
+              <SendOut id={id} deadline={deadline} />
             </article>
           ))}
         </div>

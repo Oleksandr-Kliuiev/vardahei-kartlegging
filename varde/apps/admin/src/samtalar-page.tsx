@@ -9,6 +9,7 @@ import { ErrorMessage, useClients } from './queries.js';
 import { NyRunde } from './samtale-dialogar.js';
 import { longDate, type RoundSummary, useGuides, useInterviewRounds } from './samtale-models.js';
 import { useModal } from './widgets.js';
+import './bibliotek.css';
 import './samtale.css';
 import './samtale-oversikt.css';
 

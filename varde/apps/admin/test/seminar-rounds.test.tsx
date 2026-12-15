@@ -25,7 +25,7 @@ const step = (id: string, name: string, status: string): NonNullable<SeminarRoun
   name,
   type: id === 'r-etter' ? 'post_seminar' : 'regular',
   status,
-  template: 'tryggleik · 2026-10-13',
+  version: { id: 'v3', label: '2026-10-13', version_no: 3, template: { key: 'tryggleik' } },
   opened_at: '2026-10-01T08:00:00.000Z',
   closed_at: null,
   round_clients: [
@@ -142,6 +142,7 @@ describe('the card «Rundar»', () => {
     expect(text('steg-for')).toContain('Open');
     expect(text('svar-before')).toBe('23 svar · Daco 12 · Gasta 11');
     expect(text('steg-for')).toContain('Open til 26. november');
+    expect(text('steg-for')).toContain('IT-tryggleik · v3');
     expect(text('steg-for')).toContain('Runden har òg éin kunde som ikkje er på seminaret.');
     const links = [...view.div.querySelectorAll('[data-testid="steg-for"] a')].map((a) =>
       a.getAttribute('href'),
@@ -192,6 +193,7 @@ describe('the card «Rundar»', () => {
     act(() => {
       const version = form.querySelector<HTMLSelectElement>('select[name="version"]')!;
       version.value = 'v1';
+      version.dispatchEvent(new Event('change', { bubbles: true }));
       // Controlled fields: React keeps its own value tracker, so set through its setter.
       for (const input of form.querySelectorAll<HTMLInputElement>('input[type="date"]')) {
         Reflect.set(Object.getPrototypeOf(input) as object, 'value', '2099-12-01', input);

@@ -93,6 +93,8 @@ export function KundeRapport({
   const [preview, setPreview] = useState(step === 'les');
   // The read-through mark as ticked, until the server's answer is read back.
   const [reading, setReading] = useState<boolean | null>(null);
+  // That mark on its way to the server; true when it was saved.
+  const ticking = useRef<Promise<boolean> | null>(null);
   // «Skriv på nytt» over a comment a person wrote asks first.
   const [over, setOver] = useState<Shown | null>(null);
   // A source link addresses the highlight, not the (possibly newly created)
@@ -177,6 +179,9 @@ export function KundeRapport({
   // A change on its way takes the read-through mark away on the server; the screen shows it at once.
   const current = gate.ready && store.state.kind === 'saved' && !store.blocked;
   const read = (reading ?? !!data.report.read) && current;
+  // Not while the report is read again in the background: a click then was lost, and the server checks
+  // the version and the sheet each request was made for.
+  const waiting = busy || marking || store.blocked || store.state.kind !== 'saved';
   const previousSent = current
     ? data.report.previous_sent_at
     : (data.report.sent?.at ?? data.report.previous_sent_at);
@@ -244,19 +249,29 @@ export function KundeRapport({
       () => mutate(`${base}/draft`, 'POST'),
     );
   async function setRead(value: boolean) {
+    // `seen`: the sheet this screen showed. The server sets the mark for that sheet and no newer one.
+    const body = {
+      field: 'read',
+      value,
+      expect: reading ?? !!data.report.read,
+      ...(value ? { seen: data.report.mark } : {}),
+    };
     setReading(value);
-    try {
-      // `seen`: the sheet this screen showed. The server sets the mark for that sheet and no newer one.
-      await mutate(base, 'PUT', {
-        field: 'read',
-        value,
-        expect: !!data.report.read,
-        ...(value ? { seen: data.report.mark } : {}),
-      });
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
-    }
+    // Ticked and unticked at once: the second waits for the first.
+    const mine = Promise.resolve(ticking.current)
+      .then(() => mutate(base, 'PUT', body))
+      .then(
+        () => true,
+        (e: unknown) => {
+          toast(e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
+          return false;
+        },
+      );
+    ticking.current = mine;
+    await mine;
     await refresh();
+    if (ticking.current !== mine) return;
+    ticking.current = null;
     setReading(null);
   }
   // 409 before an export: the server says why, in its own words.
@@ -291,6 +306,8 @@ export function KundeRapport({
   async function pdf() {
     setBusy(true);
     try {
+      // Clicked right after the tick: the server has to know about the tick before it makes the sheet.
+      if (ticking.current && !(await ticking.current)) return;
       if (!(await store.flush()))
         throw new Error('Ikkje lagra. Sjå gjennom felta før du går vidare.');
       const out = await mutate<{ sheet: Sheet; mark: string }>(`${base}/export`, 'POST');
@@ -412,7 +429,7 @@ export function KundeRapport({
               </div>
               <div>
                 {actions.length > 0 && (
-                  <p className="muted" role="status">
+                  <p className="forklaring" role="status">
                     {tiltak
                       ? 'Slår du av «Funn og kommentarar» eller «Prioriterte tiltak», går tiltaka òg ut av rapporten.'
                       : `${actions.length} tiltak kjem ikkje med. Vel både «Funn og kommentarar» og «Prioriterte tiltak».`}
@@ -498,17 +515,12 @@ export function KundeRapport({
           <Klar
             gate={gate}
             read={read}
-            busy={busy || marking || store.blocked || store.state.kind !== 'saved'}
+            busy={waiting}
             sending={{
               exported: current && !!data.report.exported && !!data.report.version,
               version: data.report.version ?? null,
               sent: current ? (data.report.sent ?? null) : null,
-              busy:
-                busy ||
-                marking ||
-                store.blocked ||
-                store.state.kind !== 'saved' ||
-                report.isFetching,
+              busy: waiting,
               onSent: (v) => void markSent(v),
             }}
             onRead={(v) => void setRead(v)}

@@ -87,6 +87,11 @@ export function DashboardRound({
         <FoldAll />
       </div>
       <ErrorMessage error={result.error} />
+      {result.isPending && (
+        <p className="under" role="status">
+          Hentar resultatet …
+        </p>
+      )}
       {data && (
         <>
           <p className="under" role="status">

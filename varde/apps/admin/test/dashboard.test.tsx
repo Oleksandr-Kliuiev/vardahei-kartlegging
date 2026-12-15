@@ -202,7 +202,7 @@ it('KI history column and red marked answers use the server model, with no unsaf
   await settle();
   expect(rowsRead()).toHaveLength(1);
   expect(view.div.textContent).toContain('Førre runde');
-  expect(view.div.querySelector('td.merk')?.textContent).toBe('Privat konto');
+  expect(view.div.querySelector('td.markert')?.textContent).toBe('Privat konto');
   expect(view.div.textContent).toContain('Prøvd, usikker → opp');
 });
 it('«Alle svar» waits for the reader and shows every answer of every person, free text too', async () => {

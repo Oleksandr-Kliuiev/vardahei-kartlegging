@@ -3,7 +3,7 @@
 // newest version; the workshop does the rest.
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, mutate } from './api.js';
+import { mutate } from './api.js';
 import { Kort } from './bibliotek-kort.js';
 import { Finn } from './rom-element.js';
 import { NyttSkjema } from './nytt-skjema.js';
@@ -14,18 +14,18 @@ import { useListPosition, useListState } from './list-state.js';
 import { follow, goTo, mayLeave } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
-import { ErrorMessage, useSurveys } from './queries.js';
+import { ErrorMessage, surveysQuery, trashQuery } from './queries.js';
 import { useToast } from './shell.js';
 import { AUDIENCE, type SurveySummary, type TrashedDraft } from './survey-models.js';
+import { Etterlatne } from './verkstad-sletta.js';
 import './bibliotek.css';
 import './kundar.css';
 
 export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg' }) {
-  const surveys = useSurveys();
-  const trash = useQuery({
-    queryKey: ['surveys', 'trash'],
-    queryFn: () => api<TrashedDraft[]>('/api/admin/surveys/trash'),
-  });
+  // Asked anew at every visit: nothing tells an open page that somebody else has made, deleted or emptied a
+  // survey, and what the tab keeps of a survey that is gone is shown by the list (15.12).
+  const surveys = useQuery({ ...surveysQuery, refetchOnMount: 'always' });
+  const trash = useQuery({ ...trashQuery, refetchOnMount: 'always' });
   const [interview, setInterview] = useState(
     () =>
       view === 'skjema' && new URLSearchParams(window.location.search).get('ny') === 'interview',
@@ -140,6 +140,9 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
         />
       )}
       <ErrorMessage error={view === 'papirkorg' ? trash.error : surveys.error} />
+      {surveys.data && trash.data && (
+        <Etterlatne surveys={[...all.map((s) => s.id), ...trashed.map((t) => t.template_id)]} />
+      )}
       {view === 'skjema' ? (
         <ul className="bib-rutenett">
           {surveys.data && list.length === 0 && (
@@ -154,7 +157,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               <Kort
                 s={s}
                 onCopy={() => {
-                  if (making && !mayLeave()) return;
+                  if (making && !mayLeave('skjema')) return;
                   setCopyOf(s.id);
                   setMaking(true);
                 }}

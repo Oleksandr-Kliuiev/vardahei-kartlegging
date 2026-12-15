@@ -5,6 +5,7 @@ import { AdminSessionGuard, type AdminRequest } from '../auth/admin-session.guar
 import { parseInput } from '../dashboard/dashboard.controller.js';
 import { Email } from '../seminars/seminar-input.js';
 import { ForgetService } from './forget.service.js';
+import { HandoverService } from './handover.js';
 
 const scope = z.discriminatedUnion('scope', [
   z.strictObject({ scope: z.literal('client'), client: z.uuid() }),
@@ -34,10 +35,15 @@ const input = z.strictObject({
 @Controller('api/admin/retention')
 @UseGuards(AdminSessionGuard)
 export class ForgetController {
-  constructor(private readonly forget: ForgetService) {}
+  constructor(
+    private readonly forget: ForgetService,
+    private readonly handover: HandoverService,
+  ) {}
   @Post('forget')
-  run(@Body() body: unknown, @Req() req: AdminRequest) {
+  async run(@Body() body: unknown, @Req() req: AdminRequest) {
     const q = parseInput(input, body);
-    return this.forget.forget(q.scope, q.reason, req.adminSession, q.dry_run);
+    const result = await this.forget.forget(q.scope, q.reason, req.adminSession, q.dry_run);
+    if (!q.dry_run) this.handover.clear();
+    return result;
   }
 }

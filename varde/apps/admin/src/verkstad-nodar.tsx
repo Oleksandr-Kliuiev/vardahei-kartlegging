@@ -1,12 +1,13 @@
 // The other stops on the trail (2.15): about the survey, the welcome screen, the invitation and poster,
 // the leader part, the advice at the end and a section. Same fields as before, in plain words; the whole
 // template stays editable as JSON under «Teknisk» for anything the fields do not cover.
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon, type IconName } from './icons.js';
 import { Cairn } from './verkstad-sti.js';
 import { TekstFelt, issueText, type Issue } from './verkstad-felt.js';
 import { InnhaldFil } from './verkstad-fil.js';
+import { Teknisk } from './verkstad-json.js';
 import { expressionWords } from './verkstad-vilkar.js';
 import { sectionsOf, setIdentification, whereOf, type Lang, type Text } from './verkstad-model.js';
 
@@ -107,10 +108,8 @@ function Tekstliste({
   );
 }
 
-export function OmSkjemaet(p: NodeProps & { versionLabel: string }) {
+export function OmSkjemaet(p: NodeProps & { versionId: string; versionLabel: string }) {
   const c = p.content;
-  const [raw, setRaw] = useState<string | null>(null);
-  const [error, setError] = useState('');
   const client = c.audience === 'client_survey';
   const setLang = (lang: Lang, on: boolean) =>
     p.onChange({
@@ -203,66 +202,29 @@ export function OmSkjemaet(p: NodeProps & { versionLabel: string }) {
           </div>
         </div>
       )}
-      <details className="vk-teknisk">
-        <summary>
-          <Icon name="chev" small />
-          Teknisk: heile skjemaet som JSON
-        </summary>
-        <div className="vk-teknisk-innhald">
-          <InnhaldFil
-            content={c}
-            versionLabel={p.versionLabel}
-            readOnly={p.readOnly}
-            onChange={p.onChange}
-          />
-          <p className="vk-hint">
-            For det felta ikkje dekkjer, til dømes vilkåra til råda. Nøkkel og målgruppe kan ikkje
-            endrast.
-          </p>
-          <textarea
-            className="input vk-json"
-            spellCheck={false}
-            readOnly={p.readOnly}
-            aria-label="Heile skjemaet som JSON"
-            value={raw ?? JSON.stringify(c, null, 2)}
-            onChange={(e) => {
-              setRaw(e.target.value);
-              setError('');
-            }}
-          />
-          {raw !== null && !p.readOnly && (
-            <div className="vk-knappar">
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  try {
-                    const parsed = JSON.parse(raw) as TemplateContent;
-                    if (parsed.key !== c.key || parsed.audience !== c.audience)
-                      throw new Error('Nøkkel og målgruppe kan ikkje endrast.');
-                    p.onChange(parsed);
-                    setRaw(null);
-                  } catch (e) {
-                    setError(
-                      e instanceof SyntaxError
-                        ? 'Skriv gyldig JSON.'
-                        : e instanceof Error
-                          ? e.message
-                          : 'Kontroller JSON.',
-                    );
-                  }
-                }}
-              >
-                Bruk JSON
-              </button>
-              <button type="button" className="btn sm ghost" onClick={() => setRaw(null)}>
-                Avbryt
-              </button>
-            </div>
-          )}
-          {error && <p role="alert">{error}</p>}
-        </div>
-      </details>
+      <Teknisk
+        title="Teknisk: heile skjemaet som JSON"
+        name={p.versionId}
+        value={c}
+        readOnly={p.readOnly}
+        label="Heile skjemaet som JSON"
+        check={(next) => {
+          if (next.key !== c.key || next.audience !== c.audience)
+            throw new Error('Nøkkel og målgruppe kan ikkje endrast.');
+        }}
+        onApply={p.onChange}
+      >
+        <InnhaldFil
+          content={c}
+          versionLabel={p.versionLabel}
+          readOnly={p.readOnly}
+          onChange={p.onChange}
+        />
+        <p className="vk-hint">
+          For det felta ikkje dekkjer, til dømes vilkåra til råda. Nøkkel og målgruppe kan ikkje
+          endrast.
+        </p>
+      </Teknisk>
     </article>
   );
 }

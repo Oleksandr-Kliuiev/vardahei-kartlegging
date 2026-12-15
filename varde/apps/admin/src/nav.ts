@@ -1,46 +1,80 @@
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
+import { hasPageOnly } from './draft-session.js';
 
-const drafts = new Set<symbol>();
+/** Forms somebody has written in, each with its part of the page. */
+const drafts = new Map<symbol, string>();
 const recoverable = new Set<symbol>();
 const approved = new WeakSet<PopStateEvent>();
 const leaveText = 'Du har endringar som ikkje er lagra. Vil du gå vidare utan å lagre?';
 
+// Editors that save by themselves: each sends what waits and says whether anything did.
+const editors = new Set<() => boolean>();
+let coming = false;
+
+/** Is something on this page not saved: a form somebody has written in, or an editor? Asks every editor,
+ * as asking makes it send what waits. */
+export const unsentHere = () =>
+  [...editors].filter((unsent) => unsent()).length > 0 || drafts.size > 0;
+
+/** Text that lives on this page only and goes with it: a form that changes something already saved keeps no copy of
+ * what is written in it, and the tab can be out of room for the rest. */
+export const hasNoCopy = () => drafts.size > recoverable.size || hasPageOnly();
+
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (!drafts.size) return;
+  if (!unsentHere() || (coming && !hasNoCopy())) return;
   event.preventDefault();
   event.returnValue = true;
 }
 
-/** Only dirty forms need the browser prompt (including when leaving this site). */
-export function useDraftGuard(dirty: boolean, kept = false) {
+/** Closing the tab asks while this editor has unsent text, for the text lives in the tab only (14.12). */
+export function askBeforeClosing(unsent: () => boolean) {
+  editors.add(unsent);
+  window.addEventListener('beforeunload', beforeUnload);
+  return () => void editors.delete(unsent);
+}
+
+/** The tab goes to the sign-in and comes back to the same page: what is unsent waits in it, no question. */
+export function comingBack() {
+  coming = true;
+  setTimeout(() => (coming = false), 5000);
+}
+
+/** Only dirty forms need the browser prompt (including when leaving this site). `part` names a form that
+ * can be closed while the rest of the page stays (`mayLeave`). */
+export function useDraftGuard(dirty: boolean, kept = false, part = '') {
   const [key] = useState(() => Symbol());
   function release() {
     drafts.delete(key);
     recoverable.delete(key);
-    if (!drafts.size) window.removeEventListener('beforeunload', beforeUnload);
+    if (!drafts.size && !editors.size) window.removeEventListener('beforeunload', beforeUnload);
   }
   useLayoutEffect(() => {
     if (!dirty) return;
-    drafts.add(key);
+    drafts.set(key, part);
     if (kept) recoverable.add(key);
     window.addEventListener('beforeunload', beforeUnload);
     return release;
-  }, [dirty, key, kept]);
+  }, [dirty, key, kept, part]);
   // A successful create may navigate before React has unmounted this form.
   // Release only this guard. A second editor still gets its own prompt.
   return release;
 }
 
-export function mayLeave() {
+/** `part`: only that form closes. What is written elsewhere on the page stays there, and is not asked about. */
+export function mayLeave(part?: string) {
+  const left = [...drafts.keys()].filter((key) => part === undefined || drafts.get(key) === part);
   return (
-    !drafts.size ||
+    !left.length ||
     window.confirm(
-      recoverable.size === drafts.size
+      left.every((key) => recoverable.has(key))
         ? 'Du har eit utkast i denne fana. Ved avbrot eller utlogging blir det sletta. Vil du gå vidare?'
         : leaveText,
     )
   );
 }
+
+/** An address without the place on the page («#konklusjon»): going there leaves nothing. */
+const page = (address: string) => address.split('#', 1)[0];
 
 const step = () => {
   const current = window.history.state as { vardeStep?: unknown } | null;
@@ -58,13 +92,18 @@ export function watchNavigation(update: () => void) {
   if (step() === null) history.replaceState({ ...history.state, vardeStep: position }, '', href);
   let restoring = false;
   function pop(event: PopStateEvent) {
-    const next = step();
+    let next = step();
+    const within = page(window.location.href) === page(href);
+    if (within && next === null) {
+      next = position + 1;
+      history.replaceState({ ...history.state, vardeStep: next }, '');
+    }
     if (restoring && window.location.href === href) {
       restoring = false;
       return;
     }
     restoring = false;
-    if (!approved.has(event) && window.location.href !== href && !mayLeave()) {
+    if (!approved.has(event) && !within && !mayLeave()) {
       if (next !== null && next !== position) {
         restoring = true;
         history.go(position - next);
@@ -82,8 +121,9 @@ export function watchNavigation(update: () => void) {
   return () => window.removeEventListener('popstate', pop);
 }
 
-function move(href: string, replace: boolean) {
-  if (new URL(href, window.location.href).href !== window.location.href && !mayLeave()) return;
+function move(href: string, replace: boolean, asked = false) {
+  const here = window.location.href;
+  if (!asked && page(new URL(href, here).href) !== page(here) && !mayLeave()) return;
   const state = { vardeStep: (step() ?? 0) + (replace ? 0 : 1) };
   if (replace) window.history.replaceState({ ...window.history.state, ...state }, '', href);
   else window.history.pushState(state, '', href);
@@ -96,11 +136,13 @@ export function leaveAfterLogout() {
   // The user already approved leaving before the sign-out request.
   drafts.clear();
   recoverable.clear();
+  comingBack();
   window.location.assign('/');
 }
 
-export function goTo(href: string) {
-  move(href, false);
+/** `asked`: the person has just said yes to leaving (`mayLeave`), and the page had something to do first. */
+export function goTo(href: string, asked = false) {
+  move(href, false, asked);
 }
 
 export function replaceTo(href: string) {

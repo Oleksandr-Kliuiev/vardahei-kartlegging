@@ -8,6 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SHA="${1:?usage: ship-image.sh <sha12>}"
 cd "${VARDE_ROOT:-$(cd "$HERE/../.." && pwd)}"
 [ "$(git rev-parse --short=12 HEAD)" = "$SHA" ] || die "HEAD is not $SHA"
+require_space
 docker buildx build --platform linux/amd64 -f infra/Dockerfile . --build-arg "VARDE_VERSION=$SHA" -t "varde-api:$SHA" --load
 # shellcheck disable=SC2029  # expanded on the operator machine on purpose
 docker save "varde-api:$SHA" | gzip | ssh "$HOST" "cat > $REMOTE_DIR/images/varde-api-$SHA.tar.gz"

@@ -19,7 +19,7 @@ test('home: login link without a session, name and logout after login', async ({
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Varde' })).toBeVisible();
-  await expect(page.getByText('Under arbeid')).toBeVisible();
+  await expect(page.getByText('Under arbeid')).toHaveCount(0);
   // Both Varde palettes are applied through the hashed inline style.
   const background = page.locator('body');
   const sun = page.locator('.fjell .sol');
@@ -37,5 +37,12 @@ test('home: login link without a session, name and logout after login', async ({
   await login.click();
   await expect(page).toHaveURL('http://127.0.0.1:3100/');
   await expect(page.getByText('Du er logga inn som Test Admin.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Logg ut' })).toBeVisible();
+  // The button itself, not a request beside it (14.12): the page told the browser to hide where the form
+  // came from, and the origin check then refused to sign anybody out.
+  const left = page.waitForResponse((r) => r.url().endsWith('/auth/logout'));
+  await page.getByRole('button', { name: 'Logg ut' }).click();
+  expect((await left).status()).toBe(302);
+  await expect(page).toHaveURL(/\/oauth2\/v2\.0\/logout/);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Logg inn med Microsoft' })).toBeVisible();
 });

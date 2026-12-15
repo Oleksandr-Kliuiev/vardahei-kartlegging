@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mount } from '../src/app.js';
 import { Survey } from '../src/survey.js';
 import { rendererQuestions, syntheticContent } from '../e2e/support.js';
 import type { RunnerRound } from '../src/round.js';
@@ -62,4 +63,23 @@ it('a rejected submission keeps the draft; matching 201 confirmation removes it'
   await click('#send');
   await vi.waitFor(() => expect(root.querySelector('.slutt')).not.toBeNull());
   expect(memory.size).toBe(0);
+});
+it('a round that closed while somebody answered says so, in their language, and keeps the draft', async () => {
+  const closed = { ok: false, status: 410, json: () => Promise.resolve({ message: 'Kartlegginga er avslutta.' }) };
+  const open = { ok: true, status: 200, json: () => Promise.resolve(round) };
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/round') ? open : closed)));
+  await act(() => { mount(root); });
+  // The language switch comes one frame after the first screen: wait for the switch, not for the Start button.
+  await vi.waitFor(() => expect(root.querySelector('#sprak-en')).not.toBeNull());
+  await click('#sprak-en');
+  await click('#start');
+  await click('#hopp'); await click('#hopp');
+  const input = root.querySelector<HTMLInputElement>('#tekst-Q3')!;
+  await act(() => { input.value = 'xy'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await click('#vidare'); await click('#hopp'); await click('#hopp');
+  await click('#send');
+  await vi.waitFor(() => expect(root.querySelector('[data-state="closed"]')).not.toBeNull());
+  expect(root.querySelector('h1')!.textContent).toBe('The survey is closed');
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+  expect([...memory.keys()].some((k) => memory.get(k)!.includes('XY'))).toBe(true);
 });

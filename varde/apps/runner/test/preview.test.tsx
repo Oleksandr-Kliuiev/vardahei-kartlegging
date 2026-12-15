@@ -85,10 +85,13 @@ it('in a frame, unsaved content is taken only from the same-origin parent and mu
   expect(root.textContent).toContain('Endra tittel frå editoren');
 });
 
-async function framed(content: ReturnType<typeof syntheticContent>) {
+async function framed(
+  content: ReturnType<typeof syntheticContent>,
+  answer: Promise<unknown> = Promise.resolve(),
+) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ content }), { status: 200 }))),
+    vi.fn(() => answer.then(() => new Response(JSON.stringify({ content }), { status: 200 }))),
   );
   const parent = { postMessage: vi.fn() };
   vi.stubGlobal('parent', parent);
@@ -104,6 +107,23 @@ async function framed(content: ReturnType<typeof syntheticContent>) {
     });
   return { parent, send };
 }
+it('what the server has does not take the place of the draft the workshop has sent before it', async () => {
+  const content = syntheticContent();
+  let answer!: () => void;
+  const { send } = await framed(content, new Promise<void>((done) => (answer = done)));
+  expect(root.textContent).toContain('Hentar førehandsvising');
+  const title = { nn: 'Skrive nett no', en: 'Just written' };
+  await send({
+    type: 'varde:forhand-innhald',
+    content: { ...content, intro: { ...content.intro, title } },
+  });
+  expect(root.textContent).toContain('Skrive nett no');
+  await act(async () => {
+    answer();
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(root.textContent).toContain('Skrive nett no');
+});
 const shown = () => root.querySelector('[data-question-id]')?.getAttribute('data-question-id');
 it('the workshop moves the phone to a question and hears where the phone is', async () => {
   const { parent, send } = await framed(syntheticContent());
@@ -187,9 +207,57 @@ it('the phone keeps its place when the draft changes around it, and tells nothin
   expect(root.querySelector('.forhand-skjult')?.textContent).toBe('Skjult.');
 });
 
+it('a question that gets a condition stays on the screen and says that the answers hide it', async () => {
+  const content = syntheticContent();
+  const { parent, send } = await framed(content);
+  await send({ type: 'varde:forhand-ga', to: 'K6' });
+  const told = parent.postMessage.mock.calls.length;
+  const conditional = structuredClone(content);
+  conditional.questions.find((q) => q.id === 'K6')!.visible_if = { '==': [{ var: 'K1' }, 'a'] };
+  await send({ type: 'varde:forhand-innhald', content: conditional });
+  expect(shown()).toBe('K6');
+  expect(root.querySelector('.forhand-skjult')?.textContent).toBe(
+    'Svara du har gitt no, skjuler dette spørsmålet.',
+  );
+  // The workshop asks for it again, with the condition in words.
+  await send({ type: 'varde:forhand-ga', to: 'K6', note: 'Blir berre vist når …' });
+  expect(shown()).toBe('K6');
+  expect(root.querySelector('.forhand-skjult')?.textContent).toBe('Blir berre vist når …');
+  // Without the condition it has its place on the path again.
+  await send({ type: 'varde:forhand-innhald', content });
+  expect(shown()).toBe('K6');
+  expect(root.querySelector('.forhand-skjult')).toBeNull();
+  // The phone has been there all the time.
+  expect(parent.postMessage.mock.calls.length).toBe(told);
+});
+
 it('keeps the preview label at the end of the workshop phone route', async () => {
   const { send } = await framed(syntheticContent());
   await send({ type: 'varde:forhand-ga', to: ':slutt' });
   expect(root.querySelector('.slutt')?.textContent).toContain('Ingen svar blir lagra eller sende');
   expect(root.textContent).not.toContain('Svara dine er sende');
 });
+it.each([true, false])(
+  'a question that is deleted under the phone is no move of the person (hidden by the answers: %s)',
+  async (hidden) => {
+    const content = syntheticContent();
+    const asked = content.questions.find((q) => q.id === 'K6')!;
+    if (hidden) asked.visible_if = { '==': [{ var: 'K1' }, 'a'] };
+    const { parent, send } = await framed(content);
+    await send({ type: 'varde:forhand-ga', to: 'K6', note: 'Blir berre vist når …' });
+    expect(shown()).toBe('K6');
+    parent.postMessage.mockClear();
+    const without = { ...content, questions: content.questions.filter((q) => q !== asked) };
+    await send({ type: 'varde:forhand-innhald', content: without });
+    const fell = shown();
+    expect(fell).not.toBe('K6');
+    // Told as a move, the workshop went there and back, and the field being written in lost focus. Not told
+    // at all, it took the phone for being at K6 still, and did not ask for K6 when «Angre» brought it back.
+    await send({ type: 'varde:forhand-ga', to: 'K20' });
+    const told = parent.postMessage.mock.calls.map(([m]) => m as { at: string });
+    expect(told).toEqual([
+      { type: 'varde:forhand-her', at: fell, redrafted: true },
+      { type: 'varde:forhand-her', at: 'K20' },
+    ]);
+  },
+);

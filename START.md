@@ -1,54 +1,29 @@
-# Vardahei kartlegging — Development Pack
+# Vardahei kartlegging и Varde — с чего начать
 
-Пакет для продолжения разработки в Claude Code. Собран 12.10.2026 из чата, где делались опросники, дашборд, админка и архитектура платформы Varde.
-
-## Что внутри
-
-| Путь | Что это |
+| Что нужно | Где |
 | --- | --- |
-| `CLAUDE.md` | Память проекта для Claude Code: контекст, правила, команды. Читается автоматически |
-| `START.md` | Этот файл |
-| `docs/SAMMENDRAG.md` | Саммари всего диалога: что сделано, в каком порядке, почему |
-| `docs/BESLUTNINGER.md` | Журнал решений с датами и причинами |
-| `docs/kartlegging-teknisk.md` | Как устроено текущее приложение: файлы, маршруты, данные, запуск, деплой |
-| `docs/sonemodell.md` | Модель зон из Master_Analyse.xlsx и как она реализована |
-| `docs/sporsmal.md` | Обзор обоих опросников и банка вопросов |
-| `docs/BACKLOG.md` | Что не доделано, с приоритетами |
-| `docs/varde/` | Архитектура платформы Varde (rev 33) и поправки после неё |
-| `kartlegging/` | Рабочее приложение (Node 22, без зависимостей) |
-| `astra/` | Пакет для brainstorm с GPT-6 Astra через Codex CLI |
-| `tools/` | Импорт раунда 1 из Excel, Playwright-тесты |
-| `kjelder/` | Сюда положить `Master_Analyse.xlsx` (в git не попадает) |
+| Контекст проекта и правила | `CLAUDE.md`; для Codex — `AGENTS.md` |
+| Что открыто сейчас | `docs/BACKLOG.md`, первый раздел |
+| Статус каждой задачи Varde | `docs/varde/STAGES.md` |
+| Решения с датами и причинами | `docs/BESLUTNINGER.md` |
+| Какие файлы читать под задачу | `docs/varde/AI_CONTEXT_MAP.md` |
+| Выкатка, бэкап, VPS | `varde/infra/README.md` |
+| Эксплуатация и качество | `docs/varde/IMPROVEMENT-PLAN.md` |
 
-## Как начать
+Прод Varde: https://varde.vardahei.tech. Версия — в `/health`.
+
+## Запуск проверок
+
+Нужны Node 22, pnpm 11 и Docker (Postgres для интеграционных тестов).
 
 ```bash
-cd "/Users/vardahei/Documents/вопросы_клиенты"   # или куда распаковали
-unzip vardahei-kartlegging-devpack.zip
-cd vardahei-kartlegging
-git init && git add . && git commit -m "Development pack frå chat 12.10.2026"
-claude
+cd varde
+pnpm install
+pnpm check        # lint, test, build во всех пакетах
+pnpm budget       # размер файлов
+pnpm ci:local     # тот же набор, что в GitHub Actions: infra/ops/LOCAL-CI.md
 ```
 
-Первое сообщение в Claude Code:
+`kartlegging/` — старое приложение, остановлено после cutover 16.10. Как оно устроено — `docs/kartlegging-teknisk.md`.
 
-```
-Прочитай START.md, docs/SAMMENDRAG.md и docs/BACKLOG.md. Подними kartlegging локально,
-прогони тесты из tools/test и скажи, что из BACKLOG берём первым.
-```
-
-## Запустить локально
-
-```bash
-cd kartlegging
-node server.js                    # http://127.0.0.1:3070
-node server.js --lenkjer          # ссылки с кодами клиентов
-```
-
-Вход: `/logg-inn`, три учётки (oleksandr@, asbjorn@, bjarte@vardahei.no) с общим стартовым паролем, который договорились в чате; при первом входе каждый задаёт свой. Ответы и коды пишутся в `kartlegging/data/`.
-
-## Важно
-
-- `kartlegging/data/` и `kjelder/` в `.gitignore`: там ответы, коды доступа и персональные данные.
-- `kartlegging/private/runde1.js` содержит инициалы и ответы 57 человек из раунда 1. Отдаётся только после входа. В публичные места не выкладывать.
-- Всё, что видят клиенты, — на нюношке. Документы и общение — по-русски.
+Всё, что видят клиенты, — на нюношке. Документы и общение — по-русски.

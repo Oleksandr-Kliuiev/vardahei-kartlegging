@@ -84,10 +84,10 @@ export function KontaktSjekk() {
         </div>
       )}
       {rows && (
-        <ul className="sem-sjekk">
+        <ul className="sjekk-liste">
           {rows.map((c) => (
             <li key={c.id}>
-              <label className="kryss sjekk-kryss">
+              <label className="sjekk-kryss">
                 <input
                   type="checkbox"
                   checked={valde.includes(c.id)}

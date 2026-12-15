@@ -17,10 +17,10 @@ async function rotate(page: Page, mode: CameraMode) {
         const size = await box.evaluate((el) => ({
           w: el.clientWidth,
           h: el.clientHeight,
-          maxHeight: Number.parseFloat(getComputedStyle(el).maxHeight) || Infinity,
+          room: el.querySelector<HTMLElement>('.rom')!.offsetHeight || Infinity,
           overflow: document.documentElement.scrollWidth > window.innerWidth,
         }));
-        const expected = Math.min(size.maxHeight, fit(mode, size.w).h);
+        const expected = Math.min(mode === 'sti' ? size.room : Infinity, fit(mode, size.w).h);
         return !size.overflow && size.w === width && Math.abs(size.h - expected) < 1;
       })
       .toBe(true);

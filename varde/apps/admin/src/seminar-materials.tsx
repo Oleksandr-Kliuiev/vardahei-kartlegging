@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
+import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import type { SeminarDetail } from './seminar-models.js';
 
@@ -21,6 +22,7 @@ export function Materials({ seminar }: { seminar: SeminarDetail }) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  useDraftGuard(!!(title || url));
   const items = seminar.materials ?? [];
   async function run(work: () => Promise<unknown>) {
     setBusy(true);

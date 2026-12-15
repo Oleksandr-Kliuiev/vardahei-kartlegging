@@ -5,6 +5,7 @@
 import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
 import type { Client } from './models.js';
+import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
 
@@ -20,7 +21,9 @@ export function NyKontakt({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [written, setWritten] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  useDraftGuard(written);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -41,7 +44,12 @@ export function NyKontakt({
     }
   }
   return (
-    <form className="sem-form" aria-label="Ny kontakt" onSubmit={(e) => void save(e)}>
+    <form
+      className="sem-form"
+      aria-label="Ny kontakt"
+      onInput={(e) => setWritten([...new FormData(e.currentTarget).values()].some((v) => v !== ''))}
+      onSubmit={(e) => void save(e)}
+    >
       <fieldset disabled={busy}>
         <label className="field">
           <span>Namn</span>
@@ -94,6 +102,7 @@ export function SlettKontakt({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  useDraftGuard(asking && !!reason.trim());
   async function remove() {
     setBusy(true);
     setError(null);

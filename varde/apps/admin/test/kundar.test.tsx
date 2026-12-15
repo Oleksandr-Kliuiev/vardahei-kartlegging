@@ -75,12 +75,12 @@ describe('eitt kundeval', () => {
 });
 
 describe('kundelista', () => {
-  function serve() {
+  function serve(clients = CLIENTS) {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) =>
         Promise.resolve(
-          new Response(JSON.stringify(url.includes('/clients') ? CLIENTS : []), { status: 200 }),
+          new Response(JSON.stringify(url.includes('/clients') ? clients : []), { status: 200 }),
         ),
       ),
     );
@@ -103,6 +103,30 @@ describe('kundelista', () => {
       'Gasta',
       'Årdal Transport',
     ]);
+  });
+  it('a remembered filter that points to nothing any more does not empty the list', async () => {
+    const list = () => [...view!.div.querySelectorAll('.rad-hovud b')].map((b) => b.textContent);
+    const visit = async (clients: Client[]) => {
+      view?.close();
+      serve(clients);
+      view = mount(
+        <Toasts>
+          <KundarPage />
+        </Toasts>,
+        true,
+      );
+      await settle();
+    };
+    const archived = { ...client('Kviknes', ['bio']), archived_at: '2026-12-01' };
+    await visit([...CLIENTS, archived]);
+    act(() => button(view!.div, 'Arkiverte (1)').click());
+    act(() => button(view!.div, 'bio').click());
+    expect(list()).toEqual(['Kviknes']);
+    // Back from the client, who is no longer archived and has no tag.
+    await visit([client('Daco', ['it'])]);
+    expect(list()).toEqual(['Daco']);
+    expect(view!.div.querySelector('h2')?.textContent).toBe('Alle kundar');
+    window.history.replaceState(null, '');
   });
 });
 

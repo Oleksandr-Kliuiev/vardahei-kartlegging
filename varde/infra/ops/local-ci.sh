@@ -6,7 +6,7 @@
 #   -k        keep the throwaway worktree and PostgreSQL afterwards
 #   -C        use the current clean checkout; check HEAD and tracked files again on exit
 # Builds HEAD of this repository in a clean worktree (so uncommitted or ignored files cannot make a run
-# green), with Node 22 (the Mac default is newer), a throwaway postgres:17.6-bookworm and free ports.
+# green), with Node 22 (the Mac default is newer), a throwaway postgres:17.12-bookworm and free ports.
 # Logs: $VARDE_CI_LOGS (default: a new temp dir); the summary ends with the steps that failed.
 # A step that times out under load (the Mac also runs a browser and Docker) should be rerun with -o before
 # it is called a failure; the same step failing twice is a failure.
@@ -60,7 +60,7 @@ echo "HEAD $SHA, node $(node -v), docker $(docker version -f '{{.Server.Version}
 if [ "$CURRENT" = 0 ]; then git -C "$SRC" worktree add -q --detach "$WT" HEAD || exit 2; fi
 cd "$WT/varde" || exit 2
 docker run -d --name "$PG" -p "127.0.0.1:$PGP:5432" -e POSTGRES_USER=varde -e POSTGRES_PASSWORD=varde-ci \
-  -e POSTGRES_DB=varde_ci postgres:17.6-bookworm > /dev/null || exit 2
+  -e POSTGRES_DB=varde_ci postgres:17.12-bookworm > /dev/null || exit 2
 # The image's init server accepts socket connections, then shuts down.
 # Only the final server listens on TCP.
 for _ in $(seq 1 60); do docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci > /dev/null 2>&1 && break; sleep 1; done
