@@ -2,6 +2,7 @@
 // idle window of an Entra session inside its absolute lifetime, no mock issuer in production.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { issuerUrl, sessionIdleSeconds } from '../src/config/auth-config.js';
+import { AdminSessionGuard } from '../src/modules/auth/admin-session.guard.js';
 import { SESSION_COOKIE, sessionCookie } from '../src/modules/auth/cookies.js';
 import { originAllowed } from '../src/modules/auth/origin-guard.js';
 import { SessionService } from '../src/modules/auth/session.service.js';
@@ -9,7 +10,7 @@ import { startApp, type TestApp } from './support/auth-app.js';
 import { MemorySessionStore } from './support/memory-session-store.js';
 
 const req = (method: string, url: string, headers: Record<string, string> = {}) =>
-  ({ method, url, headers }) as Parameters<typeof originAllowed>[0];
+  ({ method, url, headers, routeOptions: {} }) as Parameters<typeof originAllowed>[0];
 
 describe('Origin of state-changing requests (1.3)', () => {
   const host = 'varde.vardahei.tech';
@@ -79,6 +80,13 @@ describe('Origin of state-changing requests (1.3)', () => {
       expect((await post('/api/admin/rounds', 'https://varde.test')).statusCode).toBe(401);
       expect((await post('/api/admin/rounds')).statusCode).toBe(401);
       expect((await post('/auth/logout', 'https://evil.test')).statusCode).toBe(403);
+    });
+    it('the route is judged, not how its address was written', async () => {
+      for (const url of ['/%61pi/admin/rounds', '/api/%61dmin/rounds', '/%61uth/logout']) {
+        expect((await post(url, 'https://atlas.vardahei.tech')).statusCode, url).toBe(403);
+        // The same address from Varde itself reaches the route.
+        expect((await post(url, 'https://varde.test')).statusCode, url).not.toBe(403);
+      }
     });
   });
 });
@@ -176,6 +184,27 @@ describe('idle window of an Entra session (1.3)', () => {
     expect(extend).not.toHaveBeenCalled();
     vi.advanceTimersByTime(minutes(31));
     expect(await sessions.resolve(request, false)).toBeNull();
+  });
+  it.each([
+    ['a tab nobody has touched for a while', { 'x-varde-away': '1' }],
+    ['an event stream that connects again', { accept: 'text/event-stream' }],
+  ])('%s gets its answer and does not slide the window', async (_, quiet) => {
+    vi.useFakeTimers({ now: new Date('2026-10-27T08:00:00Z') });
+    const { sessions, request, store } = await setup();
+    const extend = vi.spyOn(store, 'extend');
+    const guard = new AdminSessionGuard(sessions);
+    const ask = (headers: object) =>
+      guard.canActivate({
+        switchToHttp: () => ({ getRequest: () => ({ ...(request as object), headers }) }),
+      } as never);
+    vi.advanceTimersByTime(minutes(30));
+    expect(await ask(quiet)).toBe(true);
+    expect(extend).not.toHaveBeenCalled();
+    expect(await ask({ accept: 'application/json' })).toBe(true);
+    expect(extend).toHaveBeenCalledOnce();
+    // An hour of nothing but such requests ends the session all the same.
+    vi.advanceTimersByTime(minutes(61));
+    await expect(ask(quiet)).rejects.toThrow('Unauthorized');
   });
   it('writes at most once in five minutes; break-glass sessions are not slid', async () => {
     vi.useFakeTimers({ now: new Date('2026-10-27T08:00:00Z') });

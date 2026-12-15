@@ -34,26 +34,34 @@ function parser() {
   });
   return sax;
 }
+/** The part with the text. Word on the web may name it `document2.xml`. */
 function mainPart(contentTypes: string) {
-  let ok = false;
+  let name = '';
   const sax = parser();
   sax.on('opentag', (tag) => {
     if (
       tag.local === 'Override' &&
-      tag.attributes['PartName']?.value === '/word/document.xml' &&
       tag.attributes['ContentType']?.value ===
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'
     )
-      ok = true;
+      name ||= tag.attributes['PartName']?.value.replace(/^\//, '') ?? '';
   });
   sax.write(contentTypes).close();
-  if (!ok) throw bad();
+  return name;
 }
 
 const WORD = new Set([
   'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
   'http://purl.oclc.org/ooxml/wordprocessingml/main',
 ]);
+const COMPATIBILITY = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+const INLINE: Record<string, string> = {
+  tab: ' ',
+  ptab: ' ',
+  br: ' ',
+  cr: ' ',
+  noBreakHyphen: '-',
+};
 function wordText(source: string) {
   const sax = parser();
   const lines: string[] = [];
@@ -63,6 +71,8 @@ function wordText(source: string) {
     depth = 0,
     block = '',
     hidden = 0;
+  // A text box stands inside a paragraph and has paragraphs of its own.
+  const around: string[] = [];
   const tables: { columns: string[]; content: string[] }[] = [];
   const writeLine = (line: string) => {
     const table = tables.at(-1);
@@ -71,6 +81,8 @@ function wordText(source: string) {
   };
   sax.on('opentag', (tag) => {
     if (++depth > 128) throw big();
+    // The same text box once more, for programs older than Word 2010.
+    if (tag.uri === COMPATIBILITY && tag.local === 'Fallback') hidden ||= depth;
     if (!WORD.has(tag.uri)) return;
     if (tag.local === 'document' && depth === 1) doc = true;
     if (tag.local === 'body' && doc) body = true;
@@ -81,7 +93,11 @@ function wordText(source: string) {
       return;
     }
     if (tag.local === 't') inText = true;
-    if (tag.local === 'tab' || tag.local === 'br') block += ' ';
+    if (Object.hasOwn(INLINE, tag.local)) block += INLINE[tag.local];
+    if (tag.local === 'txbxContent') {
+      around.push(block);
+      block = '';
+    }
     if (tag.local === 'tr') tables.push({ columns: [], content: [] });
   });
   const add = (part: string) => {
@@ -106,6 +122,9 @@ function wordText(source: string) {
       case 'p':
         if (block.trim()) writeLine(block.trim());
         block = '';
+        break;
+      case 'txbxContent':
+        block = around.pop() ?? '';
         break;
       case 'tc': {
         const table = tables.at(-1);
@@ -133,23 +152,18 @@ async function docx(bytes: Buffer) {
   try {
     let total = 0,
       count = 0;
-    let types: FileEntry | undefined, main: FileEntry | undefined;
+    const parts = new Map<string, FileEntry>();
     for await (const entry of reader.getEntriesGenerator()) {
       total += entry.uncompressedSize;
       if (++count > 512 || total > 64 * 1024 * 1024) throw big();
       if (entry.encrypted || entry.filename.toLowerCase().endsWith('vbaproject.bin')) throw bad();
       if (entry.directory) continue;
-      if (entry.filename === '[Content_Types].xml') {
-        if (types) throw bad();
-        types = entry;
-      }
-      if (entry.filename === 'word/document.xml') {
-        if (main) throw bad();
-        main = entry;
-      }
+      if (parts.has(entry.filename)) throw bad();
+      parts.set(entry.filename, entry);
     }
-    if (!types || !main) throw bad();
-    mainPart(await xml(types, 512 * 1024));
+    const types = parts.get('[Content_Types].xml');
+    const main = types && parts.get(mainPart(await xml(types, 512 * 1024)));
+    if (!main) throw bad();
     return wordText(await xml(main, maxXml));
   } catch (e) {
     if (e instanceof PayloadTooLargeException) throw e;

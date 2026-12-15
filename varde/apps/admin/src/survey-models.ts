@@ -65,6 +65,8 @@ export interface SurveySummary {
   rounds?: number;
   /** The open draft and what is left before it can be published. */
   draft?: { id: string; version_no: number; left: number } | null;
+  /** The number of the next draft: after every version, also one in the trash. */
+  next_version_no?: number;
   versions: VersionSummary[];
 }
 

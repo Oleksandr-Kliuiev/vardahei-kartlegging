@@ -37,7 +37,7 @@
 .vk-lagring .vk-lagring-prikk { transition:background-color var(--t-quick); }
 @media (max-width:560px) {
   .side .bib-kort { padding-inline:14px; }
-  .side .bib-slag { font-size:11px; letter-spacing:.02em; flex-wrap:wrap; }
+  .side .bib-slag { font-size:12px; letter-spacing:.02em; flex-wrap:wrap; }
   .side .bib-slag .icon { display:none; }
   .side .bib-prove { min-height:44px; }
 }

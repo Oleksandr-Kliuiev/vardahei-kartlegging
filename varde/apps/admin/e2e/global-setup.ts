@@ -16,7 +16,7 @@ export const ADMIN_GROUP = '00000000-0000-4000-8000-00000000e2e0';
 const API_MAIN = fileURLToPath(new URL('./server.cjs', import.meta.url));
 
 async function waitForHealth(url: string, api: ChildProcess): Promise<void> {
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 180; i += 1) {
     if (api.exitCode !== null) throw new Error(`api exited with ${api.exitCode}`);
     try {
       if ((await fetch(url)).status === 200) return;
@@ -25,6 +25,8 @@ async function waitForHealth(url: string, api: ChildProcess): Promise<void> {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+  // No teardown runs after a failed setup: the server would stay on the port and hold this run open.
+  api.kill('SIGKILL');
   throw new Error(`api did not become healthy: ${url}`);
 }
 

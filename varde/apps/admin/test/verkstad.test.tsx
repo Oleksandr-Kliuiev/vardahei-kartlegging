@@ -38,10 +38,8 @@ it('a published version is read-only and «Lag utkast» opens the next draft', a
   expect(div.textContent).not.toContain('Slett spørsmålet');
   act(() => byText(div, 'Lag utkast v2').click());
   await settle();
-  expect(api.calls.find((c) => c.url.endsWith('/drafts'))?.body).toEqual({
-    label: 'v2',
-    copy_from: 'base',
-  });
+  // The server names it: the number on the page can be taken by a draft in the trash.
+  expect(api.calls.find((c) => c.url.endsWith('/drafts'))?.body).toEqual({ copy_from: 'base' });
   expect(location.pathname).toBe('/admin/surveys/ny');
 });
 
@@ -317,7 +315,126 @@ it('work kept in the browser from an older version goes through the conflict cho
   act(() => byText(div, 'Hent dei inn').click());
   await wait(800);
   expect(api.puts()[0]!.body.content_hash).toBe(hash(7));
-  expect($(div, '.vk-feilmelding').textContent).toContain('endra ein annan stad');
+  expect($(div, '.vk-feilmelding').textContent).toContain(
+    'Utkastet er lagra på nytt etter at dette blei skrive. Det du henta inn, er ikkje lagra enno',
+  );
+});
+
+it('work on offer from an earlier visit is there until the person chooses, also when they type on first', async () => {
+  const store = versions();
+  const kept = structuredClone(store['version']!.content);
+  kept.questions[2]!.texts.text.nn = 'Frå førre gong';
+  const name = 'varde:verkstad:version';
+  const copy = { content: kept, at: '2026-10-17T10:00:00.000Z', hash: hash(0) };
+  drafts.setItem(name, JSON.stringify(copy));
+  const api = serve(store);
+  const div = await open();
+  choose(div, 'R');
+  type(question(div), 'Kva rolle har du?');
+  await wait(800);
+  expect(api.puts()).toHaveLength(1);
+  expect(status(div)).toMatch(/^Lagra kl\./);
+  expect(div.textContent).toContain('Det finst ulagra endringar');
+  expect(drafts.getItem(name)).toContain('Frå førre gong');
+  act(() => byText(div, 'Forkast').click());
+  expect(drafts.getItem(name)).toBeNull();
+});
+
+it.each(['a save that fails', 'leaving before the pause is over', 'closing the tab'])(
+  'typing past the offer never takes its place: %s',
+  async (how) => {
+    const store = versions();
+    const kept = structuredClone(store['version']!.content);
+    kept.questions[2]!.texts.text.nn = 'Frå førre gong';
+    drafts.setItem(
+      'varde:verkstad:version',
+      JSON.stringify([{ content: kept, at: '2026-10-17T10:05:00', hash: hash(0) }]),
+    );
+    serve(store, () => new Response('{}', { status: 500 }));
+    const div = await open();
+    choose(div, 'R');
+    type(question(div), 'Skrive no');
+    if (how === 'a save that fails') await wait(800);
+    if (how === 'closing the tab')
+      act(() => void window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    shown.view!.close();
+    await wait(20);
+
+    // The next visit: the newest first, then the earlier work, each with its own time.
+    const api = serve(store);
+    const again = await open();
+    const offer = () => again.querySelector('.vk-varsel')?.textContent ?? '';
+    expect(offer()).toContain('Det finst ei eldre utgåve òg.');
+    expect(offer()).not.toContain('17. oktober');
+    act(() => byText(again, 'Hent dei inn').click());
+    choose(again, 'R');
+    expect(question(again).value).toBe('Skrive no');
+    await wait(800);
+    expect(api.puts()).toHaveLength(1);
+    expect(offer()).toContain('17. oktober');
+    expect(offer()).toContain('kl. 10.05');
+    expect(offer()).not.toContain('eldre utgåve');
+    act(() => byText(again, 'Hent dei inn').click());
+    choose(again, 'Q3');
+    expect(question(again).value).toBe('Frå førre gong');
+    expect(offer()).toBe('');
+    // The server has the newer one by now, so nothing is written over it without a word.
+    await wait(800);
+    act(() => byText(again, 'Lagre mine over').click());
+    await wait(50);
+    expect(store['version']!.content.questions[2]!.texts.text.nn).toBe('Frå førre gong');
+    expect(drafts.getItem('varde:verkstad:version')).toBeNull();
+  },
+);
+
+it('a save an earlier visit still tries again stops when the version is opened again', async () => {
+  const store = versions();
+  let broken = true;
+  const api = serve(store, () => (broken ? new Response('{}', { status: 500 }) : undefined));
+  const div = await open();
+  choose(div, 'R');
+  type(question(div), 'Skrive utan nett');
+  await wait(800);
+  shown.view!.close();
+  await wait(20);
+  const tries = api.puts().length;
+  broken = false;
+  const again = await open();
+  await wait(5200);
+  // Nothing was sent behind the back of the person, who has the choice on the screen.
+  expect(api.puts()).toHaveLength(tries);
+  expect(again.textContent).toContain('Det finst ulagra endringar');
+  act(() => byText(again, 'Hent dei inn').click());
+  await wait(800);
+  expect(store['version']!.content.questions[1]!.texts.text.nn).toBe('Skrive utan nett');
+  expect(drafts.getItem('varde:verkstad:version')).toBeNull();
+}, 15_000);
+
+it('a workshop that was left goes on until the server has the work', async () => {
+  const store = versions();
+  let broken = true;
+  serve(store, () => (broken ? new Response('{}', { status: 500 }) : undefined));
+  const div = await open();
+  choose(div, 'R');
+  type(question(div), 'Skrive utan nett');
+  shown.view!.close();
+  await wait(20);
+  expect(drafts.getItem('varde:verkstad:version')).toContain('Skrive utan nett');
+  broken = false;
+  await wait(5200);
+  expect(store['version']!.content.questions[1]!.texts.text.nn).toBe('Skrive utan nett');
+  expect(drafts.getItem('varde:verkstad:version')).toBeNull();
+}, 15_000);
+
+it('a kept copy the server already has is not offered, and is removed', async () => {
+  const store = versions();
+  const name = 'varde:verkstad:version';
+  const { content } = store['version']!;
+  drafts.setItem(name, JSON.stringify({ content, at: '2026-10-17T10:00:00.000Z', hash: hash(7) }));
+  serve(store);
+  const div = await open();
+  expect(div.textContent).not.toContain('Det finst ulagra endringar');
+  expect(drafts.getItem(name)).toBeNull();
 });
 
 it('changing the question of a rule keeps the rule being written', async () => {
@@ -360,4 +477,58 @@ it('the first section without a title cannot be moved: it would melt into its ne
   expect(byText(div, 'Flytt ned').disabled).toBe(true);
   expect(div.textContent).toContain('Gi seksjonen ein tittel før du flyttar han.');
   expect(r.id).toBe('R');
+});
+
+it('a press in the phone on a question deleted a moment ago leaves the workshop where it is', async () => {
+  serve(versions());
+  const div = await open();
+  const at = () => div.querySelector('[aria-current="true"][data-sel]')?.getAttribute('data-sel');
+  const source = div.querySelector('iframe')!.contentWindow!;
+  const tell = (spot: string) =>
+    act(() => {
+      const data = { type: 'varde:forhand-her', at: spot };
+      window.dispatchEvent(new MessageEvent('message', { data, origin: location.origin, source }));
+    });
+  choose(div, 'Q3');
+  act(() => $(div, '.vk-seksjon.aktiv .vk-legg').click());
+  expect(at()).toBe('Q4');
+  act(() => byText(div, 'Slett spørsmålet').click());
+  expect(at()).toBe('Q3');
+  // The phone gets the new draft a quarter of a second later.
+  tell('R');
+  tell('Q4');
+  expect(at()).toBe('R');
+});
+
+it('undo and redo take the editor along when the chosen question or section comes and goes', async () => {
+  serve(versions());
+  const div = await open();
+  const step = (name: string) => act(() => $(div, `button[aria-label^="${name}"]`).click());
+  const at = () => div.querySelector('[aria-current="true"][data-sel]')?.getAttribute('data-sel');
+  choose(div, 'R');
+  act(() => $(div, '.vk-seksjon.aktiv .vk-legg').click());
+  expect(at()).toBe('Q4');
+  step('Angre');
+  expect([at(), question(div).value]).toEqual(['R', 'Rolle?']);
+  step('Gjer om');
+  expect(at()).toBe('Q4');
+  step('Angre');
+  act(() => byText(div, 'Ny seksjon').click());
+  expect(div.textContent).toContain('Seksjon 2 av 2');
+  step('Angre');
+  expect(div.textContent).toContain('Seksjon 1 av 1');
+  // Sections go by number. With one in the middle gone, the next one has its number, and that is not where
+  // the person was.
+  act(() => byText(div, 'Ny seksjon').click());
+  choose(div, 'R');
+  act(() => byText(div, 'Ny seksjon').click());
+  expect(div.textContent).toContain('Seksjon 2 av 3');
+  step('Angre');
+  expect(div.textContent).toContain('Seksjon 1 av 2');
+  step('Gjer om');
+  expect(div.textContent).toContain('Seksjon 2 av 3');
+  step('Angre');
+  // Chosen by the person, the one with that number is the one they get.
+  act(() => div.querySelectorAll<HTMLElement>('.vk-seksjon .vk-node')[1]!.click());
+  expect(div.textContent).toContain('Seksjon 2 av 2');
 });

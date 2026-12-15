@@ -3,17 +3,28 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tan
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { VurderingBrytar } from './sprak-val.js';
 import { Utsyn } from './utsyn.js';
-import { clearFormDrafts, DraftScope } from './form-draft.js';
 import {
   activateSession,
   clearSession,
   hasUnsavedDrafts,
-  recoveryHeader,
+  hasUnsentText,
+  person,
 } from './draft-session.js';
-import { api, endSession } from './api.js';
-import { useEvents } from './events.js';
+import { listen, tell, unsentElsewhere } from './innlogging.js';
+import { Stoppa, type Stop, type Why } from './stoppa.js';
+import { api, endSession, isSigningOut } from './api.js';
+import { signedInAgain, useEvents } from './events.js';
 import { ErrorMessage } from './queries.js';
-import { goTo, follow, watchNavigation, mayLeave, leaveAfterLogout, customerRoute } from './nav.js';
+import {
+  askBeforeClosing,
+  goTo,
+  follow,
+  hasNoCopy,
+  unsentHere,
+  watchNavigation,
+  leaveAfterLogout,
+  customerRoute,
+} from './nav.js';
 import { resolve } from './routes.js';
 import { Palette, Sidebar, Toasts, Topbar, sectionOf, useToast } from './shell.js';
 import './rom.css';
@@ -163,13 +174,21 @@ function Shell({ name }: { name: string | null }) {
     if (window.history.length > 1) window.history.back();
     else goTo('/admin');
   };
+  const leaving = useRef(false);
   async function logout() {
-    if (!mayLeave()) return;
+    if (leaving.current) return;
+    leaving.current = true;
+    const who = person();
+    const here = unsentHere() || hasUnsavedDrafts();
+    // Asked also when this tab has some: a tab that does not answer keeps its text, for nobody said it goes.
+    const asked = await unsentElsewhere(who);
+    leaving.current = false;
+    const unsaved = !here
+      ? 'Ei anna Varde-fane har endringar som ikkje er lagra på tenaren.'
+      : `Det finst endringar som ikkje er lagra på tenaren${asked ? ', både her og i ei anna Varde-fane' : ''}.`;
     if (
-      hasUnsavedDrafts() &&
-      !window.confirm(
-        'Det finst endringar som ikkje er lagra på tenaren. Loggar du ut, blir dei lokale kopiane sletta. Logge ut likevel?',
-      )
+      (here || asked) &&
+      !window.confirm(`${unsaved} Loggar du ut, blir dei sletta. Logge ut likevel?`)
     )
       return;
     try {
@@ -178,9 +197,8 @@ function Shell({ name }: { name: string | null }) {
       toast('Kunne ikkje logge ut. Prøv igjen.');
       return;
     }
-    clearFormDrafts();
     clearSession();
-    notifyTabs('');
+    tell({ type: 'out', who, asked });
     client.clear();
     leaveAfterLogout();
   }
@@ -196,7 +214,18 @@ function Shell({ name }: { name: string | null }) {
   const vurdering = /^\/admin\/(rounds|clients|samtalar|seminars)\/(?!new$)./.test(path);
   return (
     <div className="skal" data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}>
-      <a className="hopp" href="#innhald">
+      <a
+        className="hopp"
+        href="#innhald"
+        onClick={(e) => {
+          // Not a new address: that asked about leaving a form that stays right where it is.
+          e.preventDefault();
+          const el = main.current!;
+          el.tabIndex = -1;
+          el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+          el.focus();
+        }}
+      >
         Hopp til innhald
       </a>
       {!focus && (
@@ -259,22 +288,18 @@ function Shell({ name }: { name: string | null }) {
   );
 }
 
-function notifyTabs(scope: string) {
-  if (typeof BroadcastChannel === 'undefined') return;
-  const channel = new BroadcastChannel('varde:login');
-  channel.postMessage(scope);
-  channel.close();
-}
-
 interface Login {
   name: string | null;
+  /** The person's label for unsent text, and the one of this sign-in (draft-session.ts). */
+  draftOwner?: string;
   draftScope?: string;
-  draftProof?: string | null;
-  resumeScope?: string | null;
 }
+/** A server from before 14.12 (after a rollback) knows only the sign-in. */
+const ownerOf = (login: Login | undefined) => login?.draftOwner ?? login?.draftScope ?? '';
 
 function Workspace({ login }: { login: Login }) {
-  const { draftScope: scope = '', name, draftProof, resumeScope } = login;
+  const { name, draftScope: session } = login;
+  const scope = ownerOf(login);
   const [client] = useState(createQueryClient);
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
@@ -282,62 +307,90 @@ function Workspace({ login }: { login: Login }) {
     client.setQueryData(['session'], { name });
   }, [client, name]);
   useLayoutEffect(() => {
-    activateSession(scope, draftProof, resumeScope);
-    clearFormDrafts(scope);
-    notifyTabs(scope);
+    activateSession(scope, session);
+    tell({ type: 'in', who: scope });
     setReady(true);
-  }, [client, scope, draftProof, resumeScope]);
+  }, [scope, session]);
+  // Text of an editor that has been left, or that a reload put away, is in this tab only.
+  useEffect(() => askBeforeClosing(hasUnsentText), []);
   useLayoutEffect(() => () => client.clear(), [client]);
   if (!ready) return null;
   return (
     <QueryClientProvider client={client}>
       <Toasts>
-        <DraftScope.Provider value={scope}>
-          <Shell name={name} />
-        </DraftScope.Provider>
+        <Shell name={name} />
       </Toasts>
     </QueryClientProvider>
   );
 }
 
 function Session() {
-  const [forbidden, setForbidden] = useState(false);
-  const me = useQuery({
-    queryKey: ['session'],
-    queryFn: () => api<Login>('/auth/me', { headers: recoveryHeader() }),
-  });
+  const [stopped, setStopped] = useState<Stop | null>(null);
+  const me = useQuery({ queryKey: ['session'], queryFn: () => api<Login>('/auth/me') });
+  const scope = ownerOf(me.data);
+  /** The session ended while the view for the customer was on the screen. */
+  const over = useRef(false);
   useEffect(() => {
-    const deny = () => {
-      activateSession('');
-      clearFormDrafts();
-      setForbidden(true);
+    const stop = (why: Why) => {
+      const lost = hasNoCopy();
+      setStopped((now) => now ?? { why, forget: false, lost });
     };
-    const channel =
-      typeof BroadcastChannel !== 'undefined' && me.data?.draftScope
-        ? new BroadcastChannel('varde:login')
-        : null;
-    if (channel)
-      channel.onmessage = (event) => {
-        if (event.data !== me.data?.draftScope) deny();
-      };
+    // In front of a customer the view stays as it is, an hour of talk or not. Leaving it says that the
+    // session is over, before anything of what is behind it is drawn: that is not for the customer.
+    const ended = () => {
+      over.current = !!customerRoute();
+      if (!over.current) stop('ended');
+    };
+    const left = () => {
+      if (over.current) stop('ended');
+    };
+    const forbidden = (event: Event) =>
+      stop((event as CustomEvent<unknown>).detail === 'scope' ? 'other' : 'forbidden');
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) window.location.reload();
     };
     window.addEventListener('pageshow', restore);
-    window.addEventListener('varde:forbidden', deny);
+    window.addEventListener('varde:forbidden', forbidden);
+    window.addEventListener('varde:ended', ended);
+    window.addEventListener('varde:end-presentation', left);
     return () => {
-      channel?.close();
       window.removeEventListener('pageshow', restore);
-      window.removeEventListener('varde:forbidden', deny);
+      window.removeEventListener('varde:forbidden', forbidden);
+      window.removeEventListener('varde:ended', ended);
+      window.removeEventListener('varde:end-presentation', left);
     };
-  }, [me.data?.draftScope]);
-  if (forbidden)
-    return (
-      <main className="ark">
-        <h1>Du har ikkje tilgang</h1>
-        <p>Kontakt Vardahei IT om du treng tilgang.</p>
-      </main>
-    );
+  }, []);
+  useEffect(
+    () =>
+      listen({
+        in: (who) => {
+          // The same person has signed in again in another tab: a waiting tab goes on by itself.
+          if (stopped && (who === scope || !scope)) window.location.reload();
+          else if (scope && who !== scope) {
+            const lost = hasNoCopy();
+            setStopped((now) => now ?? { why: 'other', forget: false, lost });
+          } else {
+            // The page stayed (a form, the view for the customer): what waited for the sign-in goes now.
+            over.current = false;
+            signedInAgain();
+            unsentHere();
+          }
+        },
+        // A tab the browser had put to sleep was not asked: what is unsent in it stays for its person.
+        out: (who, asked) => {
+          if (isSigningOut()) return; // Its own words: this tab is on its way to the start page.
+          if (scope && who === scope) {
+            const lost = hasNoCopy();
+            const forget = asked || !hasUnsavedDrafts(who);
+            setStopped((now) => ({ why: 'out', forget, lost: !asked && (lost || !!now?.lost) }));
+          }
+          // The tab works for another person by now, and the owner has said that the text goes.
+          else if (asked) clearSession(who);
+        },
+      }),
+    [scope, stopped],
+  );
+  if (stopped) return <Stoppa {...stopped} who={scope} />;
   if (!me.data)
     return (
       <main className="ark">
@@ -346,7 +399,7 @@ function Session() {
         <p>Hentar innlogging …</p>
       </main>
     );
-  return <Workspace key={me.data.draftScope} login={me.data} />;
+  return <Workspace key={scope} login={me.data} />;
 }
 
 export function App() {

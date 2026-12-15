@@ -1,51 +1,23 @@
 // /auth/login, /auth/callback, /auth/logout, /auth/me (task 0.7, ADR-008).
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Controller, Get, Inject, Logger, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { EntraSettings } from '../../config/auth-config.js';
-import { sessionSecret, sessionTtlSeconds } from '../../config/auth-config.js';
-import { type AdminRequest, AdminSessionGuard, draftScope } from './admin-session.guard.js';
+import { sessionTtlSeconds } from '../../config/auth-config.js';
+import { homeCsp, type Notice, renderNotice } from '../../home/home-page.js';
+import {
+  type AdminRequest,
+  AdminSessionGuard,
+  draftOwner,
+  draftScope,
+} from './admin-session.guard.js';
 import { ENTRA_SETTINGS, OIDC_CLIENT } from './auth.tokens.js';
-import { OIDC_COOKIE, oidcCookie } from './cookies.js';
+import { OIDC_COOKIE, oidcCookie, oidcCookieName } from './cookies.js';
 import { type IdClaims, isAdmin, type OidcClient } from './oidc.client.js';
 import { ConsumedTransactions, newTransaction, parseTransaction } from './oidc-transaction.js';
 import { returnTo } from './return-to.js';
 import { SessionService } from './session.service.js';
-import type { StoredSession } from './session.store.js';
 
-// A fresh tag per session. It can only establish continuity of a local draft
-// after a new Entra sign-in. Neither the tag nor the scope grants access.
-const fallbackKey = randomBytes(32);
-function recovery(
-  session: StoredSession,
-  settings: EntraSettings | null,
-  claim: string | string[] | undefined,
-) {
-  if (session.via !== 'entra' || !session.oid || !settings)
-    return { draftProof: null, resumeScope: null };
-  const sign = (scope: string) =>
-    createHmac('sha256', sessionSecret() ?? fallbackKey)
-      .update(
-        JSON.stringify([
-          'varde:draft:v1',
-          settings.tenantId,
-          settings.clientId,
-          session.oid,
-          scope,
-        ]),
-      )
-      .digest('hex');
-  const parts = typeof claim === 'string' && /^([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(claim);
-  return {
-    draftProof: sign(draftScope(session)),
-    resumeScope:
-      parts && timingSafeEqual(Buffer.from(parts[2]!), Buffer.from(sign(parts[1]!)))
-        ? parts[1]!
-        : null,
-  };
-}
-
-export const NOT_MEMBER_TEXT = 'Du har ikkje tilgang til Varde.';
+export const NOT_MEMBER_TEXT = 'Du har ikkje tilgang til Varde';
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
@@ -60,6 +32,23 @@ export class AuthController {
     private readonly sessions: SessionService,
   ) {}
 
+  /** A person is looking at this answer, so it is a page with a way on and never raw JSON (14.12). */
+  private notice(
+    reply: FastifyReply,
+    status: number,
+    notice: Pick<Notice, 'title' | 'text'> & Partial<Notice>,
+    back?: string,
+  ): void {
+    void reply
+      .status(status)
+      .type('text/html; charset=utf-8')
+      .header('content-security-policy', homeCsp([]))
+      .header('x-content-type-options', 'nosniff')
+      .header('x-frame-options', 'DENY')
+      .header('referrer-policy', 'no-referrer')
+      .send(renderNotice({ href: returnTo(back) ?? '/admin', label: 'Prøv på nytt', ...notice }));
+  }
+
   private notConfigured(reply: FastifyReply): boolean {
     if (this.settings !== null && this.oidc !== null) return false;
     void reply.status(503).send({ statusCode: 503, message: 'auth not configured' });
@@ -70,44 +59,64 @@ export class AuthController {
   async login(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     if (this.notConfigured(reply) || this.oidc === null) return;
     const t = newTransaction();
-    const back = returnTo((request.query as Record<string, unknown>).return_to);
+    const query = request.query as Record<string, unknown>;
+    const back = returnTo(query.return_to);
     if (back !== null) t.back = back;
     let url: URL;
     try {
-      url = await this.oidc.loginUrl(t);
+      url = await this.oidc.loginUrl(t, query.konto === 'vel');
     } catch (error) {
       this.logger.error(`discovery failed: ${(error as Error).message}`);
-      void reply.status(503).send({ statusCode: 503, message: 'auth unavailable' });
-      return;
+      const text = 'Varde får ikkje kontakt med Microsoft no. Prøv igjen om litt.';
+      return this.notice(reply, 503, { title: 'Innlogginga er ikkje tilgjengeleg', text }, t.back);
     }
-    void reply.setCookie(OIDC_COOKIE, JSON.stringify(t), oidcCookie());
+    // Sign-ins nobody finished end by themselves after ten minutes; many at once would fill the header.
+    const open = Object.keys(request.cookies).filter((name) => name.startsWith(OIDC_COOKIE));
+    if (open.length > 5) for (const name of open) void reply.clearCookie(name, { path: '/auth' });
+    void reply.setCookie(oidcCookieName(t.state), JSON.stringify(t), oidcCookie());
     void reply.redirect(url.href, 302);
   }
 
   @Get('callback')
   async callback(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     if (this.notConfigured(reply) || this.oidc === null || this.settings === null) return;
-    const bad = (): void =>
-      void reply.status(400).send({ statusCode: 400, message: 'bad login state' });
-    const raw = request.cookies[OIDC_COOKIE];
-    void reply.clearCookie(OIDC_COOKIE, { path: '/auth' });
+    // A sign-in that is over: its address opened again, or a tab the browser restored.
+    const bad = async (): Promise<void> => {
+      if ((await this.sessions.resolve(request)) !== null)
+        return void reply.redirect('/admin', 302);
+      this.notice(reply, 400, {
+        title: 'Innlogginga gjekk ut',
+        text: 'Denne innlogginga er brukt opp eller for gammal.',
+      });
+    };
+    const { state } = request.query as Record<string, unknown>;
+    if (typeof state !== 'string' || !/^[\w-]{16,128}$/.test(state)) return bad();
+    const name = oidcCookieName(state);
+    const raw = request.cookies[name];
+    void reply.clearCookie(name, { path: '/auth' });
     const unsigned = raw === undefined ? null : request.unsignCookie(raw);
     const t = unsigned?.valid && unsigned.value !== null ? parseTransaction(unsigned.value) : null;
     if (t === null || !this.consumed.consume(t)) return bad();
-    const query = request.query as Record<string, unknown>;
-    if (query.state !== t.state) return bad();
+    if (state !== t.state) return bad();
 
     let claims: IdClaims;
     try {
       claims = await this.oidc.exchange(request.url, t);
     } catch (error) {
       this.logger.warn(`login rejected: ${(error as Error).name}`);
-      void reply.status(401).send({ statusCode: 401, message: 'login failed' });
-      return;
+      const text = 'Microsoft stadfesta ikkje innlogginga.';
+      return this.notice(reply, 401, { title: 'Innlogginga vart ikkje fullført', text }, t.back);
     }
     if (!isAdmin(claims, this.settings.adminGroupId)) {
-      void reply.status(403).type('text/plain; charset=utf-8').send(NOT_MEMBER_TEXT);
-      return;
+      const on = returnTo(t.back);
+      const href = `/auth/login?konto=vel${on === null ? '' : `&return_to=${encodeURIComponent(on)}`}`;
+      const text = 'Logg inn med ein annan konto, eller kontakt Vardahei IT om du treng tilgang.';
+      return this.notice(reply, 403, {
+        title: NOT_MEMBER_TEXT,
+        text,
+        href,
+        label: 'Vel ein annan konto',
+      });
     }
     await this.sessions.issue(reply, {
       oid: str(claims.oid) ?? str(claims.sub),
@@ -123,8 +132,9 @@ export class AuthController {
   async logout(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     await this.sessions.revoke(request, reply);
     const url = this.oidc === null ? null : await this.oidc.logoutUrl().catch(() => null);
-    if (url === null) void reply.status(204).send();
-    else void reply.redirect(url.href, 302);
+    // Without Microsoft's own sign-out page: the start page, which then offers the sign-in. An empty answer left
+    // «Du er logga inn» on the screen.
+    void reply.redirect(url?.href ?? '/', 302);
   }
 
   @Get('me')
@@ -133,9 +143,8 @@ export class AuthController {
     name: string | null;
     via: string;
     expiresAt: string;
+    draftOwner: string;
     draftScope: string;
-    draftProof: string | null;
-    resumeScope: string | null;
   } {
     const s = request.adminSession;
     if (s === undefined) throw new Error('guard did not attach a session');
@@ -143,8 +152,8 @@ export class AuthController {
       name: s.name,
       via: s.via,
       expiresAt: s.expiresAt.toISOString(),
+      draftOwner: draftOwner(s),
       draftScope: draftScope(s),
-      ...recovery(s, this.settings, request.headers['x-varde-resume']),
     };
   }
 }

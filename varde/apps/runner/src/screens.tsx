@@ -131,7 +131,7 @@ export function ReviewScreen({
       )}
       {!locked && skipped.length > 0 && (
         <p class="oversyn-hopp">
-          {ui(lang, 'skipped', skipped.length)} ·{' '}
+          <span>{ui(lang, 'skipped', skipped.length)}</span>{' '}
           <button type="button" class="linkbtn" onClick={() => onEdit(skipped[0]!.id)}>
             {ui(lang, 'firstSkipped')}
           </button>

@@ -239,7 +239,7 @@ export function FindingPreview({
                 : ''}
               {data.audited
                 ? 'Leiarsvar blir lesne og logga på same måte som under «Resultat». '
-                : 'Grupper med færre enn 3 svar blir ikkje viste.'}
+                : data.group_note}
             </p>
           </>
         )}

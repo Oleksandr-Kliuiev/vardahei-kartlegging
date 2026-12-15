@@ -1,5 +1,7 @@
 import { follow } from './nav.js';
-import type { Round } from './models.js';
+import { uninvited, type Round } from './models.js';
+import { daysTo } from './overview.js';
+import { deadlineText } from './runde-frist.js';
 import type { ClientInterview } from './samtale-models.js';
 import type { Report } from './rapport-models.js';
 import { Icon } from './icons.js';
@@ -10,6 +12,8 @@ interface Inputs {
   report?: Report | undefined;
   talks: readonly ClientInterview[];
   rounds: readonly Round[];
+  /** Answers so far per client of a round (`round_client_id`), when they are known. */
+  answers?: ReadonlyMap<string, number> | undefined;
   waiting?: { title: string; under: string; to: string } | undefined;
 }
 interface Step {
@@ -20,7 +24,7 @@ interface Step {
 }
 
 // One destination from the same facts as the delivery list. Opening it never sends or edits anything.
-export function nextStep({ client, report, talks, rounds, waiting }: Inputs): Step | null {
+export function nextStep({ client, report, talks, rounds, answers, waiting }: Inputs): Step | null {
   const base = '/admin/clients/' + client;
   const to = base + '/rapport';
   if (report?.items?.length) {
@@ -90,18 +94,46 @@ export function nextStep({ client, report, talks, rounds, waiting }: Inputs): St
       action: 'Opne dokumentet',
       to: waiting.to,
     };
-  const open = rounds.find(
-    (r) =>
-      r.status === 'open' &&
-      r.round_clients.some((c) => c.client_id === client && c.status === 'open'),
-  );
-  if (open) {
-    const rc = open.round_clients.find((c) => c.client_id === client)!;
+  // The same facts as «I dag» goes by (idag-page.tsx), so the two pages never say different things.
+  const mine = rounds
+    .filter((r) => r.status === 'open' || r.status === 'draft')
+    .flatMap((r) => r.round_clients.filter((c) => c.client_id === client).map((rc) => ({ r, rc })));
+  const place = (r: Round, query: string) => `/admin/rounds/${r.id}/utsending?${query}`;
+  const open = mine.filter((x) => x.r.status === 'open' && x.rc.status === 'open');
+  const late = open.find((x) => (daysTo(x.rc.deadline ?? null) ?? 0) < 0);
+  if (late)
     return {
-      title: rc.invitation_sent_at ? 'Følg med på svara' : 'Sjekk invitasjonen',
-      detail: open.name,
-      action: 'Opne runden',
-      to: '/admin/rounds/' + open.id,
+      title: 'Steng for svar eller flytt fristen',
+      detail: `${late.r.name} · ${deadlineText(late.rc.deadline!)}`,
+      action: 'Gå til kunden i runden',
+      to: place(late.r, `vald=${late.rc.id}`),
+    };
+  const silent = open.find((x) => uninvited(x.rc, answers?.get(x.rc.id)));
+  if (silent)
+    return {
+      title: 'Sjekk invitasjonen',
+      detail: `${silent.r.name} · ingen svar enno`,
+      action: 'Hent invitasjonen',
+      to: place(silent.r, `kunde=${silent.rc.id}&tekst=invitasjon`),
+    };
+  const shut = mine.find((x) => x.rc.status === 'draft');
+  if (shut)
+    return {
+      title: 'Opne for svar',
+      detail: `${shut.r.name} · ikkje opna enno`,
+      action: 'Gå til kunden i runden',
+      to: place(shut.r, `vald=${shut.rc.id}`),
+    };
+  if (open[0]) {
+    const { r, rc } = open[0];
+    const n = answers?.get(rc.id);
+    return {
+      title: 'Følg med på svara',
+      detail: [r.name, n === undefined ? '' : `${n} svar`, rc.deadline && deadlineText(rc.deadline)]
+        .filter(Boolean)
+        .join(' · '),
+      action: 'Gå til kunden i runden',
+      to: place(r, `vald=${rc.id}`),
     };
   }
   const planned = talks.find((i) => i.status === 'planned');

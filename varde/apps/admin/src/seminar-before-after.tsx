@@ -17,7 +17,6 @@ import {
   type BeforeAfter,
   type Comparable,
   DEGREE,
-  HIDDEN_NOTE,
   type QuestionPair,
   type ScorePair,
   svar,
@@ -116,7 +115,7 @@ function ScoreLine({
   );
 }
 
-function Question({ q }: { q: QuestionPair }) {
+function Question({ q, note }: { q: QuestionPair; note: string }) {
   const hidden = (q.before?.n ?? null) === null || (q.after?.n ?? null) === null;
   const score = q.score;
   return (
@@ -152,7 +151,7 @@ function Question({ q }: { q: QuestionPair }) {
         <p className="forklaring sem-fe-n">
           Før: {svar(q.before.n)}. Etter: {svar(q.after.n)}.
           {q.multi && ' Kvar person kunne velje fleire svar.'}
-          {hidden && ` ${HIDDEN_NOTE}`}
+          {hidden && ` ${note}`}
         </p>
       )}
       {score && score.comparable.degree !== 'incomparable' && score.before && score.after && (
@@ -243,7 +242,7 @@ function Clients({ data }: { data: Ready }) {
             ))}
           </tbody>
         </table>
-        <p className="forklaring">{HIDDEN_NOTE} Då står det «–».</p>
+        <p className="forklaring">{data.group_note} Der det ikkje er tal å vise, står det «–».</p>
         {data.total.comparable && <Mark comparable={data.total.comparable} />}
       </div>
     </section>
@@ -364,7 +363,7 @@ function Comparison({
             {data.questions
               .filter((q) => !quiet(q))
               .map((q) => (
-                <Question key={q.id} q={q} />
+                <Question key={q.id} q={q} note={data.group_note} />
               ))}
           </div>
           {data.questions.some(quiet) && (

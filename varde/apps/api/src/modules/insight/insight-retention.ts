@@ -60,8 +60,8 @@ export async function applyHighlightLedger(tx: Db): Promise<number> {
 }
 
 const KIND: Record<string, string> = {
-  theme: 'Tema i ei runde',
-  finding: 'Funn i ei runde',
+  theme: 'Tema i ein runde',
+  finding: 'Funn i ein runde',
   interview: 'Spørsmål i ein samtale',
   document: 'Utdrag frå eit dokument',
   manual: 'Eige høgdepunkt',

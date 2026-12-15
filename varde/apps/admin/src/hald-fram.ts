@@ -1,9 +1,9 @@
 import { drafts } from './draft-session.js';
-// «Hald fram» (2.17): the last place in the workshop, kept in this browser only, so «I dag» opens the
+// «Hald fram» (2.17): the last place in the workshop, kept in this tab only, so «I dag» opens the
 // survey again on the question where the work stopped.
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
-import { NODE } from './verkstad-model.js';
+import { NODE, ordered, sectionKey, sectionOfKey, sectionsOf } from './verkstad-model.js';
 
 const KEY = 'varde:hald-fram';
 export interface Spor {
@@ -44,6 +44,47 @@ export function useHaldFram(id: string, title: string, node: string) {
       /* Private windows and full storage: «Hald fram» just stays empty. */
     }
   }, [id, title, node]);
+}
+
+/** The node the workshop stands at: the one chosen last, or where to go on when undo or another version has
+ * taken it away (the question or section before it, else the one after). Redo gives the chosen one back. */
+export function useStanding(first: () => string, c: TemplateContent) {
+  // An object per choice: sections go by number, and the next one gets the number of the one that went.
+  const [choice, setChoice] = useState(() => ({ node: first() }));
+  const choose = useCallback((next: string | ((now: string) => string)) => {
+    setChoice((now) => {
+      const node = typeof next === 'string' ? next : next(now.node);
+      return typeof next !== 'string' && node === now.node ? now : { node };
+    });
+  }, []);
+  const { node } = choice;
+  const order = ordered(c).map((q) => q.id);
+  const starts = sectionsOf(c).map((s) => s.questions[0]!.id);
+  const was = useRef({ choice, order, starts });
+  const section = sectionOfKey(node);
+  let here = node[0] === ':' || order.includes(node);
+  if (section !== null) {
+    const start = was.current.choice === choice ? was.current.starts[section] : undefined;
+    const fewer = starts.length < was.current.starts.length;
+    here = section < starts.length && !(fewer && start && !order.includes(start));
+  }
+  useEffect(() => {
+    if (here) was.current = { choice, order, starts };
+  });
+  const near = () => {
+    if (section !== null)
+      return starts.length
+        ? sectionKey(Math.max(Math.min(section, starts.length) - 1, 0))
+        : NODE.intro;
+    const before = was.current.order;
+    const at = before.indexOf(node);
+    return (
+      [...before.slice(0, Math.max(at, 0)).reverse(), ...before.slice(at + 1)].find((id) =>
+        order.includes(id),
+      ) ?? NODE.intro
+    );
+  };
+  return [here ? node : near(), choose] as const;
 }
 
 const PART: Record<string, string> = {

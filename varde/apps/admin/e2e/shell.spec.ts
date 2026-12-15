@@ -153,6 +153,22 @@ test('CSP and assets are local; light/dark shell screenshots', async ({ page }, 
   }
   expect(external).toEqual([]);
 });
+test('the marker in the menu stays on its place when the window gets another height', async ({
+  page,
+}) => {
+  await login(page);
+  await menu(page, 'Personvern');
+  const apart = () =>
+    page.evaluate(() => {
+      const mark = document.querySelector('.nav-tommel')!.getBoundingClientRect();
+      const here = document.querySelector('.nav a[aria-current="page"]')!.getBoundingClientRect();
+      return Math.round(Math.abs(mark.top - here.top) + Math.abs(mark.height - here.height));
+    });
+  for (const height of [900, 760, 1200]) {
+    await page.setViewportSize({ width: 1280, height });
+    await expect.poll(apart).toBe(0);
+  }
+});
 test('403 from an API uses the Nynorsk denial view', async ({ page }) => {
   await login(page);
   await page.route('**/auth/me', (route) =>

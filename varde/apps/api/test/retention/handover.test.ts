@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
 import { PrivacyService } from '../../src/modules/privacy/privacy.service.js';
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter, TextWriter } from '@zip.js/zip.js';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -34,6 +35,7 @@ async function read(bytes: Uint8Array, password: string) {
     await zip.close();
   }
 }
+const collect = async (file: Readable) => Buffer.concat((await file.toArray()) as Buffer[]);
 const client = () => f.prisma.client.findUniqueOrThrow({ where: { slug: 'daco' } });
 it('AES-256 ZIP contains all client common and leader rows, including anonymous and external round 1', async () => {
   const c = await client();
@@ -71,7 +73,7 @@ it('AES-256 ZIP contains all client common and leader rows, including anonymous 
     f.session,
   );
   expect(result.password).toMatch(/^[A-Za-z0-9_-]{24}$/);
-  const bytes = service.take(result.handover_id);
+  const bytes = await collect(service.take(result.handover_id));
   const files = await read(bytes, result.password);
   expect(Object.keys(files).sort()).toEqual([
     'LES-MEG.txt',
@@ -230,6 +232,88 @@ it('POST is no-store; unauthenticated GET cannot consume the file; successful GE
   expect(zip.headers['cache-control']).toBe('no-store');
   expect((await read(zip.rawPayload, password))['LES-MEG.txt']).toContain('Vardahei IT');
   expect((await f.get(`/api/admin/handover/${handover_id}.zip`, f.cookie)).statusCode).toBe(404);
+});
+it('documents follow with their originals, and LES-MEG names them only when there are any', async () => {
+  const c = await client();
+  const pack = async () => {
+    const made = await service.create(c.id, 'Syntetisk', 'Mottakar', f.session);
+    return read(await collect(service.take(made.handover_id)), made.password);
+  };
+  expect((await pack())['LES-MEG.txt']).not.toContain('dokument');
+  const bytes = Buffer.from('synthetic original');
+  const doc = await f.prisma.clientDocument.create({
+    data: {
+      client_id: c.id,
+      name: 'Årsplan.pdf',
+      format: 'pdf',
+      bytes,
+      size: bytes.length,
+      digest: randomBytes(32).toString('hex'),
+      text: 'Syntetisk tekst',
+      created_by: 'Syntetisk',
+    },
+  });
+  try {
+    const files = await pack();
+    expect(files[`dokument/${doc.id}.pdf`]).toBe('synthetic original');
+    expect(files[`dokument/${doc.id}.txt`]).toBe('Syntetisk tekst');
+    expect(files['dokument.csv']).toContain('Årsplan.pdf');
+    expect(files['LES-MEG.txt']).toContain('ligg i mappa dokument');
+    expect(files['LES-MEG.txt']).toContain('Filnamna står i dokument.csv.');
+    const audit = await f.prisma.auditLog.findFirstOrThrow({
+      where: { what: 'retention.handover' },
+      orderBy: { at: 'desc' },
+    });
+    expect(audit.details).toMatchObject({ counts: { documents: 1 } });
+  } finally {
+    await f.prisma.clientDocument.delete({ where: { id: doc.id } });
+  }
+});
+it('a file made before an erasure can no longer be taken', async () => {
+  const made = await service.create((await client()).id, 'Syntetisk', 'Mottakar', f.session);
+  const forget = (dry_run: boolean) =>
+    f.app
+      .getHttpAdapter()
+      .getInstance()
+      .inject({
+        method: 'POST',
+        url: '/api/admin/retention/forget',
+        headers: { cookie: cookieHeader(f.cookie) },
+        payload: {
+          scope: { scope: 'submissions', submission_ids: [randomUUID()] },
+          reason: 'Syntetisk',
+          dry_run,
+        },
+      });
+  expect((await forget(true)).statusCode).toBe(201);
+  const other = await service.create((await client()).id, 'Syntetisk', 'Mottakar', f.session);
+  expect((await collect(service.take(other.handover_id))).length).toBeGreaterThan(0);
+  expect((await forget(false)).statusCode).toBe(201);
+  expect(() => service.take(made.handover_id)).toThrow('Fila finst ikkje lenger.');
+});
+it('breaks the download off when a document cannot be read', async () => {
+  const c = await client();
+  const bytes = Buffer.from('synthetic original');
+  const doc = await f.prisma.clientDocument.create({
+    data: {
+      client_id: c.id,
+      name: 'Plan.pdf',
+      format: 'pdf',
+      bytes,
+      size: bytes.length,
+      digest: randomBytes(32).toString('hex'),
+      text: 'Syntetisk tekst',
+      created_by: 'Syntetisk',
+    },
+  });
+  const made = await service.create(c.id, 'Syntetisk', 'Mottakar', f.session);
+  const read = vi.spyOn(f.prisma, '$queryRaw').mockRejectedValue(new Error('synthetic failure'));
+  try {
+    await expect(collect(service.take(made.handover_id))).rejects.toThrow('synthetic failure');
+  } finally {
+    read.mockRestore();
+    await f.prisma.clientDocument.delete({ where: { id: doc.id } });
+  }
 });
 it('file expires after ten minutes and is removed', async () => {
   const result = await service.create((await client()).id, 'Syntetisk', 'Mottakar', f.session);

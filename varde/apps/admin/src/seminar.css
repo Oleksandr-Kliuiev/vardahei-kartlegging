@@ -29,10 +29,6 @@
   .sem-dato { width: 44px; height: 44px; }
   .sem-tal { grid-column: 2; justify-items: start; text-align: left; grid-auto-flow: column; align-items: center; justify-content: start; }
 }
-.sem-sjekk { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-.sem-sjekk li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
-.sem-sjekk li > span { display: grid; gap: 2px; min-width: 0; }
-.sem-sjekk small { color: var(--ink-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 
 /* Skjemaet for nytt eller endra seminar */
 .sem-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; max-width: 640px; min-width: 0; }
@@ -167,6 +163,14 @@
 .sem-kople .forklaring { margin-top: 0; }
 .sem-kople select { max-width: 100%; }
 .sem-steg .handlingar { margin-top: 6px; }
+.sem-steg .handlingar .btn { white-space: normal; text-align: start; }
+/* On a phone the state stands over the step: beside it, the two run into each other. */
+@media (max-width: 480px) {
+  .sem-steg-rad { grid-template-columns: 22px minmax(0, 1fr); }
+  .sem-steg-rad > :is(.sem-steg-tekst, .chip) { grid-column: 2; }
+  .sem-steg-rad > .chip { grid-row: 1; justify-self: start; }
+  .sem-steg-rad > .ikon { grid-row: 1; }
+}
 .sem-etter-start { display: grid; gap: 8px; justify-items: start; }
 .sem-etter-start > .del { margin-top: 0; justify-self: stretch; }
 

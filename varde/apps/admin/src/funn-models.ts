@@ -60,6 +60,8 @@ export interface Preview {
   round: { id: string; name: string; status: string };
   client: string | null;
   source: 'live' | 'released';
+  /** What the numbers hide, as the server counted them: an open round shows every answer. */
+  group_note: string;
   fixed_version: number | null;
   audited: boolean;
   current: { version: number; outcome: Outcome };
@@ -78,7 +80,8 @@ export const evalPart = (r: Rule) =>
   Object.fromEntries(EVAL_FIELDS.filter((f) => r[f] !== undefined).map((f) => [f, r[f]]));
 
 export const familyOf = (key: string): Family => (key.startsWith('ki.') ? 'ki' : 'tryggleik');
-export const percent = (share: number) => `${Math.round(share * 100)} %`;
+/** With a space that keeps the sign on the line of its number. */
+export const percent = (share: number) => `${Math.round(share * 100)}\u00a0%`;
 export const levelName = (severity: Rule['severity'], level: Level) =>
   severity === 'opportunity'
     ? level === 'high'

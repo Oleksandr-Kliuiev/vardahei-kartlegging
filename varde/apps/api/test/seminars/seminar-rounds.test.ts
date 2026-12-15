@@ -45,7 +45,7 @@ const card = async (seminar: string) => {
     live: { id: string; status: string } | null;
     after: { id: string; type: string } | null;
     choices: { before: { id: string; shared: number }[]; after: { id: string }[] };
-    versions: { id: string }[];
+    versions: { id: string; version_no: number; question_count: number; content?: unknown }[];
   }>();
 };
 
@@ -98,6 +98,11 @@ describe('the card «Rundar» (3.8)', () => {
     expect(v.choices.after.map((r) => r.id)).toEqual([after]);
     // Versions for «Etter»: made for clients (not for live polls).
     expect(v.versions.map((x) => x.id)).toContain(version);
+    // Named as in the other round wizard, and the questions themselves are never sent.
+    const offered = v.versions.find((x) => x.id === version)!;
+    expect(offered.version_no).toBe(1);
+    expect(offered.question_count).toEqual(expect.any(Number));
+    expect(offered.content).toBeUndefined();
     // The technical client of the live poll is no client of the seminar.
     expect(JSON.stringify(v)).not.toContain('varde-seminar-live');
   });

@@ -31,7 +31,11 @@
 
 /* Den årlege sjekken: kryss for fleire om gongen (bølgje B). */
 .sjekk-alle { margin-bottom: 4px; }
-.sjekk-kryss { align-items: start; gap: 10px; }
+.sjekk-liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.sjekk-liste li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
+.sjekk-liste li > span { display: grid; gap: 2px; min-width: 0; }
+.sjekk-liste small { color: var(--ink-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.sjekk-kryss { display: flex; flex-wrap: nowrap; align-items: start; gap: 10px; min-width: 0; }
 .sjekk-kryss input { margin-top: 3px; flex: none; }
 .sjekk-kryss > span { display: grid; gap: 2px; min-width: 0; }
 

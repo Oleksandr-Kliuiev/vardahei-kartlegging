@@ -24,8 +24,7 @@ export class DocumentsController {
   }
   @Post()
   upload(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() file: unknown) {
-    const name = req.headers['x-varde-name'];
-    return this.documents.upload(id, typeof name === 'string' ? name : '', file, actor(req));
+    return this.documents.upload(id, file, actor(req));
   }
   @Get(':document')
   read(

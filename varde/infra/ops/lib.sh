@@ -17,6 +17,15 @@ die() {
   exit 1
 }
 
+# require_space: a deploy writes the image twice and a copy of the data. A full disk stops Postgres for
+# every service on this VPS, so the room is checked before anything is written (VARDE_MIN_FREE_GB, 10).
+require_space() {
+  local need="${VARDE_MIN_FREE_GB:-10}" free
+  free="$(remote "df -Pk $REMOTE_DIR | awk 'NR == 2 { print int(\$4 / 1048576) }'")"
+  [ "$free" -ge "$need" ] || die "$free GB free on the VPS, $need needed: README §2 says what can go"
+  echo "== $free GB free on the VPS"
+}
+
 # wait_healthy <sha12>: the app container is (healthy) and /health reports the expected version.
 # Fails (exit 1) on timeout; VARDE_WAIT_TRIES x VARDE_WAIT_SLEEP seconds (default 40 x 3).
 wait_healthy() {

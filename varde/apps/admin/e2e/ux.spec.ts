@@ -169,7 +169,9 @@ test('the palette combines a client and a report, and the survey list links to a
   await page.keyboard.press('Control+k');
   const search = page.getByRole('textbox', { name: 'Søk' });
   await search.fill('rapport syntetisk admin kunde');
-  const match = page.getByRole('option', { name: /Rapport · Syntetisk admin kunde/ }).first();
+  const match = page
+    .getByRole('option', { name: /Samla kunderapport · Syntetisk admin kunde/ })
+    .first();
   await expect(match).toBeVisible();
   await match.click();
   await expect(page).toHaveURL(/\/admin\/clients\/[0-9a-f-]+\/rapport$/);
@@ -180,4 +182,59 @@ test('the palette combines a client and a report, and the survey list links to a
   await search.fill('start runde');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Namn på den nye runden' })).toBeVisible();
+});
+
+test('the keyboard stays in a dialog and in the search, and the skip link asks nothing', async ({
+  page,
+}) => {
+  await login(page);
+  const s = await state(page),
+    f = s.rounds.dashboard!;
+  const asked: string[] = [];
+  page.on('dialog', async (d) => {
+    asked.push(d.message());
+    await d.accept();
+  });
+  await menu(page, 'Kundar');
+  await page.getByRole('button', { name: 'Ny kunde', exact: true }).click();
+  await page.getByLabel('Kundenamn', { exact: true }).fill('Halvskriven');
+  await page.locator('.hopp').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#innhald')).toBeFocused();
+  expect(asked).toEqual([]);
+  await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
+
+  await page.keyboard.press('Control+k');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+  const chosen = page.locator('.palett-liste [aria-selected=true]');
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  // Measured when the box has opened: until then its animation scales the box, and the measures with it.
+  await page
+    .locator('.palett')
+    .evaluate((box) => Promise.all(box.getAnimations().map((a) => a.finished)));
+  expect(
+    await chosen.evaluate((el) => {
+      const list = el.parentElement!.getBoundingClientRect(),
+        row = el.getBoundingClientRect();
+      return row.top >= list.top && row.bottom <= list.bottom;
+    }),
+  ).toBe(true);
+  await page.locator('.palett-bakgrunn').click({ position: { x: 5, y: 5 } });
+  await expect(page.locator('.palett')).toHaveCount(0);
+
+  await page.goto(`/admin/rounds/${f.id}/utsending?vald=${f.rc}`);
+  const close = page.getByRole('button', { name: 'Steng for svar' }).first();
+  await close.click();
+  const dialog = page.getByRole('dialog');
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    // The browser's own controls come between the last and the first button; nothing on the page does.
+    const outside = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el !== document.body && !el?.closest('[role=dialog]');
+    });
+    expect(outside).toBe(false);
+  }
+  await dialog.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(close).toBeFocused();
 });

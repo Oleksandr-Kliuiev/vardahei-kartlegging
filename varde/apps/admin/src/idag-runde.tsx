@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FjordTrail } from './fjord-trail.js';
 import { Icon } from './icons.js';
-import type { Progress, Round } from './models.js';
+import { uninvited, type Progress, type Round } from './models.js';
 import { follow } from './nav.js';
 import { deadlineText, nextDeadline } from './runde-frist.js';
 import './idag.css';
@@ -70,7 +70,9 @@ export function RoundHero({
             </label>
           )}
         </div>
-        <h2 id="aktiv-runde">{selected?.name ?? 'Ingen rundar er opne no.'}</h2>
+        <h2 id="aktiv-runde" className={(selected?.name.length ?? 0) > 44 ? 'lang' : undefined}>
+          {selected?.name ?? 'Ingen rundar er opne no.'}
+        </h2>
         {selected ? (
           <div className="fjell-fakta">
             <span aria-live="polite">
@@ -157,7 +159,8 @@ export function AnswerChart({ round, progress }: Props) {
         )}
         <ul>
           {clients.map((c) => {
-            const to = `/admin/rounds/${round.id}/utsending?kunde=${c.id}`;
+            const first = uninvited(c, c.total) ? '&tekst=invitasjon' : '';
+            const to = `/admin/rounds/${round.id}/utsending?kunde=${c.id}${first}`;
             return (
               <li key={c.id}>
                 <a href={to} onClick={(e) => follow(e, to)}>

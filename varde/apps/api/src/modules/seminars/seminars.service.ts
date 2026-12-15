@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { EventsService } from '../events/events.service.js';
 import { PrivacyService, type PrivacySession } from '../privacy/privacy.service.js';
 import { codeHash, issueCode } from '../rounds/codes.js';
 import { materialsOf } from './materials.service.js';
@@ -45,6 +46,7 @@ export class SeminarsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly privacy: PrivacyService,
+    private readonly events: EventsService,
   ) {}
 
   view(
@@ -246,10 +248,13 @@ export class SeminarsService {
     };
   }
 
-  /** Prisma errors may contain the arguments (the code); none of them reaches the logger. */
+  /** Prisma errors may contain the arguments (the code); none of them reaches the logger. What is saved
+   * reaches the screens the others have open, also an edit of the same seminar (14.12). */
   private async guarded<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await work();
+      const result = await work();
+      this.events.changed('seminars');
+      return result;
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw new ServiceUnavailableException('Seminaret kunne ikkje lagrast. Prøv igjen.');
@@ -326,9 +331,9 @@ export class SeminarsService {
         });
         if (!s) throw new NotFoundException('Seminaret finst ikkje.');
         if (s.ends_at <= now)
-          throw new ConflictException('Seminaret er halde og kan ikkje sletast.');
+          throw new ConflictException('Seminaret er halde og kan ikkje slettast.');
         if ([s.round_before, s.round_live, s.round_after].some((r) => r && r.status !== 'draft'))
-          throw new ConflictException('Ei runde til seminaret er opna og kan ikkje sletast.');
+          throw new ConflictException('Ein runde til seminaret er opna og kan ikkje slettast.');
         const registrations = (await this.privacy.participants.counts(tx, [id]))[id]?.total ?? 0;
         // «In seminar» goes back to open; a finding closed in it stays closed, without the link.
         const reopened = await tx.findingStatus.updateMany({

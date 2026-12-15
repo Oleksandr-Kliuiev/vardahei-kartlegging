@@ -120,7 +120,7 @@ export function Teljing({ counts }: { counts: Counts }) {
 export function SaveLine({ store }: { store: Lagring }) {
   const s = store.state,
     waiting = store.waiting();
-  const n = `${waiting} ${waiting === 1 ? 'endring ligg' : 'endringar ligg'} på denne maskina`;
+  const n = `${waiting} ${waiting === 1 ? 'endring ligg' : 'endringar ligg'} i denne fana`;
   const first = store.conflicts.keys().next();
   if (!first.done) {
     const to = placeOf(store.id, first.value);

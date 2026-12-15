@@ -17,7 +17,7 @@ import { useEnter } from './motion-hooks.js';
 import { steps } from './path.js';
 import { progressSession, sendProgress } from './progress.js';
 import { canContinue, QuestionRenderer } from './renderers.js';
-import type { RunnerRound } from './round.js';
+import { RunnerError, type RunnerRound } from './round.js';
 import { direct, type Screen, type Trail } from './scene.js';
 import { LeaderScreen, ReviewScreen, StateScreen } from './screens.js';
 import { ActionBar, Shell, type BarButton } from './shell.js';
@@ -31,15 +31,18 @@ export interface Topbar {
   locked?: boolean;
 }
 
+/** The round closed, or the link was replaced, while somebody was answering. */
+type OnEnd = (error: RunnerError, lang: Lang) => void;
+
 /** The survey with its own frame (logo, language, landscape); the language switch reflects the session. */
-export function Survey({ round }: { round: RunnerRound }) {
+export function Survey({ round, onEnd }: { round: RunnerRound; onEnd?: OnEnd }) {
   const [land, setLand] = useState<Landscape | null>(null);
   const [top, setTop] = useState<Topbar>({
     lang: defaultLanguage(round.version.required_languages, round.client.default_lang),
   });
   return (
     <Shell {...top} onLand={setLand}>
-      <SurveyLoader round={round} land={land} setTopbar={setTop} />
+      <SurveyLoader round={round} land={land} setTopbar={setTop} onEnd={onEnd} />
     </Shell>
   );
 }
@@ -48,10 +51,12 @@ function SurveyLoader({
   round,
   land,
   setTopbar,
+  onEnd,
 }: {
   round: RunnerRound;
   land: Landscape | null;
   setTopbar: (t: Topbar) => void;
+  onEnd: OnEnd | undefined;
 }) {
   const [loaded, setLoaded] = useState<{ key: string; draft: Draft } | null>(null);
   const code = new URLSearchParams(location.search).get('c') ?? '';
@@ -87,6 +92,7 @@ function SurveyLoader({
       initial={loaded.draft}
       land={land}
       setTopbar={setTopbar}
+      onEnd={onEnd}
     />
   );
 }
@@ -109,6 +115,7 @@ function SurveySession({
   initial,
   land,
   setTopbar,
+  onEnd,
 }: {
   round: RunnerRound;
   code: string;
@@ -116,6 +123,7 @@ function SurveySession({
   initial: Draft;
   land: Landscape | null;
   setTopbar: ((t: Topbar) => void) | undefined;
+  onEnd: OnEnd | undefined;
 }) {
   const version = round.version.content;
   const [draft, setDraft] = useState(initial);
@@ -282,8 +290,11 @@ function SurveySession({
       );
       setDir(1);
       setDone(true);
-    } catch {
-      setError(true);
+    } catch (e) {
+      // Sending again does not help when the round has closed or the link was replaced: say what happened.
+      // The draft stays, should the deadline be moved.
+      if (onEnd && e instanceof RunnerError && [403, 410].includes(e.status)) onEnd(e, lang);
+      else setError(true);
     } finally {
       setSending(false);
     }

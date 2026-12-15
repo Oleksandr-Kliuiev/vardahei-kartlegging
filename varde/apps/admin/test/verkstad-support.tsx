@@ -3,6 +3,7 @@ import { act, useState } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
+import { activateSession, pauseSession, person } from '../src/draft-session.js';
 import { Toasts } from '../src/shell.js';
 import type { EditorVersion } from '../src/survey-models.js';
 import { VerkstadPage } from '../src/verkstad-page.js';
@@ -105,13 +106,14 @@ export const shown: { view: ReturnType<typeof mount> | undefined } = { view: und
 /** Storage in memory and cleanup after each test; call once at the top of a test file. */
 export function workshopTests() {
   beforeEach(() => {
-    const data = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-      removeItem: (k: string) => void data.delete(k),
-      clear: () => data.clear(),
-    });
+    // A save an earlier test left on its way belongs to that test: the page of the next one does not wait
+    // for it. Without this one test that ran out of time took the rest of the file with it (15.12).
+    const who = person();
+    if (who) {
+      pauseSession();
+      activateSession(who);
+    }
+    sessionStorage.clear();
     if (!('scrollTo' in Element.prototype))
       Object.defineProperty(Element.prototype, 'scrollTo', { value: () => undefined });
   });
@@ -122,16 +124,21 @@ export function workshopTests() {
   });
 }
 export const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
-export async function open(id = 'version') {
+/** Puts the workshop on the screen without waiting for the server. */
+export function show(id = 'version') {
   shown.view = mount(
     <Toasts>
       <VerkstadPage id={id} />
     </Toasts>,
     true,
   );
-  await settle();
-  await settle();
   return shown.view.div;
+}
+export async function open(id = 'version') {
+  const div = show(id);
+  await settle();
+  await settle();
+  return div;
 }
 export const $ = <T extends Element = HTMLElement>(div: HTMLElement, selector: string) =>
   div.querySelector<T & HTMLElement>(selector)!;

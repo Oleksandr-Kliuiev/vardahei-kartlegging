@@ -52,7 +52,7 @@ test('an action of the catalogue chosen in a conversation shows in Oversikt, the
   for (const [name, what, topic] of [
     [phishing, 'Ei øving med falske e-postar for alle tilsette.', 'Phishing og svindel'],
     [passord, 'Bitwarden for heile bedrifta, med opplæring.', 'Passord som fungerer'],
-  ]) {
+  ] as const) {
     await katalog.getByRole('button', { name: 'Nytt tiltak' }).click();
     await katalog.getByLabel('Namn').fill(name);
     await katalog.getByLabel('Kva går tiltaket ut på?').fill(what);

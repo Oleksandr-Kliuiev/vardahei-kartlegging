@@ -47,6 +47,9 @@ export const unsentReports = (r: Round): RoundClient[] =>
   ['closed', 'archived'].includes(r.status) && r.opened_at && r.closed_at
     ? r.round_clients.filter((rc) => rc.released && !rc.report_sent_at && rc.report_has_results)
     : [];
+/** Nothing says the client has got the invitation: no answers (`answers`), no mark, no reminder. */
+export const uninvited = (rc: RoundClient, answers: number | undefined) =>
+  rc.status === 'open' && answers === 0 && !rc.invitation_sent_at && !rc.reminder_sent_at;
 export interface Version {
   id: string;
   label: string;

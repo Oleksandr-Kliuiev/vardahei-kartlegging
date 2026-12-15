@@ -1,7 +1,7 @@
 // The pages of the admin by address (2.17, decision 1 of 17.10): five places for the work and two
 // below, each round and client with its own page, so nothing asks for the round or the client again.
 // Addresses from before 2.17 lead to their new place without a new history entry.
-import { lazy, useEffect, type ComponentType, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { IdagPage } from './idag-page.js';
 import { replaceTo } from './nav.js';
 import { PERSONVERN, PersonvernPage, personvernTab } from './personvern-page.js';
@@ -9,22 +9,50 @@ import { useRounds } from './queries.js';
 import { sectionOf } from './shell.js';
 import { Faner } from './widgets.js';
 
-// Keep I dag and navigation available if a later download fails (e.g. a new release).
-function pageOnDemand<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+// Keep I dag and navigation available if a later download fails: no connection for a moment, or a new
+// release that took its files. The page comes with a reload, which also brings the styles and the new
+// release, but only when Varde answers: the browser's own error page would take the rest away. It comes by
+// itself when the connection is back, or when the person opens the page again (14.12: the failure stayed).
+export function pageOnDemand<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+  let seen = false;
+  function Missing() {
+    const [down, setDown] = useState(false);
+    const again = useCallback(async () => {
+      const answers = await fetch('/health', { cache: 'no-store' }).then(
+        () => true,
+        () => false,
+      );
+      if (answers) window.location.reload();
+      else setDown(true);
+    }, []);
+    useEffect(() => {
+      const retry = () => void again();
+      // Met again on a later visit. A new failure waits for the person, so this never goes in circles.
+      if (seen) retry();
+      window.addEventListener('online', retry);
+      return () => {
+        window.removeEventListener('online', retry);
+        setTimeout(() => (seen = true)); // Not between the two runs of StrictMode.
+      };
+    }, [again]);
+    return (
+      <section className="kort del" role="alert">
+        <p>
+          {down
+            ? 'Får framleis ikkje kontakt med Varde. Sida kjem når nettet er tilbake.'
+            : 'Vi fekk ikkje lasta inn sida. Sjekk sambandet og prøv igjen.'}
+        </p>
+        <button type="button" className="btn" onClick={() => void again()}>
+          Prøv igjen
+        </button>
+      </section>
+    );
+  }
   return lazy(async () => {
     try {
       return { default: await load() };
     } catch {
-      return {
-        default: () => (
-          <section className="kort del" role="alert">
-            <p>Vi fekk ikkje lasta inn sida. Sjekk sambandet og prøv igjen.</p>
-            <button type="button" className="btn" onClick={() => window.location.reload()}>
-              Last inn på nytt
-            </button>
-          </section>
-        ),
-      };
+      return { default: Missing };
     }
   });
 }
@@ -173,10 +201,11 @@ export function resolve(path: string, search: string): Page {
         intro: 'Utkast du har sletta. Hent dei attende, eller slett dei for godt.',
       },
     );
-  const workshop = match(path, `/admin/surveys/${ID}`);
+  // The server and what the workshop keeps for a version know its id in small letters, whatever the address.
+  const workshop = match(path, `/admin/surveys/${ID}`)?.[1]?.toLowerCase();
   if (workshop)
     return {
-      element: <VerkstadPage key={workshop[1]} id={workshop[1]!} />,
+      element: <VerkstadPage key={workshop} id={workshop} />,
       heading: null,
       wide: true,
     };

@@ -1,13 +1,13 @@
 // «I dag» (2.17): what waits for you now — deadlines that come close, drafts with what is left before
 // publishing, reports that are ready, rounds not opened yet, contacts for the yearly check — the
 // place to continue in the workshop, and live coverage for the selected round.
-import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { AnswerChart, RoundHero } from './idag-runde.js';
 import { lastPlace, placeName, sidan } from './hald-fram.js';
+import { useListState } from './list-state.js';
 import { Icon, type IconName } from './icons.js';
-import type { Progress, Round } from './models.js';
+import { uninvited, type Progress, type Round } from './models.js';
 import { follow, useTitle } from './nav.js';
 import { daysTo, Ingress, longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
@@ -66,7 +66,9 @@ export function todos(input: {
       const n = input.progress.get(rc.id)?.responses_total;
       if (n === undefined) continue;
       addressed.add(rc.id);
-      const check = d >= 0 && !rc.invitation_sent_at && !rc.reminder_sent_at && n === 0;
+      const check = d >= 0 && uninvited(rc, n);
+      // Past the deadline there is nobody to remind: the client's card, where it is closed or moved.
+      const ask = d < 0 ? `vald=${rc.id}` : `kunde=${rc.id}${check ? '&tekst=invitasjon' : ''}`;
       const answered = `${n} svar så langt.`;
       const reminded = rc.reminder_sent_at
         ? ` Påminning sendt ${longDate(new Date(rc.reminder_sent_at))}.`
@@ -75,7 +77,7 @@ export function todos(input: {
         d,
         t: {
           key: `frist:${rc.id}`,
-          to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}${check ? '&tekst=invitasjon' : ''}`,
+          to: `/admin/rounds/${r.id}/utsending?${ask}`,
           tone: 'warn',
           icon: 'flagg',
           title: deadlineTitle(rc.client.name, d),
@@ -108,12 +110,7 @@ export function todos(input: {
         text: `«${r.name}» er open for dei andre. Opne under «Utsending», eller ta kunden ut av runden.`,
       });
     const silent = r.round_clients.filter(
-      (rc) =>
-        rc.status === 'open' &&
-        !rc.invitation_sent_at &&
-        !rc.reminder_sent_at &&
-        !addressed.has(rc.id) &&
-        input.progress.get(rc.id)?.responses_total === 0,
+      (rc) => !addressed.has(rc.id) && uninvited(rc, input.progress.get(rc.id)?.responses_total),
     );
     for (const rc of silent)
       out.push({
@@ -289,7 +286,7 @@ export function IdagPage() {
     queryKey: ['archive-reminder'],
     queryFn: () => api<Reminder | null>('/api/admin/cutover/reminder'),
   });
-  const [chosen, choose] = useState('');
+  const [chosen, choose] = useListState('round', '');
   const open = (rounds.data ?? []).filter((r) => r.status === 'open');
   const selected = open.find((r) => r.id === chosen) ?? open[0];
   const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });

@@ -83,6 +83,7 @@ it('previews only outcome fields after a pause, and saves as the next version', 
           round: { id: 'r1', name: 'Syntetisk runde', status: 'open' },
           client: null,
           source: 'live',
+          group_note: 'Alle svar er med, også frå éin person.',
           fixed_version: 1,
           audited: false,
           current: { version: 1, outcome: outcome(4 / 12) },
@@ -127,7 +128,7 @@ it('previews only outcome fields after a pause, and saves as the next version', 
     client: 'alle',
     rule: { options: ['nei', 'usikker'], threshold: { medium: 0.15, high: 0.3 }, min_count: 2 },
   });
-  expect(view.div.textContent).toContain('4 av 12 (33 %)');
+  expect(view.div.textContent).toContain('4 av 12 (33\u00a0%)');
   // The reader sees the level in the words of the results (Eitt språk); the fields keep high/medium.
   expect([...view.div.querySelectorAll('.utfall .vmerke')].map((m) => m.textContent)).toEqual([
     'Må følgjast opp',
@@ -148,7 +149,7 @@ it('previews only outcome fields after a pause, and saves as the next version', 
   await settle();
   expect(previews()).toHaveLength(2);
   expect(view.div.textContent).toContain('Med endringa');
-  expect(view.div.textContent).toContain('6 av 12 (50 %)');
+  expect(view.div.textContent).toContain('6 av 12 (50\u00a0%)');
   act(() => button(view!.div, 'Lagre som versjon 2').click());
   await settle();
   await wait(450);
@@ -220,6 +221,7 @@ async function editor(options: { rejectSave?: boolean; failSecond?: boolean } = 
         round: { id: round, name: round, status: 'open' },
         client: client === 'alle' ? null : client,
         source: 'live',
+        group_note: 'Alle svar er med, også frå éin person.',
         fixed_version: 1,
         audited: false,
         current: { version: latest.rule.version, outcome: o },

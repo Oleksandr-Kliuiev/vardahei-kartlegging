@@ -68,7 +68,8 @@ export function NyttSkjema({
       title: null as string | null,
     },
     busy,
-    (v) => STARTS.some((s) => s.id === v.start),
+    (v) => (STARTS.some((s) => s.id === v.start) ? v : null),
+    'skjema',
   );
   const { start, initials, english, withRole, copyOf, title } = draft.value;
   const setTitle = draft.field('title'),
@@ -217,7 +218,7 @@ export function NyttSkjema({
             className="btn"
             disabled={busy}
             onClick={() => {
-              if (mayLeave()) {
+              if (mayLeave('skjema')) {
                 draft.finish();
                 onClose();
               }

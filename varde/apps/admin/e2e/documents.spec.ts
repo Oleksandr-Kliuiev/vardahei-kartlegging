@@ -118,7 +118,7 @@ test('from a new client to an approved PDF, without private source material', as
   expect(text).toContain('Planlegg neste kontroll');
   expect(text).toContain('Kontroller kopien.');
   expect(text).toContain('Avtal ein ny test.');
-  expect(text).not.toMatch(/Internfil|provenote|Vurder kopien|Utkast|berre for oss/);
+  expect(text).not.toMatch(/Internfil|provenote|Vurder kopien|Utkast|kjem ikkje med i rapporten/);
   await page.emulateMedia({ media: 'screen' });
   const history = page.locator('.rapport-historikk');
   await expect(history).toHaveCount(0);
@@ -207,6 +207,21 @@ test('search, keep an exact source link and return to the right report item afte
   await expect(reader).toBeFocused();
   expect(await position()).toBe(last);
   await expect.poll(() => reader.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  // The keys keep the end of the selection in view, down, up and while it grows (14.12).
+  const place = () =>
+    reader.evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight - el.scrollTop]);
+  await reader.press('Control+Home');
+  await expect.poll(async () => (await place())[0]).toBeLessThan(24);
+  await reader.press('Control+Shift+End');
+  await expect.poll(async () => (await place())[1]).toBeLessThan(24);
+  await reader.press('Control+Home');
+  await expect.poll(async () => (await place())[0]).toBeLessThan(24);
+  for (let i = 0; i < 25; i++) await reader.press('ArrowDown');
+  await expect.poll(async () => (await place())[0]).toBeGreaterThan(100);
+  await reader.evaluate(
+    (el: HTMLTextAreaElement, [at, end]) => el.setSelectionRange(at!, end!),
+    [last, last + quote.length],
+  );
   await page.getByRole('button', { name: 'Lag høgdepunkt' }).click();
   await approveExcerpt(page);
   await expect(page.locator('#dok-omfang')).toContainText('merkt frå før');

@@ -81,12 +81,12 @@ h1[tabindex="-1"]:focus { outline: none; }
   .landskap ~ .app { padding: 4px 16px 22px; }
 }
 
-/* Keep the question and the first answer together, even with the preview notice.
-   The landscape's animated inline height still controls introductory and final scenes. */
+/* Keep the question and the first answer together, even with the preview notice (the landscape: landscape.css). */
 html { scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)); }
-.oversyn-hopp { margin-block:10px; }
+/* Two items without a dot between them: on a phone the link goes to a line of its own, at the same left edge. */
+.oversyn-hopp { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin-block:10px; }
+.oversyn-hopp .linkbtn { padding-inline:0; }
 @media (max-height:740px) {
-  body:has(.sporsmal) .landskap { max-height:clamp(64px,calc(42svh - 142px),155px); }
   .topbar { padding-block:6px 0; }
   .forhand { margin:0 auto; padding:4px 12px; line-height:1.3; }
   .app .sporsmal { padding-top:6px; }

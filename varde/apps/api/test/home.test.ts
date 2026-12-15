@@ -33,7 +33,7 @@ describe('GET / (home placeholder)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/html; charset=utf-8/);
     expect(res.body).toContain('<html lang="nn">');
-    expect(res.body).toContain('Under arbeid');
+    expect(res.body).not.toContain('Under arbeid');
     expect(res.body).toContain('plattforma for kartlegging hos kundane til Vardahei IT');
     expect(res.body).toMatch(
       /<a class="knapp hoved" href="\/auth\/login">Logg inn med Microsoft<\/a>/,
@@ -48,6 +48,12 @@ describe('GET / (home placeholder)', () => {
     expect(res.body).toMatch(/<form method="post" action="\/auth\/logout">/);
     expect(res.body).toContain('Logg ut');
     expect(res.body).not.toContain('href="/auth/login"');
+  });
+
+  it('lets the browser say where «Logg ut» comes from: the origin check refuses `Origin: null`', async () => {
+    const res = await t.get('/', { '__Host-varde_session': await sessionCookie('Test Admin') });
+    expect(res.headers['referrer-policy']).toBe('same-origin');
+    expect(res.body).toContain('<meta name="referrer" content="same-origin">');
   });
 
   it('escapes the name', async () => {

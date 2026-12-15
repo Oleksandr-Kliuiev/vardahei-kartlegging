@@ -5,10 +5,11 @@ import { useToast } from './shell.js';
 import { Seg } from './widgets.js';
 import { goTo } from './nav.js';
 import { LANG_NAME } from './verkstad-felt.js';
-import type { SaveState } from './verkstad-lagring.js';
+import type { Backup, SaveState } from './verkstad-lagring.js';
 import type { Lang } from './verkstad-model.js';
 import type { EditorVersion } from './survey-models.js';
 import { longDate } from './overview.js';
+import { Sletta } from './verkstad-sletta.js';
 
 const clock = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
@@ -237,14 +238,26 @@ export function Topp(p: {
 }
 
 export function Meldingar(p: {
+  saved: EditorVersion;
   readOnly: boolean;
-  versionNo: number;
-  backup: { at: string } | null;
+  backup: { at: string } | undefined;
+  /** There is older kept work too; it is offered after this one. */
+  earlier: boolean;
   /** The draft was saved again after the kept work was written. */
   backupOutdated: boolean;
   onRestore: () => void;
   onDiscard: () => void;
-  conflict: boolean;
+  /** The draft that takes kept work from a published version, and the way to it. */
+  nextNo: number;
+  onCarry: () => void;
+  busy: boolean;
+  /** Nothing is saved before the person has signed in in another tab. */
+  stopped: string;
+  /** The draft has been deleted elsewhere: all that is written here. */
+  deleted: (() => readonly Backup[]) | undefined;
+  /** The draft has been saved elsewhere. What is here: work of this page, kept work that was brought in, or
+   * nothing that is not saved. */
+  conflict: 'here' | 'kept' | 'none' | null;
   confirmReload: boolean;
   onReload: () => void;
   onOverwrite: () => void;
@@ -254,40 +267,73 @@ export function Meldingar(p: {
       {p.readOnly && (
         <p className="vk-melding">
           <Icon name="las" small />
-          <span>v{p.versionNo} er publisert og låst. Rundar som brukar han, endrar seg ikkje.</span>
+          <span>
+            v{p.saved.version_no} er publisert og låst. Rundar som brukar han, endrar seg ikkje.
+          </span>
         </p>
       )}
       {p.backup && (
         <div className="vk-melding vk-varsel" role="status">
           <Icon name="info" small />
           <span>
-            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} i denne fana.
-            {p.backupOutdated &&
-              ' Utkastet er lagra på nytt sidan då; du får velje før noko blir skrive over.'}
+            Det finst ulagra endringar frå {longDate(new Date(p.backup.at))} kl.{' '}
+            {clock(new Date(p.backup.at))} i denne fana.
+            {p.readOnly
+              ? ' Dei kom ikkje med då versjonen blei publisert.'
+              : p.backupOutdated &&
+                ' Utkastet er lagra på nytt sidan då; du får velje før noko blir skrive over.'}
+            {p.earlier && ' Det finst ei eldre utgåve òg. Ho kjem fram når du har valt.'}
           </span>
-          <button type="button" className="btn sm" onClick={p.onRestore}>
-            Hent dei inn
-          </button>
+          {p.readOnly ? (
+            <button type="button" className="btn sm" disabled={p.busy} onClick={p.onCarry}>
+              Ta dei med til utkast v{p.nextNo}
+            </button>
+          ) : (
+            <button type="button" className="btn sm" onClick={p.onRestore}>
+              Hent dei inn
+            </button>
+          )}
           <button type="button" className="btn sm ghost" onClick={p.onDiscard}>
             Forkast
           </button>
         </div>
       )}
+      {p.stopped && (
+        <div className="vk-melding vk-feilmelding" role="alert">
+          <Icon name="varsel" small />
+          <span>{p.stopped}</span>
+        </div>
+      )}
+      {p.deleted && (
+        <Sletta
+          id={p.saved.id}
+          survey={p.saved.template_id}
+          lead="Utkastet er sletta ein annan stad, så det siste du skreiv her, er ikkje lagra."
+          work={p.deleted}
+          urgent
+          leave
+        />
+      )}
       {p.conflict && (
         <div className="vk-melding vk-feilmelding" role="alert">
           <Icon name="varsel" small />
           <span>
-            Utkastet er endra ein annan stad sidan du opna det. Endringane dine her er ikkje lagra,
-            men dei er ikkje borte.
+            {p.conflict === 'kept'
+              ? 'Utkastet er lagra på nytt etter at dette blei skrive. Det du henta inn, er ikkje lagra enno: vel kva som skal gjelde.'
+              : 'Utkastet er endra ein annan stad sidan du opna det.'}
+            {p.conflict === 'here' &&
+              ' Endringane dine her er ikkje lagra, men dei er ikkje borte.'}
           </span>
           <button type="button" className="btn sm" onClick={p.onReload}>
             {p.confirmReload
               ? 'Klikk igjen: endringane dine her blir borte'
               : 'Hent det lagra utkastet'}
           </button>
-          <button type="button" className="btn sm ghost" onClick={p.onOverwrite}>
-            Lagre mine over
-          </button>
+          {p.conflict !== 'none' && (
+            <button type="button" className="btn sm ghost" onClick={p.onOverwrite}>
+              Lagre mine over
+            </button>
+          )}
         </div>
       )}
     </>

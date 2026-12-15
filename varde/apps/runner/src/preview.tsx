@@ -37,6 +37,8 @@ export function Preview({ id }: { id: string }) {
   const [error, setError] = useState('');
   const [goal, setGoal] = useState<Goal | null>(null);
   const framed = window.parent !== window;
+  // The workshop has sent the draft as it is being written. What the server has is older, and can come later.
+  const told = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     void fetch(`/api/admin/surveys/versions/${encodeURIComponent(id)}/preview`, {
@@ -50,7 +52,7 @@ export function Preview({ id }: { id: string }) {
         const body = (await r.json()) as { content: unknown };
         const parsed = TemplateContentShape.safeParse(body.content);
         if (!parsed.success) throw new Error(UNFINISHED);
-        setContent(parsed.data);
+        if (!told.current) setContent(parsed.data);
       })
       .catch((e: unknown) => {
         if (!controller.signal.aborted)
@@ -70,7 +72,9 @@ export function Preview({ id }: { id: string }) {
       } | null;
       if (m?.type === 'varde:forhand-innhald') {
         const parsed = TemplateContentShape.safeParse(m.content);
-        if (parsed.success) setContent(parsed.data);
+        if (!parsed.success) return;
+        told.current = true;
+        setContent(parsed.data);
       } else if (m?.type === 'varde:forhand-ga' && typeof m.to === 'string' && m.to.length <= 100) {
         const to = m.to;
         const note = typeof m.note === 'string' ? m.note.slice(0, 300) : undefined;
@@ -81,8 +85,9 @@ export function Preview({ id }: { id: string }) {
     window.parent.postMessage({ type: 'varde:forhand-klar' }, location.origin);
     return () => window.removeEventListener('message', onMessage);
   }, []);
-  const here = (at: Spot) => {
-    if (framed) window.parent.postMessage({ type: 'varde:forhand-her', at }, location.origin);
+  const here = (at: Spot, redrafted: boolean) => {
+    const told = { type: 'varde:forhand-her', at, ...(redrafted ? { redrafted } : {}) };
+    if (framed) window.parent.postMessage(told, location.origin);
   };
   return content ? (
     <Guard content={content}>
@@ -143,7 +148,8 @@ export function PreviewSurvey({
 }: {
   content: TemplateContent;
   goal?: Goal | null;
-  onHere?: (at: Spot) => void;
+  /** `redrafted`: a changed draft moved the phone, nobody did. */
+  onHere?: (at: Spot, redrafted: boolean) => void;
 }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [free, setFree] = useState<Record<string, string>>({});
@@ -170,12 +176,18 @@ export function PreviewSurvey({
           : spot.startsWith(':')
             ? -1
             : path.findIndex((x) => isQuestion(x) && x.id === spot);
+    const q = content.questions.find((x) => x.id === spot);
     if (i >= 0) {
       step = i;
       hidden = undefined;
+    } else if (q && !hidden) {
+      // It has just got a condition that the answers here do not meet. Going on to the next question
+      // took the workshop along, away from the question that was being written (14.12).
+      step = stepBefore(content, path, q);
+      hidden = q;
     }
   }
-  const current = hidden ?? (forced ? undefined : path[step]);
+  const current = hidden ?? path[step];
   const screen: Screen = done
     ? 'summit'
     : hidden
@@ -205,15 +217,18 @@ export function PreviewSurvey({
     if (land) direct(land, screen, trail, { of: ui(lang, 'av'), top: ui(lang, 'toppen') }, false);
   }, [land, screen, step, key, lang]);
   // Where the phone starts is no choice: only moves are told, or the workshop's chosen question would
-  // give way to the start each time the phone loads.
+  // give way to the start each time the phone loads. When the draft has lost the question the phone stood
+  // at, that is told as it is: the workshop, which took it away, chooses itself where to go on (14.12).
   const told = useRef(at);
   useEffect(() => {
+    const redrafted = was.current.content !== content;
     was.current = { content, at };
     if (step !== stepState) setStep(step);
     if (forced && !hidden) setForced(null);
+    if (hidden && !forced) setForced({ q: hidden, note: '' });
     if (told.current === at) return;
     told.current = at;
-    onHere?.(at);
+    onHere?.(at, redrafted);
   });
   useEffect(() => {
     if (!goal) return;

@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
+import { useDraftGuard } from './nav.js';
 import { shortDate } from './norsk.js';
 import { ErrorMessage, useClients } from './queries.js';
 import type { Participant, SeminarDetail } from './seminar-models.js';
@@ -26,6 +27,13 @@ function EditContact({
   const [withdraw, setWithdraw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  useDraftGuard(
+    withdraw ||
+      name !== row.name ||
+      client !== (row.client ?? '') ||
+      (!client && company !== row.company) ||
+      role !== (row.role ?? ''),
+  );
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);

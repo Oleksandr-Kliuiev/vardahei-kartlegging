@@ -26,15 +26,16 @@ export function mount(element: ReactNode, provider = false) {
   document.body.appendChild(div);
   let root: Root;
   const client = createQueryClient();
+  const wrapped = (e: ReactNode) =>
+    provider ? <QueryClientProvider client={client}>{e}</QueryClientProvider> : e;
   act(() => {
     root = createRoot(div);
-    root.render(
-      provider ? <QueryClientProvider client={client}>{element}</QueryClientProvider> : element,
-    );
+    root.render(wrapped(element));
   });
   return {
     div,
     client,
+    rerender: (e: ReactNode) => act(() => root.render(wrapped(e))),
     close: () => {
       act(() => {
         root.unmount();
@@ -52,10 +53,13 @@ export function pending() {
   });
   return { wait, release };
 }
+/** Lets answers, timers and renders follow each other. Ten short turns and not one long wait: on a busy
+ * machine a single timer of 50 ms went off before the steps it was to wait for (14.12). */
 export async function settle() {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50));
-  });
+  for (let turn = 0; turn < 10; turn++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+    });
 }
 export function button(div: HTMLElement, name: string) {
   const b = [...div.querySelectorAll('button')].find((b) => b.textContent === name);

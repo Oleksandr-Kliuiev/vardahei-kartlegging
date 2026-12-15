@@ -1,0 +1,7 @@
+/* Notices that need a decision: over the workshop, and in «Skjema» for text whose survey is gone. */
+.vk-melding { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink); font-size: 14px; }
+.vk-melding.vk-varsel { background: var(--warning-bg); }
+.vk-melding.vk-feilmelding { background: var(--danger-bg); color: var(--ink-strong); }
+.vk-melding > span { flex: 1 1 min(280px, 100% - 36px); }
+.bib-melding { display: grid; gap: 12px; margin-bottom: 16px; }
+.bib-melding:empty { display: none; }

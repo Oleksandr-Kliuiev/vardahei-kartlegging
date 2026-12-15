@@ -30,7 +30,7 @@ const WHAT: Record<string, string> = {
   'archive.restore': 'Arkiv lese inn att',
   'retention.forget': 'Svar sletta',
   'retention.forget.preview': 'Førehandsvising av sletting',
-  'retention.handover': 'Samla tal levert til kunden',
+  'retention.handover': 'Full utlevering av kundedata',
   'retention.run': 'Automatisk opprydding køyrd',
   'surveys.publish': 'Skjema publisert',
   'surveys.create': 'Skjema oppretta',
@@ -69,6 +69,7 @@ const WHAT: Record<string, string> = {
   'insight.report.approve': 'Kommentar i rapport godkjend',
   'insight.report.read': 'Rapport lesen gjennom',
   'insight.report.export': 'Rapport lagra som PDF',
+  'insight.report.print': 'Rapport henta for utskrift',
   'insight.report.sent': 'Samla kunderapport merkt som sendt',
   'insight.report.unsent': 'Sendt-merke på kunderapporten angra',
   'interviews.round.create': 'Samtalerunde oppretta',
@@ -108,6 +109,10 @@ const WHAT: Record<string, string> = {
   'rounds.client.remove': 'Kunde teken ut av runden',
   'seminars.contact.create': 'Kontakt lagt til',
   'seminars.delete': 'Seminar sletta',
+  'cutover.archive': 'Arkivet frå kartlegging registrert',
+  'cutover.report-date': 'Rapportdato for arkivet sett',
+  'cutover.archive-deleted': 'Arkivet frå kartlegging sletta',
+  'cutover.archive-restored': 'Arkivet frå kartlegging henta attende',
 };
 
 export function auditWhat(what: string): string {
@@ -162,8 +167,9 @@ export function auditTarget(target: string | null, names: TargetNames): string {
     finding_rule: 'Regel for funn',
     rule: 'Regel for funn',
     action: 'Tiltak',
+    document: 'Dokument',
     app_setting: 'Innstillingar',
-    cutover: 'Arkivet frå kartlegging',
+    'cutover-archive': 'Arkivet frå kartlegging',
   };
   return plain[kind ?? ''] ?? target.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '…');
 }

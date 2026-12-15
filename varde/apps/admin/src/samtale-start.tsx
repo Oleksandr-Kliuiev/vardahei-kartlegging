@@ -5,6 +5,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -13,9 +14,12 @@ import {
 } from 'react';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
+import { useDraftGuard } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { ErrorMessage } from './queries.js';
-import { type Person, plain, today } from './samtale-models.js';
+import { type Person, today } from './samtale-models.js';
+import { holdFocus } from './widgets.js';
+import './samtale.css';
 
 /** At most six from each side, with the lengths the API takes. */
 const MOST = 6;
@@ -44,7 +48,8 @@ export function unique(names: readonly string[]) {
 
 /** A dialog in the middle of the screen; Escape and a press on the veil close it, but not while
  * `busy` (the form is on its way), not an Escape another layer has used (the ⌘K palette, a field that
- * empties itself first) and not a press on the veil's own scrollbar (a tall dialog scrolls the veil). */
+ * empties itself first) and not a press on the veil's own scrollbar (a tall dialog scrolls the veil).
+ * Tab stays in it, and the focus goes back to what opened it (14.12). */
 export function Dialog(p: {
   title: string;
   onClose: () => void;
@@ -55,6 +60,10 @@ export function Dialog(p: {
 }) {
   const id = useId();
   const { busy = false, onClose } = p;
+  const box = useRef<HTMLDivElement>(null);
+  // Read while rendering: a field with autoFocus has the focus before any effect runs.
+  const [opener] = useState(() => document.activeElement);
+  useLayoutEffect(() => holdFocus(box.current!, opener), [opener]);
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !busy) onClose();
@@ -74,7 +83,14 @@ export function Dialog(p: {
         onClose();
       }}
     >
-      <div className="sm-dlg" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div
+        className="sm-dlg"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        ref={box}
+      >
         <form onSubmit={p.onSubmit} noValidate>
           <h2 id={id}>{p.title}</h2>
           {p.children}
@@ -208,6 +224,15 @@ export function StartSamtale(p: {
     }
   };
 
+  const opened = useRef({ day, offered: offered.length });
+  const release = useDraftGuard(
+    moving !== undefined ||
+      day !== opened.current.day ||
+      !!other ||
+      offered.length !== opened.current.offered ||
+      JSON.stringify([people, [...ours].sort()]) !==
+        JSON.stringify([start.people, [...start.ours].sort()]),
+  );
   const nameless = people.some((x) => !x.role.trim() && x.name.trim());
   const dayOk = DAY.test(day);
   const ready = people.some((x) => x.role.trim()) && !nameless && dayOk;
@@ -229,9 +254,12 @@ export function StartSamtale(p: {
     setBusy(true);
     setError(null);
     mutate(`/api/admin/interviews/${p.row.id}/start`, 'POST', sent)
-      .then(() => p.onDone(sent))
+      .then(() => {
+        release();
+        p.onDone(sent);
+      })
       .catch((err: unknown) => {
-        setError(plain(err));
+        setError(err as Error);
         p.onRefused?.();
       })
       .finally(() => setBusy(false));

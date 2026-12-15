@@ -1,7 +1,7 @@
 // «Skjema» (2.16): the library of surveys by their titles, and «Nytt skjema» from a start for each
 // kind (decisions 3, 5 and 6 of 17.10). A card opens the survey's draft when there is one, else its
 // newest version; the workshop does the rest.
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { Finn } from './rom-element.js';
@@ -10,10 +10,10 @@ import { Icon } from './icons.js';
 import { Seg } from './widgets.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave } from './nav.js';
+import { follow, goTo, mayLeave, useDraftGuard } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
-import { ErrorMessage, useSurveys } from './queries.js';
+import { ErrorMessage, surveysQuery, trashQuery } from './queries.js';
 import { useToast } from './shell.js';
 import {
   AUDIENCE,
@@ -21,6 +21,7 @@ import {
   type SurveySummary,
   type TrashedDraft,
 } from './survey-models.js';
+import { Etterlatne } from './verkstad-sletta.js';
 import './bibliotek.css';
 import './kundar.css';
 
@@ -32,11 +33,10 @@ const open = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
 };
 
 export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg' }) {
-  const surveys = useSurveys();
-  const trash = useQuery({
-    queryKey: ['surveys', 'trash'],
-    queryFn: () => api<TrashedDraft[]>('/api/admin/surveys/trash'),
-  });
+  // Asked anew at every visit: nothing tells an open page that somebody else has made, deleted or emptied a
+  // survey, and what the tab keeps of a survey that is gone is shown by the list (15.12).
+  const surveys = useQuery({ ...surveysQuery, refetchOnMount: 'always' });
+  const trash = useQuery({ ...trashQuery, refetchOnMount: 'always' });
   const [interview, setInterview] = useState(
     () =>
       view === 'skjema' && new URLSearchParams(window.location.search).get('ny') === 'interview',
@@ -151,6 +151,9 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
         />
       )}
       <ErrorMessage error={view === 'papirkorg' ? trash.error : surveys.error} />
+      {surveys.data && trash.data && (
+        <Etterlatne surveys={[...all.map((s) => s.id), ...trashed.map((t) => t.template_id)]} />
+      )}
       {view === 'skjema' ? (
         <ul className="bib-rutenett">
           {surveys.data && list.length === 0 && (
@@ -165,7 +168,7 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
               <Kort
                 s={s}
                 onCopy={() => {
-                  if (making && !mayLeave()) return;
+                  if (making && !mayLeave('skjema')) return;
                   setCopyOf(s.id);
                   setMaking(true);
                 }}
@@ -304,10 +307,19 @@ function KorgRad({ t }: { t: TrashedDraft }) {
 function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
   const queries = useQueryClient();
   const toast = useToast();
-  const [asking, setAsking] = useState(false);
+  /** The draft the question is about. */
+  const [asked, setAsking] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A draft published or deleted elsewhere takes the question with it, and the card is whole again. The
+  // question does not come back with a draft started or restored later (15.12).
+  const asking = !!s.draft && asked === s.draft.id;
+  useEffect(() => {
+    if (!asked || asking) return;
+    setAsking(null);
+    setError('');
+  }, [asked, asking]);
   const newest = s.versions.find((v) => v.status === 'published');
   const target = s.draft?.id ?? s.versions[0]?.id;
   if (!target) return null;
@@ -321,6 +333,9 @@ function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
       // The server wants the hash of the saved draft, so nobody deletes one that was changed meanwhile.
       const v = await api<EditorVersion>(`/api/admin/surveys/versions/${id}`);
       await mutate(`/api/admin/surveys/versions/${id}`, 'DELETE', { content_hash: v.content_hash });
+      // The card stays when published versions are left: as it was, without the question (15.12).
+      setAsking(null);
+      setBusy(false);
       void queries.invalidateQueries({ queryKey: ['surveys'] });
       toast(`«${title}» er flytta til papirkorga.`);
     } catch (e) {
@@ -419,7 +434,10 @@ function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
               className="ikonknapp"
               aria-label={`Slett utkastet til ${title}`}
               title="Slett utkastet"
-              onClick={() => setAsking(true)}
+              onClick={() => {
+                setAsking(s.draft?.id ?? null);
+                setError('');
+              }}
             >
               <Icon name="slett" small />
             </button>
@@ -455,7 +473,7 @@ function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
               className="btn sm ghost"
               disabled={busy}
               onClick={() => {
-                setAsking(false);
+                setAsking(null);
                 setError('');
               }}
             >
@@ -487,6 +505,7 @@ function EndreNamn({
   const [name, setName] = useState(title);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useDraftGuard(name !== title);
   const id = `bib-nytt-namn-${s.id}`;
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -523,6 +542,7 @@ function EndreNamn({
         id={id}
         className="input"
         value={name}
+        readOnly={busy}
         maxLength={120}
         autoFocus
         aria-describedby={`${id}-hint`}

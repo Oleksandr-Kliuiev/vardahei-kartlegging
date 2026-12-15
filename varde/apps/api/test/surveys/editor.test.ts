@@ -32,6 +32,7 @@ interface Version {
   content: TemplateContent;
   status: string;
   version_no: number;
+  label: string;
 }
 const call = (
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
@@ -496,9 +497,11 @@ describe('admin survey editor and launch (1d)', () => {
     expect(draft.statusCode).toBe(201);
     const draftId = draft.json<{ id: string }>().id;
     rounds.push(draftId);
-    expect(await db.roundClient.findFirstOrThrow({ where: { round_id: draftId } })).toMatchObject(
-      { status: 'draft', code: null, population_snapshot: null },
-    );
+    expect(await db.roundClient.findFirstOrThrow({ where: { round_id: draftId } })).toMatchObject({
+      status: 'draft',
+      code: null,
+      population_snapshot: null,
+    });
   });
   it('new distributions run through privacy: two respondents stay hidden, three show and release freezes the result', async () => {
     // The k machinery as it runs when admin_k > 1; privacy.json sets 1 (19.11, privacy-filters).
@@ -579,21 +582,24 @@ describe('admin survey editor and launch (1d)', () => {
     expect(await db.surveyTemplate.count({ where: { id: lone.template_id } })).toBe(0);
     // A survey with published versions keeps them; restoring is refused while another draft is open.
     const next = (
-      await call('POST', `/api/admin/surveys/${version.template_id}/drafts`, { label: 'to-trash' })
+      await call('POST', `/api/admin/surveys/${version.template_id}/drafts`, {})
     ).json<Version>();
     const kept = await call('DELETE', path(next.id), { content_hash: next.content_hash });
     expect(kept.json()).toMatchObject({ survey_removed: false });
     const after = (await call('GET', '/api/admin/surveys')).json<
-      { id: string; draft: unknown; versions: { id: string }[] }[]
+      { id: string; draft: unknown; next_version_no: number; versions: { id: string }[] }[]
     >();
     const mine = after.find((t) => t.id === version.template_id)!;
     expect(mine.draft).toBeNull();
     expect(mine.versions.some((v) => v.id === next.id)).toBe(false);
     expect((await call('GET', path(version.id))).statusCode).toBe(200);
+    // The number and the name stay with the draft in the trash: the next one goes on after it, and the list
+    // says which one that is.
     const again = (
-      await call('POST', `/api/admin/surveys/${version.template_id}/drafts`, { label: 'second' })
+      await call('POST', `/api/admin/surveys/${version.template_id}/drafts`, {})
     ).json<Version>();
-    expect(again.version_no).toBeGreaterThan(next.version_no);
+    const no = next.version_no + 1;
+    expect([again.version_no, again.label, mine.next_version_no]).toEqual([no, `v${no}`, no]);
     expect((await call('POST', `${path(next.id)}/restore`)).statusCode).toBe(409);
     expect(
       (await call('GET', '/api/admin/surveys/trash'))

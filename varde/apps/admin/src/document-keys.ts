@@ -2,6 +2,50 @@
 // to choose an exact passage without a pointer or showing an editing keyboard.
 import type { KeyboardEvent } from 'react';
 
+// Setting the selection in a readonly textarea does not scroll to it in Chromium. Measure the text
+// before it once per jump, with the same wrapping and font as the reader.
+export function lineAt(input: HTMLTextAreaElement, at: number) {
+  const measure = input.cloneNode(false) as HTMLTextAreaElement;
+  measure.removeAttribute('id');
+  measure.removeAttribute('aria-describedby');
+  measure.tabIndex = -1;
+  measure.setAttribute('aria-hidden', 'true');
+  const style = getComputedStyle(input);
+  Object.assign(measure.style, {
+    position: 'fixed',
+    inset: '0 auto auto 0',
+    visibility: 'hidden',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+    border: '0',
+    width: input.clientWidth + 'px',
+    height: '0',
+    minHeight: '0',
+    fontSize: style.fontSize,
+    lineHeight: style.lineHeight,
+    padding: style.padding,
+  });
+  measure.value = input.value.slice(0, at) + '\u200b';
+  input.after(measure);
+  const height = parseFloat(style.lineHeight);
+  const top = measure.scrollHeight - height - parseFloat(style.paddingBottom);
+  measure.remove();
+  return { top, bottom: top + height };
+}
+
+/** The end of the selection the keys move stays in view; holding a key measures once per frame. */
+let frame = 0;
+function keepInView(node: HTMLTextAreaElement, at: number) {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => {
+    if (node.scrollHeight <= node.clientHeight) return;
+    const { top, bottom } = lineAt(node, at);
+    if (top < node.scrollTop) node.scrollTop = top;
+    else if (bottom > node.scrollTop + node.clientHeight)
+      node.scrollTop = bottom - node.clientHeight;
+  });
+}
+
 export function readerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
   if (
     event.altKey ||
@@ -57,4 +101,5 @@ export function readerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     Math.max(from, to),
     to < from ? 'backward' : 'forward',
   );
+  keepInView(node, to);
 }

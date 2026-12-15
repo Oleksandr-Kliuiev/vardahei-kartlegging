@@ -3,6 +3,7 @@ import type { TemplateContent } from '@varde/schema/template/template';
 import { isLeader } from '@varde/rules/runner';
 import type { Draft } from './draft.js';
 import { submissionAnswers } from './path.js';
+import { RunnerError } from './round.js';
 
 export async function sendDraft(
   code: string,
@@ -48,7 +49,10 @@ export async function sendDraft(
       headers: { Authorization: `Bearer ${code}`, 'Content-Type': 'application/json' },
       body: draft.requests[part]!,
     });
-    if (res.status !== 201) throw new Error('Svara kom ikkje fram. Sjekk nettet og prøv igjen.');
+    if (res.status !== 201) {
+      const said = (await res.json().catch(() => null)) as { message?: string } | null;
+      throw new RunnerError(res.status, said?.message ?? 'Svara kom ikkje fram.');
+    }
     const body = (await res.json()) as { ok?: boolean; submission_id?: string };
     if (body.ok !== true || body.submission_id !== draft.submission_ids[part])
       throw new Error('Svara kom ikkje fram.');

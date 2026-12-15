@@ -104,7 +104,8 @@ export class ReportStore {
    * something else since (another rating, another zone or score) makes it a draft to approve again. */
   statusOf(r: Row, s: Resolved): Status {
     const status = r.comment_status as Status;
-    return status === 'godkjend' && s.available && r.approved_mark !== s.mark ? 'utkast' : status;
+    const holds = r.approved_mark === s.mark || (!!s.former && r.approved_mark === s.former);
+    return status === 'godkjend' && s.available && !holds ? 'utkast' : status;
   }
 
   sheetItem(r: Row, s: Resolved): SheetItem {
@@ -125,7 +126,8 @@ export class ReportStore {
     };
   }
 
-  /** The sheet as the screen shows it (`print` false) or as it is printed (approved items only). */
+  /** The sheet as the screen shows it (`print` false) or as it is printed (approved items only). `at`: the
+   * day whose month it carries. */
   async sheet(
     client: Client,
     reader: Reader,
@@ -133,6 +135,7 @@ export class ReportStore {
     rows: readonly Row[],
     resolved: ReadonlyMap<string, Resolved>,
     print: boolean,
+    at = new Date(),
   ) {
     const items = rows.map((r) => this.sheetItem(r, resolved.get(r.id)!));
     const round = (b: {
@@ -158,7 +161,7 @@ export class ReportStore {
     const latest = (await reader.latest()).block;
     return composeSheet({
       client: client.name,
-      now: new Date(),
+      now: at,
       sections: sectionsOf(report),
       items,
       latest: latest ? round(latest) : null,
@@ -171,7 +174,9 @@ export class ReportStore {
 
   /** The sheet as it would be printed now, and its fingerprint: «Eg har lese gjennom» holds for exactly
    * this sheet, and the export prints it only while it still has the fingerprint that was read. The sheet
-   * carries the portal's words and what the client gets, so a change of that setting is a new sheet. */
+   * carries the portal's words and what the client gets, so a change of that setting is a new sheet. The
+   * month on it is not: a report nobody has changed since it was saved as PDF keeps the month of that PDF
+   * (14.12; at every month turn it counted as changed, and could no longer be marked as sent). */
   async print(
     client: Client,
     reader: Reader,
@@ -179,9 +184,16 @@ export class ReportStore {
     rows: readonly Row[],
     resolved: ReadonlyMap<string, Resolved>,
   ) {
-    const sheet = await this.sheet(client, reader, report, rows, resolved, true);
-    const mark = createHash('sha256').update(JSON.stringify(sheet)).digest('hex').slice(0, 32);
-    return { sheet, mark };
+    const compose = async (at: Date) => {
+      const sheet = await this.sheet(client, reader, report, rows, resolved, true, at);
+      const mark = createHash('sha256').update(JSON.stringify(sheet)).digest('hex').slice(0, 32);
+      return { sheet, mark, at };
+    };
+    if (report.exported_at && report.exported_mark) {
+      const saved = await compose(report.exported_at);
+      if (saved.mark === report.exported_mark) return saved;
+    }
+    return compose(new Date());
   }
 
   /** Locks the report row (and the item's), so two saves of one report are one after the other. */

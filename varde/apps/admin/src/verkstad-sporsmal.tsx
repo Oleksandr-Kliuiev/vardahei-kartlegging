@@ -1,12 +1,13 @@
 // One question in the workshop (2.15): the text as the respondent reads it, the answers, who gets it,
 // when it is shown, and the technical details last. Frozen questions (F1–F22) are locked until
 // «Rett ordlyden»; a changed wording then asks whether it is spelling or a new meaning.
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon, type IconName } from './icons.js';
 import { Seg } from './widgets.js';
 import { AndreSprak, TekstFelt, issueText, type Issue } from './verkstad-felt.js';
+import { Teknisk } from './verkstad-json.js';
 import {
   changeType,
   leaderOf,
@@ -29,6 +30,7 @@ const TYPES: readonly (readonly [QuestionType, string, IconName])[] = [
 ];
 
 export interface SporsmalProps {
+  versionId: string;
   content: TemplateContent;
   q: Question;
   lang: Lang;
@@ -262,7 +264,7 @@ export function Sporsmal(p: SporsmalProps) {
         />
       )}
       {p.more}
-      <Teknisk q={q} readOnly={locked || fixed} onApply={p.onChange} />
+      <Fleire versionId={p.versionId} q={q} readOnly={locked || fixed} onApply={p.onChange} />
       {!p.readOnly && (
         <footer className="vk-fot">
           <div className="vk-fot-venstre">
@@ -426,93 +428,54 @@ function Fast({
 }
 
 /** The question as the schema stores it; experts can paste a changed version (same id) and apply it. */
-function Teknisk({
+function Fleire({
+  versionId,
   q,
   readOnly,
   onApply,
 }: {
+  versionId: string;
   q: Question;
   readOnly: boolean;
   onApply: (q: Question) => void;
 }) {
-  const [raw, setRaw] = useState<string | null>(null);
-  const [error, setError] = useState('');
   return (
-    <details className="vk-teknisk">
-      <summary>
-        <Icon name="chev" small />
-        Fleire innstillingar og teknisk
-      </summary>
-      <div className="vk-teknisk-innhald">
-        <label className="vk-felt">
-          Kortnamn i resultatet
-          <input
-            className="input"
-            value={q.texts.short_label?.nn ?? ''}
-            placeholder="Til dømes «Låser PC-en»"
-            readOnly={readOnly}
-            onChange={(e) => {
-              const texts = { ...q.texts };
-              if (e.target.value) texts.short_label = { nn: e.target.value };
-              else delete texts.short_label;
-              onApply({ ...q, texts });
-            }}
-          />
-        </label>
-        <p className="vk-hint">
-          ID-en <code>{q.id}</code> blir laga av seg sjølv og endrar seg ikkje: funn, dashbord og
-          vilkår viser til han.
-          {q.anchor_key && (
-            <>
-              {' '}
-              Ankernøkkel: <code>{q.anchor_key}</code>.
-            </>
-          )}
-        </p>
-        <label className="vk-felt">
-          Spørsmålet slik det blir lagra (JSON)
-          <textarea
-            className="input vk-json"
-            spellCheck={false}
-            readOnly={readOnly}
-            value={raw ?? JSON.stringify(q, null, 2)}
-            onChange={(e) => {
-              setRaw(e.target.value);
-              setError('');
-            }}
-          />
-        </label>
-        {raw !== null && !readOnly && (
-          <div className="vk-knappar">
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                try {
-                  const parsed = JSON.parse(raw) as Question;
-                  if (parsed.id !== q.id) throw new Error('ID-en kan ikkje endrast her.');
-                  onApply(parsed);
-                  setRaw(null);
-                } catch (e) {
-                  setError(
-                    e instanceof SyntaxError
-                      ? 'Skriv gyldig JSON.'
-                      : e instanceof Error
-                        ? e.message
-                        : 'Kontroller JSON.',
-                  );
-                }
-              }}
-            >
-              Bruk JSON
-            </button>
-            <button type="button" className="btn sm ghost" onClick={() => setRaw(null)}>
-              Avbryt
-            </button>
-          </div>
+    <Teknisk
+      title="Fleire innstillingar og teknisk"
+      name={`${versionId}:${q.id}`}
+      value={q}
+      readOnly={readOnly}
+      label="Spørsmålet slik det blir lagra (JSON)"
+      check={(next) => {
+        if (next.id !== q.id) throw new Error('ID-en kan ikkje endrast her.');
+      }}
+      onApply={onApply}
+    >
+      <label className="vk-felt">
+        Kortnamn i resultatet
+        <input
+          className="input"
+          value={q.texts.short_label?.nn ?? ''}
+          placeholder="Til dømes «Låser PC-en»"
+          readOnly={readOnly}
+          onChange={(e) => {
+            const texts = { ...q.texts };
+            if (e.target.value) texts.short_label = { nn: e.target.value };
+            else delete texts.short_label;
+            onApply({ ...q, texts });
+          }}
+        />
+      </label>
+      <p className="vk-hint">
+        ID-en <code>{q.id}</code> blir laga av seg sjølv og endrar seg ikkje: funn, dashbord og
+        vilkår viser til han.
+        {q.anchor_key && (
+          <>
+            {' '}
+            Ankernøkkel: <code>{q.anchor_key}</code>.
+          </>
         )}
-        {error && <p role="alert">{error}</p>}
-      </div>
-    </details>
+      </p>
+    </Teknisk>
   );
 }

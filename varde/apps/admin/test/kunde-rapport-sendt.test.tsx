@@ -6,7 +6,7 @@ import { act } from 'react';
 import { KundeRapport } from '../src/kunde-rapport.js';
 import type { Report, ReportItem } from '../src/rapport-models.js';
 import { Toasts } from '../src/shell.js';
-import { mount, settle } from './support.js';
+import { mount, pending, settle } from './support.js';
 
 const C = '11111111-1111-4111-8111-111111111111';
 const item = (n: number, over: Partial<ReportItem> = {}): ReportItem => ({
@@ -67,6 +67,8 @@ function report(over: Partial<Report['report']> = {}): Report {
 let data: Report;
 let sprak: object = {};
 let refuse = false;
+// A read of the report that waits until the test lets it through.
+let hold: Promise<void> | null = null;
 const sent: { url: string; method: string; body: unknown }[] = [];
 let view: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
@@ -96,7 +98,7 @@ beforeEach(() => {
         return Promise.resolve(new Response(JSON.stringify({ value: null })));
       }
       if (url === '/api/admin/sprak') return Promise.resolve(new Response(JSON.stringify(sprak)));
-      return Promise.resolve(new Response(JSON.stringify(data)));
+      return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
     }),
   );
 });
@@ -108,6 +110,7 @@ afterEach(() => {
   localStorage.clear();
   sprak = {};
   refuse = false;
+  hold = null;
 });
 async function open() {
   view = mount(
@@ -200,6 +203,25 @@ describe('«Merk som sendt» (2.29)', () => {
     await press(undo);
     expect(sent.at(-1)?.body).toEqual({ sent: false, version: 4, seen: 'ark-1' });
     expect(line().querySelector('[role="status"]')?.textContent).toBe('Ikkje sendt');
+  });
+
+  it('stays open while the report is read again in the background: no click is lost', async () => {
+    data = report({ exported: { by: 'Kari', at: '2026-12-09T10:00:00.000Z' } });
+    const div = await open();
+    const answer = pending();
+    hold = answer.wait;
+    // Somebody else saved something, or the page was opened again: the report is being read.
+    act(() => void view!.client.invalidateQueries());
+    await settle();
+    const mark = buttonOf(div, 'Merk som sendt')!;
+    expect(mark.disabled).toBe(false);
+    await press(mark);
+    expect(sent.at(-1)?.body).toEqual({ sent: true, version: 4, seen: 'ark-1' });
+    answer.release();
+    await settle();
+    expect(div.querySelector('.klar-sendt [role="status"]')?.textContent).toBe(
+      'Sendt 10. desember',
+    );
   });
 
   it('says the server’s own words when it refuses (409 before an export)', async () => {

@@ -52,10 +52,6 @@ main { margin-top: 26px; }
 .fjell .eld-1 { fill: var(--eld-1); } .fjell .eld-2 { fill: var(--eld-2); }
 
 h1 { font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.1; margin: 0 0 10px; letter-spacing: -.01em; }
-.merke {
-  display: inline-block; background: var(--accent-soft); color: var(--ink); border-radius: 6px;
-  padding: 1px 10px; font-weight: 700; font-size: 15px;
-}
 p { margin: 14px 0; }
 .status { color: var(--muted); }
 .knapp {
@@ -114,6 +110,19 @@ export interface HomeView {
   session: { name: string | null } | null;
 }
 
+/** A page that says one thing and has one way on: the sign-in that could not be finished. */
+export interface Notice {
+  title: string;
+  text: string;
+  href: string;
+  label: string;
+}
+
+export const renderNotice = (n: Notice): string =>
+  page(`<h1>${escapeHtml(n.title)}</h1>
+<p>${escapeHtml(n.text)}</p>
+<p><a class="knapp hoved" href="${escapeHtml(n.href)}">${escapeHtml(n.label)}</a></p>`);
+
 export function renderHome(view: HomeView): string {
   const action =
     view.session === null
@@ -125,12 +134,21 @@ export function renderHome(view: HomeView): string {
         }</p>
 <p><a class="knapp hoved" href="/admin">Opne adminpanelet</a></p>
 <form method="post" action="/auth/logout"><button class="knapp" type="submit">Logg ut</button></form>`;
+  return page(
+    `<h1>Varde</h1>
+<p>Varde er plattforma for kartlegging hos kundane til Vardahei IT.</p>
+${action}`,
+    'same-origin',
+  );
+}
+
+function page(content: string, referrer = 'no-referrer'): string {
   return `<!doctype html>
 <html lang="nn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="${referrer}">
 <title>Varde</title>
 <style>${STYLE}</style>
 </head>
@@ -139,10 +157,7 @@ export function renderHome(view: HomeView): string {
 <header><img class="logo" alt="Vardahei IT" width="130" height="26" src="data:image/png;base64,${LOGO_PNG_BASE64}"></header>
 <main>
 ${MOUNTAIN}
-<h1>Varde</h1>
-<span class="merke">Under arbeid</span>
-<p>Varde er plattforma for kartlegging hos kundane til Vardahei IT.</p>
-${action}
+${content}
 </main>
 </div>
 </body>

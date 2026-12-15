@@ -19,6 +19,7 @@ import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
 import { useInterviewRounds } from './samtale-models.js';
 import { useClients, useRounds, useSurveys } from './queries.js';
+import { holdFocus } from './widgets.js';
 
 export interface Section {
   url: string;
@@ -48,7 +49,7 @@ export const SECTIONS: Section[] = [
     label: 'Rundar',
     icon: 'flagg',
     intro:
-      'Ei runde er eitt skjema hos ein eller fleire kundar. Opne ei runde for framdrift, utsending, resultat og rapportar.',
+      'Ein runde er eitt skjema hos ein eller fleire kundar. Opne ein runde for framdrift, utsending, resultat og rapportar.',
     sub: true,
   },
   {
@@ -106,17 +107,19 @@ export interface ToastAction {
   label: string;
   run: () => void;
 }
-const ToastContext = createContext<(message: string, action?: ToastAction) => void>(
-  () => undefined,
-);
+/** Shows a toast; what it returns takes the toast away before its time. */
+type Show = (message: string, action?: ToastAction) => () => void;
+const ToastContext = createContext<Show>(() => () => undefined);
 export const useToast = () => useContext(ToastContext);
 export function Toasts({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<{ id: number; message: string; action?: ToastAction }[]>([]);
   const next = useRef(0);
-  const show = useCallback((message: string, action?: ToastAction) => {
+  const show = useCallback<Show>((message, action) => {
     const id = ++next.current;
+    const dismiss = () => setItems((list) => list.filter((t) => t.id !== id));
     setItems((list) => [...list, { id, message, ...(action ? { action } : {}) }]);
-    setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), action ? 8000 : 3400);
+    setTimeout(dismiss, action ? 8000 : 3400);
+    return dismiss;
   }, []);
   return (
     <ToastContext.Provider value={show}>
@@ -191,24 +194,33 @@ export function Sidebar({
   const nav = useRef<HTMLElement>(null),
     thumb = useRef<HTMLSpanElement>(null),
     placed = useRef(false);
-  // The active marker glides to the current section.
+  // The active marker glides to the current section, and stays on it when the window gets another height:
+  // «Personvern» and «Innstillingar» stand at the bottom.
   useLayoutEffect(() => {
     const t = thumb.current,
-      a = nav.current?.querySelector<HTMLElement>('a[aria-current="page"]');
-    if (!t) return;
-    if (!a) {
-      t.style.opacity = '0';
-      return;
-    }
-    if (!placed.current) t.style.transition = 'none';
-    t.style.opacity = '1';
-    t.style.height = `${a.offsetHeight}px`;
-    t.style.transform = `translateY(${a.offsetTop}px)`;
-    if (!placed.current) {
-      void t.offsetWidth;
-      t.style.transition = '';
+      row = nav.current;
+    if (!t || !row) return;
+    const place = (glide: boolean) => {
+      const a = row.querySelector<HTMLElement>('a[aria-current="page"]');
+      t.style.opacity = a ? '1' : '0';
+      if (!a) return;
+      const height = `${a.offsetHeight}px`,
+        to = `translateY(${a.offsetTop}px)`;
+      if (t.style.height === height && t.style.transform === to) return;
+      if (!glide) t.style.transition = 'none';
+      t.style.height = height;
+      t.style.transform = to;
+      if (!glide) {
+        void t.offsetWidth;
+        t.style.transition = '';
+      }
       placed.current = true;
-    }
+    };
+    place(placed.current);
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => place(false));
+    watch.observe(row);
+    return () => watch.disconnect();
   }, [path]);
   const initials = (name ?? 'V')
     .split(/\s+/)
@@ -403,11 +415,13 @@ export function Palette({
     rounds = useRounds(),
     surveys = useSurveys();
   const box = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLInputElement>(null);
+    input = useRef<HTMLInputElement>(null),
+    list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!open) return;
     setQ('');
     setSel(0);
+    const back = holdFocus(box.current!, document.activeElement, '.palett-bakgrunn');
     input.current?.focus();
     void animate(
       box.current,
@@ -421,7 +435,11 @@ export function Palette({
         fill: 'none',
       },
     );
+    return back;
   }, [open]);
+  useEffect(() => {
+    list.current?.children[sel]?.scrollIntoView?.({ block: 'nearest' });
+  }, [sel]);
   if (!open) return null;
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const wantReport = terms.some((word) => word.startsWith('rapport'));
@@ -433,12 +451,6 @@ export function Palette({
       hint: 'Kunde',
       to: `/admin/clients/${c.id}`,
       icon: 'bygg' as const,
-    })),
-    ...(wantReport ? (clients.data ?? []) : []).map((c) => ({
-      label: `Rapport · ${c.name}`,
-      hint: 'Samla kunderapport',
-      to: `/admin/clients/${c.id}/rapport`,
-      icon: 'dok' as const,
     })),
     ...(rounds.data ?? []).map((r) => ({
       label: r.name,
@@ -464,7 +476,7 @@ export function Palette({
       : []),
     ...(q.trim()
       ? (clients.data ?? [])
-          .filter((c) => !c.archived_at)
+          .filter((c) => wantReport || !c.archived_at)
           .map((c) => ({
             label: `Samla kunderapport · ${c.name}`,
             hint: 'Rapportar',
@@ -511,6 +523,7 @@ export function Palette({
             placeholder="Søk etter kunde, runde, samtale eller rapport"
             aria-label="Søk"
             aria-controls="palett-liste"
+            aria-activedescendant={hits[sel] && `palett-${sel}`}
             autoComplete="off"
             onChange={(e) => {
               setQ(e.target.value);
@@ -527,7 +540,7 @@ export function Palette({
           />
           <kbd>Esc</kbd>
         </div>
-        <ul className="palett-liste" id="palett-liste" role="listbox" aria-label="Treff">
+        <ul className="palett-liste" id="palett-liste" role="listbox" aria-label="Treff" ref={list}>
           {hits.length === 0 && (
             <li className="palett-tom" role="status">
               Ingen treff. Søk etter ein kunde, ein runde, eit skjema eller ei side.
@@ -536,9 +549,11 @@ export function Palette({
           {hits.map((h, i) => (
             <li
               key={`${h.hint}:${h.to}`}
+              id={`palett-${i}`}
               role="option"
               aria-selected={i === sel}
-              onMouseEnter={() => setSel(i)}
+              // Not when the list scrolls under a pointer that is still.
+              onMouseMove={(e) => (e.movementX || e.movementY) && setSel(i)}
               onClick={() => pick(h)}
             >
               <Icon name={h.icon} small />

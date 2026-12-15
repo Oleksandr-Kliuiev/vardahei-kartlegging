@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mayLeave } from '../src/nav.js';
 import { HoldButton } from '../src/widgets.js';
 import { RoundClientCard } from '../src/round-client.js';
 import { mount, button, settle } from './support.js';
@@ -133,6 +134,30 @@ it('only applies a valid new deadline after confirmation', async () => {
   act(() => button(view.div, 'Lagre fristen').click());
   await settle();
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('says that a new deadline is not saved, and asks before it is left behind', async () => {
+  const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const field = view.div.querySelector<HTMLInputElement>('input[type=date]')!;
+  expect(mayLeave()).toBe(true);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      field,
+      '2099-08-20',
+    );
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // The day in words, as everywhere else: «2099-06-01» stood here until 14.12.
+  expect(view.div.querySelector('.knappar [role=status]')?.textContent).toBe(
+    'Ikkje lagra enno. Gjeldande frist: 1. juni 2099.',
+  );
+  expect(mayLeave()).toBe(false);
+  expect(ask).toHaveBeenCalledTimes(1);
+  act(() => button(view.div, 'Lagre fristen').click());
+  await settle();
+  expect(view.div.querySelector('.knappar [role=status]')).toBeNull();
+  expect(mayLeave()).toBe(true);
+  expect(ask).toHaveBeenCalledTimes(1);
+  ask.mockRestore();
 });
 
 it('cancels a held action even when pointerup and pointerleave never arrive', () => {

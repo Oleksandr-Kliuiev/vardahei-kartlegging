@@ -231,3 +231,21 @@ export function useModal(open: boolean, opener: { current: HTMLElement | null },
     };
   }, [open]);
 }
+
+/**
+ * The same for a dialog that can stand anywhere on a page: everything beside `box` and beside what holds
+ * it is inert, but not `veil` (a press on it closes). Returns the way back, which gives `opener` the focus.
+ */
+export function holdFocus(box: HTMLElement, opener: Element | null, veil = ':not(*)') {
+  const rest: HTMLElement[] = [];
+  for (let el = box; el.parentElement && el !== document.body; el = el.parentElement)
+    for (const other of el.parentElement.children)
+      if (other !== el && other instanceof HTMLElement && !other.inert && !other.matches(veil))
+        rest.push(other);
+  for (const el of rest) el.inert = true;
+  if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
+  return () => {
+    for (const el of rest) el.inert = false;
+    if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+  };
+}

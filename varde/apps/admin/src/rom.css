@@ -138,7 +138,6 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .rundar-sok { display: flex; flex: 1 1 310px; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.rundar-sok .input { flex: 1 1 240px; max-width: 350px; min-width: 0; }
 .rundar-liste .rad-lenkje { padding: 16px 18px; border-radius: 15px; }
 .rundar-liste .rad-hovud b { font-size: 16px; letter-spacing: -.015em; }
 .rundar-frist, .rundar-spor { display: flex; align-items: center; gap: 6px; }

@@ -4,6 +4,7 @@
 // so successful submissions leave no trace (neither time nor path). The same holds for the
 // seminar page and its API (/s, /api/public/*; 3.2): a registration leaves no log line.
 import type { FastifyInstance } from 'fastify';
+import { routePath } from '../route-path.js';
 
 export const RUNNER_PREFIXES = ['/r/', '/api/runner/', '/s/', '/api/public/'] as const;
 
@@ -30,7 +31,7 @@ export function registerRequestLog(fastify: FastifyInstance, sink: LogSink = std
   fastify.addHook('onResponse', (request, reply, done) => {
     const path = pathOnly(request.url);
     const status = reply.statusCode;
-    if (!(isRunnerPath(path) && status < 400)) {
+    if (!(isRunnerPath(routePath(request)) && status < 400)) {
       sink(
         JSON.stringify({
           at: new Date().toISOString(),

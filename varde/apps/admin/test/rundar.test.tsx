@@ -1,9 +1,10 @@
 // The list of rounds (the tester pass, 09.12): a version is named as «Skjema» names it, and reports
 // nobody has marked as sent are said on the round's line, also after «I dag» stops naming them.
 import { act } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activateSession, clearSession } from '../src/draft-session.js';
 import { RundarPage } from '../src/rundar-page.js';
-import { mount, settle } from './support.js';
+import { button, mount, settle } from './support.js';
 
 const rc = (n: number, more: object) => ({
   id: `rc-${n}`,
@@ -113,4 +114,74 @@ it('filters by round, survey or client name and restores all rounds on clear', a
   expect(search('tryggleik')).toHaveLength(4);
   expect(search('ingen treff')).toEqual([]);
   expect(search('')).toHaveLength(4);
+});
+
+describe('the wizard from «Ny runde» and from the workshop', () => {
+  const wizard = () => view!.div.querySelector<HTMLFormElement>('.start-runde form');
+  const field = (name: string) =>
+    wizard()!.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
+  const write = (name: string, value: string) =>
+    act(() => {
+      const el = field(name);
+      Reflect.set(Object.getPrototypeOf(el) as object, 'value', value, el);
+      el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    });
+  let wait: Promise<void> | null;
+  async function visit(address: string) {
+    view?.close();
+    window.history.replaceState(null, '', address);
+    view = mount(<RundarPage />, true);
+    await settle();
+  }
+  beforeEach(() => {
+    wait = null;
+    activateSession('synthetic-person');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/admin/versions' && wait) await wait;
+        return new Response(JSON.stringify(url === '/api/admin/versions' ? versions : []));
+      }),
+    );
+  });
+  afterEach(() => {
+    clearSession('synthetic-person');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('stays up while the versions are fetched again', async () => {
+    await visit('/admin/rounds?ny=v2');
+    write('name', 'Haust');
+    const first = wizard();
+    let release!: () => void;
+    wait = new Promise((r) => (release = r));
+    act(() => void view!.client.invalidateQueries({ queryKey: ['versions'] }));
+    await settle();
+    expect(wizard()).toBe(first);
+    expect(field('name').value).toBe('Haust');
+    release();
+    await settle();
+    expect(wizard()).toBe(first);
+  });
+
+  it('starts the version asked for, also over a draft begun for another one', async () => {
+    await visit('/admin/rounds?ny=1');
+    write('name', 'Vår med v1');
+    write('version', 'v1');
+    await visit('/admin/rounds?ny=v2');
+    expect(field('version').value).toBe('v2');
+    expect(field('name').value).toBe('');
+    // A name without a version says nothing about another survey.
+    write('version', '');
+    write('name', 'Haust');
+    await visit('/admin/rounds?ny=v2');
+    expect([field('version').value, field('name').value]).toEqual(['v2', 'Haust']);
+  });
+
+  it('«Avbryt» takes the request out of the address, so the search can ask again', async () => {
+    await visit('/admin/rounds?ny=1');
+    act(() => button(view!.div, 'Avbryt').click());
+    expect(wizard()).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe('/admin/rounds');
+  });
 });

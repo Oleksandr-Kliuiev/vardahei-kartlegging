@@ -1,6 +1,7 @@
 // «Rundar» (2.17): every round with its state, and the one wizard to start a new one. A round opens
 // its own page with «Framdrift», «Utsending», «Resultat» and «Rapportar».
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Finn } from './rom-element.js';
 import { Icon } from './icons.js';
@@ -8,11 +9,12 @@ import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave } from './nav.js';
+import { follow, goTo, mayLeave, replaceTo } from './nav.js';
 import { flatNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
 import { deadlineText, nextDeadline } from './runde-frist.js';
 import { ROUND_STATUS, roundWhen, useAnswers } from './runde-page.js';
+import './bibliotek.css';
 
 function RundeRad({
   round,
@@ -102,6 +104,9 @@ export function RundarPage() {
   const slot = useFormSlot('round');
   useListPosition(!!rounds.data);
   const [making, setMaking] = useState(asked !== null);
+  // The wizard waits once, for the version that was just published. Later fetches leave it standing.
+  const [fresh, setFresh] = useState(asked === null);
+  if (!fresh && !versions.isFetching) setFresh(true);
   const list = rounds.data ?? [];
   const answers = useAnswers(list);
   const versionOf = (r: Round) => versions.data?.find((v) => v.id === r.template_version_id);
@@ -172,7 +177,7 @@ export function RundarPage() {
         )}
       </div>
       <ErrorMessage error={rounds.error ?? clients.error ?? versions.error} />
-      {making && clients.data && versions.data && !(asked && versions.isFetching) && (
+      {making && clients.data && versions.data && fresh && (
         <div className="rom-ny">
           <LaunchForm
             clients={clients.data}
@@ -190,7 +195,9 @@ export function RundarPage() {
             onClick={() => {
               if (mayLeave()) {
                 slot.discard();
-                setMaking(false);
+                flushSync(() => setMaking(false));
+                // The address asks for the wizard no more, so «Ny runde» in the search opens it again.
+                if (asked !== null) replaceTo('/admin/rounds');
               }
             }}
           >

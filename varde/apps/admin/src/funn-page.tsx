@@ -73,7 +73,7 @@ export function FindingsPage() {
   const editing = rules.find((r) => r.key === selected);
   const ruleName = (rule: RuleSummary) => rule.questions.map((q) => q.id).join(' × ') || rule.key;
   function choose(key: string) {
-    if (key !== selected && !mayLeave()) return;
+    if (key !== selected && !mayLeave('regel')) return;
     setSelected(key);
     // Tapping the highlighted row again should also reach the form on a phone.
     if (window.matchMedia?.('(max-width: 860px)').matches) setJump((n) => n + 1);
@@ -86,7 +86,7 @@ export function FindingsPage() {
           value={family}
           options={FAMILIES}
           onChange={(v) => {
-            if (v !== family && mayLeave()) {
+            if (v !== family && mayLeave('regel')) {
               asked.current = null;
               setFind('');
               setFamily(v);
@@ -100,7 +100,7 @@ export function FindingsPage() {
           value={channel}
           options={CHANNELS}
           onChange={(v) => {
-            if (v !== channel && mayLeave()) {
+            if (v !== channel && mayLeave('regel')) {
               asked.current = null;
               setFind('');
               setChannel(v);
@@ -110,7 +110,7 @@ export function FindingsPage() {
           }}
         />
         <button
-          className="btn sm ghost"
+          className="btn sm"
           type="button"
           onClick={() => {
             const target = document.getElementById('tiltakskatalog');

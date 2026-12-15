@@ -106,24 +106,38 @@ export function fit(mode: CameraMode, w: number): { vb: ViewBox; h: number } {
 export const STEP_PX = 19;
 export const ZOOM_MAX = 2.6;
 
+/** What the camera shows: the window on the scene, its height in CSS px, the zoom and the picture the fjord fills. */
+export interface Frame {
+  vb: ViewBox;
+  h: number;
+  z: number;
+  sky: ViewBox;
+}
+
 /**
  * Trail camera for `n` steps: the whole trail when steps are wide enough, otherwise a closer window that follows
  * the hiker (he stands at about a third from the left, his feet low in the frame). `z` is the zoom; the hiker,
- * cairns and dots are drawn 1/z as large, so they keep their size on screen.
+ * cairns and dots are drawn 1/z as large, so they keep their size on screen. A low window leaves only `room` px:
+ * the picture keeps its width and scale, and the part of it around the hiker is shown.
  */
 export function follow(
   base: { vb: ViewBox; h: number },
   w: number,
   n: number,
   hx: number,
-): { vb: ViewBox; h: number; z: number } {
+  room = Infinity,
+): Frame {
   const stepPx = (w / base.vb[2]) * ((X1 - X0) / Math.max(1, n - 1));
-  const z = clamp(STEP_PX / stepPx, 1, ZOOM_MAX);
-  if (z < 1.01) return { ...base, z: 1 };
+  const zoom = clamp(STEP_PX / stepPx, 1, ZOOM_MAX),
+    z = zoom < 1.01 ? 1 : zoom;
   const [bx, by, bw, bh] = base.vb,
     vw = bw / z,
     vh = bh / z;
   const x = clamp(hx - vw * 0.36, bx, bx + bw - vw);
   const top = clamp(y(hx) - vh * 0.72, by, by + bh - vh);
-  return { vb: [x, top, vw, vh], h: base.h, z };
+  const sky: ViewBox = [x, top, vw, vh];
+  if (room >= base.h) return { vb: sky, h: base.h, z, sky };
+  const low = (vh * room) / base.h;
+  const from = clamp(y(hx) - low * 0.8, top, top + vh - low);
+  return { vb: [x, from, vw, low], h: room, z, sky };
 }

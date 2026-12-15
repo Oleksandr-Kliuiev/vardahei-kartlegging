@@ -85,3 +85,76 @@ test('theme and motion can change without losing the current step, including on 
   await page.getByRole('button', { name: 'Slå på rørsle' }).click();
   await expect(page.locator('#landskap .birds')).toHaveCSS('animation-name', 'fjord-fuglar');
 });
+
+test('in a low window the landscape still fills its width, with the number over the hiker', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await rendererSurvey(page);
+  // A laptop of 1366 × 768 and one of 1536 × 864 with the browser's own bars, a small phone, a phone held sideways.
+  for (const [width, height] of [
+    [1366, 650],
+    [1536, 730],
+    [375, 553],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = document.querySelector('#landskap')!.getBoundingClientRect();
+          const [, , w, h] = document
+            .querySelector('#landskap svg')!
+            .getAttribute('viewBox')!
+            .split(' ')
+            .map(Number);
+          return Math.abs((w! / h!) * box.height - box.width) < 2 && box.height < 160;
+        }),
+      )
+      .toBe(true);
+    const off = await page.evaluate(() => {
+      const mid = (s: string) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+      return Math.abs(mid('#landskap .gaar') - mid('#landskap .boble'));
+    });
+    expect(off, `${width} × ${height}`).toBeLessThan(60);
+    await expect(page.locator('.opt').first()).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('the label over the hiker is whole under the top edge, with its words in the middle', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Where the label stands in the picture, and the room on each side of its words.
+  const label = () =>
+    page.evaluate(() => {
+      const box = document.querySelector('#landskap')!.getBoundingClientRect();
+      const r = document.querySelector('#landskap .boble')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector('.boble-tekst')!);
+      const ink = [...range.getClientRects()].filter((x) => x.width > 2);
+      return {
+        top: r.top - box.top,
+        left: Math.min(...ink.map((x) => x.left)) - r.left,
+        right: r.right - Math.max(...ink.map((x) => x.right)),
+      };
+    });
+  await draftAt(page, 'nn', { K0: 'ZZTEST', K1: 'kontor' }, 'review');
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('#landskap .boble')).toContainText('av');
+    await expect.poll(async () => (await label()).top, { message: `${width}` }).toBeGreaterThan(0);
+  }
+  await page.locator('#send').click();
+  await expect(page.locator('#landskap .boble')).toHaveText('Du er på toppen');
+  const { top, left, right } = await label();
+  expect(top).toBeGreaterThan(0);
+  expect(Math.abs(left - right)).toBeLessThan(2);
+});

@@ -104,7 +104,7 @@ export function MerkelappFelt({
       <p className="forklaring" id="merke-hjelp">
         Skriv ein merkelapp og trykk Enter; han blir lagra med små bokstavar, så «IT» og «it» er
         same merkelappen. Du filtrerer kundelista på dei, og vel heile merkelappen når du plukkar
-        kundar til ei runde eller eit seminar.
+        kundar til ein runde eller eit seminar.
       </p>
     </div>
   );

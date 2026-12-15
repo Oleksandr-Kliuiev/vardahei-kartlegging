@@ -24,7 +24,6 @@ import {
   type Interview,
   longDate,
   peopleText,
-  plain,
   scoreOf,
   today,
   useInterview,
@@ -54,7 +53,7 @@ function notSaved(store: Lagring) {
   if (store.conflicts.size)
     return 'Nokre felt er endra på ein annan skjerm. Vel kva som skal stå i dei (sjå meldinga øvst), og fullfør etterpå.';
   if (store.state.kind === 'offline')
-    return 'Nokre endringar ligg berre på denne maskina, fordi nettet er borte. Fullfør når dei er lagra.';
+    return 'Nokre endringar ligg berre i denne fana, fordi nettet er borte. Fullfør når dei er lagra.';
   if (store.state.kind === 'auth')
     return 'Du er logga ut. Logg inn igjen, så blir endringane lagra, og fullfør etterpå.';
   if (store.state.kind === 'error') return `Nokre endringar er ikkje lagra: ${store.state.message}`;
@@ -158,7 +157,7 @@ export function OppsummeringPage({ id }: { id: string }) {
       });
       goTo(`${referat}?vis=kunde`);
     } catch (e) {
-      setError(plain(e));
+      setError(e as Error);
     } finally {
       setBusy(false);
     }
@@ -175,7 +174,7 @@ export function OppsummeringPage({ id }: { id: string }) {
       store.setLocked(true);
       void queries.invalidateQueries({ queryKey: ['samtalar'], refetchType: 'none' });
     } catch (e) {
-      setError(plain(e));
+      setError(e as Error);
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,7 @@
 // «Før og etter» of a seminar (3.9, ARCHITECTURE §7): the survey before and the survey after,
 // compared for the seminar's clients — per client and per question — only through privacy: a
-// closed round from its released snapshots, an open one live with k as the dashboard; a hidden
-// group has no numbers (privacy.clientGroup: the seminar's clients from each round's all_clients
+// closed round from its released snapshots, an open one live with admin_k as the dashboard, which
+// `group_note` says; a hidden group has no numbers (privacy.clientGroup: the seminar's clients from each round's all_clients
 // view, a hidden client hides their sum). Numbers only for questions in both rounds whose question
 // and metric may be compared (`comparability` of MetricDefinition, ADR-020; anchors, ADR-005): a
 // changed question or metric is marked, with no change. The caveats are always given: who answered,
@@ -179,8 +179,11 @@ export class BeforeAfterView {
       id: x.round.id,
       name: x.round.name,
       status: x.round.status,
-      source: ['closed', 'archived'].includes(x.round.status) ? 'released' : 'live',
+      source: ['closed', 'archived'].includes(x.round.status)
+        ? ('released' as const)
+        : ('live' as const),
     });
+    const [noteB, noteA] = [b, a].map((x) => this.privacy.groupNote(round(x).source));
 
     const qb = choices(b),
       qa = choices(a);
@@ -275,6 +278,7 @@ export class BeforeAfterView {
       ...base,
       ready: true as const,
       rounds: { before: round(b), after: round(a) },
+      group_note: noteB === noteA ? noteB! : `Før: ${noteB} Etter: ${noteA}`,
       client: selected ?? null,
       cohort: cohort.map((slug) => ({ slug, name: name(slug) })),
       not_both: own

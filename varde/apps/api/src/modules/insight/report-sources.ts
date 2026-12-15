@@ -29,7 +29,9 @@ export interface Highlighted {
 /** What a highlight's source says now. `available` false: hidden, gone, or not released any more.
  * `mark` is a fingerprint of what it says (title, zone and score, sentence, rating): an approval holds
  * for the source as it was read then, so a rating changed in a reopened conversation or a round
- * released again makes the comment a draft to be approved again. Null when unavailable. */
+ * released again makes the comment a draft to be approved again. Null when unavailable. `former`: what an
+ * approval from before 14.12 was marked with, when the fingerprint did not yet cover «Konklusjon og
+ * tiltak»; such an approval holds until it is given again. */
 export type Resolved = (
   | {
       kind: 'theme';
@@ -54,7 +56,7 @@ export type Resolved = (
     }
   | { kind: 'document'; available: true; title: string; excerpt: string }
   | { kind: 'other'; available: false; title: null }
-) & { mark: string | null };
+) & { mark: string | null; former?: string | null };
 
 const markOf = (...said: (string | number | null)[]) =>
   createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 32);
@@ -83,6 +85,7 @@ export class ReportSources {
     let setting: Promise<DocSprak> | null = null;
     const sprak = () =>
       (setting ??= this.settings.sprak().then(({ ordsett, kunde }) => ({ ordsett, kunde })));
+    let newest: ReturnType<RoundInsight['latest']> | null = null;
     const block = (round: string) => {
       let b = blocks.get(round);
       if (!b) {
@@ -130,7 +133,8 @@ export class ReportSources {
           title,
           talk: { id: ref.interview, held_on: q.status === 'ok' ? q.held_on : null },
           question: ref.question,
-          mark: q.status === 'ok' ? markOf('interview', title, q.question.rating) : null,
+          mark: q.status === 'ok' ? markOf('interview', title, q.question.rating, q.written) : null,
+          former: q.status === 'ok' ? markOf('interview', title, q.question.rating) : null,
         };
       }
       if (h.kind === 'document' && ref.document) {
@@ -150,7 +154,7 @@ export class ReportSources {
       }
       return { kind: 'other', available: false, title: null, mark: null };
     };
-    return { block, resolve, latest: () => this.rounds.latest(client), sprak };
+    return { block, resolve, latest: () => (newest ??= this.rounds.latest(client)), sprak };
   }
 
   /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */

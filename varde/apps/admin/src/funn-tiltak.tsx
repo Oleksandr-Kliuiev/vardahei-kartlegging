@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
+import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { useCatalog } from './samtale-tiltak.js';
 import { useToast } from './shell.js';
@@ -23,6 +24,7 @@ function NyttTiltak({ onDone }: { onDone: (saved: boolean) => void }) {
   const [error, setError] = useState<Error | null>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
+  useDraftGuard(!!(name || description || topic));
   const missing = [
     !name.trim() && 'namn',
     !description.trim() && 'kva tiltaket går ut på',

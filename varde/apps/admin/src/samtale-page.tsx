@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { loginUrl, mutate } from './api.js';
 import { Icon } from './icons.js';
-import { follow, goTo, replaceTo, useTitle } from './nav.js';
+import { comingBack, follow, goTo, replaceTo, useTitle } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling, Mark, SaveLine, Sporsmalskort } from './samtale-felt.js';
 import { type Lagring, useLagring } from './samtale-lagring.js';
@@ -16,7 +16,6 @@ import {
   type GuideQuestion,
   type Interview,
   peopleText,
-  plain,
   rated,
   type Rating,
   useInterview,
@@ -67,7 +66,7 @@ export function useReopen(i: Interview | undefined, store: Lagring | null) {
       store?.setLocked(false);
       void queries.invalidateQueries({ queryKey: ['samtalar'], refetchType: 'none' });
     } catch (e) {
-      setError(plain(e));
+      setError(e as Error);
     }
   };
   return { reopen, error };
@@ -79,14 +78,14 @@ export const doneText = (i: Interview) => {
   return day ? `Fullført ${day}.` : 'Fullført.';
 };
 
-/** The session ran out: what was typed waits on this machine until the person signs in again. */
+/** The session ran out: what was typed waits in this tab until the person signs in again. */
 export function Utlogga({ store }: { store: Lagring }) {
   if (store.state.kind !== 'auth') return null;
   return (
     <div className="sm-melding sm-varsel" role="alert">
       <span>
-        Du er logga ut. Hald denne fana open og logg inn igjen med same konto for å halde fram.
-        Kopier teksten først dersom nettlesaren ikkje tillèt lokal lagring.
+        Du er logga ut. Det du har skrive, ligg i denne fana. Logg inn igjen her med same konto, så
+        blir det lagra.
       </span>
       {/* Read at the click: the question may have changed since this was drawn. */}
       <a
@@ -94,6 +93,7 @@ export function Utlogga({ store }: { store: Lagring }) {
         href={loginUrl()}
         onClick={(e) => {
           e.currentTarget.href = loginUrl();
+          comingBack();
         }}
       >
         Logg inn igjen
@@ -264,6 +264,10 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
   const [editing, setEditing] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   useModal(editing, opener, '.sm-samtale');
+  useEffect(() => {
+    // The next step at the table opens also when the client's network is gone (14.12).
+    void import('./samtale-oppsummering.js').catch(() => undefined);
+  }, []);
   useTitle(i ? `${i.client.name} – samtale` : undefined);
   const questions = useMemo(() => i?.guide.questions ?? [], [i]);
   const [cur, setCur] = useState(0);

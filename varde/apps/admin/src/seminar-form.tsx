@@ -29,7 +29,8 @@ export function SeminarForm({
     id ? null : 'seminar',
     initial,
     busy,
-    (v) => ['digital', 'onsite'].includes(v.format) && v.languages.includes('nn'),
+    (v) => (['digital', 'onsite'].includes(v.format) && v.languages.includes('nn') ? v : null),
+    'seminar',
   );
   const d = draft.value;
   const set = <K extends keyof SeminarDraft>(key: K, value: SeminarDraft[K]) =>
@@ -173,7 +174,7 @@ export function SeminarForm({
             type="button"
             className="btn ghost"
             onClick={() => {
-              if (mayLeave()) {
+              if (mayLeave('seminar')) {
                 draft.finish();
                 onCancel();
               }

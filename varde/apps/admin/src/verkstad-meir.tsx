@@ -8,6 +8,7 @@ import type { Question } from '../../../packages/schema/src/template/question.js
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { api, mutate } from './api.js';
 import { dashboardQuery } from './dashboard-page.js';
+import { useFormDraft } from './form-draft.js';
 import type { RuleSummary } from './funn-models.js';
 import { Icon } from './icons.js';
 import { follow } from './nav.js';
@@ -299,20 +300,20 @@ function InnsiktTal({ content, q }: { content: TemplateContent; q: Question }) {
 function Kommentarar({ versionId, node }: { versionId: string; node: string }) {
   const queries = useQueryClient();
   const list = useQuery(notesQuery(versionId));
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  // Kept like a new form: choosing another question, or signing in again, does not take it away.
+  const draft = useFormDraft(`kommentar:${versionId}:${node}`, { text: '' }, false);
+  const text = draft.value.text,
+    setText = draft.field('text');
   const [error, setError] = useState<Error | null>(null);
   const mine = (Array.isArray(list.data) ? list.data : []).filter((c) => c.node === node);
   const open = mine.filter((c) => !c.resolved_at),
     done = mine.filter((c) => c.resolved_at);
-  const run = (work: () => Promise<unknown>, after?: () => void) => {
+  const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     work()
-      .then(async () => {
-        after?.();
-        await queries.invalidateQueries({ queryKey: ['surveys', 'comments', versionId] });
-      })
+      .then(() => queries.invalidateQueries({ queryKey: ['surveys', 'comments', versionId] }))
       .catch((e: unknown) => setError(e instanceof Error ? e : new Error('Noko gjekk gale.')))
       .finally(() => setBusy(false));
   };
@@ -378,15 +379,15 @@ function Kommentarar({ versionId, node }: { versionId: string; node: string }) {
         <button
           type="button"
           className="btn sm"
-          disabled={busy || !text.trim()}
+          disabled={busy || draft.sending || !text.trim()}
           onClick={() =>
-            run(
-              () =>
+            run(() =>
+              draft.send(() =>
                 mutate(`/api/admin/surveys/versions/${versionId}/comments`, 'POST', {
                   node,
                   text: text.trim(),
                 }),
-              () => setText(''),
+              ),
             )
           }
         >

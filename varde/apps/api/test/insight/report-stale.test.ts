@@ -2,10 +2,11 @@
 // the print sheet the screen showed and for nothing newer; every change the sheet shows takes it away; an
 // export prints only the sheet that was read (a highlight taken away meanwhile: 409, the mark gone);
 // «Godkjenn» approves the title and the action line the screen showed; an approval holds for the source
-// as it said then (a rating changed since: a draft again); a comment a person changed is theirs; a change
-// of the portal's words or of what the client gets is a new sheet to read (2.29); and a deleted
-// conversation takes its highlights and their items in the report with it.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// as it said then (a rating or a conclusion changed since: a draft again); a comment a person changed is
+// theirs; a change of the portal's words or of what the client gets is a new sheet to read (2.29), a new
+// month is not (14.12); and a deleted conversation takes its highlights and their items with it.
+import { createHash } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
 import { keepSprak, type ReportView } from './report-support.js';
 import { caller, conversation, publishGuide, type Call } from './support.js';
@@ -88,6 +89,8 @@ afterAll(async () => {
   await restoreSprak();
   await t.close();
 });
+
+afterEach(() => void vi.useRealTimers());
 
 describe('the read-through mark and the approval hold for what was read (2.24)', () => {
   it('sets the mark only for the sheet the screen showed', async () => {
@@ -178,6 +181,30 @@ describe('the read-through mark and the approval hold for what was read (2.24)',
     expect((await get()).items[0]).toMatchObject({ status: 'godkjend', stale: false });
   });
 
+  it('another conclusion since makes a draft again; an approval from before that was checked holds', async () => {
+    const answer = { interview_id: talk, question_id: 'N2' };
+    const write = (action: string) =>
+      t.prisma.interviewAnswer.updateMany({ where: answer, data: { action } });
+    const status = async () => (await get()).items[0]!.status;
+    const { action } = await t.prisma.interviewAnswer.findFirstOrThrow({ where: answer });
+    expect(await status()).toBe('godkjend');
+    await write('Peik ut ein annan ansvarleg.');
+    expect((await get()).items[0]).toMatchObject({ status: 'utkast', stale: true });
+    await approveAll();
+    expect(await status()).toBe('godkjend');
+    // Approved by an earlier release: marked with the title and the rating alone.
+    const item = (await get()).items[0]!;
+    const said = JSON.stringify(['interview', item.title_default, 'ivaretatt']);
+    const approved_mark = createHash('sha256').update(said).digest('hex').slice(0, 32);
+    await t.prisma.clientReportItem.update({ where: { id: item.id }, data: { approved_mark } });
+    expect(await status()).toBe('godkjend');
+    await write(action);
+    expect(await status()).toBe('godkjend');
+    await t.prisma.interviewAnswer.updateMany({ where: answer, data: { rating: 'manglar' } });
+    expect(await status()).toBe('utkast');
+    await t.prisma.interviewAnswer.updateMany({ where: answer, data: { rating: 'ivaretatt' } });
+  });
+
   it('exports only the sheet that was read: a highlight taken away since refuses and takes the mark away', async () => {
     expect((await markRead()).statusCode).toBe(200);
     const second = (await get()).items[1]!;
@@ -236,6 +263,55 @@ describe('the read-through mark and the approval hold for what was read (2.24)',
     const printed = done.json<{ sheet: ReportView['sheet'] }>().sheet;
     expect(printed.sprak).toEqual({ ordsett: 'farge', kunde: 'ord' });
     expect(printed.funn![0]!.blocks[0]!.source).toBe('Samtale med leiinga · Raud');
+  });
+
+  it('a new month changes nothing in a report that was saved; a changed one gets the new month', async () => {
+    const save = async () => {
+      const r = await call('POST', `${base()}/export`, { confirm: (await get()).report.mark });
+      expect(r.statusCode, r.body).toBe(200);
+      return r.json<{ version: number; sheet: ReportView['sheet'] }>();
+    };
+    const waiting = async () =>
+      (await call('GET', '/api/admin/clients/work/pending'))
+        .json<{ kind: string; id: string }[]>()
+        .some((r) => r.kind === 'report' && r.id === client);
+    const sent = async (value: boolean) => {
+      const { version, mark: seen } = (await get()).report;
+      return (await call('PUT', `${base()}/sent`, { sent: value, version, seen })).statusCode;
+    };
+    const first = await save();
+    const month = first.sheet.meta;
+    const later = new Date();
+    later.setMonth(later.getMonth() + 2, 10);
+    vi.useFakeTimers({ toFake: ['Date'], now: later });
+    const session = await t.store.create({
+      oid: 'test:seminar-admin',
+      name: 'Syntetisk admin',
+      via: 'entra',
+      expiresAt: new Date(later.getTime() + 3600_000),
+    });
+    const signed = t.app.getHttpAdapter().getInstance().signCookie(session.sid);
+    call = caller(t.app, { '__Host-varde_session': signed });
+    const r = await get();
+    expect(r.report).toMatchObject({ version: first.version, read: { by: 'Syntetisk admin' } });
+    expect(r.sheet.meta).toBe(`${month} · Utkast`);
+    expect(await waiting()).toBe(true);
+    expect(await sent(true)).toBe(200);
+    expect((await get()).report.sent).not.toBeNull();
+    expect(await waiting()).toBe(false);
+    expect(await save()).toMatchObject({ version: first.version, sheet: { meta: month } });
+    // Something on the sheet changes: a new version, with the month it is now.
+    const [a] = r.items;
+    const comment = `${a!.comment} Ny setning.`;
+    expect(
+      (await put(a!.id, { field: 'comment', value: comment, expect: a!.comment })).statusCode,
+    ).toBe(200);
+    expect((await get()).report).toMatchObject({ version: null, sent: null });
+    await approveAll();
+    expect((await markRead()).statusCode).toBe(200);
+    const second = await save();
+    expect(second.version).toBe(first.version + 1);
+    expect(second.sheet.meta).not.toBe(month);
   });
 
   it('a deleted conversation takes its highlights and their items with it', async () => {

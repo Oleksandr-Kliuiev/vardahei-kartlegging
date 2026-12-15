@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import * as clientApi from '../src/api.js';
-import { activateSession, drafts, prepareRecovery, recoveryHeader } from '../src/draft-session.js';
+import { activateSession, drafts, pauseSession } from '../src/draft-session.js';
 import { RapportLagring, rapportStore } from '../src/rapport-lagring.js';
 import { KundeRapport } from '../src/kunde-rapport.js';
 import { RapportArk } from '../src/rapport-ark.js';
@@ -178,11 +178,14 @@ describe('the builder', () => {
   let view: ReturnType<typeof mount> | undefined;
   // A read of the report that waits until the test lets it through.
   let hold: Promise<void> | null = null;
+  // The same for the read-through mark on its way to the server.
+  let tick: Promise<Response> | null = null;
   beforeEach(() => {
     activateSession('builder');
     localStorage.clear();
     sent.length = 0;
     hold = null;
+    tick = null;
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string, init?: RequestInit) => {
@@ -196,6 +199,8 @@ describe('the builder', () => {
                 JSON.stringify({ exported_at: null, mark: data.report.mark, sheet: sheet(true) }),
               ),
             );
+          if (tick && method === 'PUT' && (body as { field?: string }).field === 'read')
+            return tick;
           return Promise.resolve(new Response(JSON.stringify({ value: null })));
         }
         return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
@@ -288,6 +293,14 @@ describe('the builder', () => {
       'Kommentar 1\nKven har ansvaret? Dagleg leiar',
     );
     expect(pdf(div).disabled).toBe(true);
+    expect(div.querySelector('.bk-avtale')!.textContent).not.toContain('samtale');
+  });
+  it('asks not to name who said it on a point from a conversation', async () => {
+    data = report([item(1, { kind: 'interview' })]);
+    const div = await open();
+    expect(div.querySelector('.bk-avtale')!.textContent).toContain(
+      'Punktet kjem frå ein samtale: skriv ikkje kven som sa det.',
+    );
   });
   it('reports the section dependency, including measures without a date', async () => {
     data = report([item(1, { due: null })]);
@@ -451,6 +464,46 @@ describe('the builder', () => {
     });
   });
 
+  it('«Lagre som PDF» clicked right after the tick waits until the server has the tick', async () => {
+    data = report([item(1)], false);
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    const div = await open();
+    let answer: (r: Response) => void = () => undefined;
+    tick = new Promise<Response>((r) => (answer = r));
+    const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
+    act(() => pdf(div).click());
+    await wait(30);
+    const exports = () => sent.filter((s) => s.url.endsWith('/export')).length;
+    expect(exports()).toBe(0);
+    answer(new Response(JSON.stringify({ value: null })));
+    await wait(50);
+    expect(exports()).toBe(1);
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tick the server refused makes no PDF, and the next click works again', async () => {
+    data = report([item(1)], false);
+    vi.stubGlobal('print', vi.fn());
+    const div = await open();
+    const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+    tick = Promise.resolve(
+      new Response(JSON.stringify({ message: 'Rapporten er endra.' }), { status: 409 }),
+    );
+    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
+    act(() => pdf(div).click());
+    await wait(50);
+    const exports = () => sent.filter((s) => s.url.endsWith('/export')).length;
+    expect(exports()).toBe(0);
+    expect(pdf(div).disabled).toBe(true);
+    tick = null;
+    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
+    act(() => pdf(div).click());
+    await wait(50);
+    expect(exports()).toBe(1);
+  });
+
   it('prints the sheet the export returned, without draft marks', async () => {
     data = report([item(1)]);
     const print = vi.fn();
@@ -471,9 +524,8 @@ describe('the builder', () => {
 });
 
 it('keeps rejected text after a session expires, including sync and reload', async () => {
-  const previous = 'a'.repeat(32);
-  activateSession(previous, 'b'.repeat(64));
-  const redirect = vi.spyOn(clientApi, 'reauthenticate').mockImplementation(prepareRecovery);
+  activateSession('person');
+  const redirect = vi.spyOn(clientApi, 'reauthenticate').mockImplementation(() => undefined);
   const key = 'i:field:comment';
   const store = new RapportLagring('offline-test');
   const api = vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })));
@@ -490,10 +542,10 @@ it('keeps rejected text after a session expires, including sync and reload', asy
     });
     expect(store.blocked).toBe(true);
     expect(redirect).toHaveBeenCalledOnce();
-    expect(recoveryHeader()['X-Varde-Resume']).toContain(previous);
     expect(drafts.getItem('varde:rapport:offline-test')).toContain('"B"');
     expect(localStorage.getItem('varde:rapport:offline-test')).toBeNull();
-    activateSession('c'.repeat(32), null, previous);
+    pauseSession();
+    activateSession('person');
     api.mockImplementation(() => Promise.resolve(new Response('{}')));
     const reopened = new RapportLagring('offline-test');
     reopened.sync({ [key]: 'A' });

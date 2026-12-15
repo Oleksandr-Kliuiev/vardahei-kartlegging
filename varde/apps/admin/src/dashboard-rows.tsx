@@ -148,7 +148,7 @@ function EmployeeRows({ query }: { query: string }) {
                     {data.template === 'ki' ? (
                       <>
                         {r.columns.map((c) => (
-                          <td key={c.id} className={c.marked ? 'merk' : ''}>
+                          <td key={c.id} className={c.marked ? 'markert' : ''}>
                             {c.label}
                           </td>
                         ))}

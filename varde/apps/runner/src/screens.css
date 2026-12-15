@@ -73,7 +73,7 @@
 
 /* Toppen: takk, kva som skjer no og kontakt */
 .slutt .ingress { font-size: 18px; max-width: 32em; }
-.slutt section h2, .kva-skjer { margin-top: 28px; font-size: 18px; }
+.slutt section:not(.kontakt) h2, .kva-skjer { margin-top: 28px; font-size: 18px; }
 .fasit, .tips article { margin-top: 12px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
 .fasit h3, .tips h3 { font-size: 16px; margin-bottom: 4px; }
 .fasit .merk { color: var(--success-fg); font-weight: 650; }

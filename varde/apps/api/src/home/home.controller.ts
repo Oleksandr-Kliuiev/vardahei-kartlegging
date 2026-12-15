@@ -26,7 +26,8 @@ export class HomeController {
       .header('content-security-policy', homeCsp(formOrigins))
       .header('cache-control', 'no-store')
       .header('x-content-type-options', 'nosniff')
-      .header('referrer-policy', 'no-referrer')
+      // Not «no-referrer»: the browser then sends `Origin: null` with «Logg ut», and the origin check refuses it.
+      .header('referrer-policy', 'same-origin')
       .header('x-frame-options', 'DENY')
       .send(renderHome({ session: session === null ? null : { name: session.name } }));
   }

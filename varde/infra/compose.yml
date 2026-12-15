@@ -41,7 +41,15 @@ services:
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }
-    mem_limit: 512m
+    # Two uploads and an archive at once stay under 400 MB, the reader of scanned pages adds 190 (14.12).
+    mem_limit: 768m
+    # The app reads PDF and Word files that came from outside (2.25), so it gets no more than it needs
+    # (IMPROVEMENT-PLAN 1.5). It writes only to the two bind mounts above and to /tmp, in memory.
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
 
   # Backup (IMPROVEMENT-PLAN 0.1, infra/backup/): not started by `up -d`; systemd runs
   #   docker compose -f /opt/varde/compose.yml --profile backup run --rm -T backup /kit/backup.sh nightly|ledger

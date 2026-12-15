@@ -337,3 +337,104 @@ it('«Endre namn» renames a survey in Varde without a new version and says what
   expect(document.body.textContent).toContain('Skjemaet heiter no «Etter seminaret om KI».');
   expect(view.div.textContent).toContain('Tittel i skjemaet: Etter KI-seminaret');
 });
+
+it('after «Slett utkastet» the card is as it was, without the draft and without the question', async () => {
+  let rows: unknown[] = [library[0]];
+  const calls = serve((url, method) => {
+    if (url.endsWith('/trash')) return [];
+    if (url === '/api/admin/surveys/versions/d1')
+      if (method === 'GET') return { id: 'd1', version_no: 3, content_hash: 'h3' };
+      else {
+        rows = [{ ...library[0]!, draft: null, versions: library[0]!.versions.slice(1) }];
+        return { survey_removed: false };
+      }
+    return rows;
+  });
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  act(() =>
+    view!.div
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Slett utkastet til IT-sikkerheit i kvardagen"]',
+      )!
+      .click(),
+  );
+  act(() => byText(view!.div, 'Slett utkastet v3').click());
+  await settle();
+  expect(calls.filter((c) => c.method === 'DELETE')).toEqual([
+    { url: '/api/admin/surveys/versions/d1', method: 'DELETE', body: { content_hash: 'h3' } },
+  ]);
+  expect(view.div.querySelector('.bib-sporsmal')).toBeNull();
+  const buttons = [...view.div.querySelectorAll<HTMLButtonElement>('.bib-kort-handlingar button')];
+  expect(buttons.map((b) => b.title)).toEqual(['Endre namn', 'Kopier skjemaet']);
+  expect(view.div.textContent).toContain('Prøv skjema');
+});
+
+it('the list is asked anew at every visit: somebody else may have made or deleted a survey meanwhile', async () => {
+  const calls = serve((url) => (url.endsWith('/trash') ? [] : library));
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  view.rerender(<p>Heim</p>);
+  view.rerender(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+  );
+  await settle();
+  expect(calls.filter((c) => c.url === '/api/admin/surveys').length).toBe(2);
+  expect(calls.filter((c) => c.url === '/api/admin/surveys/trash').length).toBe(2);
+});
+
+it('the question is about the draft it was asked for: a later draft does not bring it back', async () => {
+  const published = { ...library[0]!, draft: null, versions: library[0]!.versions.slice(1) };
+  const next = {
+    ...library[0]!,
+    draft: { id: 'd4', version_no: 4, left: 0 },
+    versions: [{ id: 'd4', label: 'v4', version_no: 4, status: 'draft' }, ...published.versions],
+  };
+  let rows: unknown[] = [library[0]];
+  serve((url) => (url.endsWith('/trash') ? [] : rows));
+  view = mount(
+    <Toasts>
+      <SurveysPage />
+    </Toasts>,
+    true,
+  );
+  await settle();
+  const ask = () =>
+    act(() =>
+      view!.div
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Slett utkastet til IT-sikkerheit i kvardagen"]',
+        )!
+        .click(),
+    );
+  const question = () => view!.div.querySelector('.bib-sporsmal')?.textContent ?? null;
+  const now = async (row: unknown) => {
+    rows = [row];
+    await act(() => view!.client.invalidateQueries({ queryKey: ['surveys'] }));
+    await settle();
+  };
+  ask();
+  expect(question()).toContain('Utkastet v3 blir sletta');
+  // Published elsewhere: the question goes with the draft.
+  await now(published);
+  expect(question()).toBeNull();
+  // Brought back from the trash, or the next draft started: nobody has asked about these.
+  await now(library[0]);
+  expect(question()).toBeNull();
+  await now(next);
+  expect(question()).toBeNull();
+  ask();
+  expect(question()).toContain('Utkastet v4 blir sletta');
+});

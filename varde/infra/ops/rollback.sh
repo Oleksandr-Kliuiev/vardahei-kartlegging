@@ -11,6 +11,9 @@ shift
 ROOT="${VARDE_ROOT:-$(cd "$HERE/../.." && pwd)}"
 MIG="$ROOT/apps/api/prisma/migrations"
 for m in "$@"; do [ -s "$MIG/$m/down.sql" ] || die "no down.sql for $m"; done
+# Old images leave the VPS after a deploy (remote-prune.sh): the version must be there before the switch.
+remote "docker image inspect varde-api:$PREV --format '{{.Id}}' >/dev/null" ||
+  die "image varde-api:$PREV is not on the VPS; ship-image.sh from a checkout of $PREV first"
 remote "printf 'VARDE_SHA=%s\n' $PREV > $REMOTE_DIR/.env && echo $PREV > $REMOTE_DIR/VERSION"
 remote "$COMPOSE up -d"
 for m in "$@"; do

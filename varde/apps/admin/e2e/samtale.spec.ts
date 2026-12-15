@@ -4,6 +4,7 @@
 // 2.21: the referat and the CSV of Oversikt have the answer and not the note; Oversikt shows it.
 // 2.22a: the criteria under the rating buttons, and a repeat conversation with «Førre gong» and
 // «Før og etter» on the summary and the client page.
+// 14.12: the session ends while the screen is turned to the client.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { login, menu, state } from './support.js';
@@ -146,12 +147,17 @@ test('a conversation at the table is saved field by field, through a reload and 
     'true',
   );
 
-  // The network goes: typing goes on, the change waits on this machine and is saved when it is back.
+  // The network goes: typing goes on, the change waits in this tab and is saved when it is back.
   await page.context().setOffline(true);
   await page.getByLabel('Kva seier kunden?').fill('Skrive medan nettet var borte.');
   await expect(page.locator('.sm-topp .sm-lagra')).toContainText(
-    'Ventar på nett · 1 endring ligg på denne maskina',
+    'Ventar på nett · 1 endring ligg i denne fana',
   );
+  // The next step opens at the table without a network too.
+  await page.getByRole('link', { name: 'Oppsummering' }).click();
+  await expect(page.getByRole('heading', { name: 'Oppsummering' })).toBeVisible();
+  await page.getByRole('link', { name: 'Spørsmål' }).click();
+  await expect(page.getByLabel('Kva seier kunden?')).toHaveValue('Skrive medan nettet var borte.');
   await page.context().setOffline(false);
   await expect(saved(page)).toBeVisible({ timeout: 20_000 });
   const back = (await (await page.request.get(`/api/admin/interviews/${id}`)).json()) as {
@@ -405,6 +411,88 @@ test('the wrong client is corrected in «Endre»; a session that ran out comes b
   await expect(page.locator('.rom-side').first().locator('section.kort h2').first()).toHaveText(
     'Samtalar',
   );
+});
+
+test('the session ends in front of the client: the view stays, and leaving it shows no notes', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  await login(page);
+  const s = await state(page);
+  const guide = await publishedGuide(page, `Samtaleguide kundevising ${s.mark}`);
+  const made = await page.request.post('/api/admin/interview-rounds', {
+    data: { name: `Kundevising ${s.mark}`, template_version_id: guide, clients: [s.client] },
+  });
+  expect(made.status()).toBe(201);
+  const round = ((await made.json()) as { id: string }).id;
+  const view = (await (await page.request.get(`/api/admin/interview-rounds/${round}`)).json()) as {
+    interviews: { id: string }[];
+  };
+  const id = view.interviews[0]!.id;
+  const started = await page.request.post(`/api/admin/interviews/${id}/start`, {
+    data: {
+      held_on: '2026-11-10',
+      interviewees: [{ role: 'dagleg leiar' }],
+      interviewers: ['Asbjørn'],
+    },
+  });
+  expect(started.ok()).toBe(true);
+  for (const data of [
+    { field: 'rating', value: 'manglar', expect: null },
+    { field: 'answer', value: 'Ingen har ansvaret.', expect: '' },
+    { field: 'note', value: 'Sjefen var sur.', expect: '' },
+  ])
+    expect((await page.request.put(`/api/admin/interviews/${id}/answers/N2`, { data })).ok()).toBe(
+      true,
+    );
+
+  // Another person at the office, with a sign-in of their own.
+  const office = await browser.newContext();
+  const colleague = await office.newPage();
+  await login(colleague);
+
+  await page.clock.install();
+  await page.goto(`/admin/samtalar/${id}?q=N2`);
+  await page.getByRole('link', { name: 'Oppsummering' }).click();
+  const note = page.getByText('Sjefen var sur.');
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: 'Vis for kunden' }).click();
+  const leave = page.getByRole('button', { name: 'Avslutt kundevising' });
+  await expect(leave).toBeVisible();
+  await expect(note).toHaveCount(0);
+
+  // They talk for a while, nobody touches the screen, and the session ends. Then the office gives
+  // the round another name: every open page reads it again, and this one hears that nobody is signed in.
+  await context.clearCookies();
+  await page.clock.fastForward(5 * 60_000);
+  const refused = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/admin/interviews/${id}`) && r.status() === 401,
+  );
+  const renamed = await colleague.request.put(`/api/admin/interview-rounds/${round}/name`, {
+    data: { name: `Kundevising, nytt namn ${s.mark}` },
+  });
+  expect(renamed.ok()).toBe(true);
+  await refused;
+  await page.waitForTimeout(1000);
+  await expect(leave).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/admin/samtalar/${id}/oppsummering\\?vis=kunde$`));
+  await expect(note).toHaveCount(0);
+
+  // Back in the browser does not leave it either.
+  await page.goBack();
+  await expect(leave).toBeVisible();
+  await expect(note).toHaveCount(0);
+
+  await leave.click();
+  await expect(page.getByRole('heading', { name: 'Økta er avslutta' })).toBeVisible();
+  await expect(note).toHaveCount(0);
+  await page.getByRole('button', { name: 'Logg inn' }).click();
+  await expect(page.getByRole('heading', { name: 'Oppsummering' })).toBeVisible();
+  await expect(note).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/admin/samtalar/${id}/oppsummering$`));
+  await office.close();
 });
 
 test('a repeat conversation: criteria under the buttons, last time under the question, before and after', async ({

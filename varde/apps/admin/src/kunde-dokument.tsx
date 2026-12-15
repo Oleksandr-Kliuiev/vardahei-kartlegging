@@ -87,7 +87,8 @@ export function KundeDokument({
           </h2>
           <p>
             Last opp PDF eller DOCX på opptil 20 MB. Varde kan lese inntil 10 skanna sider per PDF.
-            Berre vi ser originalen og utdraga.
+            Originalen og utdraga kjem ikkje med i kunderapporten, men blir med ved full utlevering
+            av kundedata.
           </p>
         </div>
         <Upload
@@ -215,11 +216,9 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
     try {
       const doc = await api<DocumentInfo>(base, {
         method: 'POST',
-        body: file,
-        headers: {
-          'Content-Type': 'application/vnd.varde.document',
-          'X-Varde-Name': encodeURIComponent(file.name),
-        },
+        // The name goes first in the body: it can hold a person's name, and headers are logged.
+        body: new Blob([JSON.stringify({ name: file.name }) + '\n', file]),
+        headers: { 'Content-Type': 'application/vnd.varde.document' },
       });
       choose(null);
       await onDone(doc);
@@ -276,7 +275,7 @@ function Upload({ base, onDone }: { base: string; onDone: (doc: DocumentInfo) =>
         </button>
         <span className="dok-val" role="status">
           {busy
-            ? 'Les dokumentet. Skanna sider kan ta opptil eitt minutt.'
+            ? 'Les dokumentet. Skanna sider kan ta eit par minutt.'
             : file
               ? file.name + ' · ' + fileSize(file.size)
               : 'eller slepp fila her'}
@@ -381,7 +380,7 @@ function Confirm({
           <>
             <h2 id="dok-spm">Lag høgdepunkt</h2>
             <div className="dok-utdrag">
-              <b>Utdrag · berre for oss</b>
+              <b>Utdrag · kjem ikkje med i rapporten</b>
               <blockquote>{d.excerpt}</blockquote>
             </div>
             <label>

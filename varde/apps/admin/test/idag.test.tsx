@@ -204,6 +204,8 @@ describe('«I dag»', () => {
     ]);
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
+    // Past the deadline the card of the client opens, not the text of a reminder.
+    expect(items[0]!.to).toBe('/admin/rounds/open/utsending?vald=late');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
     expect(items[3]!.to).toBe('/admin/rounds/open/utsending?kunde=far&tekst=invitasjon');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');

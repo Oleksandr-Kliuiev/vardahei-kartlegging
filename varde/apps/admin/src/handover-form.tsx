@@ -35,8 +35,9 @@ export function HandoverForm({ client, company }: { client: string; company: str
       <h2 id="handover-tittel">Lever data tilbake til kunden</h2>
       <strong>{company} · alle rundar</strong>
       <p>
-        Bruk dette ved skriftleg krav frå kunden. Fila inneheld svar frå alle rundar, leiarsvar og
-        publiserte samla tal.
+        Bruk dette ved skriftleg krav frå kunden. Fila inneheld svar frå alle rundar, leiarsvar,
+        samtalar med «Eige notat», høgdepunkt, godkjende kommentarar i rapporten, dokumenta i
+        rapportbanken og publiserte samla tal.
       </p>
       <label>
         Grunngjeving{' '}

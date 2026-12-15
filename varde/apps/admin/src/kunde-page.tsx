@@ -44,6 +44,15 @@ function watchWidth(onChange: () => void) {
 
 const query = (round: string, client: string) => new URLSearchParams({ round, client }).toString();
 
+/** The views of a client in the tab title, named as the tabs on the page name them. */
+const SECTION: Record<string, string> = {
+  innsikt: 'Innsikt',
+  samtalar: 'Samtalar',
+  dokument: 'Dokument',
+  rapport: 'Samla kunderapport',
+  'til-kunden': 'Til kunden',
+};
+
 /** The links from a seminar's findings open the page at «Funn»: `?runde=<id>` on that round,
  * `?funn` on the first one. `tab` is «innsikt» on `/admin/clients/<id>/innsikt` (2.23) and «rapport» on
  * `/admin/clients/<id>/rapport` (2.24). */
@@ -68,9 +77,7 @@ export function KundePage({
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const client = clients.data?.find((c) => c.id === id);
-  const section =
-    tab === 'innsikt' ? 'Innsikt' : tab === 'rapport' ? 'Samla kunderapport' : 'Oversikt';
-  useTitle(client ? `${section} · ${client.name}` : undefined);
+  useTitle(client ? `${SECTION[tab ?? ''] ?? 'Oversikt'} · ${client.name}` : undefined);
   const mine = roundsOf(rounds.data, id);
   const answered = mine.filter((r) => r.has_data);
   const results = useQueries({
@@ -161,12 +168,12 @@ export function KundePage({
       </div>
       {editing && (
         <section className="del smal rom-ny" aria-label={`Endre ${client.name}`}>
-          <ClientForm key={client.name} client={client} onSaved={() => setEditing(false)} />
+          <ClientForm key={client.id} client={client} onSaved={() => setEditing(false)} />
           <button
             type="button"
             className="btn"
             onClick={() => {
-              if (mayLeave()) setEditing(false);
+              if (mayLeave('client')) setEditing(false);
             }}
           >
             Avbryt
@@ -208,7 +215,9 @@ export function KundePage({
             `${base}/rapport`,
             <>
               <Icon name="dok" small />
-              <span className="kunde-rapport-namn">Samla kunderapport</span>
+              <span className="fane-namn" data-smal="Rapport">
+                <span>Samla kunderapport</span>
+              </span>
               {marked > 0 && (
                 <span className="fane-tal">
                   {marked}
@@ -261,7 +270,7 @@ export function KundePage({
               <div className="kort-innhald">
                 <ErrorMessage error={rounds.error} />
                 {rounds.data && mine.length === 0 && (
-                  <p className="under">Kunden har ikkje vore med i ei runde enno.</p>
+                  <p className="under">Kunden har ikkje vore med i ein runde enno.</p>
                 )}
                 <ol className="tidslinje">
                   {[...mine].reverse().map((r) => (

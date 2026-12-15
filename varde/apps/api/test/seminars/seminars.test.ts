@@ -3,7 +3,8 @@
 // Registration» (ADR-021) next to the constraints of the new tables.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { EventsService } from '../../src/modules/events/events.service.js';
 import { FindingsService } from '../../src/modules/findings/findings.service.js';
 import { SeedTemplatesService } from '../../src/modules/surveys/seed-templates.js';
 import { osloInstant } from '../../src/modules/seminars/when.js';
@@ -138,7 +139,11 @@ describe('admin API (3.1)', () => {
     const s = await createSeminar(t, { clients: [clients[0]!.id] });
     const put = (over: Record<string, unknown>) =>
       t.call('PUT', `/api/admin/seminars/${s.id}`, { ...seminarBody(t), ...over });
+    // The other screens that show it hear of it, an open edit of it too (14.12).
+    const changed = vi.spyOn(t.app.get(EventsService), 'changed');
     expect((await put({ clients: [clients[0]!.id] })).statusCode).toBe(200);
+    expect(changed).toHaveBeenCalledExactlyOnceWith('seminars');
+    changed.mockRestore();
     expect((await t.prisma.seminar.findUniqueOrThrow({ where: { id: s.id } })).sequence).toBe(0);
     expect((await put({ start: '10:00', clients: [clients[1]!.id] })).statusCode).toBe(200);
     const row = await t.prisma.seminar.findUniqueOrThrow({

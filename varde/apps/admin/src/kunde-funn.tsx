@@ -342,7 +342,7 @@ export function KundeFunn({
         {error ? (
           <ErrorMessage error={error} />
         ) : ready && rounds.length === 0 ? (
-          <p className="under">Funna kjem når kunden har svar i ei runde.</p>
+          <p className="under">Funna kjem når kunden har svar i ein runde.</p>
         ) : !round || !found ? (
           current?.error ? (
             <ErrorMessage error={current.error} />

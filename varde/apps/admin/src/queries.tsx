@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { Client, Round, Version } from './models.js';
-import type { SurveySummary } from './survey-models.js';
+import type { SurveySummary, TrashedDraft } from './survey-models.js';
 import { byNorsk } from './norsk.js';
 
 // The database orders names in its own collation, where «Årdal» lands among the A's. Both lists are
@@ -23,11 +23,16 @@ export const useClients = () =>
       (await api<Client[]>('/api/admin/clients')).sort((a, b) => byNorsk(a.name, b.name)),
   });
 /** The surveys, for the ⌘K palette: the library itself reads the same cache (wave C). */
-export const useSurveys = () =>
-  useQuery({
-    queryKey: ['surveys'],
-    queryFn: () => api<SurveySummary[]>('/api/admin/surveys'),
-  });
+export const surveysQuery = {
+  queryKey: ['surveys'],
+  queryFn: () => api<SurveySummary[]>('/api/admin/surveys'),
+};
+export const useSurveys = () => useQuery(surveysQuery);
+/** Deleted drafts (2.19). */
+export const trashQuery = {
+  queryKey: ['surveys', 'trash'],
+  queryFn: () => api<TrashedDraft[]>('/api/admin/surveys/trash'),
+};
 export const useVersions = () =>
   useQuery({
     queryKey: ['rounds', 'versions'],

@@ -3,12 +3,14 @@
 // referat of each finished conversation, and «Samla kunderapport» last; what is not sent first, newest
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
 import { useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { NesteSteg } from './neste-steg.js';
 import { Seg } from './widgets.js';
 import { shortDay } from './innsikt-models.js';
 import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
+import { progressQuery } from './progress-page.js';
 import { useReport } from './rapport-models.js';
 import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
 import './kunde-til-kunden.css';
@@ -152,8 +154,19 @@ function useDelivery({ client, rounds, highlights, sourceError, ready }: Deliver
 
 export function ClientNextStep(props: DeliveryProps) {
   const { report, list, unsent, error, complete } = useDelivery(props);
+  const open = props.rounds.filter(
+    (r) =>
+      r.status === 'open' &&
+      r.round_clients.some((c) => c.client_id === props.client && c.status === 'open'),
+  );
+  const progress = useQueries({ queries: open.map((r) => progressQuery(r.id)) });
+  const answers = new Map(
+    progress.flatMap((p) =>
+      (p.data?.clients ?? []).map((c) => [c.round_client_id, c.responses_total] as const),
+    ),
+  );
   if (error) return null; // The document list below already names the source and offers retry.
-  if (!complete)
+  if (!complete || progress.some((p) => p.isPending))
     return (
       <div className="s12" role="status">
         Hentar neste steg …
@@ -163,6 +176,7 @@ export function ClientNextStep(props: DeliveryProps) {
     <NesteSteg
       client={props.client}
       rounds={props.rounds}
+      answers={answers}
       talks={list}
       report={props.highlights ? report.data : undefined}
       waiting={unsent[0]}

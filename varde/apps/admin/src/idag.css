@@ -17,7 +17,7 @@
 .fjell-bilete, .fjell-utsnitt, .fjell-utsnitt svg, .fjell-bilete::after {
   position: absolute; inset: 0; width: 100%; height: 100%;
 }
-.fjell-bilete { overflow: hidden; border-radius: inherit; }
+.fjell-bilete { overflow: hidden; border-radius: inherit; isolation: isolate; }
 .fjell-utsnitt { left: auto; width: 94%; }
 .fjell-bilete::after {
   content: ""; pointer-events: none;
@@ -31,6 +31,7 @@
   position: absolute; left: var(--x); top: calc(var(--y) - 19%); transform: translate(-50%,-100%);
   border-radius: 10px; padding: 5px 10px; font-weight: 725; font-size: clamp(14px,1.55cqi,17px);
   line-height: 1.2; color: #13364e; background: #fff; box-shadow: 0 4px 13px #092d4247; white-space: nowrap;
+  z-index: 1; /* over the fog, under the text beside the picture */
 }
 .fjell-merke::after {
   position: absolute; content: ""; bottom: -4px; left: calc(50% - 5px); border-radius: 2px;
@@ -52,6 +53,8 @@
   font-size: clamp(27px,3.75cqi,44px); letter-spacing: -.04em; line-height: 1.1;
   font-weight: 690; margin: 12px 0; text-wrap: balance;
 }
+/* Four lines of a long name would push the facts under the walker's sign. */
+.fjell-info h2.lang { font-size: clamp(23px,2.75cqi,32px); letter-spacing: -.03em; line-height: 1.14; }
 .fjell-val, .fjell-handling, .fjell-fakta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .fjell-val:empty { display: none; }
 .fjell-status, .fjell-fakta span { display: inline-flex; gap: 7px; align-items: center; }
@@ -87,7 +90,7 @@ label.fjell-byt:has(> select) {
   .fjell-bilete { position: relative; height: clamp(156px,34cqi,246px); }
   .fjell-utsnitt { width: 134%; }
   .fjell-bilete::after { background: linear-gradient(180deg,var(--tåke),transparent 25%); }
-  .fjell-merke { top: max(29px, calc(var(--y) - 19%)); font-size: 13px; padding: 4px 8px; z-index: 1; }
+  .fjell-merke { top: max(29px, calc(var(--y) - 19%)); font-size: 13px; padding: 4px 8px; }
   .fjell-omatt { z-index: 2; width: 34px; height: 34px; right: 8px; bottom: 8px; }
 }
 @container (max-width: 495px) {
@@ -107,8 +110,10 @@ label.fjell-byt:has(> select) {
 .idag .kort { border-radius: 18px; box-shadow: var(--shadow-1); }
 .idag .kort-hovud { padding: 20px 20px 0; justify-content: flex-start; }
 .idag .kort-hovud h2 { font-size: 19px; letter-spacing: -.024em; font-weight: 680; }
-.idag .kort-innhald { padding: 8px 11px 12px; }
-.idag .kort-innhald .tom { padding-inline: 10px; }
+/* Rows have 10 px of their own around them for the hover, so their words and the plain lines start
+   under the heading's first letter. */
+.idag .kort-innhald { padding: 8px 10px 12px; }
+.idag .kort-innhald :is(.tom, .under) { padding-inline: 10px; }
 .idag .idag-tal { font-size: 13px; border-radius: 8px; background: var(--bg-sunken); padding: 3px 7px; font-weight: 650; }
 .idag .ting-liste { gap: 0; }
 .idag .ting { border: 0; border-radius: 11px; padding-block: 14px; }

@@ -89,7 +89,7 @@ test('on a phone, documents and the client report are reachable with the client 
   await expect(page.locator('.dok-liste li').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Slett kunden' })).toBeHidden();
   await page.screenshot({ path: info.outputPath('dokument-telefon.png'), animations: 'disabled' });
-  await tabs.getByRole('link', { name: 'Samla kunderapport' }).click();
+  await tabs.getByRole('link', { name: /^Rapport/ }).click();
   await expect(page.locator('.rapport-bygg, .kort').first()).toBeVisible();
   await expect(page.locator('details.kunde-handlingar')).not.toHaveAttribute('open', '');
 });
@@ -102,7 +102,7 @@ test('a missing page module leaves the menu usable and offers a clean retry', as
     route.fulfill({ status: 404, headers: { 'cache-control': 'no-store' }, body: 'Not found' }),
   );
   await menu(page, 'Seminar');
-  const retry = page.getByRole('button', { name: 'Last inn på nytt' });
+  const retry = page.getByRole('button', { name: 'Prøv igjen' });
   await expect(retry).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Hovudmeny' })).toBeVisible();
   await page.unroute(asset);

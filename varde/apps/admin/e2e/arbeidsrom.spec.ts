@@ -83,7 +83,8 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
     'Innsikt',
     'Samla kunderapport',
   ]) {
-    const tab = tabs.getByRole('link', { name: label });
+    // By its text: the report's tab has a shorter name on a phone.
+    const tab = tabs.getByRole('link').filter({ hasText: label });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('main .kort').first()).toBeVisible();
