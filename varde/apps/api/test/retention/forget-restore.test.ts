@@ -49,7 +49,7 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
             'host',
             '-e',
             'DATABASE_URL=' + url,
-            'postgres:17.6-bookworm',
+            'postgres:17.12-bookworm',
             'sh',
             '-c',
             command.join(' '),

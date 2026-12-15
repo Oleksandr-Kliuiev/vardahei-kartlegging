@@ -7,7 +7,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 sql=$(cd "$here/.." && pwd)
 varde=$(cd "$sql/../.." && pwd)
 : "${DATABASE_URL:?DATABASE_URL of a superuser is required}"
-image=postgres:17.6-bookworm
+image=postgres:17.12-bookworm
 dbname=varde_bt
 
 # Superuser connection parts from DATABASE_URL (node parses the URL, nothing is printed).

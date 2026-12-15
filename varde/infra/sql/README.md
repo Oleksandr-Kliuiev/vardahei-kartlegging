@@ -78,21 +78,21 @@ docker compose -f /opt/varde/compose.yml run --rm backup psql -c 'select 1'     
 docker compose -f /opt/varde/compose.yml run --rm backup psql -d postgres -c 'select 1'  # 4) → rejects connection
 ```
 
-Пока образа `backup` нет (0.10 отложен 13.10), проверки 3–4 делаются тем же образом `postgres:17.6-bookworm` с `--env-file /etc/varde/backup.env` в сети `atlas_internal` — пароль остаётся в файле:
+Пока образа `backup` нет (0.10 отложен 13.10), проверки 3–4 делаются тем же образом `postgres:17.12-bookworm` с `--env-file /etc/varde/backup.env` в сети `atlas_internal` — пароль остаётся в файле:
 
 ```bash
-docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.6-bookworm psql -X -c 'select 1'
-docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.6-bookworm psql -X -d postgres -c 'select 1'
+docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.12-bookworm psql -X -c 'select 1'
+docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.12-bookworm psql -X -d postgres -c 'select 1'
 ```
 
 Откат pg_hba: `docker exec atlas-db-1 sh -c "cat '$HBA.bak-$TS' > '$HBA'"`, `select pg_reload_conf()`, снова `pg_hba_file_rules` → 0.
 
 ## (г) Проверки журнала после первого деплоя
 
-`PGDATABASE=varde` в `backup.env`. Пока нет образа `backup` — та же замена `docker run … --env-file /etc/varde/backup.env postgres:17.6-bookworm psql -X` вместо `docker compose … run --rm backup psql`.
+`PGDATABASE=varde` в `backup.env`. Пока нет образа `backup` — та же замена `docker run … --env-file /etc/varde/backup.env postgres:17.12-bookworm psql -X` вместо `docker compose … run --rm backup psql`.
 
 ```bash
-B='docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.6-bookworm psql -X'
+B='docker run --rm --network atlas_internal --env-file /etc/varde/backup.env postgres:17.12-bookworm psql -X'
 $B -c "insert into varde_audit.connection_log default values"   # → permission denied for table connection_log
 $B -c "select varde_audit.prune()"                              # → permission denied for function prune
 SU -d varde -tAc "select count(*) from varde_audit.connection_log where role_name = 'varde_backup'"   # = K
