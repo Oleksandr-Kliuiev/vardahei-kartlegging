@@ -9,6 +9,7 @@ import { forklaring, perNiva, soneGrenser, verstFyrst } from './resultat-sprak.j
 import { poeng, poengText, RISK_LABEL, riskText } from './sprak.js';
 import { SoneMerke, useSprak } from './sprak-val.js';
 import './dashboard-zones.css';
+import { Korleis } from './widgets.js';
 
 type Zones = NonNullable<Dashboard['zones']>;
 
@@ -131,7 +132,9 @@ export function Zones({ data }: { data: Zones }) {
     <Fold title="Samla vurdering">
       <p className="under">{forklaring(s.poeng)}</p>
       <Hero data={data} />
-      <p className="under">{soneGrenser(s.ordsett, s.poeng)}</p>
+      <p className="under">
+        {soneGrenser(s.ordsett, s.poeng)} <Korleis del="grenser" />
+      </p>
       {header.length > 0 && (
         <>
           <h3 className="vurdering-tittel">Tema</h3>

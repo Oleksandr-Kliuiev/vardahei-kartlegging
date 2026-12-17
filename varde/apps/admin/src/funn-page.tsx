@@ -18,7 +18,7 @@ import {
 import { Finn } from './rom-element.js';
 import { flatNorsk } from './norsk.js';
 import { ErrorMessage } from './queries.js';
-import { Seg } from './widgets.js';
+import { Korleis, Seg } from './widgets.js';
 import './funn.css';
 
 const FAMILIES = [
@@ -120,6 +120,7 @@ export function FindingsPage() {
         >
           Tiltakskatalog
         </button>
+        <Korleis del="funn" />
       </div>
       <ErrorMessage error={list.error} />
       <div className="funn-flate">
