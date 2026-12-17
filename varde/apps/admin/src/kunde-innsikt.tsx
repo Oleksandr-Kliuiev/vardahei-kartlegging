@@ -37,6 +37,7 @@ import { useToast } from './shell.js';
 import './dashboard.css';
 import './samtale.css';
 import './innsikt.css';
+import { Korleis } from './widgets.js';
 
 type Mark = (m: Markable) => Toggle;
 type Sprak = ReturnType<typeof useSprak>;
@@ -350,7 +351,7 @@ function Rundar({ data, mark, s }: { data: Insight; mark: Mark; s: Sprak }) {
         )}
         <p>
           Samla tal frå publiserte resultat. Grupper under {k} personar blir aldri viste.
-          {r && ` ${forklaring(s)}`}
+          {r && ` ${forklaring(s)}`} <Korleis del="tal" />
         </p>
       </div>
       <div className="kort-innhald">

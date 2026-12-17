@@ -38,6 +38,7 @@
 ## Где что лежит в этом пакете
 
 - Текущее приложение: `kartlegging/` → `docs/kartlegging-teknisk.md`
+- Как оценивается опрос (шпаргалка): `docs/vurdering.md`
 - Модель зон: `docs/sonemodell.md`
 - Вопросы: `docs/sporsmal.md`
 - Решения: `docs/BESLUTNINGER.md`

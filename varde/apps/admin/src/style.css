@@ -337,4 +337,27 @@ label input:not([type='checkbox']) {
 }
 
 /* «Førehandsvis» of a deletion: a button of its own width under the field, as everywhere else (19.11). */
-.sletting-forhand { justify-self: start; margin-top: 8px; }
+.sletting-forhand {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+/* A link inside running text (17.12, «Korleis vi vurderer»): the app's link tone, underlined, with a
+   24 px hit box that does not make its line taller. */
+.tekstlenkje {
+  display: inline-block;
+  padding: 3px 0;
+  margin: -3px 0;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
+}
+.tekstlenkje:hover {
+  text-decoration-color: currentColor;
+}
+/* «Korleis blir dette rekna?» never breaks inside. */
+.korleis {
+  white-space: nowrap;
+}

@@ -76,6 +76,7 @@ const SeminarPage = pageOnDemand(async () => (await import('./seminar-page.js'))
 const SurveysPage = pageOnDemand(async () => (await import('./surveys-page.js')).SurveysPage);
 const VerkstadPage = pageOnDemand(async () => (await import('./verkstad-page.js')).VerkstadPage);
 const SettingsPage = pageOnDemand(async () => (await import('./settings-page.js')).SettingsPage);
+const VurderingPage = pageOnDemand(async () => (await import('./vurdering-page.js')).VurderingPage);
 
 export interface Page {
   element: ReactNode;
@@ -148,6 +149,11 @@ function FlyttRunde({ kind, rc }: { kind: 'resultat' | 'rapportar'; rc?: string 
   if (rounds.error) to = '/admin/rounds';
   return <Flytt to={to} />;
 }
+
+const INNSTILLINGAR_FANER = [
+  ['/admin/settings', 'Innstillingar'],
+  ['/admin/settings/vurdering', 'Korleis vi vurderer'],
+] as const;
 
 const SKJEMA_FANER = [
   ['/admin/surveys', 'Skjema'],
@@ -272,7 +278,26 @@ export function resolve(path: string, search: string): Page {
     const label = PERSONVERN.find(([k]) => k === tab)![1];
     return page(<PersonvernPage tab={tab} />, { ...heading, doc: `${label} · Personvern` });
   }
-  if (path === '/admin/settings') return page(<SettingsPage />);
+  if (path === '/admin/settings')
+    return page(
+      <>
+        <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
+        <SettingsPage />
+      </>,
+    );
+  if (path === '/admin/settings/vurdering')
+    return page(
+      <>
+        <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
+        <VurderingPage />
+      </>,
+      {
+        title: 'Korleis vi vurderer',
+        intro:
+          'Kva poenga, sonene og funna byggjer på. Alt her kjem frå det Varde reknar med, så sida er alltid oppdatert.',
+        doc: 'Korleis vi vurderer · Innstillingar',
+      },
+    );
   return page(
     <section className="del">
       <p>Vel ein del i menyen.</p>

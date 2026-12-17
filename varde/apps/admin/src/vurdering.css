@@ -1,0 +1,154 @@
+/* «Korleis vi vurderer» (17.12): reference tables that fit the reading width; on a phone every row
+   becomes a small card instead of a table to scroll sideways. */
+.vurdering {
+  display: grid;
+  gap: 16px;
+}
+.vurdering > .seg {
+  justify-self: start;
+}
+.vu-kjelde {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  max-width: 80ch;
+}
+.vurdering .del > h2 {
+  margin: 0 0 6px;
+  scroll-margin-top: 80px;
+}
+.vurdering .del > h2:focus {
+  outline: none;
+}
+.vurdering .del > .inn-hint {
+  max-width: 80ch;
+  margin: 0 0 12px;
+}
+.vurdering .del > .inn-hint:last-child {
+  margin: 12px 0 0;
+}
+.vurdering .tabell-wrap table.vu-tabell {
+  min-width: 0;
+}
+.vu-tabell th,
+.vu-tabell td {
+  vertical-align: top;
+}
+.vu-tabell tbody th {
+  font-weight: 600;
+}
+.vu-id {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.vu-svar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vu-svar .vmerke b {
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+.vu-grenser td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vu-snitt {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+.vu-reglar .vu-gruppe th {
+  padding-top: 16px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.vu-reglar td:last-child {
+  min-width: 14ch;
+}
+.vu-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  max-width: 80ch;
+}
+.vu-dl dt {
+  font-weight: 600;
+}
+.vu-dl dd {
+  margin: 0;
+}
+.vu-prinsipp {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 20px;
+  max-width: 80ch;
+}
+
+@media (max-width: 600px) {
+  .vurdering .tabell-wrap {
+    overflow: visible;
+    background: none;
+  }
+  .vu-tabell thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .vu-tabell,
+  .vu-tabell tbody,
+  .vu-tabell tr,
+  .vu-tabell th,
+  .vu-tabell td {
+    display: block;
+  }
+  .vu-tabell tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .vu-tabell th,
+  .vu-tabell td {
+    border: 0;
+    padding: 2px 0;
+  }
+  .vu-tabell tbody th {
+    margin-bottom: 4px;
+  }
+  .vu-grenser td {
+    white-space: normal;
+  }
+  .vu-grenser td::before,
+  .vu-reglar td::before {
+    content: attr(data-namn);
+    display: block;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+  }
+  .vu-reglar td:empty,
+  .vu-reglar td[data-tom] {
+    display: none;
+  }
+  .vu-reglar .vu-gruppe {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .vu-dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .vu-dl dd + dt {
+    margin-top: 8px;
+  }
+}

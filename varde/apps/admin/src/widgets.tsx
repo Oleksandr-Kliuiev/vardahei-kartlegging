@@ -251,3 +251,13 @@ export function holdFocus(box: HTMLElement, opener: Element | null, veil = ':not
     if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
   };
 }
+
+/** «Korleis blir dette rekna?»: to its part of «Korleis vi vurderer» under Innstillingar (17.12). */
+export function Korleis({ del }: { del: 'poeng' | 'tal' | 'grenser' | 'funn' }) {
+  const to = `/admin/settings/vurdering#${del}`;
+  return (
+    <a className="tekstlenkje korleis" href={to} onClick={(e) => follow(e, to)}>
+      Korleis blir dette rekna?
+    </a>
+  );
+}

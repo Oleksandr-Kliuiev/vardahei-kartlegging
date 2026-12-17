@@ -90,6 +90,7 @@ export const SECTIONS: Section[] = [
     icon: 'tannhjul',
     bottom: true,
     intro: 'Vel korleis Varde skal sjå ut på denne eininga, og kva nye skjema skal starte med.',
+    sub: true,
   },
 ];
 
