@@ -65,6 +65,7 @@ jobs:
       - run: pnpm lint:privacy:selfcheck
       - run: bash infra/ops/test/ci-scope.test.sh
       - run: bash infra/ops/test/local-ci.test.sh
+      - run: bash infra/ops/test/remote-backup.test.sh
 
   integration:
     needs: [check, changes]

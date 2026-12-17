@@ -93,6 +93,8 @@ Dette steget gjer Oleksandr eller den som driv serveren (hosting-operatøren), i
 
 Vanlegvis er det nok å rulle attende utan kopien: `infra/ops/rollback.sh`, sjå `infra/README.md` («Откат деплоя»). Kopien er for tilfelle der data er øydelagde.
 
+Rett før kvar utrulling tek serveren òg ein kopi, `/root/deploy-<tid>/varde-pre.dump.age`. Han er kryptert med dei same tre nøklane og kan vere nyare enn nattkopien. Hosting-operatøren legg han inn att saman med ein som har nøkkel. Den som har nøkkelen, dekrypterer kopien på eigen maskin, og nøkkelen kjem aldri på serveren (`infra/README.md` §3.1).
+
 1. Stopp appen og tidtakarane, som i steg 2 i avsnitt 4.
 2. Gje den gamle databasen eit nytt namn, så han kan granskast etterpå: `ALTER DATABASE varde RENAME TO varde_old_<dato>;`
 3. Lag ein ny, tom database:
