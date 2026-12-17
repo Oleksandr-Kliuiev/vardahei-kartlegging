@@ -1,5 +1,7 @@
 # Модель зон
 
+> Коротко на одной странице — [`vurdering.md`](vurdering.md).
+
 Источник — **Master_Analyse.xlsx** шефа (раунд 1, Forms, январь 2026). Реализация — `farge` у вопросов и `SONER` в `kartlegging/public/sporsmal.js`, расчёт — `private/dashboard.html`, блок «Soner».
 
 ## Как считает таблица шефа
