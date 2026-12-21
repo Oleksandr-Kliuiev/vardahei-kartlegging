@@ -34,7 +34,9 @@ echo "docker $*" >> "$STUB_LOG"
 case "$*" in
   *"migrate deploy"*) echo "Applying migration x"; [ "${STUB_MIGRATE_FAIL:-0}" = 1 ] && { echo "Error: P3009 migrate found failed migrations" >&2; exit 7; }; echo "All migrations have been successfully applied." ;;
   *"ps --format"*) echo "${STUB_PS:-Up 5 seconds (healthy)}" ;;
-  "exec atlas-db-1 sh -c pg_dump"*) echo "PGDMP" ;;
+  "exec atlas-db-1 sh -c pg_dump"*) [ "${STUB_DUMP_FAIL:-0}" = 1 ] && exit 13; echo "PGDMP" ;;
+  "exec -i atlas-db-1 pg_restore"*) [ "${STUB_RESTORE_FAIL:-0}" = 1 ] && exit 14; grep -qx PGDMP ;;
+  *"age -R /recipients"*) [ "${STUB_AGE_FAIL:-0}" = 1 ] && exit 15; grep -qx PGDMP && echo ciphertext ;;
   "exec atlas-db-1"*) echo 3 ;;
   "image inspect varde-api:${STUB_MISSING:-none} "*) echo "No such image" >&2; exit 1 ;;
   "images varde-api"*) printf '%s\n' ${STUB_TAGS:-} ;;
@@ -60,13 +62,14 @@ chmod +x "$T/bin/"*
 new_remote() {
   rm -rf "$T/opt" "$T/backups"
   mkdir -p "$T/opt" "$T/backups"
+  echo '# age recipients: pending (backup deferred 13.10)' > "$T/recipients"
   echo prev1234abcd > "$T/opt/VERSION"
   echo 'VARDE_SHA=prev1234abcd' > "$T/opt/.env"
   : > "$T/log"
 }
 run_deploy() {
   env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION="$SHA" VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" \
-    BACKUP_ROOT="$T/backups" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/deploy.sh" "${DEPLOY_SHA:-$SHA}" > "$T/out" 2>&1
+    BACKUP_ROOT="$T/backups" VARDE_BACKUP_RECIPIENTS="$T/recipients" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/deploy.sh" "${DEPLOY_SHA:-$SHA}" > "$T/out" 2>&1
 }
 
 # 1. green path: migration before the switch, new version written, health checked
@@ -76,6 +79,27 @@ m=$(grep -n 'migrate deploy' "$T/log" | head -1 | cut -d: -f1); u=$(grep -n 'up 
 if [ -n "$m" ] && [ -n "$u" ] && [ "$m" -lt "$u" ]; then ok "migrate runs before up -d"; else bad "order migrate/up"; fi
 if grep -q -- "--exclude ops/" "$T/log"; then ok "ops/ is not copied to the VPS"; else bad "rsync excludes ops/"; fi
 if ls "$T/backups"/deploy-*/varde-pre.dump >/dev/null 2>&1; then ok "backup made before the deploy"; else bad "backup"; fi
+first="$(find "$T/backups" -name varde-pre.dump)"
+for failure in STUB_DUMP_FAIL STUB_RESTORE_FAIL; do
+  if ! run_deploy "$failure=1" && grep -qx PGDMP "$first" && [ "$(find "$T/backups" -type f | wc -l)" -eq 1 ]; then
+    ok "$failure leaves the previous dump intact and no partial file"
+  else bad "$failure damaged a backup or did not stop the deploy"; fi
+done
+if run_deploy && [ "$(find "$T/backups" -name varde-pre.dump | wc -l)" -eq 2 ]; then
+  ok "two attempts have separate files"
+else bad "backup collision"; fi
+new_remote
+printf 'age1%058d\n' 1 1 1 > "$T/recipients"
+if ! run_deploy && [ -z "$(find "$T/backups" -type f)" ]; then
+  ok "duplicate recipients refused"
+else bad "duplicate recipients"; fi
+printf 'age1%058d\n' 1 2 3 > "$T/recipients"
+if ! run_deploy STUB_AGE_FAIL=1 && [ -z "$(find "$T/backups" -type f)" ]; then
+  ok "encryption failure stops the deploy without a plaintext fallback"
+else bad "age failure"; fi
+if run_deploy && grep -qx ciphertext "$T/backups"/deploy-*/varde-pre.dump.age && [ "$(find "$T/backups" -type f | wc -l)" -eq 1 ]; then
+  ok "configured age recipients leave only the encrypted backup"
+else bad "encrypted backup"; fi
 
 # 2. the old bug: the migration fails -> deploy stops, nothing is switched
 new_remote
