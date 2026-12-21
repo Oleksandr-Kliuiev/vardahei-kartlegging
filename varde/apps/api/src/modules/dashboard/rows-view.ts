@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { personScore, personLevel, type Scoring } from '@varde/rules/findings';
+import { personScore, personLevel, scoresOf, type Scoring } from '@varde/rules/findings';
 import {
   PrivacyService,
   type PrivacySession,
@@ -12,6 +12,16 @@ import { labelOf } from './aggregate-view.js';
 import { answerCells, answerQuestions } from './answer-text.js';
 
 const identity = (r: PrivacyRow) => `${r.client}|${r.respondent_key ?? ''}`;
+/** A repeated key on either side is ambiguous. Never pick a winner by row order. */
+function byInitials(rows: readonly PrivacyRow[]) {
+  const index = new Map<string, PrivacyRow | null>();
+  for (const row of rows) {
+    if (!row.respondent_key) continue;
+    const key = identity(row);
+    index.set(key, index.has(key) ? null : row);
+  }
+  return index;
+}
 const scoring = (scope: DashboardScope) => {
   const def = scope.defs.find((d) => d.kind === 'zone');
   return {
@@ -41,7 +51,8 @@ export class RowsView {
       session,
       audit,
     );
-    const prev = new Map(prior.filter((r) => r.respondent_key).map((r) => [identity(r), r]));
+    const prev = byInitials(prior);
+    const now = byInitials(current);
     const sc = scoring(scope),
       ps = previous ? scoring(previous) : sc;
     const roleQ = scope.content.questions.find((q) => q.role);
@@ -56,7 +67,11 @@ export class RowsView {
     const summary = { matched: 0, better: 0, worse: 0, same: 0 };
     const questions = answerQuestions(scope.content, current);
     const rows = current.map((r) => {
+      const key = identity(r);
+      const ambiguous = now.get(key) === null || prev.get(key) === null;
+      const old = ambiguous ? undefined : prev.get(key);
       const base = {
+        ambiguous,
         submission_id: r.submission_id,
         respondent_key: r.respondent_key ?? '',
         role: label(r),
@@ -64,7 +79,6 @@ export class RowsView {
         client_name: scope.clients.find((c) => c.slug === r.client)?.name ?? r.client,
         replies: answerCells(scope.content, questions, r, sc.table),
       };
-      const old = r.respondent_key ? prev.get(identity(r)) : undefined;
       if (scope.content.key === 'ki') {
         const level = (v: unknown) =>
           typeof v === 'string' && /^n[0-4]$/.test(v) ? Number(v.slice(1)) : -1;
@@ -116,6 +130,10 @@ export class RowsView {
       return {
         ...base,
         mean,
+        coverage: {
+          answered: scoresOf(r, sc.table, sc.questions).length,
+          total: sc.questions.length,
+        },
         zone: mean === null ? null : personLevel(mean, sc.bounds),
         marked,
         previous:

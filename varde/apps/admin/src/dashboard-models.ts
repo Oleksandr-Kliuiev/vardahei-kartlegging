@@ -87,6 +87,8 @@ export interface Employees {
   questions: { id: string; label: string; text: string }[];
   rows: {
     submission_id: string;
+    ambiguous?: boolean;
+    coverage?: { answered: number; total: number };
     /** One cell per entry of `questions`, in the same order. */
     replies: { text: string | null; free: string | null; score: number | null; shown: boolean }[];
     respondent_key: string;

@@ -259,7 +259,7 @@ it('«Alle svar» waits for the reader and shows every answer of every person, f
     'Ikkje vist for denne personen',
   );
   expect(view.div.querySelector('b')).toBeNull();
-  expect(view.div.textContent).toContain('2 personar har svart.');
+  expect(view.div.textContent).toContain('2 svar.');
 });
 it('quotes render as plain text and never invent a role omitted by privacy', async () => {
   vi.stubGlobal(

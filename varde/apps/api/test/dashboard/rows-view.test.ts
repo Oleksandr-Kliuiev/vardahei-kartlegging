@@ -190,6 +190,68 @@ describe('1.27b audited rows; golden runs (a)/(b), §6.11', () => {
       read.mockRestore();
     }
   });
+  it('skips intervening rounds of other clients and excludes repeated keys on either side', async () => {
+    const version = await f.prisma.templateVersion.findFirstOrThrow({
+      where: { template: { key: 'tryggleik' }, label: '2026-10-13' },
+    });
+    const [a, b] = await f.prisma.client.findMany({
+      where: { kind: 'client' },
+      take: 2,
+      orderBy: { slug: 'asc' },
+    });
+    const add = async (month: number, client: string) => {
+      const round = await f.prisma.round.create({
+        data: {
+          name: 'synthetic-history-' + month,
+          type: 'regular',
+          status: 'open',
+          identification: 'initials',
+          template_version_id: version.id,
+          created_at: new Date(Date.UTC(2092, month, 1)),
+        },
+      });
+      added.push(round.id);
+      return f.prisma.roundClient.create({
+        data: { round_id: round.id, client_id: client, status: 'open' },
+      });
+    };
+    const first = await add(1, a!.id);
+    const other = await add(2, b!.id);
+    const current = await add(3, a!.id);
+    const answer = (rc: string, key: string) =>
+      withPg((db) => insertResponse(db, { round_client_id: rc, respondent_key: key }));
+    for (const rc of [first, current])
+      for (const key of ['ZZA', 'ZZB', 'ZZC']) await answer(rc.id, key);
+    const read = () => view.perEmployee(current.round_id, a!.id, f.session);
+    const before = await read();
+    expect(before.previous_round?.id).toBe(first.round_id);
+    expect(before.summary.matched).toBe(3);
+    expect(before.rows[0]).toMatchObject({ coverage: { answered: 1, total: 16 } });
+    expect(
+      (await view.perEmployee(current.round_id, undefined, f.session)).previous_round?.id,
+    ).toBe(other.round_id);
+    await answer(first.id, 'ZZA');
+    await answer(current.id, 'ZZB');
+    const after = await read();
+    expect(after.summary).toEqual({ matched: 1, same: 1, better: 0, worse: 0 });
+    expect(after.rows.filter((r) => r.ambiguous)).toHaveLength(3);
+    for (const r of after.rows) {
+      if (r.respondent_key === 'ZZC') expect(r.previous?.change).toBe('likt');
+      else expect(r.previous).toBeNull();
+    }
+    await withPg((db) =>
+      insertResponse(db, {
+        round_client_id: current.id,
+        respondent_key: 'ZZD',
+        answers: { F4: 'ja' },
+      }),
+    );
+    expect((await read()).rows.find((r) => r.respondent_key === 'ZZD')).toMatchObject({
+      mean: 3,
+      zone: 3,
+      coverage: { answered: 1, total: 16 },
+    });
+  });
   it('two identified KI rounds compare K9 by client+key: opp/ned/likt, not other-client matches', async () => {
     const version = await f.prisma.templateVersion.findFirstOrThrow({
       where: { template: { key: 'ki' }, label: '2026-10-13' },

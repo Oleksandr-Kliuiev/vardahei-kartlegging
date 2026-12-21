@@ -21,6 +21,7 @@ export class DashboardContext {
         type: { in: [...PREVIOUS_TYPES] },
         identification: 'initials',
         created_at: { lt: scope.round.created_at },
+        ...(scope.client ? { round_clients: { some: { client: { slug: scope.client } } } } : {}),
         template_version: { template: { key: scope.content.key } },
       },
       include: { template_version: true },
@@ -37,7 +38,7 @@ export class DashboardContext {
         anchors(r.template_version!.content as unknown as TemplateContent) ===
         anchors(scope.content),
     );
-    return match ? this.load(match.id) : undefined;
+    return match ? this.load(match.id, scope.client) : undefined;
   }
   async load(round: string, client?: string) {
     const r = await this.prisma.round.findUnique({

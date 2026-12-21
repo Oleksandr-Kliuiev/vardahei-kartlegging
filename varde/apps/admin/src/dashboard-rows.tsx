@@ -30,10 +30,8 @@ function AllAnswers({ query }: { query: string }) {
   return (
     <>
       <p className="under">
-        {data.rows.length === 1
-          ? 'Éin person har svart.'
-          : `${data.rows.length} personar har svart.`}{' '}
-        Kvart svar er med. Oransje og raudt er svar med høg risiko. Berre for Vardahei IT.
+        {data.rows.length === 1 ? 'Éitt svar.' : `${data.rows.length} svar.`} Oransje og raudt er
+        svar med høg risiko. Berre for Vardahei IT.
       </p>
       <div
         className="tabell-wrap alle-svar-wrap"
@@ -104,15 +102,28 @@ function EmployeeRows({ query }: { query: string }) {
   return (
     <>
       <p className="under">
-        Denne tabellen er berre for Vardahei IT; bedrifta får eit samla bilete utan initialar.
+        Denne tabellen er berre for Vardahei IT. Bedrifta får eit samla bilete utan initialar.
       </p>
       <ErrorMessage error={result.error} />
       {data && (
         <>
+          {!data.client && data.previous_round && (
+            <p className="under">
+              Alle kundane blir samanlikna med same runde ({data.previous_round.name}). Vel éin
+              kunde for å sjå den førre runden deira.
+            </p>
+          )}
+          {data.rows.some((r) => r.ambiguous) && (
+            <p className="under">
+              Same initialar går att hos kunden i minst éin runde. Desse svara er merkte «Uvisst» og
+              blir ikkje samanlikna.
+            </p>
+          )}
           {data.summary.matched > 0 && (
             <p>
-              Av dei {data.summary.matched} som svarte begge gongene: {data.summary.better} betre,{' '}
-              {data.summary.worse} verre, {data.summary.same} omtrent likt.
+              {data.summary.matched} svar med eintydige initialar i begge rundane.{' '}
+              {data.summary.better} betre, {data.summary.worse} verre, {data.summary.same} omtrent
+              likt.
             </p>
           )}
           <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Svar per tilsett">
@@ -142,7 +153,15 @@ function EmployeeRows({ query }: { query: string }) {
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.submission_id}>
-                    <th scope="row">{r.respondent_key || '–'}</th>
+                    <th scope="row">
+                      {r.respondent_key || '–'}
+                      {r.ambiguous && (
+                        <details>
+                          <summary>Uvisst · innsendings-ID</summary>
+                          <code>{r.submission_id}</code>
+                        </details>
+                      )}
+                    </th>
                     <td>{r.role}</td>
                     {!data.client && <td>{r.client_name}</td>}
                     {data.template === 'ki' ? (
@@ -164,6 +183,12 @@ function EmployeeRows({ query }: { query: string }) {
                         {s.poeng && <td>{poengText(r.mean)}</td>}
                         <td>
                           <SoneMerke zone={r.zone} />
+                          {r.coverage && r.coverage.total > 0 && (
+                            <small className="under">
+                              {' '}
+                              {r.coverage.answered} av {r.coverage.total} svar med poeng
+                            </small>
+                          )}
                         </td>
                         <td>
                           {r.previous ? (
