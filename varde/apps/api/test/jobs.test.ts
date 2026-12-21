@@ -53,6 +53,9 @@ const state = async (name: string, id: string | null): Promise<string | undefine
   (await jobs.getJob(name, id ?? ''))?.state;
 
 describe('pg-boss jobs (0.9)', () => {
+  it('the readiness probe checks the queues through the worker pool', async () => {
+    expect(await jobs.queuesAvailable()).toBe(true);
+  });
   it('timeout + retry limit: a 5 s job with timeoutSeconds 2 fails after 4 calls, backoff grows', async () => {
     const calls: number[] = [];
     await jobs.register('demo.sleep', async () => {

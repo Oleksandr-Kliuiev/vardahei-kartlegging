@@ -12,6 +12,7 @@ import { Module } from '@nestjs/common';
 import { AdminModule } from './admin/admin.module.js';
 import { EventsModule } from './modules/events/events.module.js';
 import { HealthModule } from './health/health.module.js';
+import { ReadinessController } from './health/readiness.controller.js';
 import { HomeModule } from './home/home.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -25,6 +26,7 @@ import { SurveysModule } from './modules/surveys/surveys.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
+  controllers: [ReadinessController],
   imports: [
     PrismaModule,
     JobsModule,

@@ -2,7 +2,8 @@
 import 'reflect-metadata';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JobsService } from '../src/jobs/jobs.service.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -25,6 +26,27 @@ async function start(prisma?: object): Promise<NestFastifyApplication> {
 }
 
 describe('GET /health', () => {
+  it('reports queue and daily job failures separately without exposing operational details', async () => {
+    const findFirst = vi.fn().mockResolvedValue(null);
+    const a = await start({ $queryRaw: () => Promise.resolve([]), auditLog: { findFirst } });
+    const get = (path: string) =>
+      a
+        .getHttpAdapter()
+        .getInstance()
+        .inject({ method: 'GET', url: '/health/' + path });
+    const probe = vi.spyOn(a.get(JobsService), 'queuesAvailable').mockResolvedValue(false);
+    expect((await get('ready')).statusCode).toBe(503);
+    probe.mockResolvedValue(true);
+    expect((await get('ready')).statusCode).toBe(200);
+    probe.mockRejectedValue(new Error('internal queue details'));
+    const failed = await get('ready');
+    expect(failed.statusCode).toBe(503);
+    expect(failed.json()).toEqual({ status: 'degraded' });
+    expect(failed.headers['cache-control']).toBe('no-store');
+    expect((await get('retention')).statusCode).toBe(503);
+    findFirst.mockResolvedValue({ id: 'internal' });
+    expect((await get('retention')).json()).toEqual({ status: 'ok' });
+  });
   it('200 with the image version when SELECT 1 answers', async () => {
     process.env.VARDE_VERSION = 'abc1234';
     const a = await start({ $queryRaw: () => Promise.resolve([{ '?column?': 1 }]) });

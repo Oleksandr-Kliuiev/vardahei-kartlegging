@@ -68,6 +68,13 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.ready;
   }
 
+  /** Check the worker pool itself, including queues that disappeared after startup. */
+  async queuesAvailable(): Promise<boolean> {
+    if (!this.ready || !this.boss) return false;
+    const present = new Set((await this.boss.getQueues()).map((q) => q.name));
+    return this.ready && [...this.types.keys()].every((name) => present.has(name));
+  }
+
   async start(): Promise<void> {
     const connectionString = this.options.connectionString;
     if (connectionString === undefined || connectionString === '') {

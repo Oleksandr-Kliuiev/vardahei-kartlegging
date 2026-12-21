@@ -81,6 +81,16 @@ it('expired progress is removed; fresh progress remains', async () => {
   expect(result.connection_log).toBeGreaterThan(0);
   expect(await f.prisma.progressEvent.count({ where: { session_id: mark } })).toBe(1);
 });
+it('records an idle successful run but never a dry run', async () => {
+  const runs = () =>
+    f.prisma.auditLog.count({ where: { who: 'system:retention', what: 'retention.run' } });
+  const before = await runs();
+  await f.app.get(RetentionRun).run(true);
+  expect(await runs()).toBe(before);
+  await f.app.get(RetentionRun).run();
+  expect(await runs()).toBe(before + 1);
+  expect((await f.get('/health/retention', f.cookie)).statusCode).toBe(200);
+});
 it('sessions expire thirty days after expiry, not creation', async () => {
   expect(await f.prisma.adminSession.findUnique({ where: { sid: oldSession } })).toBeNull();
   expect(await f.prisma.adminSession.findUnique({ where: { sid: freshSession } })).not.toBeNull();

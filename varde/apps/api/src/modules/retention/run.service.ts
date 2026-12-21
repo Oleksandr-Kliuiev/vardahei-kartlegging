@@ -70,10 +70,10 @@ export class RetentionRun {
         };
         const result = { dry_run: dryRun, ...counts, skipped: ['Proposal'] };
         if (dryRun) throw new DryRun(result);
-        if (Object.values(counts).some((n) => n > 0))
-          await tx.auditLog.create({
-            data: { who: 'system:retention', what: 'retention.run', details: counts },
-          });
+        // Zero removals still prove the job ran. A dry run or failed transaction leaves no heartbeat.
+        await tx.auditLog.create({
+          data: { who: 'system:retention', what: 'retention.run', details: counts },
+        });
         return result;
       });
     } catch (error) {
