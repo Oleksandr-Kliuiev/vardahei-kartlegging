@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { answersText, DeletionPage } from '../src/deletion-page.js';
+import { SlettKontakt } from '../src/kunde-kontakt-skjema.js';
 import { button, mount, settle } from './support.js';
 
 describe('answersText', () => {
@@ -74,6 +75,58 @@ describe('the page', () => {
     });
     vi.stubGlobal('fetch', fetcher);
   };
+
+  it('the contact shortcut needs a preview and a hold, and drops stale confirmation on 409', async () => {
+    const done = vi.fn();
+    const requests: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_path: string, init: RequestInit) => {
+        if (typeof init.body !== 'string') throw new Error('Expected a JSON request body');
+        requests.push(JSON.parse(init.body) as unknown);
+        const first = requests.length === 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              first
+                ? { contacts: 1, registrations: 2, preview_id: 'synthetic' }
+                : { message: 'Vis utvalet på nytt.' },
+            ),
+            { status: first ? 201 : 409 },
+          ),
+        );
+      }),
+    );
+    view = mount(<SlettKontakt name="ZZ Test" email="zz@example.test" onDone={done} />, true);
+    const div = view.div;
+    act(() => div.querySelector('button')!.click());
+    const input = div.querySelector('input')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        'Syntetisk',
+      );
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => button(div, 'Førehandsvis').click());
+    await settle();
+    expect(div.textContent).toContain('Kontakten og 2 påmeldingar blir sletta.');
+    const hold = div.querySelector<HTMLButtonElement>('button.hald')!;
+    act(() => hold.click());
+    expect(requests).toHaveLength(1);
+    act(() => {
+      hold.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+    });
+    await settle();
+    expect(requests[1]).toMatchObject({ dry_run: false, preview_id: 'synthetic' });
+    expect(div.textContent).toContain('Vis utvalet på nytt.');
+    expect(div.querySelector('button.hald')).toBeNull();
+    expect(button(div, 'Førehandsvis').disabled).toBe(false);
+    expect(done).not.toHaveBeenCalled();
+  });
 
   it('counts a conversation by name in the preview and in the receipt', async () => {
     server();

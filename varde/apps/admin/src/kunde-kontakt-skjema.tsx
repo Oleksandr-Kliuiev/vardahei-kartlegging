@@ -9,6 +9,7 @@ import type { Client } from './models.js';
 import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
+import { HoldButton } from './widgets.js';
 
 /** Vardahei enters the client's contact person; the consent to invitations is never ours to give. */
 export function NyKontakt({
@@ -166,18 +167,24 @@ export function SlettKontakt({
       {preview && <p role="status">{participantText(preview.contacts, preview.registrations)}</p>}
       <ErrorMessage error={error} />
       <div className="handlingar">
-        <button
-          type="button"
-          className="btn sm fare"
-          disabled={
-            busy ||
-            reason.trim() === '' ||
-            (!!preview && (!preview.contacts || !preview.preview_id))
-          }
-          onClick={() => void remove()}
-        >
-          {preview ? 'Slett kontakten' : 'Førehandsvis'}
-        </button>
+        {preview ? (
+          <HoldButton
+            className="sm fare"
+            label="Slett kontakten"
+            hint="Hald inne knappen i over eitt sekund for å slette kontakten og påmeldingane."
+            disabled={busy || !preview.contacts || !preview.preview_id}
+            onConfirm={() => void remove()}
+          />
+        ) : (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy || !reason.trim()}
+            onClick={() => void remove()}
+          >
+            Førehandsvis
+          </button>
+        )}
         <button
           type="button"
           className="btn sm ghost"
