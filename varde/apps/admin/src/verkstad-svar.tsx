@@ -280,8 +280,8 @@ function Valg({
       )}
       {scored && editable && (
         <small className="vk-hint">
-          Risikoscoren går inn i sonene: 0 grøn, 1 gul, 2 oransje, 3 raud. Trykk på same tal igjen
-          for å fjerne han.
+          Risikoen går frå 0 (grøn) til 3 (raud). Eit nytt spørsmål gir berre svarfordeling til det
+          er med i utrekninga. Sjå «Brukt i». Trykk på same tal igjen for å fjerne det.
         </small>
       )}
       {q.type === 'multi' && (

@@ -76,11 +76,18 @@ export function VurderingPage() {
         <>
           <p className="vu-kjelde">
             Frå «{survey.name}», versjon {survey.version_no}
-            {survey.published_at && `, publisert ${shortDate(survey.published_at)}`}. Blir poeng,
-            grenser eller reglar endra, viser sida det nye med ein gong.
+            {survey.published_at && `, publisert ${shortDate(survey.published_at)}`}. Tala gjeld nye
+            rundar med denne versjonen. Avslutta rundar beheld utrekninga dei fekk då tala vart
+            publiserte.
           </p>
-          <Poeng survey={survey} />
-          <Tal />
+          {survey.zone ? (
+            <>
+              <Poeng survey={survey} />
+              <Tal />
+            </>
+          ) : (
+            <p>Denne versjonen har inga utrekning av samla poeng eller sone.</p>
+          )}
           {survey.zone && <Grenser survey={survey} zone={survey.zone} />}
           {FAMILIES.includes(survey.key) && <Funn family={survey.key as Family} survey={survey} />}
         </>
@@ -98,8 +105,8 @@ function Poeng({ survey }: { survey: VurderingSurvey }) {
         Poeng for kvart svar
       </h2>
       <p className="inn-hint">
-        Kvart svar får ein risiko frå 0 til 3: 0 er trygt, 3 er høg risiko. Fargen er den same som i
-        rundane.
+        Desse spørsmåla tel i snittet. Risiko 0 er trygt og 3 er høg risiko. Vi tel berre svar med
+        poeng.
       </p>
       <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Risiko for kvart svar">
         <table className="vu-tabell">
@@ -186,7 +193,10 @@ function Grenser({
       </h2>
       <p className="inn-hint">
         Poeng frå 0 til 100, med snittet frå 0 til 3 under. For ein tilsett er grensene litt mildare
-        enn for spørsmål og bedrift.
+        enn for spørsmål og bedrift. Snittet før avrunding avgjer sona.
+        {zone.aggregate.bounds[0] === 0.5 &&
+          zone.aggregate.compare === '>' &&
+          ' For ei gruppe gir både 0,5 og 0,5125 i snitt 83 poeng. Det første snittet gir grøn sone og det andre gul.'}
       </p>
       <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Grenser for sonene">
         <table className="vu-tabell vu-grenser">
@@ -222,9 +232,11 @@ function Grenser({
       </div>
       {verst !== null && verst < zone.person.bounds[2] && (
         <p className="inn-hint">
-          Ein tilsett kan ikkje hamne i raud sone: det verste snittet ein person kan få, er{' '}
-          {snittTekst(verst)} ({Math.round(100 * (1 - verst / 3))} poeng). Raud finst for svar,
-          spørsmål og bedrifter.
+          Med svar på alle {survey.scored.length} spørsmåla er det høgaste moglege snittet{' '}
+          {snittTekst(verst)} ({Math.round(100 * (1 - verst / 3))} poeng). Spørsmål utan svar tel
+          ikkje.
+          {survey.scored.some((q) => q.options.some((o) => o.score >= zone.person.bounds[2])) &&
+            ' Ein tilsett som berre svarar på eitt spørsmål med risiko 3, kan difor hamne i raud sone.'}
         </p>
       )}
       {!fireOrd && (

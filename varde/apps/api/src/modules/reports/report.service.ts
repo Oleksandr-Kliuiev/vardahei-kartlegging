@@ -199,7 +199,7 @@ export class ReportService {
       respondents: respondents(now.cells, now.defs, content),
       zone: defs.mean ? scoreStats(now.cells, defs) : null,
       findings: await this.findings(rc.round.id, rc.client_id, now, lang, content),
-      questions: scoredQuestions(content).map((q) => ({
+      questions: scoredQuestions(content, defs).map((q) => ({
         id: q.id,
         label: questionLabel(q, lang),
         ...scoreStats(now.cells, defs, q.id),

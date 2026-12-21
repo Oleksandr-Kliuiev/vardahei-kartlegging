@@ -86,6 +86,16 @@ export class MetricsService {
     });
     const version = r.template_version;
     if (!version) throw new Error(`round ${round} has no template version`);
+    const fixed = await this.prisma.roundMetricSet.findUnique({ where: { round_id: round } });
+    return this.definitionsForVersion(version, version.template.key, fixed?.metric_keys);
+  }
+
+  /** The scoring guide uses the same definitions as a new round of this version. */
+  async definitionsForVersion(
+    version: { id: string; template_id: string; content: unknown },
+    family: string,
+    fixed?: readonly string[],
+  ): Promise<MetricDefinition[]> {
     const generated = await this.prisma.metricDefinition.findMany({
       where: { key: { startsWith: editorMetricPrefix(version.id) } },
     });
@@ -94,15 +104,14 @@ export class MetricsService {
       select: { id: true },
     });
     const rows = await this.prisma.metricDefinition.findMany({
-      where: { key: { startsWith: `${version.template.key}.` } },
+      where: { key: { startsWith: `${family}.` } },
       orderBy: [{ key: 'asc' }, { version: 'asc' }],
     });
     const seeded = rows.map((x) => MetricSchema.parse(x.definition));
     const own = generated.map((x) => MetricSchema.parse(x.definition));
     // A round that was released keeps the set it was released with, whatever was added since.
-    const fixed = await this.prisma.roundMetricSet.findUnique({ where: { round_id: round } });
     if (fixed) {
-      const set = new Set(fixed.metric_keys);
+      const set = new Set(fixed);
       return [...seeded, ...own].filter((d) => {
         const metrics = subMetrics(d);
         return metrics.length > 0 && metrics.every((m) => set.has(m));
@@ -111,7 +120,7 @@ export class MetricsService {
     if (!generated.length && !authoredSet) return seeded;
     const holds = seeded.length
       ? sameMeaning(
-          version.content as unknown as TemplateContent,
+          version.content as TemplateContent,
           await this.referenceVersions(version.template_id),
         )
       : () => false;

@@ -5,12 +5,14 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Publiser } from '../src/verkstad-publiser.js';
 import { editorFixture } from './editor-fixture.js';
-import { mount } from './support.js';
+import { Utrekning } from '../src/verkstad-metrikkar.js';
+import { mount, settle } from './support.js';
 
 let view: ReturnType<typeof mount> | undefined;
 afterEach(() => {
   view?.close();
   view = undefined;
+  vi.unstubAllGlobals();
 });
 
 const button = (div: HTMLElement, text: string) =>
@@ -49,6 +51,34 @@ function panel(extra: Partial<Parameters<typeof Publiser>[0]> = {}) {
     />
   );
 }
+
+it('publishing separates questions outside the saved scoring formula', async () => {
+  const saved = editorFixture();
+  saved.content.questions.push({
+    id: 'QExtra',
+    part: 'common',
+    type: 'single',
+    texts: { text: { nn: 'Eit nytt spørsmål?' } },
+    options: [{ id: 'ja', score: 2, texts: { text: { nn: 'Ja' } } }],
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify([
+            { kind: 'zone', part: 'common', holds: true, questions: ['F3', 'F4'] },
+            { kind: 'zone', part: 'common', holds: false, questions: ['QExtra'] },
+          ]),
+        ),
+      ),
+    ),
+  );
+  view = mount(<Utrekning saved={saved} />, true);
+  await settle();
+  expect(view.div.textContent).toContain('Desse 2 spørsmåla tel i sona. F3, F4.');
+  expect(view.div.textContent).toContain('berre svarfordeling og tel ikkje i sona. QExtra.');
+});
 
 it('a missing translation is the language’s own business, and Nynorsk can still be signed off', () => {
   const onAccept = vi.fn();

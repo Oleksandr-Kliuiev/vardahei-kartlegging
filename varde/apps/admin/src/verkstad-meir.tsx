@@ -15,17 +15,9 @@ import { follow } from './nav.js';
 import { ErrorMessage, useRounds, useVersions } from './queries.js';
 import type { EditorVersion } from './survey-models.js';
 import { when } from './verkstad-omsetjing.js';
+import { useMetrics, type Use } from './verkstad-metrikkar.js';
 import './verkstad-meir.css';
 
-interface Use {
-  key: string;
-  kind: string;
-  part: string;
-  questions: string[];
-  holds: boolean;
-  /** The questions that changed, when it does not hold. */
-  causes?: string[];
-}
 export interface Note {
   id: string;
   node: string;
@@ -87,10 +79,7 @@ function BruktI({
   content: TemplateContent;
   q: Question;
 }) {
-  const uses = useQuery({
-    queryKey: ['surveys', 'metrics', versionId, hash],
-    queryFn: () => api<Use[]>(`/api/admin/surveys/versions/${versionId}/metrics`),
-  });
+  const uses = useMetrics(versionId, hash);
   // Rules for findings exist for the seeded surveys; they read questions by id.
   const family = content.key === 'tryggleik' || content.key === 'ki' ? content.key : null;
   const rules = useQueries({

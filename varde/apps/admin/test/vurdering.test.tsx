@@ -173,7 +173,11 @@ describe('the page under Innstillingar', () => {
     // Limits in points with the mean, the set's own word, and why no person is red.
     expect(text).toContain('frå 83 snitt til og med 0,5');
     expect(text).toContain('Bør rettast');
-    expect(text).toContain('det verste snittet ein person kan få, er 2,25 (25 poeng)');
+    expect(text).toContain(
+      'Med svar på alle 16 spørsmåla er det høgaste moglege snittet 2,25 (25 poeng)',
+    );
+    expect(text).toContain('kan difor hamne i raud sone');
+    expect(text).toContain('både 0,5 og 0,5125 i snitt 83 poeng');
     // Rules from the finding rules, with the answers that count by their label.
     expect(text).toContain('… veit ikkje kor dei skal melde frå');
     expect(text).toContain('Nei');

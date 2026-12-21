@@ -11,6 +11,8 @@ import { MetricDefinition } from '@varde/schema/metrics/metric-definition';
 import { subMetrics } from '@varde/rules/findings';
 import { editorMetricPrefix } from '../../src/modules/surveys/editor-metrics.js';
 import { EditorService } from '../../src/modules/surveys/editor.service.js';
+import { VurderingService } from '../../src/modules/surveys/vurdering.service.js';
+import { ReportService } from '../../src/modules/reports/report.service.js';
 import { dashboardFixture, type DashboardFixture } from '../dashboard/fixture.js';
 import { insertResponse, withPg } from '../support/rounds.js';
 
@@ -216,6 +218,31 @@ describe('2.16 acceptance: workshop publication keeps the comparison with round 
     expect(now.total).toEqual(control.total);
   });
 
+  it('a new scored option outside the formula remains a distribution in both guide and report', async () => {
+    const id = await workshopVersion((qs) => {
+      const q = structuredClone(qs.find((q) => q.id === 'F3')!);
+      q.id = 'QExtra';
+      delete q.frozen;
+      delete q.anchor_key;
+      q.texts.text = { nn: 'Har du prøvd dette?', en: 'Have you tried this?' };
+      qs.splice(3, 0, q);
+      return qs;
+    }, {});
+    const round = await roundOn(id, 'acc-216 extra');
+    const defs = await f.app.get(MetricsService).definitionsFor(round);
+    expect(
+      defs.filter((d) => d.questions.some((q) => q.key === 'QExtra')).map((d) => d.kind),
+    ).toEqual(['distribution']);
+    const guide = (await f.app.get(VurderingService).read()).surveys.find(
+      (s) => s.key === 'tryggleik',
+    )!;
+    expect(guide.scored).toHaveLength(16);
+    expect(guide.unscored.map((q) => q.id)).toContain('QExtra');
+    const rc = await f.prisma.roundClient.findFirstOrThrow({ where: { round_id: round } });
+    const report = await f.app.get(ReportService).build(rc.id, 'nn', f.session);
+    expect(report.questions.map((q) => q.id)).toEqual(guide.scored.map((q) => q.id));
+  }, 120_000);
+
   let semantic: string;
   it('a semantic change of F5 (new anchor) never pairs F5 with round 1', async () => {
     const id = await workshopVersion(
@@ -233,6 +260,11 @@ describe('2.16 acceptance: workshop publication keeps the comparison with round 
     );
     const round = await roundOn(id, 'acc-216 semantic');
     semantic = round;
+    const guide = (await f.app.get(VurderingService).read()).surveys.find(
+      (s) => s.key === 'tryggleik',
+    )!;
+    expect(guide.zone).toBeNull();
+    expect(guide.scored).toEqual([]);
     const now = await view.load(round);
     const f5 = now?.questions.find((q) => q.id === 'F5');
     expect(f5?.before.mean ?? null, 'F5 is a new series').toBeNull();

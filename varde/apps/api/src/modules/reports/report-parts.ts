@@ -92,10 +92,10 @@ export function questionLabel(q: Question, lang: ReportLang): string {
 }
 
 /** Common questions with scores: the rows of «Spørsmål for spørsmål». */
-export const scoredQuestions = (content: TemplateContent) =>
-  content.questions.filter(
-    (q) => q.part === 'common' && 'options' in q && q.options.some((o) => o.score !== undefined),
-  );
+export function scoredQuestions(content: TemplateContent, defs: ReturnType<typeof scoreDefs>) {
+  const scored = new Set(defs.mean?.questions.map((q) => q.key));
+  return content.questions.filter((q) => q.part === 'common' && scored.has(q.id));
+}
 
 export interface SavedNumbers {
   n: number;

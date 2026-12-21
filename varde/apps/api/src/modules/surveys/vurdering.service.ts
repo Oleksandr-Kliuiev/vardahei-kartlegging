@@ -4,7 +4,9 @@
 // than the screens. No answers are read here.
 import { Injectable } from '@nestjs/common';
 import type { TemplateContent } from '@varde/schema/template/template';
-import { MetricDefinition, type Thresholds } from '@varde/schema/metrics/metric-definition';
+import type { Thresholds } from '@varde/schema/metrics/metric-definition';
+import type { Scoring } from '@varde/rules/findings';
+import { MetricsService } from '../metrics/metrics.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
 
@@ -24,7 +26,7 @@ export interface VurderingSurvey {
   version_no: number;
   published_at: string | null;
   scored: ScoredQuestion[];
-  /** Questions of the common part without points (initials, role, free text …), by their short label
+  /** Questions outside the effective calculation, by their short label
    * where they have one: the full wording of a free-text question is a paragraph. */
   unscored: { id: string; label: string | null }[];
   leader_questions: number;
@@ -45,6 +47,7 @@ export class VurderingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly privacy: PrivacyService,
+    private readonly metrics: MetricsService,
   ) {}
 
   async read(): Promise<Vurdering> {
@@ -64,16 +67,24 @@ export class VurderingService {
       if (!v) continue;
       const content = v.content as unknown as TemplateContent;
       if (!content.score_scale) continue;
+      const defs = await this.metrics.definitionsForVersion(v, t.key);
+      const zone = defs.find((d) => d.part === 'common' && d.kind === 'zone');
+      const thresholds = zone?.thresholds;
+      const table = (zone?.options_mapping ?? {}) as Scoring;
+      const included = new Set(zone?.questions.map((q) => q.key));
       const common = content.questions.filter((q) => q.part === 'common');
       const scored: ScoredQuestion[] = [];
       const unscored: VurderingSurvey['unscored'] = [];
       for (const q of common) {
-        const options = optionsOf(q).filter((o) => typeof o.score === 'number');
-        if (options.length)
+        const options = optionsOf(q).flatMap((o) => {
+          const score = table[q.id]?.[o.id];
+          return typeof score === 'number' ? [{ id: o.id, label: o.texts.text.nn, score }] : [];
+        });
+        if (included.has(q.id) && options.length)
           scored.push({
             id: q.id,
             label: label(q),
-            options: options.map((o) => ({ id: o.id, label: o.texts.text.nn, score: o.score! })),
+            options,
           });
         else unscored.push({ id: q.id, label: q.texts.short_label?.nn ?? null });
       }
@@ -85,19 +96,9 @@ export class VurderingService {
         scored,
         unscored,
         leader_questions: content.questions.length - common.length,
-        zone: await this.zone(t.key),
+        zone: thresholds ? { person: thresholds.person, aggregate: thresholds.aggregate } : null,
       });
     }
     return { k: this.privacy.minimumGroupSize, admin_k: this.privacy.adminK, surveys };
-  }
-
-  /** The newest version of the template's zone definition: its limits for a person and a group. */
-  private async zone(template: string) {
-    const row = await this.prisma.metricDefinition.findFirst({
-      where: { key: `${template}.zone` },
-      orderBy: { version: 'desc' },
-    });
-    const t = row ? MetricDefinition.parse(row.definition).thresholds : undefined;
-    return t ? { person: t.person, aggregate: t.aggregate } : null;
   }
 }

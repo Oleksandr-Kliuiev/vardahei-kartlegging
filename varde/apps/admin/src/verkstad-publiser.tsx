@@ -18,6 +18,7 @@ import {
 import { changedSince, type QuestionDiff } from './verkstad-tekst.js';
 import type { EditorVersion } from './survey-models.js';
 import { longDate } from './overview.js';
+import { Utrekning } from './verkstad-metrikkar.js';
 
 const time = (iso: string) => {
   const d = new Date(iso);
@@ -207,6 +208,13 @@ export function Publiser(p: PubliserProps) {
         </button>
       </header>
       <div className="vk-skuff-innhald">
+        {p.content.score_scale &&
+          !interview &&
+          (p.dirty ? (
+            <p>Lagre utkastet for å sjå kva spørsmål som tel i sona.</p>
+          ) : (
+            <Utrekning saved={p.saved} />
+          ))}
         <Punkt
           ok={!gaps.length}
           title={gaps.length ? `${gaps.length} ting må fiksast` : 'Skjemaet er heilt'}

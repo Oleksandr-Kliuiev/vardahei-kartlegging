@@ -154,7 +154,7 @@ export class RoundInsight {
       : undefined;
     const cmp = this.reports.comparison(now, before, content);
     const themes = defs.mean
-      ? scoredQuestions(content).map((q): InsightTheme => {
+      ? scoredQuestions(content, defs).map((q): InsightTheme => {
           const s = scoreStats(now.cells, defs, q.id);
           const shown = s.mean !== null && s.zone !== null;
           return {
