@@ -32,6 +32,7 @@ describe('old server and golden inputs (1.2c)', () => {
     expect(files).toContain('server.js');
     expect(files.some((f) => f.split('/').includes('data'))).toBe(false);
     expect(files).not.toContain('private/runde1.js');
+    expect(files).not.toContain('deploy/brukarar.seed.json');
   });
 
   it('the running old server sees only the synthetic runde1.js and its own DATA_DIR', async () => {

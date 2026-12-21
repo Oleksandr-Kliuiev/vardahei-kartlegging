@@ -19,14 +19,14 @@ export function loadFile(path: string): Kartlegging {
 }
 
 /** Revision of sporsmal.js with KI 2026-10-12 (anonymous, without K0). */
-export const OLD_REVISION = 'f26ee21';
+const OLD_BANK = '8d7c99b5db7eb6b4314cce2ccac8903900a3ad32';
 
-/** `git show <rev>:kartlegging/public/sporsmal.js` from the repository of `nearPath`. */
-export function gitSource(nearPath: string, rev = OLD_REVISION): string {
+/** The public blob stays identical when unrelated private paths are removed from history. */
+export function gitSource(nearPath: string): string {
   const top = execFileSync('git', ['-C', dirname(nearPath), 'rev-parse', '--show-toplevel'], {
     encoding: 'utf8',
   }).trim();
-  return execFileSync('git', ['-C', top, 'show', `${rev}:kartlegging/public/sporsmal.js`], {
+  return execFileSync('git', ['-C', top, 'cat-file', 'blob', OLD_BANK], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });

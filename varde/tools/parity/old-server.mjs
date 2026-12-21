@@ -31,6 +31,8 @@ export function copyKartlegging(dest) {
     'data/',
     '--exclude',
     'private/runde1.js',
+    '--exclude',
+    'deploy/brukarar.seed.json',
     KARTLEGGING,
     dest,
   ]);

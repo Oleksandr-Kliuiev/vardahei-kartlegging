@@ -1,5 +1,7 @@
 # Svar, kodar, kontoar og hendingar
 kartlegging/data/
+/kartlegging/private/runde1.js
+/kartlegging/deploy/brukarar.seed.json
 # Kjeldefiler med personopplysningar (Master_Analyse.xlsx o.l.)
 kjelder/*
 !kjelder/LES-MEG.md

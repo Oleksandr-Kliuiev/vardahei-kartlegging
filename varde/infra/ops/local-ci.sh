@@ -68,6 +68,7 @@ docker exec "$PG" pg_isready -h 127.0.0.1 -U varde -d varde_ci >/dev/null || { e
 
 # job check
 step "pdf reader" bash -ec 'pdftotext -v && pdftoppm -v && langs=$(tesseract --list-langs) && echo "$langs" | grep -qx nor && echo "$langs" | grep -qx eng'
+step "private paths" bash tools/secrets/check-index.sh
 step "install" pnpm install --frozen-lockfile
 step "lint" pnpm -r lint
 # Bound unit workers on laptops. Never override the integration suite's serial database access.

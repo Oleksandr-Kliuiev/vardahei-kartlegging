@@ -7,7 +7,8 @@ import vm from 'node:vm';
 
 export const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 export const KARTLEGGING = fileURLToPath(new URL('../../../kartlegging/', import.meta.url));
-export const OLD_REVISION = 'f26ee21';
+// Pin the public question bank itself, independent of commit IDs after a history cleanup.
+const OLD_BANK = '8d7c99b5db7eb6b4314cce2ccac8903900a3ad32';
 
 export function loadBank(source) {
   const window = {};
@@ -22,7 +23,7 @@ export function currentBank() {
 export function oldBank() {
   const src = execFileSync(
     'git',
-    ['-C', REPO, 'show', `${OLD_REVISION}:kartlegging/public/sporsmal.js`],
+    ['-C', REPO, 'cat-file', 'blob', OLD_BANK],
     {
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
