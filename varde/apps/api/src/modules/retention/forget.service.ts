@@ -10,6 +10,7 @@ import {
   UnauthorizedError,
 } from '../privacy/privacy.service.js';
 import { DeletionPreview, stalePreview } from './deletion-preview.js';
+import { requestLedgerExport } from './ledger-signal.js';
 import { auditWho } from '../auth/audit-who.js';
 import { forgetDocuments } from '../insight/documents-retention.js';
 import { lockDocuments } from '../insight/documents.service.js';
@@ -98,6 +99,7 @@ export class ForgetService {
         throw error;
       });
     if (!dryRun && result.total) {
+      await requestLedgerExport();
       this.events.changed(scope.scope === 'participant' ? 'seminars' : 'responses');
       if ('reports' in result && (result.reports || result.highlights || result.documents))
         this.events.changed('innsikt');

@@ -9,6 +9,8 @@ services:
     image: varde-api:${VARDE_SHA:-unset}
     container_name: varde-app
     restart: unless-stopped
+    environment:
+      VARDE_LEDGER_SIGNAL_DIR: /var/lib/varde/ledger-out
     # Compose >= 2.24: `config` works without the file (CI, a fresh machine).
     env_file:
       - path: /etc/varde/app.env
@@ -21,7 +23,7 @@ services:
         source: /var/lib/varde/run
         target: /run/varde
         bind: { create_host_path: false }
-      # Export of the deletion ledger (0.10e, deferred 13.10), written by uid 1000.
+      # Empty notification file for varde-ledger.path. The export itself runs in the backup profile.
       - type: bind
         source: /var/lib/varde/ledger-out
         target: /var/lib/varde/ledger-out

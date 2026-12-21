@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Restore check of one nightly copy (IMPROVEMENT-PLAN 0.1, ADR-016), on a key holder's machine, never on the
 # VPS (it has only the public keys). Runs as root inside the varde-backup image:
-#   docker run --rm -v <nightly dir>:/in:ro -v <age key>:/key:ro [-v <ledger dir>:/ledger:ro] \
-#     -v <kit>:/kit:ro varde-backup:pg17-1 /kit/restore-check.sh /in /key [/ledger]
+#   docker run --rm -v <nightly dir>:/in:ro -v <age key>:/key:ro -v <ledger dir>:/ledger:ro \
+#     -v <kit>:/kit:ro varde-backup:pg17-1 /kit/restore-check.sh /in /key /ledger
 # Checks: the canary decrypts with this key; the dump decrypts and matches meta.json's sha256; it restores
 # into a throwaway PostgreSQL in the container; every table has exactly meta.json's row count; with a ledger
 # directory, its newest export merges (ledger-merge.sh). Prints the age of the copy and the time taken, for
 # information only (no RPO/RTO targets, decision 13.10). Nothing is kept: the cluster lives in the container.
 set -euo pipefail
 umask 077
-IN="${1:?usage: restore-check.sh <nightly dir> <age identity> [ledger dir]}"
-KEY="${2:?usage: restore-check.sh <nightly dir> <age identity> [ledger dir]}"
-LEDGER_DIR="${3:-}"
+IN="${1:?usage: restore-check.sh <nightly dir> <age identity> <ledger dir>}"
+KEY="${2:?usage: restore-check.sh <nightly dir> <age identity> <ledger dir>}"
+LEDGER_DIR="${3:?missing ledger directory}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PORT="${VARDE_CHECK_PORT:-5499}"
 START="$(date +%s)"
@@ -40,6 +40,7 @@ age -d -i "$KEY" -o "$W/varde.dump" "$IN/varde.dump.age"
 [ "$(sha256sum "$W/varde.dump" | cut -d' ' -f1)" = "$(jq -r .dump_sha256 "$IN/meta.json")" ] || die "dump sha256 differs from meta.json"
 echo "ok   dump decrypts, sha256 as in meta.json ($(stat -c %s "$W/varde.dump") bytes)"
 
+newest="$(bash "$HERE/read-ledger.sh" "$LEDGER_DIR" "$KEY" "$W/ledger")"
 install -d -o postgres -g postgres -m 0700 "$PGDATA_DIR" "$W/sock"
 chown postgres "$W/varde.dump"
 su postgres -s /bin/sh -c "initdb -D '$PGDATA_DIR' -U postgres --auth=trust -E UTF8 --locale=C > /dev/null 2>&1" || die "initdb failed"
@@ -64,14 +65,8 @@ migration="$(psql -X -At -c "SELECT migration_name FROM public._prisma_migration
 [ "$migration" = "$(jq -r .last_migration "$IN/meta.json")" ] || die "last migration $migration, meta.json says $(jq -r .last_migration "$IN/meta.json")"
 echo "ok   last migration $migration, image $(jq -r .image "$IN/meta.json")"
 
-if [ -n "$LEDGER_DIR" ]; then
-  newest="$(find "$LEDGER_DIR" -maxdepth 1 -name '*.tar.age' | sort | tail -1)"
-  [ -n "$newest" ] || die "no *.tar.age in $LEDGER_DIR"
-  mkdir "$W/ledger"
-  age -d -i "$KEY" "$newest" | tar -C "$W/ledger" -xf -
-  chmod -R a+rX "$W/ledger"
-  echo "ok   $(bash "$HERE/ledger-merge.sh" "$W/ledger") from $(basename "$newest")"
-fi
+merged="$(bash "$HERE/ledger-merge.sh" "$W/ledger")"
+echo "ok   $merged from $newest"
 
 now="$(date +%s)"
 then_s="$(date -u -d "$(echo "$created" | sed -E 's/^(....)(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/')" +%s)"

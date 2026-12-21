@@ -13,6 +13,7 @@ import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
+import { requestLedgerExport } from '../retention/ledger-signal.js';
 import { type Actor } from './insight.service.js';
 import { LEVELS } from './insight-input.js';
 import { AREAS, type Area } from './report-input.js';
@@ -281,6 +282,7 @@ export class DocumentsService {
         },
       });
     });
+    await requestLedgerExport();
     this.events.changed('innsikt');
     return { id };
   }

@@ -109,7 +109,8 @@ sleep 1
 run_backup bash "$KIT/backup.sh" ledger && [ "$(find "$T/remote/ledger" -name '*.tar.age' | wc -l)" -eq 2 ] && ok "changed ledger uploaded" || bad "ledger change: $(cat "$T/out")"
 
 # Restore check with each holder's key, and with the ledger.
-if check "$N" "$T/k2"; then ok "restore check passes with key 2"; else bad "restore check: $(cat "$T/check")"; fi
+check "$N" "$T/k1" && bad "check without a ledger passed" || { grep -q 'missing ledger' "$T/check" && ok "check requires ledger" || bad "missing ledger check"; }
+if check "$N" "$T/k2" "$T/remote/ledger"; then ok "restore check passes with key 2"; else bad "restore check: $(cat "$T/check")"; fi
 grep -q 'row counts as in meta.json (responses: 57)' "$T/check" && ok "restore check compared counts" || bad "counts line: $(cat "$T/check")"
 if check "$N" "$T/k3" "$T/remote/ledger"; then ok "restore check with ledger"; else bad "restore check ledger: $(cat "$T/check")"; fi
 grep -q 'requests +1, tombstones +0, participant tombstones +1' "$T/check" && ok "ledger merge adds only the deletion after the dump" || bad "merge: $(cat "$T/check")"
@@ -135,6 +136,12 @@ exec env PGHOST=/tmp PGPORT=5433 POSTGRES_USER=postgres "$@"
 STUB
 chmod +x "$T/dbin/docker"
 restore() { env PATH="$T/dbin:$PATH" VARDE_RESTORE_CONTAINER=atlas-db-1 PGDATABASE=varde bash "$KIT/restore.sh" "$@" > "$T/restore" 2>&1; }
+restore "$N" "$T/k1" && bad "restore without a ledger passed" || { grep -q 'missing ledger' "$T/restore" && ok "restore requires ledger" || bad "missing ledger"; }
+mkdir "$T/broken"
+restore "$N" "$T/k1" "$T/broken" && bad "empty ledger passed" || { grep -q 'no complete ledger' "$T/restore" && ok "empty ledger rejected" || bad "empty ledger"; }
+cp "$T/remote/ledger/"*.tar.age "$T/broken/"
+echo broken > "$T/broken/29990101T000000Z.tar.age"
+restore "$N" "$T/k1" "$T/broken" && bad "broken latest export passed" || ok "broken latest export refused before restore"
 if restore "$N" "$T/k1" "$T/remote/ledger"; then ok "restore.sh into a bootstrapped database"; else bad "restore.sh: $(cat "$T/restore")"; fi
 [ "$(NEW -d varde -c "SELECT encode(bytes,'hex') || text FROM client_document WHERE name='syntetisk.pdf'")" = '255044462d0000ffSyntetisk tekst' ] \
   && ok "document bytes and text restored" || bad "document restore"
@@ -146,19 +153,23 @@ grep -q 'requests +1, tombstones +0, participant tombstones +1' "$T/restore" && 
 [ "$(PGPASSWORD=b1 psql -X -At -h /tmp -p 5433 -U varde_backup -d varde -c 'SELECT count(*) FROM response')" = 57 ] && ok "varde_backup reads the restored data" || bad "varde_backup cannot read"
 mkdir -p "$T/badledger" && age -d -i "$T/k1" "$(find "$T/remote/ledger" -name '*.tar.age' | sort | tail -1)" | tar -C "$T/badledger" -xf -
 sed -i '1s/contact_id,registrations/registrations,contact_id/' "$T/badledger/participant_tombstone.csv"
+tar -C "$T/badledger" -cf - . | age -R "$T/recipients.txt" > "$T/broken/29990101T000000Z.tar.age"
+check "$N" "$T/k1" "$T/broken" && bad "failed merge passed restore check" || { grep -qi 'column name mismatch' "$T/check" && ok "restore check fails on ledger merge error" || bad "bad merge: $(cat "$T/check")"; }
 env PATH="$T/dbin:$PATH" VARDE_RESTORE_CONTAINER=atlas-db-1 bash "$KIT/ledger-merge.sh" "$T/badledger" > "$T/merge" 2>&1 && bad "reordered ledger columns passed" || { grep -qi 'column name mismatch' "$T/merge" && ok "ledger with other columns refused" || bad "bad ledger: $(cat "$T/merge")"; }
-restore "$N" "$T/k1" && bad "restore over data passed" || { grep -q 'already has' "$T/restore" && ok "restore refuses a database with data" || bad "over data: $(cat "$T/restore")"; }
+restore "$N" "$T/k1" "$T/remote/ledger" && bad "restore over data passed" || { grep -q 'already has' "$T/restore" && ok "restore refuses a database with data" || bad "over data: $(cat "$T/restore")"; }
 
 # Must fail: a key that is not a recipient; a changed count in meta.json; a dump that is not the one in meta.
-check "$N" "$T/other" && bad "a foreign key passed" || { grep -q 'does not open canary' "$T/check" && ok "foreign key refused" || bad "foreign key refused: $(cat "$T/check")"; }
+check "$N" "$T/other" "$T/remote/ledger" && bad "a foreign key passed" || { grep -q 'does not open canary' "$T/check" && ok "foreign key refused" || bad "foreign key refused: $(cat "$T/check")"; }
 cp -r "$N" "$T/tampered" && jq '.counts."public.response" = 58' "$N/meta.json" > "$T/tampered/meta.json"
-check "$T/tampered" "$T/k1" && bad "changed count passed" || { grep -q 'public.response: copy 58, restored 57' "$T/check" && ok "changed count refused" || bad "changed count refused: $(cat "$T/check")"; }
+check "$T/tampered" "$T/k1" "$T/remote/ledger" && bad "changed count passed" || { grep -q 'public.response: copy 58, restored 57' "$T/check" && ok "changed count refused" || bad "changed count refused: $(cat "$T/check")"; }
 jq '.dump_sha256 = "00"' "$N/meta.json" > "$T/tampered/meta.json"
-check "$T/tampered" "$T/k1" && bad "wrong sha passed" || { grep -q 'sha256 differs' "$T/check" && ok "wrong sha refused" || bad "wrong sha refused: $(cat "$T/check")"; }
+check "$T/tampered" "$T/k1" "$T/remote/ledger" && bad "wrong sha passed" || { grep -q 'sha256 differs' "$T/check" && ok "wrong sha refused" || bad "wrong sha refused: $(cat "$T/check")"; }
 
 # Must fail before anything is uploaded: two keys only; a table varde_backup cannot read. Both ping /fail.
 before="$(find "$T/remote/nightly" -type f | wc -l)"
 head -3 "$T/recipients.txt" > "$T/two.txt"
+{ cat "$T/two.txt"; grep '^age1' "$T/two.txt" | head -1; } > "$T/duplicate.txt"
+run_backup env VARDE_BACKUP_RECIPIENTS="$T/duplicate.txt" bash "$KIT/backup.sh" ledger && bad "duplicate recipients passed" || { grep -q 'has 2 age keys, 3 needed' "$T/out" && ok "duplicate recipients refused" || bad "duplicate recipients: $(cat "$T/out")"; }
 : > "$T/pings"
 run_backup env VARDE_BACKUP_RECIPIENTS="$T/two.txt" bash "$KIT/backup.sh" nightly && bad "two recipients passed" || { grep -q 'has 2 age keys, 3 needed' "$T/out" && ok "two recipients refused" || bad "two recipients refused: $(cat "$T/out")"; }
 grep -q ' https://hb.example/n/fail$' "$T/pings" && ok "failure pinged /fail" || bad "no /fail ping: $(cat "$T/pings")"

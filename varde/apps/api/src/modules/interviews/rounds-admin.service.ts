@@ -7,6 +7,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
+import { requestLedgerExport } from '../retention/ledger-signal.js';
 import type { Actor } from './interviews.service.js';
 import { dropHighlights } from './interview-highlights.js';
 
@@ -87,10 +88,11 @@ export class InterviewRoundsAdmin {
           },
         },
       });
-      return { id };
+      return { id, recorded: started.length > 0 };
     });
+    if (result.recorded) await requestLedgerExport();
     this.events.changed('samtalar');
-    return result;
+    return { id: result.id };
   }
 
   /**
@@ -124,10 +126,11 @@ export class InterviewRoundsAdmin {
           },
         },
       });
-      return { id, round: interview.interview_round_id };
+      return { id, round: interview.interview_round_id, recorded: !!request };
     });
+    if (result.recorded) await requestLedgerExport();
     this.events.changed('samtalar');
-    return result;
+    return { id: result.id, round: result.round };
   }
 
   /**

@@ -1,6 +1,9 @@
 import { confirmForget } from '../support/forget.js';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { ForgetService } from '../../src/modules/retention/forget.service.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
@@ -204,6 +207,28 @@ it('anonymous respondent scope is rejected', async () => {
       f.session,
     ),
   ).rejects.toMatchObject({ status: 400 });
+});
+it('notifies the export worker only after a committed deletion, without any personal data', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'varde-ledger-signal-'));
+  const marker = join(dir, 'changed');
+  const live = await submissionRound(f);
+  vi.stubEnv('VARDE_LEDGER_SIGNAL_DIR', dir);
+  try {
+    const body = submissionBody();
+    expect((await postSubmission(f, live.code, body)).statusCode).toBe(201);
+    const scope = { scope: 'submissions' as const, submission_ids: [body.submission_id] };
+    const { preview_id } = await forget.forget(scope, 'synthetic', f.session, true);
+    await expect(
+      forget.forget(scope, 'changed', f.session, false, preview_id),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(existsSync(marker)).toBe(false);
+    await forget.forget(scope, 'synthetic', f.session, false, preview_id);
+    expect(statSync(marker).size).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+    await cleanupSubmissions(f.prisma, [live.round.id]);
+  }
 });
 it('anonymous leader ID from actual endpoint deletes only the leader part', async () => {
   const r = await first(f.anon, 'leader');

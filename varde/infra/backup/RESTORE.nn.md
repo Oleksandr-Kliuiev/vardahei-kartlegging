@@ -13,7 +13,7 @@ Kvar natt tek Varde ein kopi av databasen og legg han i SharePoint-området **Va
   - `meta.json` – kva versjon kopien er frå og kor mange rader kvar tabell har.
 
   Ei mappe utan `meta.json` vart ikkje ferdig. Bruk ho ikkje.
-- `ledger/` – lista over det som er sletta på førespurnad. Ho vert lasta opp kvart kvarter når ho har endra seg. Den nyaste fila må alltid vere med når du gjenopprettar. Elles kan svar som er sletta etter siste nattkopi, kome attende.
+- `ledger/` – lista over det som er sletta på førespurnad. Sletting utløyser eksport, og ein tidsstyrt kontroll køyrer kvart kvarter. Sjekk tidspunktet for siste vellukka kontroll og ta alltid med den nyaste fila. Svar som er sletta etter siste eksport, kan kome attende.
 - `images/` – programmet Varde, éi fil per versjon.
 
 Kopiane er krypterte med age til tre nøklar: Oleksandr, Asbjørn og Bjarte. Kvar av dykk har sin private nøkkel, `varde-age.key`, på ein kryptert disk. Utan ein av dei tre nøklane kan ingen lese kopiane, heller ikkje Vardahei.
@@ -63,7 +63,7 @@ Dette steget gjer Oleksandr eller den som driv serveren (hosting-operatøren), i
 
    ```bash
    docker compose -f /opt/varde/compose.yml stop app
-   systemctl stop varde-backup.timer varde-ledger.timer
+   systemctl stop varde-backup.timer varde-ledger.timer varde-ledger.path
    ```
 
    Elles kan nattkopien ta ein kopi av ein halvferdig database.
@@ -87,7 +87,7 @@ Dette steget gjer Oleksandr eller den som driv serveren (hosting-operatøren), i
    ```
 
 7. Kontroller: `curl -s https://varde.vardahei.tech/health` skal vise `"status":"ok"` og versjonen frå `meta.json`. Logg inn i admin og sjå at rundane og svartala stemmer.
-8. Start tryggingskopieringa att: `systemctl start varde-backup.timer varde-ledger.timer`.
+8. Start tryggingskopieringa att med `systemctl start varde-backup.timer varde-ledger.timer varde-ledger.path`.
 
 ## 5. Gjenopprett på same server (til dømes etter ei mislukka migrering)
 

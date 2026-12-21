@@ -56,7 +56,7 @@ check_recipients() {
   # backup stays on X25519: every holder's age and the one in this image can read it (README §9.1).
   if grep -qE '^age1pq1' "$RECIPIENTS"; then die "$RECIPIENTS has a post-quantum key (age1pq1...); the backup takes X25519 keys: age-keygen -pq=false -o <file> (infra/README.md §9.1)"; fi
   local n
-  n="$(grep -cE '^age1[0-9a-z]{58}$' "$RECIPIENTS" || true)"
+  n="$(awk '/^age1[0-9a-z]{58}$/ && !seen[$0]++ { n++ } END { print n+0 }' "$RECIPIENTS")"
   [ "$n" -ge "$MIN_RECIPIENTS" ] || die "$RECIPIENTS has $n age keys, $MIN_RECIPIENTS needed (ADR-016: Oleksandr, Asbjørn, Bjarte)"
   # Every non-comment line must be a key: age -R would refuse it anyway, but later and less clearly.
   if grep -vE '^(#.*|age1[0-9a-z]{58}|)$' "$RECIPIENTS" >/dev/null; then die "$RECIPIENTS has a line that is not an age key"; fi
@@ -177,6 +177,9 @@ rotate() {
 
 ledger() {
   local t sql="BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;"$'\n' sum
+  # Stamp the export under the lock. Consecutive notifications can arrive within one second.
+  local TS
+  TS="$(date -u +%Y%m%dT%H%M%SZ_%N)"
   check_recipients > /dev/null
   mkdir "$W/ledger"
   for t in "${LEDGER_TABLES[@]}"; do

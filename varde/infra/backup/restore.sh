@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Restore of one nightly copy into a prepared varde database (IMPROVEMENT-PLAN 0.1, ADR-016; runbook
 # RESTORE.nn.md). Runs in the varde-backup image as a PostgreSQL superuser:
-#   restore.sh <nightly dir> <age identity> [ledger dir]
+#   restore.sh <nightly dir> <age identity> <ledger dir>
 # Target: VARDE_RESTORE_CONTAINER=<postgres container> (docker exec over its unix socket, docker socket
 # mounted; the shared instance allows superusers no other way) or local PG* env (pgexec.sh).
 # The target database must exist with the roles of varde-roles.sql and varde-db.sql applied (bootstrap.sh on
@@ -12,9 +12,9 @@
 # merged (ledger-merge.sh). After it: `ledger apply-db` and `retention run` (runbook §4, step 6).
 set -euo pipefail
 umask 077
-IN="${1:?usage: restore.sh <nightly dir> <age identity> [ledger dir]}"
-KEY="${2:?usage: restore.sh <nightly dir> <age identity> [ledger dir]}"
-LEDGER_DIR="${3:-}"
+IN="${1:?usage: restore.sh <nightly dir> <age identity> <ledger dir>}"
+KEY="${2:?usage: restore.sh <nightly dir> <age identity> <ledger dir>}"
+LEDGER_DIR="${3:?missing ledger directory}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=pgexec.sh
 . "$HERE/pgexec.sh"
@@ -26,6 +26,7 @@ die() {
 }
 q() { pg_psql -q -At -v ON_ERROR_STOP=1 -c "$1"; }
 for f in meta.json varde.dump.age; do [ -s "$IN/$f" ] || die "$IN/$f is missing (an unfinished run has no meta.json)"; done
+newest="$(bash "$HERE/read-ledger.sh" "$LEDGER_DIR" "$KEY" "$W/ledger")"
 # Event triggers off (superuser only): the login trigger must not fire while its table is replaced.
 export PGOPTIONS="-c event_triggers=off"
 [ "$(q 'SELECT rolsuper FROM pg_roles WHERE rolname = current_user')" = t ] || die "restore needs a superuser connection"
@@ -58,12 +59,5 @@ diff_out="$(jq -n --slurpfile a "$IN/meta.json" --slurpfile b "$W/counts.json" -
 [ -z "$diff_out" ] || die "row counts differ:"$'\n'"$diff_out"
 echo "ok   row counts as in meta.json"
 
-if [ -n "$LEDGER_DIR" ]; then
-  newest="$(find "$LEDGER_DIR" -maxdepth 1 -name '*.tar.age' | sort | tail -1)"
-  [ -n "$newest" ] || die "no *.tar.age in $LEDGER_DIR"
-  mkdir "$W/ledger"
-  age -d -i "$KEY" "$newest" | tar -C "$W/ledger" -xf -
-  echo "ok   $(bash "$HERE/ledger-merge.sh" "$W/ledger") from $(basename "$newest")"
-else
-  echo "WARN no ledger directory: deletions made after this copy are not applied" >&2
-fi
+merged="$(bash "$HERE/ledger-merge.sh" "$W/ledger")"
+echo "ok   $merged from $newest"

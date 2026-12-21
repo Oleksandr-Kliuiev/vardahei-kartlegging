@@ -221,12 +221,14 @@ SESSION_TTL_SECONDS=28800
 
 ## 9. Бэкап (план улучшений 0.1, ADR-016)
 
+Для обеих команд восстановления обязателен каталог с последней выгрузкой ledger. Если её нет, она не расшифровывается или не удаётся объединить таблицы, восстановление считается неуспешным. До открытия доступа сверить время последней успешной синхронизации, выполнить `ledger apply-db` и `retention run` по §4 инструкции. Если слияние прервалось после загрузки дампа, база остаётся закрытой до устранения ошибки и повторной проверки.
+
 Ночная копия базы `varde` и экспорт журнала удалений — в SharePoint-сайт `VardeBackup` (вариант A, решение Oleksandr 27.10). Скрипты, образ инструментов, systemd-юниты и тест — `infra/backup/` (на VPS — `/opt/varde/backup`, приходит rsync деплоя). Runbook восстановления для Oleksandr, Asbjørn и Bjarte — `infra/backup/RESTORE.nn.md` (лежит и в каждой копии, в `kit.tar.gz`). Тест без VPS и SharePoint: `bash infra/backup/test/backup.test.sh`.
 
 Что лежит в SharePoint (`<remote>` — `VARDE_BACKUP_REMOTE`):
 - `nightly/<UTC-время>/` — `varde.dump.age` (`pg_dump -Fc` ролью `varde_backup`, age на все ключи `recipients.txt`), `canary.age`, `kit.tar.gz` (скрипты и runbook, без секретов), `meta.json` (образ, последняя миграция, sha256 дампа, число строк каждой таблицы из того же snapshot). `meta.json` пишется последним: каталог без него — незаконченный прогон. Ротация — 35 дней, но не меньше 7 последних законченных копий;
 - `images/varde-api-<sha>.tar.gz` — образ api каждой версии, которую называет хотя бы одна копия;
-- `ledger/<UTC-время>.tar.age` — `deletion_request`, `deletion_tombstone`, `participant_tombstone` (CSV, один snapshot). Раз в 15 минут, только если журнал изменился. Не ротируется (ADR-017).
+- `ledger/<UTC-время>.tar.age` — `deletion_request`, `deletion_tombstone`, `participant_tombstone` (CSV, один snapshot). После транзакции с удалением приложение записывает пустой файл `/var/lib/varde/ledger-out/changed`. Юнит `varde-ledger.path` запускает экспорт. Таймер повторяет проверку каждые 15 минут, неизменившийся журнал пропускается. Соседние записи могут попасть в одну выгрузку. До успешной загрузки остаётся риск потери изменений при отказе VPS. Ротации нет (ADR-017).
 
 ### 9.1 Шаги Oleksandr (админ тенанта; секрет в чат не попадает)
 
@@ -269,7 +271,8 @@ systemctl start varde-backup.service varde-ledger.service
 journalctl -u varde-backup -u varde-ledger --since '-15 min' --no-pager | tail -20   # → done: nightly/<ts> …; ledger: …
 $C rclone lsf -R vardebackup:varde | head -20
 # 5. таймеры
-systemctl enable --now varde-backup.timer varde-ledger.timer
+systemctl enable --now varde-backup.timer varde-ledger.timer varde-ledger.path
+systemctl is-active varde-ledger.path
 systemctl list-timers 'varde-*' --no-pager
 ```
 
@@ -288,7 +291,7 @@ docker run --rm -v <каталог nightly>:/in:ro -v ~/varde-age.key:/key:ro -v
 
 Восстановление — `RESTORE.nn.md` §4–§5: `restore.sh` в образе бэкапа с примонтированным docker socket и `VARDE_RESTORE_CONTAINER=atlas-db-1`, суперпользователем через socket внутри контейнера (TCP суперпользователя к `varde` отвергает pg_hba). Таймеры на время восстановления останавливаются.
 
-Откат: `systemctl disable --now varde-backup.timer varde-ledger.timer`, удалить юниты из `/etc/systemd/system/`, `daemon-reload`. Копии в SharePoint остаются до решения Oleksandr.
+Для отката выполнить `systemctl disable --now varde-backup.timer varde-ledger.timer varde-ledger.path`, удалить юниты из `/etc/systemd/system/` и выполнить `daemon-reload`. Копии в SharePoint остаются до решения Oleksandr.
 
 ## Откат деплоя
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Export the Varde deletion ledger after a committed change
+
+[Path]
+PathChanged=/var/lib/varde/ledger-out/changed
+Unit=varde-ledger.service
+
+[Install]
+WantedBy=multi-user.target
