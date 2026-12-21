@@ -1,4 +1,5 @@
 import { type Prisma } from '@prisma/client';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { type ZipWriter, TextReader } from '@zip.js/zip.js';
 import { csv } from '../exports/csv.js';
 import { eraseUploads, PIECE } from './documents.service.js';
@@ -9,14 +10,15 @@ export async function forgetDocuments(
   client: string,
   who: string,
   reason: string,
-  dry: boolean,
+  preview: DeletionPreview | null,
 ) {
   if (!client) throw new Error('Client required');
-  if (!dry) eraseUploads(client);
-  const ids = (
-    await tx.clientDocument.findMany({ where: { client_id: client }, select: { id: true } })
-  ).map((r) => r.id);
-  if (dry || !ids.length) return ids.length;
+  const rows = await tx.$queryRaw<{ id: string; rev: string }[]>`
+    SELECT id, xmin::text AS rev FROM client_document WHERE client_id = ${client}::uuid ORDER BY id FOR UPDATE`;
+  preview?.include(rows);
+  if (!preview) eraseUploads(client);
+  const ids = rows.map((r) => r.id);
+  if (preview || !ids.length) return ids.length;
   const request = await tx.deletionRequest.create({
     data: {
       requested_by: who,

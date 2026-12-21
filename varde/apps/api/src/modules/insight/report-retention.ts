@@ -6,30 +6,43 @@
 // is in the ledger export, so a restore deletes them (and their items) again. The pattern of
 // insight-retention.ts; it runs before the highlights go, so the items are still there to count.
 import type { Prisma } from '@prisma/client';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { csv } from '../exports/csv.js';
 import { NAAR, OMR } from './report-input.js';
 
 type Db = Pick<Prisma.TransactionClient, 'clientReport' | 'clientReportItem' | 'deletionRequest'>;
 
 /** Deletes the client's report with its items, with its own `retention.forget` row in AuditLog (counts
- * only); a dry run only counts. Returns the number of items. */
+ * only). The history and report count even when the report has no items. */
 export async function forgetReport(
   tx: Db & Pick<Prisma.TransactionClient, 'auditLog' | '$queryRaw'>,
   client: string,
   who: string,
   reason: string,
-  dryRun: boolean,
-): Promise<number> {
+  preview: DeletionPreview | null,
+) {
   // Without a client, Prisma would read `client_id: undefined` as no filter at all.
   if (!client) throw new Error('forgetReport needs a client');
   // Locked as they are read: a save made meanwhile waits, so the ledger lists exactly what goes.
-  const ids = (
-    await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM client_report WHERE client_id = ${client}::uuid FOR UPDATE`
-  ).map((r) => r.id);
-  if (ids.length === 0) return 0;
-  const items = await tx.clientReportItem.count({ where: { report_id: { in: ids } } });
-  if (dryRun) return items;
+  const reports = await tx.$queryRaw<{ id: string; rev: string }[]>`
+    SELECT id, xmin::text AS rev FROM client_report WHERE client_id = ${client}::uuid ORDER BY id FOR UPDATE`;
+  const ids = reports.map((r) => r.id);
+  const items = await tx.$queryRaw<unknown[]>`
+    SELECT i.id, i.xmin::text AS rev FROM client_report_item i
+    JOIN client_report r ON r.id = i.report_id WHERE r.client_id = ${client}::uuid ORDER BY i.id FOR UPDATE OF i`;
+  const history = await tx.$queryRaw<unknown[]>`
+    SELECT e.report_id, e.version, e.xmin::text AS rev FROM client_report_export e
+    JOIN client_report r ON r.id = e.report_id WHERE r.client_id = ${client}::uuid
+    ORDER BY e.report_id, e.version FOR UPDATE OF e`;
+  preview?.include(reports);
+  preview?.include(items);
+  preview?.include(history);
+  const counts = {
+    reports: ids.length,
+    report_items: items.length,
+    report_exports: history.length,
+  };
+  if (preview || !ids.length) return counts;
   const request = await tx.deletionRequest.create({
     data: {
       requested_by: who,
@@ -44,10 +57,10 @@ export async function forgetReport(
       who,
       what: 'retention.forget',
       target: request.id,
-      details: { scope: 'client', reason, reports: ids.length, report_items: items },
+      details: { scope: 'client', reason, ...counts },
     },
   });
-  return items;
+  return counts;
 }
 
 /** After a restore: reports deleted on request are deleted again (their items with them). */

@@ -6,6 +6,7 @@
 import type { Prisma } from '@prisma/client';
 import { auditWho } from '../auth/audit-who.js';
 import type { RowsDb } from './rows.js';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { type PrivacySession, UnauthorizedError } from './types.js';
 
 export const PARTICIPANTS_AUDIT = 'privacy.participants';
@@ -542,20 +543,26 @@ export class ParticipantStore {
     email: string,
     who: string,
     reason: string,
-    dryRun = false,
+    preview: DeletionPreview | null,
   ): Promise<ParticipantDeleteCounts> {
     await lockEmail(tx, email);
-    const contact = await tx.contact.findUnique({
-      where: { email },
-      select: { id: true, _count: { select: { registrations: true } } },
-    });
-    const registrations = contact?._count.registrations ?? 0;
+    const contacts = await tx.$queryRaw<{ id: string; rev: string }[]>`
+      SELECT id, xmin::text AS rev FROM contact WHERE email = ${email} FOR UPDATE`;
+    const contact = contacts[0];
+    const rows = contact
+      ? await tx.$queryRaw<{ id: string; rev: string }[]>`
+      SELECT id, xmin::text AS rev FROM registration WHERE contact_id = ${contact.id}::uuid
+      ORDER BY id FOR UPDATE`
+      : [];
+    preview?.include(contacts);
+    preview?.include(rows);
+    const registrations = rows.length;
     const counts = {
       contacts: contact ? 1 : 0,
       registrations,
       total: (contact ? 1 : 0) + registrations,
     };
-    if (dryRun || !contact) return counts;
+    if (preview || !contact) return counts;
     const request = await tx.deletionRequest.create({
       data: { requested_by: who, reason, scope: 'participant', scope_ref: { contact: contact.id } },
     });

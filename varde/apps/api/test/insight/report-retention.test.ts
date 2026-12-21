@@ -102,11 +102,12 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
   });
 
   it('forget by client: a dry run counts, the real run deletes the report with counts in AuditLog, the ledger deletes a restored copy again', async () => {
-    const forget = (dry_run: boolean) =>
+    const forget = (dry_run: boolean, preview_id?: string) =>
       call('POST', '/api/admin/retention/forget', {
         scope: { scope: 'client', client: clientA },
         reason: 'Kunden ba om sletting (test)',
         dry_run,
+        preview_id,
       });
     const preview = await forget(true);
     expect(preview.statusCode, preview.body).toBe(201);
@@ -117,13 +118,31 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
         interviews: number;
         total: number;
       }>(),
-    ).toMatchObject({ highlights: 2, report_items: 2, interviews: 1, total: 5 });
+    ).toMatchObject({
+      highlights: 2,
+      report_items: 2,
+      interviews: 1,
+      reports: 1,
+      report_exports: 0,
+      total: 6,
+    });
     expect(await t.prisma.clientReport.count({ where: { client_id: clientA } })).toBe(1);
     const kept = await t.prisma.clientReport.findUniqueOrThrow({ where: { client_id: clientA } });
     const old = { report_id: kept.id, version: 0, parts: {}, exported_at: new Date() };
     const versions = () => t.prisma.clientReportExport.count({ where: { report_id: kept.id } });
     await t.prisma.clientReportExport.create({ data: old });
-    const done = await forget(false);
+    expect(
+      (await forget(false, preview.json<{ preview_id: string }>().preview_id)).statusCode,
+    ).toBe(409);
+    expect(await versions()).toBe(1);
+    const fresh = await forget(true);
+    expect(fresh.json()).toMatchObject({
+      reports: 1,
+      report_items: 2,
+      report_exports: 1,
+      total: 7,
+    });
+    const done = await forget(false, fresh.json<{ preview_id: string }>().preview_id);
     expect(await versions()).toBe(0);
     expect(done.json<{ report_items: number }>().report_items).toBe(2);
     expect(await t.prisma.clientReport.count({ where: { client_id: clientA } })).toBe(0);
@@ -142,10 +161,17 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
       reason: 'Kunden ba om sletting (test)',
       reports: 1,
       report_items: 2,
+      report_exports: 1,
     });
     // A restore brings the report back; the ledger (as `ledger apply-db` runs it) takes it away again.
     await t.prisma.clientReport.create({ data: { id: kept.id, client_id: clientA } });
     await t.prisma.clientReportExport.create({ data: old });
+    expect((await forget(true)).json()).toMatchObject({
+      reports: 1,
+      report_items: 0,
+      report_exports: 1,
+      total: 2,
+    });
     const gone = await t.app.get(DeletionLedger).apply();
     expect(await versions()).toBe(0);
     expect(gone).toBeGreaterThanOrEqual(1);

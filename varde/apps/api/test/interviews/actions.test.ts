@@ -1,3 +1,4 @@
+import { previewId } from '../support/forget.js';
 // 2.22b on Postgres: actions of the catalogue chosen under «Konklusjon og tiltak» (decision 3.3 of 07.11).
 // The choice is one more field of the answer, saved against the value last seen (409 when stale), only
 // with ids of the catalogue and never in a finished conversation; an action that stays keeps its
@@ -547,10 +548,14 @@ describe('data class samtale: handover and forget (2.22b)', () => {
 
   it('forget by client takes its chosen actions with the conversation; the other client keeps its own', async () => {
     expect(await t.prisma.interviewAction.count({ where: { interview_id: talkA } })).toBe(2);
-    const done = await t.call('POST', '/api/admin/retention/forget', {
+    const input = {
       scope: { scope: 'client', client: clientA },
       reason: 'Kunden ba om sletting (test)',
+    };
+    const done = await t.call('POST', '/api/admin/retention/forget', {
+      ...input,
       dry_run: false,
+      preview_id: await previewId(t.call, input),
     });
     expect(done.statusCode, done.body).toBe(201);
     expect(await t.prisma.interviewAction.count({ where: { interview_id: talkA } })).toBe(0);

@@ -1,3 +1,4 @@
+import { confirmForget } from '../support/forget.js';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -82,7 +83,9 @@ it('dry-run shows both parts and makes no ledger entry', async () => {
     leader: preview.leader,
     interviews: 0,
     highlights: 0,
+    reports: 0,
     report_items: 0,
+    report_exports: 0,
     total: preview.total,
   });
   expect(JSON.stringify(looked)).not.toContain(r.client_id);
@@ -100,23 +103,29 @@ it.each(['ØH', 'Z', 'ZZTESTAB', ' øh '])(
           answers: { F12: 'ja' },
         }),
       );
-      const response = await f.app
-        .getHttpAdapter()
-        .getInstance()
-        .inject({
-          method: 'POST',
-          url: '/api/admin/retention/forget',
-          headers: { cookie: cookieHeader(f.cookie) },
-          payload: {
-            scope: {
-              scope: 'respondent',
-              client: live.rc.client_id,
-              round: live.round.id,
-              respondent_key: input,
+      const send = (dry_run: boolean, preview_id?: string) =>
+        f.app
+          .getHttpAdapter()
+          .getInstance()
+          .inject({
+            method: 'POST',
+            url: '/api/admin/retention/forget',
+            headers: { cookie: cookieHeader(f.cookie) },
+            payload: {
+              scope: {
+                scope: 'respondent',
+                client: live.rc.client_id,
+                round: live.round.id,
+                respondent_key: input,
+              },
+              reason: 'Syntetisk førespurnad',
+              dry_run,
+              preview_id,
             },
-            reason: 'Syntetisk førespurnad',
-          },
-        });
+          });
+      expect((await send(false)).statusCode).toBe(409);
+      const preview = await send(true);
+      const response = await send(false, preview.json<{ preview_id: string }>().preview_id);
       expect(response.statusCode).toBe(201);
       expect(response.json()).toMatchObject({ common: 1, leader: 0 });
       expect(await storedSubmissions(live.rc.id)).toEqual([]);
@@ -143,6 +152,49 @@ it.each(['', '   ', 'ZZTESTABC'])(
     expect(response.statusCode).toBe(400);
   },
 );
+it('binds confirmation to the session, reason and exact rows, including same-count replacements', async () => {
+  const live = await submissionRound(f);
+  const scope = {
+    scope: 'respondent' as const,
+    client: live.rc.client_id,
+    round: live.round.id,
+    respondent_key: 'ZZTEST',
+  };
+  const add = () =>
+    withPg((db) =>
+      insertResponse(db, { round_client_id: live.rc.id, respondent_key: scope.respondent_key }),
+    );
+  const requests = await f.prisma.deletionRequest.count();
+  try {
+    await add();
+    const preview = await forget.forget(scope, 'synthetic', f.session, true);
+    const confirm = (session = f.session, reason = 'synthetic') =>
+      forget.forget(scope, reason, session, false, preview.preview_id);
+    await expect(confirm({ ...f.session, sid: randomUUID() })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(confirm(f.session, 'changed')).rejects.toMatchObject({ status: 409 });
+    await add();
+    await expect(confirm()).rejects.toMatchObject({ status: 409 });
+    await expect(forget.forget(scope, 'synthetic', f.session, true)).rejects.toMatchObject({
+      status: 409,
+    });
+    const rows = await storedSubmissions(live.rc.id);
+    expect(rows).toHaveLength(2);
+    await withPg((db) => db.query('DELETE FROM response WHERE round_client_id = $1', [live.rc.id]));
+    await add();
+    await expect(confirm()).rejects.toMatchObject({ status: 409 });
+    expect(await f.prisma.deletionRequest.count()).toBe(requests);
+    expect(await storedSubmissions(live.rc.id)).toHaveLength(1);
+    const fresh = await forget.forget(scope, 'synthetic', f.session, true);
+    const remove = () => forget.forget(scope, 'synthetic', f.session, false, fresh.preview_id);
+    expect((await remove()).total).toBe(1);
+    await expect(remove()).rejects.toMatchObject({ status: 409 });
+    expect(await f.prisma.deletionRequest.count()).toBe(requests + 1);
+  } finally {
+    await cleanupSubmissions(f.prisma, [live.round.id]);
+  }
+});
 it('anonymous respondent scope is rejected', async () => {
   const r = await first(f.anon);
   await expect(
@@ -162,7 +214,8 @@ it('anonymous leader ID from actual endpoint deletes only the leader part', asyn
   const id = result.json<{ rows: { submission_id: string }[] }>().rows[0]!.submission_id;
   const before = await count();
   expect(
-    await forget.forget(
+    await confirmForget(
+      forget,
       { scope: 'submissions', submission_ids: [id] },
       'synthetic leader',
       f.session,
@@ -180,7 +233,8 @@ it('anonymous leader ID from actual endpoint deletes only the leader part', asyn
 it('common anonymous part can be removed by submission ID', async () => {
   const r = await first(f.anon);
   expect(
-    await forget.forget(
+    await confirmForget(
+      forget,
       { scope: 'submissions', submission_ids: [r.submission_id] },
       'synthetic common',
       f.session,
@@ -199,7 +253,8 @@ it('released snapshots remain byte-for-byte identical after identified deletion'
     );
   const before = await snapshots();
   const r = await first(f.tryggleik);
-  await forget.forget(
+  await confirmForget(
+    forget,
     {
       scope: 'respondent',
       client: r.client_id,
@@ -217,9 +272,9 @@ it('released snapshots remain byte-for-byte identical after identified deletion'
 it('repeat is idempotent with no extra request or tombstone', async () => {
   const r = await first(f.ki);
   const scope = { scope: 'submissions' as const, submission_ids: [r.submission_id] };
-  await forget.forget(scope, 'synthetic', f.session);
+  await confirmForget(forget, scope, 'synthetic', f.session);
   const n = await f.prisma.deletionRequest.count();
-  expect((await forget.forget(scope, 'synthetic', f.session)).total).toBe(0);
+  expect((await confirmForget(forget, scope, 'synthetic', f.session)).total).toBe(0);
   expect(await f.prisma.deletionRequest.count()).toBe(n);
 });
 it('reimport suppresses removed parts and never resurrects them', async () => {
@@ -240,6 +295,8 @@ it('reimport suppresses removed parts and never resurrects them', async () => {
 });
 it('audit failure rolls deletion and tombstones back together', async () => {
   const r = await first(f.ki);
+  const scope = { scope: 'submissions' as const, submission_ids: [r.submission_id] };
+  const preview = await forget.forget(scope, 'synthetic', f.session, true);
   const real = f.prisma.$transaction.bind(f.prisma);
   const before = await count();
   const spy = vi.spyOn(f.prisma, '$transaction').mockImplementation((fn: unknown) =>
@@ -250,11 +307,7 @@ it('audit failure rolls deletion and tombstones back together', async () => {
   );
   try {
     await expect(
-      forget.forget(
-        { scope: 'submissions', submission_ids: [r.submission_id] },
-        'synthetic',
-        f.session,
-      ),
+      forget.forget(scope, 'synthetic', f.session, false, preview.preview_id),
     ).rejects.toThrow('audit down');
   } finally {
     spy.mockRestore();
@@ -275,7 +328,8 @@ it('ledger removes a restored row by identity and is idempotent', async () => {
         )
       ).rows[0]!.v,
   );
-  await forget.forget(
+  await confirmForget(
+    forget,
     { scope: 'submissions', submission_ids: [r.submission_id] },
     'synthetic restore',
     f.session,
@@ -294,6 +348,8 @@ it('real forget serializes against replay using the same UUID advisory lock', as
   try {
     const sent = await postSubmission(f, live.code, body);
     expect(sent.statusCode).toBe(201);
+    const scope = { scope: 'submissions' as const, submission_ids: [body.submission_id] };
+    const preview = await forget.forget(scope, 'synthetic replay', f.session, true);
     const quota = vi.spyOn(f.app.get(QuotaService), 'consume');
     await withPg(async (c) => {
       await c.query('BEGIN');
@@ -304,6 +360,8 @@ it('real forget serializes against replay using the same UUID advisory lock', as
           { scope: 'submissions', submission_ids: [body.submission_id] },
           'synthetic replay',
           f.session,
+          false,
+          preview.preview_id,
         )
         .then((r) => {
           completed = true;
@@ -326,7 +384,8 @@ it('real forget serializes against replay using the same UUID advisory lock', as
 it('client scope removes all surveys, both parts and free text, without another client', async () => {
   const r = await first(f.tryggleik);
   const before = await count();
-  const n = await forget.forget(
+  const n = await confirmForget(
+    forget,
     { scope: 'client', client: r.client_id },
     'synthetic full client',
     f.session,

@@ -1,3 +1,4 @@
+import { previewId } from '../support/forget.js';
 // Real guard, Fastify stream, PostgreSQL, report and retention ledger.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
@@ -112,10 +113,11 @@ it('does not store a file that was still being read when the client was erased',
     .upload(a, body, { audit: 'test:late', name: 'Syntetisk admin' });
   const outcome = expect(sent).rejects.toMatchObject({ status: 409 });
   body.write('{"name":"sein.pdf"}\n');
+  const input = { scope: { scope: 'client', client: a }, reason: 'Syntetisk' };
   const erased = await t.call('POST', '/api/admin/retention/forget', {
-    scope: { scope: 'client', client: a },
-    reason: 'Syntetisk',
+    ...input,
     dry_run: false,
+    preview_id: await previewId(t.call, input),
   });
   expect(erased.json()).toMatchObject({ dry_run: false, total: 0 });
   body.end(pdf('Sein fil'));
@@ -240,13 +242,16 @@ it('hands over an original and text and erases both on client forget, including 
   expect(await plain.getData(new TextWriter())).toEqual('Kontroll av kopi');
   await reader.close();
   const saved = await t.prisma.clientDocument.findUniqueOrThrow({ where: { id } });
+  let preview_id: string | undefined;
   for (const dry_run of [true, false]) {
     const response = await t.call('POST', '/api/admin/retention/forget', {
       scope: { scope: 'client', client: a },
       reason: 'Sletting av prøvedokument',
       dry_run,
+      preview_id,
     });
-    expect(response.json()).toMatchObject({ documents: 1, highlights: 1, total: 2 });
+    if (dry_run) preview_id = response.json<{ preview_id: string }>().preview_id;
+    expect(response.json()).toMatchObject({ documents: 1, highlights: 1, reports: 1, total: 3 });
     expect(await t.prisma.clientDocument.count({ where: { id } })).toBe(dry_run ? 1 : 0);
     expect(await t.prisma.clientHighlight.count({ where: { document_id: id } })).toBe(
       dry_run ? 1 : 0,

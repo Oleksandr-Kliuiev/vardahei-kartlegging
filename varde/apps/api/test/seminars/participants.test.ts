@@ -1,3 +1,4 @@
+import { previewId } from '../support/forget.js';
 // 3.1 (integration): personal data of seminars. Two consents (decision 16.10): the required one
 // on the registration, the optional one to invitations on the contact. The participant list is
 // read under AuditLog; the daily job deletes registrations 90 days after the seminar and, in the
@@ -120,7 +121,12 @@ describe('participant list (class rows of seminars)', () => {
     expect(before.invite_consent_version).toBeNull();
     // Another seminar, box for invitations ticked: the consent is added, nothing else changes.
     expect(
-      await register(t, two.id, email(t, 'r'), { name: 'ZZ Andre', company: 'Anna AS', lang: 'en', invite: true }),
+      await register(t, two.id, email(t, 'r'), {
+        name: 'ZZ Andre',
+        company: 'Anna AS',
+        lang: 'en',
+        invite: true,
+      }),
     ).toBe(true);
     const after = (await contactsOf(t)).find((c) => c.email === email(t, 'r'))!;
     expect(after.invite_consent_version).toBe('invitasjon-v1');
@@ -130,7 +136,11 @@ describe('participant list (class rows of seminars)', () => {
     expect((await contactsOf(t)).find((c) => c.email === email(t, 'r'))).toEqual(after);
     // The consent of each registration is on the registration.
     const second = (await registrationsOf(two.id))[0]!;
-    expect(second).toMatchObject({ contact_id: before.id, lang: 'en', consent_version: 'pamelding-v1' });
+    expect(second).toMatchObject({
+      contact_id: before.id,
+      lang: 'en',
+      consent_version: 'pamelding-v1',
+    });
     expect(Date.now() - second.consent_at.getTime()).toBeLessThan(60_000);
     expect(await registrationsOf(one.id)).toHaveLength(1);
   });
@@ -154,14 +164,18 @@ describe('participant list (class rows of seminars)', () => {
     });
     expect(audit.details).toEqual({ fields: ['name', 'company'] });
     expect(JSON.stringify(audit)).not.toMatch(/ZZ |AS|example\.test/);
-    const client = await t.prisma.client.create({ data: { slug: `${t.mark}-edit`, name: `Syntetisk kunde ${t.mark}` } });
+    const client = await t.prisma.client.create({
+      data: { slug: `${t.mark}-edit`, name: `Syntetisk kunde ${t.mark}` },
+    });
     expect((await put({ name: 'ZZ Rett', client: client.id })).statusCode).toBe(200);
     expect((await contactsOf(t)).find((x) => x.id === c.id)).toMatchObject({
       company: client.name,
       client_id: client.id,
     });
     // The role at the client: written here, kept when the field is left out, cleared when empty.
-    expect((await put({ name: 'ZZ Rett', client: client.id, role: 'dagleg leiar' })).statusCode).toBe(200);
+    expect(
+      (await put({ name: 'ZZ Rett', client: client.id, role: 'dagleg leiar' })).statusCode,
+    ).toBe(200);
     expect((await contactsOf(t)).find((x) => x.id === c.id)!.role_at_client).toBe('dagleg leiar');
     const roled = await t.prisma.auditLog.findFirstOrThrow({
       where: { what: 'seminars.contact.update', target: `contact:${c.id}` },
@@ -177,11 +191,15 @@ describe('participant list (class rows of seminars)', () => {
       'Vel ein kunde eller skriv namnet på bedrifta.',
     );
     expect((await put({ name: ' ', company: 'X' })).statusCode).toBe(400);
-    expect((await put({ name: 'ZZ', company: 'X' }, '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+    expect(
+      (await put({ name: 'ZZ', company: 'X' }, '00000000-0000-4000-8000-000000000000')).statusCode,
+    ).toBe(404);
     // The admin withdraws the consent to invitations (never gives it); AuditLog names the field.
     await register(t, s.id, email(t, 'withdraw'), { invite: true });
     const w = (await contactsOf(t)).find((x) => x.email === email(t, 'withdraw'))!;
-    expect((await put({ name: w.name, company: w.company, withdraw_invite: true }, w.id)).statusCode).toBe(200);
+    expect(
+      (await put({ name: w.name, company: w.company, withdraw_invite: true }, w.id)).statusCode,
+    ).toBe(200);
     expect((await contactsOf(t)).find((x) => x.id === w.id)).toMatchObject({
       invite_consent_version: null,
       invite_consent_at: null,
@@ -190,9 +208,13 @@ describe('participant list (class rows of seminars)', () => {
       where: { what: 'seminars.contact.update', target: `contact:${w.id}` },
     });
     expect(withdrawn.details).toEqual({ fields: ['invite'] });
-    expect((await put({ name: w.name, company: w.company, invite: true }, w.id)).statusCode).toBe(400);
+    expect((await put({ name: w.name, company: w.company, invite: true }, w.id)).statusCode).toBe(
+      400,
+    );
     // The edit does not count as the yearly check either.
-    expect((await contactsOf(t)).find((x) => x.id === c.id)!.last_confirmed_at).toEqual(c.last_confirmed_at);
+    expect((await contactsOf(t)).find((x) => x.id === c.id)!.last_confirmed_at).toEqual(
+      c.last_confirmed_at,
+    );
   });
 });
 
@@ -299,7 +321,10 @@ describe('«Fjern påmelding» (admin)', () => {
     const url = `/api/admin/seminars/${s.id}/registrations/${reg!.id}`;
     expect((await t.call('DELETE', url, undefined, { cookie: '' })).statusCode).toBe(401);
     // A registration of another seminar is not found through this seminar.
-    expect((await t.call('DELETE', `/api/admin/seminars/${other.id}/registrations/${reg!.id}`)).statusCode).toBe(404);
+    expect(
+      (await t.call('DELETE', `/api/admin/seminars/${other.id}/registrations/${reg!.id}`))
+        .statusCode,
+    ).toBe(404);
     expect((await t.call('DELETE', url)).statusCode).toBe(200);
     expect(await registrationsOf(s.id)).toHaveLength(0);
     expect((await contactsOf(t)).some((c) => c.email === email(t, 'remove'))).toBe(true);
@@ -311,7 +336,9 @@ describe('«Fjern påmelding» (admin)', () => {
     // The same for a contact that wants invitations: it stays after the run, the other goes.
     await register(t, s.id, email(t, 'remove-invite'), { invite: true });
     const [kept] = await registrationsOf(s.id);
-    expect((await t.call('DELETE', `/api/admin/seminars/${s.id}/registrations/${kept!.id}`)).statusCode).toBe(200);
+    expect(
+      (await t.call('DELETE', `/api/admin/seminars/${s.id}/registrations/${kept!.id}`)).statusCode,
+    ).toBe(200);
     await t.app.get(RetentionRun).run();
     const left = (await contactsOf(t)).map((c) => c.email);
     expect(left).not.toContain(email(t, 'remove'));
@@ -358,7 +385,10 @@ describe('retention (1.31 job, classes registration and contact)', () => {
     });
     expect(await t.prisma.auditLog.count({ where: { what: 'retention.run' } })).toBe(audit + 1);
     expect(journal[0]?.who).toBe('system:retention');
-    expect(journal[0]?.details).toMatchObject({ registration: real.registration, contact: real.contact });
+    expect(journal[0]?.details).toMatchObject({
+      registration: real.registration,
+      contact: real.contact,
+    });
     expect(JSON.stringify(journal)).not.toMatch(/example\.test|ZZ Deltakar/);
 
     const again = await t.app.get(RetentionRun).run();
@@ -466,7 +496,17 @@ describe('deletion on request, scope «Deltakar» (by e-mail)', () => {
     const requests = await t.prisma.deletionRequest.count();
     const previews = await t.prisma.auditLog.count({ where: { what: 'retention.forget.preview' } });
     const preview = await t.call('POST', '/api/admin/retention/forget', body(true));
-    expect(preview.json()).toEqual({ dry_run: true, contacts: 1, registrations: 2, total: 3 });
+    const { preview_id, ...counts } = preview.json<{
+      preview_id: string;
+      [key: string]: unknown;
+    }>();
+    expect(preview_id).toMatch(/^\d+\.[A-Za-z0-9_-]+$/);
+    expect(counts).toEqual({
+      dry_run: true,
+      contacts: 1,
+      registrations: 2,
+      total: 3,
+    });
     expect(await t.prisma.deletionRequest.count()).toBe(requests);
     // The dry run is in AuditLog: who looked and the counts, nothing else.
     const looked = await t.prisma.auditLog.findMany({
@@ -474,7 +514,9 @@ describe('deletion on request, scope «Deltakar» (by e-mail)', () => {
       orderBy: { at: 'desc' },
       take: 1,
     });
-    expect(await t.prisma.auditLog.count({ where: { what: 'retention.forget.preview' } })).toBe(previews + 1);
+    expect(await t.prisma.auditLog.count({ where: { what: 'retention.forget.preview' } })).toBe(
+      previews + 1,
+    );
     expect(looked[0]).toMatchObject({
       who: 'entra:test:seminar-admin',
       target: null,
@@ -482,7 +524,10 @@ describe('deletion on request, scope «Deltakar» (by e-mail)', () => {
     });
     expect(JSON.stringify(looked)).not.toMatch(/example\.test|førespurnad|Gløym/);
 
-    const done = await t.call('POST', '/api/admin/retention/forget', body(false));
+    const done = await t.call('POST', '/api/admin/retention/forget', {
+      ...body(false),
+      preview_id,
+    });
     expect(done.json()).toEqual({ dry_run: false, contacts: 1, registrations: 2, total: 3 });
     expect((await contactsOf(t)).some((c) => c.email === address)).toBe(false);
     expect(await registrationsOf(one.id)).toHaveLength(0);
@@ -503,11 +548,11 @@ describe('deletion on request, scope «Deltakar» (by e-mail)', () => {
     expect(JSON.stringify([request, audit])).not.toMatch(/example\.test|Gløym/);
 
     // Unknown address: nothing to do, no ledger entry; the answer does not say more than counts.
-    const none = await t.call(
-      'POST',
-      '/api/admin/retention/forget',
-      body(false, email(t, 'never')),
-    );
+    const absent = body(false, email(t, 'never'));
+    const none = await t.call('POST', '/api/admin/retention/forget', {
+      ...absent,
+      preview_id: await previewId(t.call, absent),
+    });
     expect(none.json()).toEqual({ dry_run: false, contacts: 0, registrations: 0, total: 0 });
     expect(await t.prisma.deletionRequest.count()).toBe(requests + 1);
     expect(
@@ -525,16 +570,18 @@ describe('deletion on request, scope «Deltakar» (by e-mail)', () => {
     const address = email(t, 'restore');
     await register(t, s.id, address);
     const old = (await contactsOf(t)).find((c) => c.email === address)!;
+    const input = { scope: { scope: 'participant', email: address }, reason: 'Syntetisk' };
     await t.call('POST', '/api/admin/retention/forget', {
-      scope: { scope: 'participant', email: address },
-      reason: 'Syntetisk',
+      ...input,
+      dry_run: false,
+      preview_id: await previewId(t.call, input),
     });
     // The restored dump still has the contact and its registration (same ids).
     await withPg(async (c) => {
-      await c.query(
-        `INSERT INTO contact (id, name, email, company) VALUES ($1, 'ZZ', $2, 'x')`,
-        [old.id, address],
-      );
+      await c.query(`INSERT INTO contact (id, name, email, company) VALUES ($1, 'ZZ', $2, 'x')`, [
+        old.id,
+        address,
+      ]);
       await c.query(
         `INSERT INTO registration (seminar_id, contact_id, lang, consent_version, consent_at) VALUES ($1, $2, 'nn', 'pamelding-v1', now())`,
         [s.id, old.id],

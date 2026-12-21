@@ -271,7 +271,8 @@ it('documents follow with their originals, and LES-MEG names them only when ther
 });
 it('a file made before an erasure can no longer be taken', async () => {
   const made = await service.create((await client()).id, 'Syntetisk', 'Mottakar', f.session);
-  const forget = (dry_run: boolean) =>
+  const id = randomUUID();
+  const forget = (dry_run: boolean, preview_id?: string) =>
     f.app
       .getHttpAdapter()
       .getInstance()
@@ -280,15 +281,19 @@ it('a file made before an erasure can no longer be taken', async () => {
         url: '/api/admin/retention/forget',
         headers: { cookie: cookieHeader(f.cookie) },
         payload: {
-          scope: { scope: 'submissions', submission_ids: [randomUUID()] },
+          scope: { scope: 'submissions', submission_ids: [id] },
           reason: 'Syntetisk',
           dry_run,
+          preview_id,
         },
       });
-  expect((await forget(true)).statusCode).toBe(201);
+  const preview = await forget(true);
+  expect(preview.statusCode).toBe(201);
   const other = await service.create((await client()).id, 'Syntetisk', 'Mottakar', f.session);
   expect((await collect(service.take(other.handover_id))).length).toBeGreaterThan(0);
-  expect((await forget(false)).statusCode).toBe(201);
+  expect((await forget(false, preview.json<{ preview_id: string }>().preview_id)).statusCode).toBe(
+    201,
+  );
   expect(() => service.take(made.handover_id)).toThrow('Fila finst ikkje lenger.');
 });
 it('breaks the download off when a document cannot be read', async () => {

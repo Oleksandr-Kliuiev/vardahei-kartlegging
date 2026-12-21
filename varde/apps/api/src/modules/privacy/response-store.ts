@@ -2,7 +2,8 @@
 // Never returns `answers` or `respondent_key`. In the allow-list of varde/privacy-only-release;
 // reached from outside only as `PrivacyService.store`.
 import type { Prisma } from '@prisma/client';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import type { Part } from '@varde/schema/metrics/populations';
 
 export interface ResponsePart {
@@ -55,7 +56,7 @@ export class ResponseStore {
     scope: DeleteScope,
     who: string,
     reason: string,
-    dryRun = false,
+    preview: DeletionPreview | null,
   ): Promise<DeleteCounts> {
     if (scope.scope === 'respondent') {
       if (scope.round) {
@@ -81,7 +82,9 @@ export class ResponseStore {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
     const found = await tx.response.findMany({
       where: { AND: [where, { submission_id: { in: ids } }] },
+      orderBy: { submission_id: 'asc' },
       select: {
+        id: true,
         submission_id: true,
         part: true,
         content_hash: true,
@@ -90,12 +93,22 @@ export class ResponseStore {
         round_client: { select: { round_id: true, client_id: true } },
       },
     });
+    if (scope.scope === 'respondent') {
+      const parts = found.map((r) => r.round_client.round_id + '/' + r.part);
+      if (new Set(parts).size !== parts.length)
+        throw new ConflictException(
+          'Fleire svar har dei same initialane i éin runde. Sjekk svara og vel innsendingar med ID.',
+        );
+    }
+    preview?.include(
+      found.map((r) => [r.id, r.submission_id, r.content_hash, r.part, r.round_client]),
+    );
     const counts = {
       common: found.filter((r) => r.part === 'common').length,
       leader: found.filter((r) => r.part === 'leader').length,
       total: found.length,
     };
-    if (dryRun || !found.length) return counts;
+    if (preview || !found.length) return counts;
     const request = await tx.deletionRequest.create({
       data: { requested_by: who, reason, scope: scope.scope, scope_ref: scope },
     });

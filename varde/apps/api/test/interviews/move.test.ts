@@ -1,3 +1,4 @@
+import { previewId } from '../support/forget.js';
 // The concept of Samtalar, «ошиблись клиентом»: a conversation started with the wrong client moves in
 // «Endre» (the same call as the people and the day) to the right client of the round, with all that is
 // written in it, until it is finished. The wrong client is back as not started, one conversation per
@@ -224,15 +225,17 @@ describe('a conversation started with the wrong client', () => {
       const id = view.interviews.find((v) => v.client.id === x)!.id;
       expect((await start(id)).statusCode).toBe(201);
 
+      const input = { scope: { scope: 'client', client: x }, reason: 'test' };
+      const preview_id = await previewId(t.call, input);
       const [, forgot] = await Promise.all([
         move(id, x, y),
         t.call('POST', '/api/admin/retention/forget', {
-          scope: { scope: 'client', client: x },
-          reason: 'test',
+          ...input,
+          preview_id,
           dry_run: false,
         }),
       ]);
-      expect(forgot.statusCode, forgot.body).toBeLessThan(300);
+      expect([201, 409], forgot.body).toContain(forgot.statusCode);
 
       const still = await t.prisma.interview.findUnique({ where: { id } });
       const requests = await t.prisma.deletionRequest.findMany({
@@ -242,9 +245,13 @@ describe('a conversation started with the wrong client', () => {
         (q) => (q.scope_ref as { interviews?: string[] }).interviews ?? [],
       );
       if (still) {
+        expect(forgot.statusCode).toBe(409);
         expect(still.client_id).toBe(y);
         expect(listed).not.toContain(id);
-      } else expect(listed).toContain(id);
+      } else {
+        expect(forgot.statusCode).toBe(201);
+        expect(listed).toContain(id);
+      }
     }
   });
 

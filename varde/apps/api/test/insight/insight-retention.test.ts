@@ -72,11 +72,12 @@ describe('data class innsikt: handover, forget and the ledger (2.23)', () => {
   });
 
   it('forget by client: a dry run counts, the real run deletes with the count in AuditLog, the ledger deletes a restored copy again', async () => {
-    const forget = (dry_run: boolean) =>
+    const forget = (dry_run: boolean, preview_id?: string) =>
       call('POST', '/api/admin/retention/forget', {
         scope: { scope: 'client', client: clientA },
         reason: 'Kunden ba om sletting (test)',
         dry_run,
+        preview_id,
       });
     const preview = await forget(true);
     expect(preview.statusCode, preview.body).toBe(201);
@@ -89,7 +90,7 @@ describe('data class innsikt: handover, forget and the ledger (2.23)', () => {
     );
     expect(await t.prisma.clientHighlight.count({ where: { client_id: clientA } })).toBe(2);
     const kept = await t.prisma.clientHighlight.findMany({ where: { client_id: clientA } });
-    const done = await forget(false);
+    const done = await forget(false, preview.json<{ preview_id: string }>().preview_id);
     expect(done.json<{ highlights: number }>().highlights).toBe(2);
     expect(await t.prisma.clientHighlight.count({ where: { client_id: clientA } })).toBe(0);
     const request = await t.prisma.deletionRequest.findFirstOrThrow({

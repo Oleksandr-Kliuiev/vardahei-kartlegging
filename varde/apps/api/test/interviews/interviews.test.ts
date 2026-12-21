@@ -376,11 +376,12 @@ describe('data class samtale: handover, forget and the ledger', () => {
   });
 
   it('forget by client: a dry run counts, the real run deletes and the ledger deletes a restored copy again', async () => {
-    const forget = (dry_run: boolean) =>
+    const forget = (dry_run: boolean, preview_id?: string) =>
       t.call('POST', '/api/admin/retention/forget', {
         scope: { scope: 'client', client: clientA },
         reason: 'Kunden ba om sletting (test)',
         dry_run,
+        preview_id,
       });
     // A scope without a client never reaches the conversations.
     const bySubmission = await t.call('POST', '/api/admin/retention/forget', {
@@ -397,7 +398,7 @@ describe('data class samtale: handover, forget and the ledger', () => {
       total: 1,
     });
     expect(await t.prisma.interview.count({ where: { client_id: clientA } })).toBe(1);
-    const done = await forget(false);
+    const done = await forget(false, preview.json<{ preview_id: string }>().preview_id);
     expect(json<{ interviews: number }>(done).interviews).toBe(1);
     expect(await t.prisma.interview.count({ where: { client_id: clientA } })).toBe(0);
     expect(await t.prisma.interviewAnswer.count({ where: { interview_id: interviewA } })).toBe(0);

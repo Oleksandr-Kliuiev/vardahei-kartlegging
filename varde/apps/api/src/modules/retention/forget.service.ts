@@ -9,6 +9,7 @@ import {
   type PrivacySession,
   UnauthorizedError,
 } from '../privacy/privacy.service.js';
+import { DeletionPreview, stalePreview } from './deletion-preview.js';
 import { auditWho } from '../auth/audit-who.js';
 import { forgetDocuments } from '../insight/documents-retention.js';
 import { lockDocuments } from '../insight/documents.service.js';
@@ -19,12 +20,13 @@ import { EventsService } from '../events/events.service.js';
 
 /** Response scopes (1.31b) and, since 3.1, a seminar participant found by e-mail. */
 export type ForgetScope = DeleteScope | { scope: 'participant'; email: string };
-/** Response parts, (2.20) conversations, (2.23) highlights and (2.24) the items of the report;
- * `total` counts them all. */
+type Result = { dry_run: boolean; preview_id?: string };
 export type ClientCounts = DeleteCounts & {
   interviews: number;
   highlights: number;
   report_items: number;
+  reports: number;
+  report_exports: number;
   documents?: number;
 };
 
@@ -40,87 +42,101 @@ export class ForgetService {
     reason: string,
     session: PrivacySession | undefined,
     dryRun?: boolean,
-  ): Promise<ClientCounts & { dry_run: boolean }>;
+    previewId?: string,
+  ): Promise<ClientCounts & Result>;
   forget(
     scope: ForgetScope,
     reason: string,
     session: PrivacySession | undefined,
     dryRun?: boolean,
-  ): Promise<(ClientCounts | ParticipantDeleteCounts) & { dry_run: boolean }>;
+    previewId?: string,
+  ): Promise<(ClientCounts | ParticipantDeleteCounts) & Result>;
   async forget(
     scope: ForgetScope,
     reason: string,
     session: PrivacySession | undefined,
     dryRun = false,
+    previewId?: string,
   ) {
     if (!session) throw new UnauthorizedError();
     if (!reason.trim()) throw new BadRequestException('Skriv inn grunngjevinga.');
     const who = auditWho(session, true);
-    // A dry run is in AuditLog too: who looked and what was found — counts only, no address,
-    // initials, client or reason.
-    const preview = async (tx: Prisma.TransactionClient, counts: object) => {
-      if (dryRun)
-        await tx.auditLog.create({
-          data: {
-            who,
-            what: 'retention.forget.preview',
-            details: { scope: scope.scope, ...counts },
-          },
-        });
-    };
-    if (scope.scope === 'participant') {
-      const counts = await this.prisma.$transaction(async (tx) => {
-        const found = await this.privacy.participants.forget(tx, scope.email, who, reason, dryRun);
-        await preview(tx, found);
-        return found;
+    const result = await this.prisma
+      .$transaction(
+        async (tx) => {
+          if (
+            (scope.scope === 'client' || scope.scope === 'respondent') &&
+            (await tx.client.findUnique({ where: { id: scope.client } }))?.kind !== 'client'
+          )
+            throw new BadRequestException('Kunden finst ikkje.');
+          if (scope.scope === 'client') await lockDocuments(tx, scope.client);
+          const preview = new DeletionPreview(session.sid, scope, reason);
+          const counts = await this.select(tx, scope, who, reason, preview);
+          if (dryRun) {
+            // No token, address, initials, client or reason in the preview log.
+            await tx.auditLog.create({
+              data: {
+                who,
+                what: 'retention.forget.preview',
+                details: { scope: scope.scope, ...counts },
+              },
+            });
+            return { ...counts, dry_run: true, preview_id: preview.issue() };
+          }
+          preview.verify(previewId);
+          // The second pass sees exactly the same PostgreSQL snapshot and holds the locks
+          // acquired by the first one. Verify before touching uploads, tombstones or rows.
+          const deleted = await this.select(tx, scope, who, reason, null);
+          return { ...deleted, dry_run: false };
+        },
+        { timeout: 120_000, isolationLevel: 'RepeatableRead' },
+      )
+      .catch((error: unknown) => {
+        const pg = error as { code?: string; meta?: { code?: string } };
+        if (pg.code === 'P2034' || pg.meta?.code === '40001' || pg.meta?.code === '40P01')
+          throw stalePreview();
+        throw error;
       });
-      if (!dryRun && counts.total) this.events.changed('seminars');
-      return { dry_run: dryRun, ...counts };
+    if (!dryRun && result.total) {
+      this.events.changed(scope.scope === 'participant' ? 'seminars' : 'responses');
+      if ('reports' in result && (result.reports || result.highlights || result.documents))
+        this.events.changed('innsikt');
     }
-    // By client: customers only; the technical client of live polls (3.4) is nobody's company.
-    if (
-      (scope.scope === 'client' || scope.scope === 'respondent') &&
-      (await this.prisma.client.findUnique({ where: { id: scope.client } }))?.kind !== 'client'
-    )
-      throw new BadRequestException('Kunden finst ikkje.');
-    const counts = await this.prisma.$transaction(
-      async (tx) => {
-        if (scope.scope === 'client') await lockDocuments(tx, scope.client);
-        const responses = await this.privacy.store.deleteScope(tx, scope, who, reason, dryRun);
-        // A client's conversations (2.20, class `samtale`) go with its answers; `total` counts both.
-        const interviews =
-          scope.scope === 'client'
-            ? await forgetInterviews(tx, scope.client, who, reason, dryRun)
-            : 0;
-        // Its report (2.24, class `innsikt`) goes first, so its items are counted before the
-        // highlights they belong to take them along.
-        const report_items =
-          scope.scope === 'client' ? await forgetReport(tx, scope.client, who, reason, dryRun) : 0;
-        // Its highlights (2.23, class `innsikt`) go too: they point at what goes.
-        const highlights =
-          scope.scope === 'client'
-            ? await forgetHighlights(tx, scope.client, who, reason, dryRun)
-            : 0;
-        const documents =
-          scope.scope === 'client'
-            ? await forgetDocuments(tx, scope.client, who, reason, dryRun)
-            : 0;
-        const found = {
-          ...responses,
-          ...(documents ? { documents } : {}),
-          interviews,
-          highlights,
-          report_items,
-          total: responses.total + interviews + highlights + report_items + documents,
-        };
-        await preview(tx, found);
-        return found;
-      },
-      { timeout: 120_000 },
-    );
-    if (!dryRun && counts.total) this.events.changed('responses');
-    if (!dryRun && (counts.highlights || counts.report_items || counts.documents))
-      this.events.changed('innsikt');
-    return { dry_run: dryRun, ...counts };
+    return result;
+  }
+
+  private async select(
+    tx: Prisma.TransactionClient,
+    scope: ForgetScope,
+    who: string,
+    reason: string,
+    preview: DeletionPreview | null,
+  ): Promise<ClientCounts | ParticipantDeleteCounts> {
+    if (scope.scope === 'participant')
+      return this.privacy.participants.forget(tx, scope.email, who, reason, preview);
+    const responses = await this.privacy.store.deleteScope(tx, scope, who, reason, preview);
+    const empty = { reports: 0, report_items: 0, report_exports: 0 };
+    if (scope.scope !== 'client') return { ...responses, ...empty, interviews: 0, highlights: 0 };
+    const args = [tx, scope.client, who, reason, preview] as const;
+    const interviews = await forgetInterviews(...args);
+    // Count the report before cascading deletes remove its items.
+    const report = await forgetReport(...args);
+    const highlights = await forgetHighlights(...args);
+    const documents = await forgetDocuments(...args);
+    return {
+      ...responses,
+      ...report,
+      ...(documents ? { documents } : {}),
+      interviews,
+      highlights,
+      total:
+        responses.total +
+        interviews +
+        highlights +
+        documents +
+        report.reports +
+        report.report_items +
+        report.report_exports,
+    };
   }
 }

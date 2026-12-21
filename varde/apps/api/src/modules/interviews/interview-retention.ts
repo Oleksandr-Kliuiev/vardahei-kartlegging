@@ -4,6 +4,7 @@
 // conversation ids: `deletion_request` is in the ledger export, so a restore deletes them again.
 // The actions of the catalogue chosen in a conversation (2.22b, `interview_action`) go with its answers.
 import type { Prisma } from '@prisma/client';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { csv } from '../exports/csv.js';
 import { dropHighlights } from './interview-highlights.js';
 import { namesOf } from './interview-overview.js';
@@ -18,17 +19,31 @@ export async function forgetInterviews(
   client: string,
   who: string,
   reason: string,
-  dryRun: boolean,
+  preview: DeletionPreview | null,
 ): Promise<number> {
   // Without a client, Prisma would read `client_id: undefined` as no filter at all.
   if (!client) throw new Error('forgetInterviews needs a client');
   // Locked as they are read: a move to another client either came first (then it is not this client's
   // any more) or waits and finds it gone, so the ledger lists exactly what is deleted.
-  const ids = (
-    await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM interview WHERE client_id = ${client}::uuid FOR UPDATE`
-  ).map((i) => i.id);
-  if (dryRun || ids.length === 0) return ids.length;
+  const rows = await tx.$queryRaw<{ id: string; rev: string }[]>`
+    SELECT id, xmin::text AS rev FROM interview WHERE client_id = ${client}::uuid ORDER BY id FOR UPDATE`;
+  const ids = rows.map((r) => r.id);
+  if (preview) {
+    preview.include(rows);
+    preview.include(
+      await tx.$queryRaw<unknown[]>`
+      SELECT a.interview_id, a.question_id, a.xmin::text AS rev FROM interview_answer a
+      JOIN interview i ON i.id = a.interview_id WHERE i.client_id = ${client}::uuid
+      ORDER BY a.interview_id, a.question_id FOR UPDATE OF a`,
+    );
+    preview.include(
+      await tx.$queryRaw<unknown[]>`
+      SELECT a.interview_id, a.question_id, a.action_id, a.xmin::text AS rev FROM interview_action a
+      JOIN interview i ON i.id = a.interview_id WHERE i.client_id = ${client}::uuid
+      ORDER BY a.interview_id, a.question_id, a.action_id FOR UPDATE OF a`,
+    );
+  }
+  if (preview || ids.length === 0) return ids.length;
   const request = await tx.deletionRequest.create({
     data: {
       requested_by: who,

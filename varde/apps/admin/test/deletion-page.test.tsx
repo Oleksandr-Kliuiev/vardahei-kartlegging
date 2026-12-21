@@ -19,6 +19,11 @@ describe('answersText', () => {
   it('says one answer in the singular', () => {
     expect(answersText(counts(1, 1, 0), false)).toBe('1 vanleg svar og 1 leiarsvar');
   });
+  it('counts report history even if the report contains no items', () => {
+    expect(
+      answersText({ ...counts(0, 0, 0), reports: 1, report_items: 0, report_exports: 2 }, true),
+    ).toContain('1 rapport og 2 eksportar i historikken');
+  });
   it('does not mention conversations where the choice does not reach them', () => {
     expect(answersText(counts(2, 0, 0), false)).toBe('2 vanlege svar og 0 leiarsvar');
   });
@@ -51,8 +56,19 @@ describe('the page', () => {
       const body = (data: unknown) =>
         Promise.resolve(new Response(JSON.stringify(data), { status: 200 }));
       if (path.endsWith('/retention/forget')) {
-        const { dry_run } = JSON.parse(init?.body as string) as { dry_run: boolean };
-        return body({ dry_run, common: 0, leader: 0, interviews: 1, total: 1 });
+        const { dry_run, preview_id } = JSON.parse(init?.body as string) as {
+          dry_run: boolean;
+          preview_id?: string;
+        };
+        if (!dry_run) expect(preview_id).toBe('synthetic-preview');
+        return body({
+          dry_run,
+          preview_id: 'synthetic-preview',
+          common: 0,
+          leader: 0,
+          interviews: 1,
+          total: 1,
+        });
       }
       return body(path.endsWith('/clients') ? [{ id: 'k1', name: 'Kunde AS' }] : []);
     });
@@ -68,7 +84,9 @@ describe('the page', () => {
     write('Grunngjeving', 'Syntetisk grunn');
     act(() => button(view!.div, 'Førehandsvis').click());
     await settle();
-    expect(view.div.textContent).toContain('0 vanlege svar, 0 leiarsvar og 1 samtale. Til saman 1.');
+    expect(view.div.textContent).toContain(
+      '0 vanlege svar, 0 leiarsvar og 1 samtale. Til saman 1.',
+    );
     expect(view.div.textContent).not.toContain('1 innsendingar');
     // The button is held for over a second, with the space bar here.
     const hold = view.div.querySelector<HTMLButtonElement>('button.hald')!;

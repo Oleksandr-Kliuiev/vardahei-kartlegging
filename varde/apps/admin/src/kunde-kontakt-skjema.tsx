@@ -4,6 +4,7 @@
 // through the same audited path as before, with a reason and a receipt.
 import { useState, type FormEvent } from 'react';
 import { mutate } from './api.js';
+import { participantText } from './deletion-page.js';
 import type { Client } from './models.js';
 import { useDraftGuard } from './nav.js';
 import { ErrorMessage } from './queries.js';
@@ -99,6 +100,8 @@ export function SlettKontakt({
 }) {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  type Preview = { preview_id: string; contacts: number; registrations: number };
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -107,14 +110,21 @@ export function SlettKontakt({
     setBusy(true);
     setError(null);
     try {
-      await mutate('/api/admin/retention/forget', 'POST', {
+      const result = await mutate<Preview>('/api/admin/retention/forget', 'POST', {
         reason,
-        dry_run: false,
+        dry_run: !preview,
+        preview_id: preview?.preview_id,
         scope: { scope: 'participant', email },
       });
+      if (!preview) {
+        setPreview(result);
+        setBusy(false);
+        return;
+      }
       toast(`${name} er sletta.`);
       onDone();
     } catch (e) {
+      setPreview(null);
       setError(e instanceof Error ? e : new Error('Kontakten blei ikkje sletta.'));
       setBusy(false);
     }
@@ -144,19 +154,29 @@ export function SlettKontakt({
           required
           placeholder="Til dømes: personen har slutta hos kunden"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          disabled={busy}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setPreview(null);
+            setError(null);
+          }}
         />
       </label>
-      <p className="forklaring">Skriv ikkje namn eller e-post her; det står i loggen frå før.</p>
+      <p className="forklaring">Grunngjevinga blir lagra i loggen. Unngå namn og e-post.</p>
+      {preview && <p role="status">{participantText(preview.contacts, preview.registrations)}</p>}
       <ErrorMessage error={error} />
       <div className="handlingar">
         <button
           type="button"
           className="btn sm fare"
-          disabled={busy || reason.trim() === ''}
+          disabled={
+            busy ||
+            reason.trim() === '' ||
+            (!!preview && (!preview.contacts || !preview.preview_id))
+          }
           onClick={() => void remove()}
         >
-          Slett kontakten
+          {preview ? 'Slett kontakten' : 'Førehandsvis'}
         </button>
         <button
           type="button"
@@ -164,6 +184,7 @@ export function SlettKontakt({
           disabled={busy}
           onClick={() => {
             setAsking(false);
+            setPreview(null);
             setError(null);
           }}
         >

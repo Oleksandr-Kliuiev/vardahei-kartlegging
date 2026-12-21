@@ -31,6 +31,7 @@ const input = z.strictObject({
   scope,
   reason: z.string().trim().min(1).max(1000),
   dry_run: z.boolean().default(false),
+  preview_id: z.string().max(100).optional(),
 });
 @Controller('api/admin/retention')
 @UseGuards(AdminSessionGuard)
@@ -42,7 +43,13 @@ export class ForgetController {
   @Post('forget')
   async run(@Body() body: unknown, @Req() req: AdminRequest) {
     const q = parseInput(input, body);
-    const result = await this.forget.forget(q.scope, q.reason, req.adminSession, q.dry_run);
+    const result = await this.forget.forget(
+      q.scope,
+      q.reason,
+      req.adminSession,
+      q.dry_run,
+      q.preview_id,
+    );
     if (!q.dry_run) this.handover.clear();
     return result;
   }

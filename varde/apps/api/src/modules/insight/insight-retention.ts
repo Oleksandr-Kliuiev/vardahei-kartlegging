@@ -4,6 +4,7 @@
 // highlight ids: `deletion_request` is in the ledger export, so a restore deletes them again.
 // The pattern of interviews/interview-retention.ts.
 import type { Prisma } from '@prisma/client';
+import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { csv } from '../exports/csv.js';
 
 type Db = Pick<Prisma.TransactionClient, 'clientHighlight' | 'deletionRequest'>;
@@ -15,16 +16,16 @@ export async function forgetHighlights(
   client: string,
   who: string,
   reason: string,
-  dryRun: boolean,
+  preview: DeletionPreview | null,
 ): Promise<number> {
   // Without a client, Prisma would read `client_id: undefined` as no filter at all.
   if (!client) throw new Error('forgetHighlights needs a client');
   // Locked as they are read: a mark made meanwhile waits, so the ledger lists exactly what goes.
-  const ids = (
-    await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM client_highlight WHERE client_id = ${client}::uuid FOR UPDATE`
-  ).map((h) => h.id);
-  if (dryRun || ids.length === 0) return ids.length;
+  const rows = await tx.$queryRaw<{ id: string; rev: string }[]>`
+    SELECT id, xmin::text AS rev FROM client_highlight WHERE client_id = ${client}::uuid ORDER BY id FOR UPDATE`;
+  preview?.include(rows);
+  const ids = rows.map((r) => r.id);
+  if (preview || ids.length === 0) return ids.length;
   const request = await tx.deletionRequest.create({
     data: {
       requested_by: who,

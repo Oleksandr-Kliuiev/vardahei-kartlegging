@@ -1,3 +1,4 @@
+import { confirmForget } from '../support/forget.js';
 import 'reflect-metadata';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -92,7 +93,10 @@ describe.skipIf(!process.env.VARDE_REHEARSAL_DATABASE)(
       expect(lines.filter((r) => r.leiardel).length).toBe(expected.leiardel);
       expect(counts.lines).toBe(expected.lines);
       expect(counts.leiardel).toBe(expected.leiardel);
-      expect(counts.rejected).toEqual({common: expected.rejected.common, leader: expected.rejected.leader});
+      expect(counts.rejected).toEqual({
+        common: expected.rejected.common,
+        leader: expected.rejected.leader,
+      });
       for (const [key, round, name] of [
         ['tryggleik', f.tryggleik, 'Runde 2 IT-tryggleik'],
         ['ki', f.ki, 'KI runde 1'],
@@ -186,7 +190,8 @@ describe.skipIf(!process.env.VARDE_REHEARSAL_DATABASE)(
       const forget = f.app.get(ForgetService);
       expect(
         (
-          await forget.forget(
+          await confirmForget(
+            forget,
             { scope: 'respondent', client: client.id, respondent_key: person.init },
             'synthetic rehearsal',
             f.session,
@@ -205,7 +210,8 @@ describe.skipIf(!process.env.VARDE_REHEARSAL_DATABASE)(
         );
         expect(
           (
-            await forget.forget(
+            await confirmForget(
+              forget,
               { scope: 'submissions', submission_ids: [row.submission_id] },
               'synthetic rehearsal',
               f.session,

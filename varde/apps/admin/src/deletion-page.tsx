@@ -11,9 +11,11 @@ type Answers = {
   interviews: number;
   highlights?: number;
   report_items?: number;
+  reports?: number;
+  report_exports?: number;
   documents?: number;
 };
-type Counts = { total: number; dry_run: boolean } & (
+type Counts = { total: number; dry_run: boolean; preview_id?: string } & (
   Answers | { contacts: number; registrations: number }
 );
 
@@ -32,7 +34,13 @@ export function answersText(c: Answers, wholeClient: boolean) {
   const parts = [common, leader, `${c.interviews} ${c.interviews === 1 ? 'samtale' : 'samtalar'}`];
   if (c.documents) parts.push(c.documents + ' dokument');
   if (c.highlights) parts.push(c.highlights + ' høgdepunkt');
+  if (c.reports) parts.push(c.reports + (c.reports === 1 ? ' rapport' : ' rapportar'));
   if (c.report_items) parts.push(c.report_items + ' rapportpunkt');
+  if (c.report_exports)
+    parts.push(
+      c.report_exports +
+        (c.report_exports === 1 ? ' eksport i historikken' : ' eksportar i historikken'),
+    );
   return parts.slice(0, -1).join(', ') + ' og ' + parts.at(-1);
 }
 
@@ -74,6 +82,7 @@ export function DeletionPage() {
   });
   const changed = () => {
     setPreview(null);
+    setError(null);
     setDone(false);
   };
   /** The selection in words, so the preview says exactly what would be deleted. */
@@ -95,6 +104,7 @@ export function DeletionPage() {
       const result = await mutate<Counts>('/api/admin/retention/forget', 'POST', {
         ...input(),
         dry_run,
+        ...(!dry_run ? { preview_id: preview?.preview_id } : {}),
       });
       if (dry_run) {
         setPreview(result);
@@ -117,6 +127,7 @@ export function DeletionPage() {
         });
       }
     } catch (e) {
+      setPreview(null);
       setError(e instanceof Error ? e : new Error('Noko gjekk gale.'));
     } finally {
       setBusy(false);
@@ -230,7 +241,7 @@ export function DeletionPage() {
             className="fare"
             label="Stadfest sletting"
             hint="Hald inne knappen i over eitt sekund for å slette. Slettinga kan ikkje gjerast om."
-            disabled={busy || !preview.total}
+            disabled={busy || !preview.total || !preview.preview_id}
             onConfirm={() => {
               void act(false);
             }}

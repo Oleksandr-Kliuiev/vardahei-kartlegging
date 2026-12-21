@@ -1,3 +1,4 @@
+import { confirmForget } from '../support/forget.js';
 // Real dump/restore path, isolated DB. The hosting operator/CI runs this with Docker.
 import 'reflect-metadata';
 import { execFileSync } from 'node:child_process';
@@ -94,13 +95,12 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
         )
       ).rows[0]!;
       await conn.end();
-      await t.app
-        .get(ForgetService)
-        .forget(
-          { scope: 'submissions', submission_ids: [leader.submission_id] },
-          'synthetic restore',
-          { sid: randomUUID(), oid: 'test:restore', name: null, via: 'entra' },
-        );
+      await confirmForget(
+        t.app.get(ForgetService),
+        { scope: 'submissions', submission_ids: [leader.submission_id] },
+        'synthetic restore',
+        { sid: randomUUID(), oid: 'test:restore', name: null, via: 'entra' },
+      );
       const requests = await db.deletionRequest.findMany();
       const tombstones = await db.deletionTombstone.findMany();
       await db.$disconnect();
@@ -140,13 +140,12 @@ it.skipIf(process.env.VARDE_RESTORE_DOCKER !== '1')(
         )
       ).rows[0]!;
       await c.end();
-      await t.app
-        .get(ForgetService)
-        .forget(
-          { scope: 'submissions', submission_ids: [common.submission_id] },
-          'synthetic restore',
-          { sid: randomUUID(), oid: 'test:restore', name: null, via: 'entra' },
-        );
+      await confirmForget(
+        t.app.get(ForgetService),
+        { scope: 'submissions', submission_ids: [common.submission_id] },
+        'synthetic restore',
+        { sid: randomUUID(), oid: 'test:restore', name: null, via: 'entra' },
+      );
       await docs.remove(client.id, document.id, 0, actor);
       const latestRequests = await db.deletionRequest.findMany();
       const latest = await db.deletionTombstone.findMany();
