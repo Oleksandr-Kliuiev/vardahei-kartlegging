@@ -9,6 +9,7 @@ import logo from './logo.png';
 import { follow } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import {
+  type Changes,
   type CheckCount,
   type PlanSheet,
   planUrl,
@@ -19,7 +20,66 @@ import {
 import './kunde-rapport.css';
 import './tiltak.css';
 
+/** «24. oktober» stays on one line. */
+const wholeDays = (text: string) => text.replace(/(\d\.) (?=\p{L})/gu, '$1\u00a0');
 const share = (c: CheckCount) => `${c.ok} av ${c.total}`;
+
+function Punkt({ title, list }: { title: string; list: Changes['fixed'] }) {
+  if (!list.points.length) return null;
+  return (
+    <div className="ark-punkt">
+      <b>{title}</b>
+      <ul>
+        {list.points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+        {list.more > 0 && <li>og {list.more} til</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** What was measured twice, then and now, with the word for it: what the client got for the work. */
+function Endring({ c }: { c: Changes }) {
+  return (
+    <section>
+      <h3>{c.title}</h3>
+      <div className="a-tabell-boks">
+        <table className="a-tabell ark-endring">
+          <thead>
+            <tr>
+              <th scope="col">Kva vi har målt</th>
+              <th scope="col">Før</th>
+              <th scope="col">No</th>
+              <th scope="col">Endring</th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.rows.map((r) => (
+              <tr key={r.key}>
+                <td data-kolonne="Kva vi har målt">{r.what}</td>
+                <td data-kolonne="Før">
+                  {r.before}
+                  <span>{r.before_when}</span>
+                </td>
+                <td data-kolonne="No">
+                  <b>{r.now}</b>
+                  <span>{r.now_when}</span>
+                </td>
+                <td data-kolonne="Endring">
+                  <b className={`ark-${r.turn}`}>{r.word}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Punkt title="Hadde avvik, er no i orden" list={c.fixed} />
+      <Punkt title="Var i orden, har no avvik" list={c.lost} />
+      {c.note && <p className="ark-merknad">{c.note}</p>}
+    </section>
+  );
+}
 
 export function PlanArk({ sheet: s }: { sheet: PlanSheet }) {
   return (
@@ -31,7 +91,7 @@ export function PlanArk({ sheet: s }: { sheet: PlanSheet }) {
         <h2>{s.title}</h2>
         <p className="a-meta">{s.meta}</p>
       </div>
-      <p>{[s.intro, s.agreed, s.next].filter(Boolean).join(' ')}</p>
+      <p>{wholeDays([s.intro, s.agreed, s.next].filter(Boolean).join(' '))}</p>
       {s.progress.total > 0 && (
         <div className="a-boksar">
           {PRIORITIES.filter((p) => s.progress.all[p] > 0).map((p) => (
@@ -46,14 +106,15 @@ export function PlanArk({ sheet: s }: { sheet: PlanSheet }) {
               <span>Kontrollpunkt i orden</span>
               <b>{share(s.checks.now)}</b>
               <span>
-                {s.checks.change.count
-                  ? `Same punkt før og no: ${s.checks.change.before} → ${s.checks.change.now} av ${s.checks.change.count}`
-                  : `${s.checks.now.ukjent} ikkje kontrollerte`}
+                {s.checks.now.ukjent
+                  ? `${s.checks.now.ukjent} ikkje kontrollerte`
+                  : 'alle kontrollerte'}
               </span>
             </div>
           )}
         </div>
       )}
+      {s.changes && <Endring c={s.changes} />}
       {s.groups.map((g) => (
         <section key={g.key}>
           <h3>{g.title}</h3>

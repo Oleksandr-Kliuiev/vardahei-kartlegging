@@ -246,3 +246,21 @@ export function change(reviews: readonly (readonly Point[])[]) {
     now: twice.filter((a) => a.at(-1) === 'ok').length,
   };
 }
+
+export interface Turned {
+  fixed: Line[];
+  lost: Line[];
+}
+/** The same points by name: those that were a deviation the first time and are in order now, and those that went
+ * the other way. */
+export function turned(reviews: readonly (readonly Point[])[]): Turned {
+  const out: Turned = { fixed: [], lost: [] };
+  for (const { point, answers } of follow(reviews)) {
+    const said = answers.filter((a) => a !== 'ikkje_aktuelt');
+    const first = said[0],
+      last = said.at(-1);
+    if (!first || !last || first === last) continue;
+    out[last === 'ok' ? 'fixed' : 'lost'].push({ group: point.group, text: point.text });
+  }
+  return out;
+}

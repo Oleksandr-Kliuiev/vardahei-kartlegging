@@ -1,27 +1,45 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { targetNames } from './audit-names.js';
 import { clientFields } from './clients.service.js';
 import { PrivacyService } from '../modules/privacy/privacy.service.js';
 import { namesOf } from '../modules/auth/people.js';
 import { versionFacts, withTitle } from '../modules/surveys/version-facts.js';
 
 // Only known area keys enter the query. Events outside the three named
-// groups (including retention, reads and exports) belong to Personvern.
+// groups (retention, reads and exports) belong to Personvern. A part of Varde that is not named here lands
+// there too: conversations, reviews and plans did until 23.12, and hid what the filter is for.
 const areas = {
-  rundar: ['rounds.', 'clients.'],
-  skjema: ['surveys.', 'findings.', 'settings.'],
+  rundar: [
+    'rounds.',
+    'clients.',
+    'interviews.',
+    'tech.review.',
+    'tech.finding.',
+    'plan.',
+    'activity.',
+    'insight.',
+  ],
+  skjema: ['surveys.', 'findings.', 'settings.', 'tech.list.'],
   seminar: ['seminars.'],
 };
+/** Somebody read or took out what people have said: Personvern too, whatever part of Varde it was in. */
+const READS = ['interviews.export', 'insight.document.read', 'insight.report.read'];
 function auditFilter(key: string) {
   if (key === 'alle') return {};
   if (key === 'personvern')
     return {
-      NOT: {
-        OR: Object.values(areas)
-          .flat()
-          .map((startsWith) => ({ what: { startsWith } })),
-      },
+      OR: [
+        { what: { in: READS } },
+        {
+          NOT: {
+            OR: Object.values(areas)
+              .flat()
+              .map((startsWith) => ({ what: { startsWith } })),
+          },
+        },
+      ],
     };
   if (key === 'rundar' || key === 'skjema' || key === 'seminar') {
     return { OR: areas[key].map((startsWith) => ({ what: { startsWith } })) };
@@ -134,16 +152,23 @@ export class AdminService {
     });
     const more = rows.length > limit.data;
     const entries = rows.slice(0, limit.data);
-    const names = await namesOf(
-      this.prisma,
-      entries.map((r) => r.who),
-    );
+    const [names, about] = await Promise.all([
+      namesOf(
+        this.prisma,
+        entries.map((r) => r.who),
+      ),
+      targetNames(
+        this.prisma,
+        entries.map((r) => r.target),
+      ),
+    ]);
     const items = entries.map(({ who, what, at, target }) => ({
       who,
       what,
       at,
       target,
       who_name: names[who] ?? who,
+      ...(target && about[target] ? { target_name: about[target] } : {}),
     }));
     // Existing consumers keep the plain array. The journal opts in to pages.
     return area === undefined ? items : { items, next: more ? entries.at(-1)!.id : null };

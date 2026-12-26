@@ -49,7 +49,13 @@ export interface InsightRound {
   template: string;
   respondents: number | null;
   zone: { mean: number | null; zone: number | null; critical?: number | null };
-  change: { before: number; now: number; round: string } | null;
+  change: {
+    before: number;
+    now: number;
+    round: string;
+    before_zone?: number | null;
+    before_critical?: number | null;
+  } | null;
   themes: Theme[];
   findings: InsightFinding[];
   hidden_groups: { id: string; label: string }[];

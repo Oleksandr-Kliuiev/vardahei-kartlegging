@@ -8,7 +8,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { type PlanAction, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
-import type { Actor } from '../insight/insight.service.js';
+import { type Actor, InsightService } from '../insight/insight.service.js';
 import type { Area, Due } from '../insight/report-input.js';
 import { ReportStore } from '../insight/report-store.js';
 import {
@@ -23,11 +23,12 @@ import {
   type SaveAction,
 } from './plan-input.js';
 import { requestLedgerExport } from '../retention/ledger-signal.js';
+import { composeChanges } from './plan-change.js';
 import { foundOn, knownMeasures } from './plan-known.js';
 import { findingKey, findingReason, measureTitle, plannedFindings } from './plan-match.js';
 import { recordDeletion } from './plan-retention.js';
 import { byDue, type Checked, composePlanSheet, type PlanRow, progressOf } from './plan-sheet.js';
-import { change, countPoints, lastSeen, readPoints } from './tech-checks.js';
+import { change, countPoints, lastSeen, readPoints, type Turned, turned } from './tech-checks.js';
 import { after, dayOf, type Priority, stale, toDay, today } from './tech-input.js';
 
 type Client = { id: string; slug: string; name: string };
@@ -78,6 +79,7 @@ export class PlanService {
     private readonly prisma: PrismaService,
     private readonly events: EventsService,
     private readonly reports: ReportStore,
+    private readonly insight: InsightService,
   ) {}
 
   private client(id: string): Promise<Client> {
@@ -150,21 +152,29 @@ export class PlanService {
     return out.sort((a, b) => rank[a.priority] - rank[b.priority]);
   }
 
-  /** What the done reviews say of the control points; null when none has an answer. */
-  private async checks(client: string): Promise<Checked | null> {
+  /** The points of every done review, oldest first. */
+  private async reviews(client: string) {
     const done = await this.prisma.techReview.findMany({
       where: { client_id: client, status: 'done' },
       select: { held_on: true, points: true },
       orderBy: [{ held_on: 'asc' }, { created_at: 'asc' }],
     });
-    const reviews = done.map((r) => readPoints(r.points));
+    return { points: done.map((r) => readPoints(r.points)), latest: done.at(-1)?.held_on ?? null };
+  }
+
+  /** What the done reviews say of the control points; null when none has an answer. */
+  private async checks(client: string): Promise<{ checks: Checked; turned: Turned } | null> {
+    const { points: reviews, latest } = await this.reviews(client);
     const now = countPoints(lastSeen(reviews));
     if (now.ok + now.avvik === 0) return null;
-    return { now, change: change(reviews), latest: dayOf(done.at(-1)!.held_on) };
+    return {
+      checks: { now, change: change(reviews), latest: dayOf(latest) },
+      turned: turned(reviews),
+    };
   }
 
   private async read(client: Client) {
-    const [plan, actions, checks] = await Promise.all([
+    const [plan, actions, seen] = await Promise.all([
       this.prisma.clientPlan.findUnique({ where: { client_id: client.id } }),
       this.prisma.planAction.findMany({
         where: { client_id: client.id },
@@ -172,7 +182,12 @@ export class PlanService {
       }),
       this.checks(client.id),
     ]);
-    return { plan, actions, checks };
+    return {
+      plan,
+      actions,
+      checks: seen?.checks ?? null,
+      turned: seen?.turned ?? { fixed: [], lost: [] },
+    };
   }
 
   async view(id: string) {
@@ -213,7 +228,11 @@ export class PlanService {
 
   async sheet(id: string) {
     const client = await this.client(id);
-    const { plan, actions, checks } = await this.read(client);
+    const [{ plan, actions, checks, turned }, surveys, sprak] = await Promise.all([
+      this.read(client),
+      this.insight.surveys(client.id),
+      this.reports.sources.reader(client).sprak(),
+    ]);
     return composePlanSheet({
       client: client.name,
       today: today(),
@@ -222,6 +241,12 @@ export class PlanService {
       next_review_on: dayOf(plan?.next_review_on ?? null),
       rows: actions.map(rowOf),
       checks,
+      changes: composeChanges({
+        surveys,
+        sprak,
+        checks: checks?.change ?? null,
+        turned,
+      }),
     });
   }
 

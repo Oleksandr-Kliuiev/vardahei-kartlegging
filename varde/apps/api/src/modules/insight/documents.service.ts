@@ -262,7 +262,7 @@ export class DocumentsService {
       if (!doc) throw missing();
       if (expected !== doc._count.highlights)
         throw new ConflictException(
-          'Dokumentet har endra seg. Last sida på nytt og sjå gjennom høgdepunkta.',
+          'Dokumentet har endra seg. Last sida på nytt og sjå gjennom funna.',
         );
       await tx.deletionRequest.create({
         data: {

@@ -34,6 +34,7 @@ const base = {
   next_review_on: null,
   rows,
   checks: null,
+  changes: null,
 };
 
 describe('progressOf', () => {

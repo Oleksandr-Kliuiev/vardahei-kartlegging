@@ -104,6 +104,7 @@ let talks: unknown[] = TALKS();
 let highlights = [1, 2, 3, 4, 5].map(highlight);
 let sent: unknown = null;
 let exported: unknown = null;
+let plan: object = {};
 const fetcher = vi.fn((path: string) => {
   const reads: Record<string, unknown> = {
     '/api/admin/clients': [{ id: C, name: 'ZZ Test AS', slug: 'zz', tags: [], archived_at: null }],
@@ -123,6 +124,7 @@ const fetcher = vi.fn((path: string) => {
     },
     [`/api/admin/clients/${C}/contacts/count`]: { total: 0, review: 0 },
     [`/api/admin/clients/${C}/finding-status`]: { rows: [] },
+    [`/api/admin/clients/${C}/plan`]: plan,
     [`/api/admin/clients/${C}/interview-actions`]: { rows: [] },
   };
   const body = path.startsWith('/api/admin/dashboard?round=r2')
@@ -153,6 +155,7 @@ afterEach(() => {
   highlights = [1, 2, 3, 4, 5].map(highlight);
   sent = null;
   exported = null;
+  plan = {};
 });
 async function open(tab = 'til-kunden') {
   view = mount(<KundePage id={C} tab={tab} />, true);
@@ -309,6 +312,36 @@ describe('«Til kunden» (2.28)', () => {
       'Les og send: rapport frå «runde 2 it-tryggleik», Avslutta 9. desember',
     );
     expect(view!.div.querySelector('[aria-label="Dokumentstatus"]')).toBeNull();
+  });
+
+  it('has the sheet of the plan among them, never waiting: it is a status and nobody marks it as sent', async () => {
+    const each = { hog: 0, middels: 0, lag: 0 };
+    plan = {
+      client: { id: C, name: 'ZZ Test AS' },
+      plan: { agreed_on: null, agreed_with: '', next_review_on: null, version: null },
+      progress: {
+        total: 5,
+        done: 3,
+        doing: 0,
+        open: 2,
+        accepted: 0,
+        dropped: 0,
+        overdue: 0,
+        all: each,
+        left: each,
+      },
+      checks: null,
+      actions: [],
+      candidates: [],
+    };
+    await open();
+    expect(tab()).toBe('Til kunden 2');
+    expect(rows()[1]).toEqual([
+      'Tiltaksplan' + '3 av 5 tiltak gjennomførte',
+      null,
+      'Opne',
+      `/admin/clients/${C}/tiltaksplan?vis=ark`,
+    ]);
   });
 
   it('filters a long list: what waits and what is sent, apart from drafts and older unmarked reports', async () => {

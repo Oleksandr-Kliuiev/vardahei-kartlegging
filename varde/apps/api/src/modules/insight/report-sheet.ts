@@ -120,7 +120,7 @@ function monthOf(now: Date) {
 }
 const byLevel = (a: SheetItem, b: SheetItem) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level);
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
-const EMPTY = 'Ingen høgdepunkt er med i rapporten enno.';
+const EMPTY = 'Ingen funn er med i rapporten enno.';
 
 /** The concept's `aktive()`: in the report, and its section ticked. In print, approved only. */
 export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'print'>) {
@@ -188,9 +188,11 @@ export function composeSheet(input: SheetInput) {
   ].sort((x, y) => (x.held_on ?? '').localeCompare(y.held_on ?? ''));
   // What was looked at, by group, over the reviews the report uses: each point as it was seen last. The key is
   // there only when there is such a review: a sheet without one is the same sheet, with the same
-  // fingerprint, as before 2.30.
+  // fingerprint, as before 2.30. A list nobody has answered says nothing about what was controlled.
   const seen = input.sections.tal ? byGroup(lastSeen(reviews.map((r) => r.points))) : [];
-  const kontroll = seen.length ? seen.map(({ group, ...c }) => ({ area: group, ...c })) : null;
+  const kontroll = seen.some((c) => c.ok || c.avvik)
+    ? seen.map(({ group, ...c }) => ({ area: group, ...c }))
+    : null;
 
   let samandrag: string | null = null;
   if (input.sections.samandrag) {

@@ -55,6 +55,8 @@ describe('conversations stay in their own module (2.20)', () => {
       // 2.23: what «Innsikt» on the client page shows of a conversation; the insight module asks it.
       'modules/interviews/interview-insight.ts',
       'modules/interviews/interview-move.ts',
+      // 23.12: the client and the round of a conversation, for a line of the journal; nothing of the people in it.
+      'modules/interviews/interview-names.ts',
       'modules/interviews/interview-report.service.ts',
       'modules/interviews/interview-retention.ts',
       'modules/interviews/interviews.service.ts',
@@ -71,6 +73,8 @@ describe('conversations stay in their own module (2.20)', () => {
         .map((f) => f.path)
         .sort(),
     ).toEqual([
+      // 23.12: the journal says whose conversation it was, through the module's own names.
+      'admin/audit-names.ts',
       'admin/clients.service.ts',
       'app.module.ts',
       // 2.23: «Innsikt» takes the latest finished conversation and one rated question through the
@@ -102,6 +106,21 @@ it('«Opplegg» learns of a conversation its day and its state, nothing else (2.
   const plans = files.find((f) => f.path === 'modules/plans/activities.service.ts')!.text;
   expect([...plans.matchAll(/from '[./]+interviews\/([^']+)'/g)].map((m) => m[1])).toEqual([
     'interview-facts.js',
+  ]);
+});
+
+it('the journal learns whose conversation it was, and nothing of the people in it (23.12)', () => {
+  const text = files.find((f) => f.path === 'modules/interviews/interview-names.ts')!.text;
+  const code = text.replace(/^\s*(?:\/\/|\*|\/\*\*).*$/gm, '');
+  expect(code).not.toMatch(/\binclude\s*:/);
+  expect([...code.matchAll(/(\w+): (?:true|\{ select)/g)].map((m) => m[1])).toEqual([
+    'id',
+    'client',
+    'name',
+    'round',
+    'name',
+    'id',
+    'name',
   ]);
 });
 

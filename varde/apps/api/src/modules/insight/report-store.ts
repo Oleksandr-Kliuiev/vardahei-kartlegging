@@ -20,7 +20,7 @@ export type Reader = ReturnType<ReportSources['reader']>;
 
 export const NOT_READY = 'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.';
 export const NOT_READ = 'Hak av at du har lese gjennom, så kan du lagre.';
-export const EMPTY = 'Ingen høgdepunkt er med i rapporten enno.';
+export const EMPTY = 'Ingen funn er med i rapporten enno.';
 export const GONE = 'Kjelda er ikkje tilgjengeleg lenger, så punktet kan ikkje takast med.';
 export const STALE = 'Rapporten er endra. Last sida på nytt.';
 export const STALE_READ = 'Rapporten er endra sidan du las han. Les gjennom på nytt og hak av.';

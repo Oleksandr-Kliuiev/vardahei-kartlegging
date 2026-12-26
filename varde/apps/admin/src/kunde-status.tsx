@@ -261,6 +261,15 @@ function Kort({
             <div className="status-strek" aria-hidden="true">
               <i style={{ width: `${(p.done / p.total) * 100}%` }} />
             </div>
+            {plan.data?.checks && plan.data.checks.change.count > 0 && (
+              <small>
+                {plan.data.checks.change.now} av {plan.data.checks.change.count} kontrollpunkt i
+                orden,{' '}
+                {plan.data.checks.change.now === plan.data.checks.change.before
+                  ? 'som før'
+                  : `${plan.data.checks.change.now > plan.data.checks.change.before ? 'opp' : 'ned'} frå ${plan.data.checks.change.before}`}
+              </small>
+            )}
             {plan.data?.plan.next_review_on && (
               <small>Neste statusmøte {kortDag(plan.data.plan.next_review_on)}</small>
             )}

@@ -359,7 +359,7 @@ export class InsightService {
       });
       return row.id;
     });
-    if (!removed) throw new NotFoundException('Høgdepunktet finst ikkje.');
+    if (!removed) throw new NotFoundException('Funnet finst ikkje lenger.');
     this.events.changed('innsikt');
     return { id: removed };
   }

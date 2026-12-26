@@ -148,7 +148,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 @page { size: A4; margin: 15mm 16mm 16mm; }
 @media print {
   body:has(.rapport-utskrift) { background: #fff !important; }
-  body:has(.rapport-utskrift) :is(.sidemeny, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rom-ny, .sm-dlg-slor, [role='alert'], [role='status']) { display: none !important; }
+  body:has(.rapport-utskrift) :is(.sidemeny, .rom-topp, .rom-tilbake, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rom-ny, .sm-dlg-slor, [role='alert'], [role='status']) { display: none !important; }
   body:has(.rapport-utskrift) :is(.skal, .side, main) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
   .rapport-utskrift { display: block; }
   .rapport-utskrift .kr-ark { box-shadow: none; padding: 0; min-height: 0; border-radius: 0; gap: 14px; display: block; }
@@ -156,6 +156,8 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
   .rapport-utskrift .a-mangel, .rapport-utskrift .a-utkast { display: none; }
   .rapport-utskrift :is(.a-funn, .a-boks, .a-tabell tr, .ark-hovud) { break-inside: avoid; }
   .rapport-utskrift :is(h3, h4) { break-after: avoid; }
+  /* The foot never stands alone on a page of its own. */
+  .rapport-utskrift .a-fot { break-before: avoid; break-inside: avoid; }
   .rapport-utskrift .a-tabell thead { display: table-header-group; }
 }
 
@@ -164,6 +166,8 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 
 /* The app's tables have a minimum width for the wide lists; the sheet's table follows its page. */
 .kr-ark .a-tabell { min-width: 0; }
+/* An area of one's own keeps its words whole: the column takes the longest of them. */
+.kr-ark .a-tabell td:nth-child(2) { overflow-wrap: break-word; }
 /* «Skriv forslag»: white on the darker heather in both themes (the dark theme's own is 3.8:1). */
 .rapport-bygg .btn.ai { --btn-bg: var(--lyng-600); --btn-line: var(--lyng-600); }
 
@@ -176,8 +180,11 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .bk-pdf button { margin: 8px 8px 0 0; }
 @media screen {
   .rapport-bygg :is(input,textarea,select,button) { scroll-margin-block: 78px calc(240px + var(--botn, 0px)); }
-  .rapport-bygg:has(:is(textarea,input,select):focus) .klar { position: static; box-shadow: none; }
+  /* Out of the way of a field being written in; not of its own tick, or the card left between press and release. */
+  .rapport-bygg:has(:is(textarea,input,select):focus:not(.klar *)) .klar { position: static; box-shadow: none; }
+  /* «Fekk du lagra?» takes the card's place at the foot of the window. */
   .rapport-bygg:has(.bk-pdf) .klar { position: static; }
+  .rapport-bygg .bk-pdf { position: sticky; bottom: calc(12px + var(--botn, 0px)); z-index: 5; box-shadow: var(--shadow-3); }
   .rapport-bygg .klar-steg {
     display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
     font-weight: 600; font-size: 14px; color: var(--ink-strong);

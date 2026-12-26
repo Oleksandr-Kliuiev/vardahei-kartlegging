@@ -1,4 +1,5 @@
-.rapport-historikk { overflow-wrap: anywhere; min-width: 0; }
+.rapport-historikk { overflow-wrap: anywhere; min-width: 0; padding: 4px 18px; }
+.rapport-historikk[open] { padding-bottom: 18px; }
 .rapport-historikk summary { min-height: var(--hogd); font-weight: 650; color: var(--ink-strong); }
 .rapport-historikk fieldset { margin: 16px 0; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .rapport-historikk legend { color: var(--ink-strong); padding: 0 6px; font-weight: 650; }

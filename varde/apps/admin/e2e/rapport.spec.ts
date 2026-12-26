@@ -153,6 +153,10 @@ test('builds the report from three highlights, approves it and prints only the s
   }
   await expect(klar).toContainText('Ingen utkast ventar');
   await expect(pdf).toBeDisabled();
+  // From the top of a long report, where the card stands at the foot of the window: a press on the tick itself
+  // must not move the card away under the pointer, and the question after the print is on the screen.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(klar).toBeInViewport();
   await klar.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
   await expect(pdf).toBeEnabled();
 
@@ -173,6 +177,7 @@ test('builds the report from three highlights, approves it and prints only the s
   await expect(printed).toBeVisible();
   await expect(page.locator('.rapport-bygg')).toBeHidden();
   await expect(tabs).toBeHidden();
+  await expect(page.locator('.rom-tilbake')).toBeHidden();
   await expect(page.getByRole('navigation').first()).toBeHidden();
   await page.pdf({
     path:
@@ -187,6 +192,7 @@ test('builds the report from three highlights, approves it and prints only the s
 
   // The print dialog alone makes no promise that the PDF was saved.
   await expect(klar.getByRole('button', { name: 'Merk som sendt' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Eg har lagra PDF-en' })).toBeInViewport();
   await page.getByRole('button', { name: 'Eg har lagra PDF-en' }).click();
   await klar.getByRole('button', { name: 'Merk som sendt' }).click();
   await expect(klar.getByRole('button', { name: 'Angre at rapporten er sendt' })).toBeVisible();

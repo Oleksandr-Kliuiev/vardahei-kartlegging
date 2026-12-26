@@ -210,15 +210,30 @@
 .plan-verktoy .under { flex: 1 1 300px; margin: 0; }
 .kr-ark.plan-ark { width: 100%; max-width: 860px; }
 .plan-ark .a-boksar { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+/* Tala står på line òg når éi overskrift tek to linjer */
+.plan-ark .a-boks { grid-row: span 3; grid-template-rows: subgrid; row-gap: 2px; }
 .side .plan-ark table.plan-tabell { min-width: 0; table-layout: fixed; }
 .plan-tabell :is(th, td):nth-child(1) { width: 74px; }
 .plan-tabell :is(th, td):nth-child(3) { width: 24%; }
 .plan-tabell :is(th, td):nth-child(4) { width: 21%; }
 .plan-tabell td > span { display: block; margin-top: 3px; color: #4b4f53; white-space: pre-line; }
+/* «Dette har endra seg»: før, no og ordet for det. Fargen er berre i tillegg til ordet. */
+.side .plan-ark table.ark-endring { min-width: 0; table-layout: fixed; }
+.ark-endring :is(th, td):nth-child(4) { width: 14%; }
+.kr-ark .ark-endring td:first-child { white-space: normal; }
+.ark-endring td > span { display: block; margin-top: 3px; color: #4b4f53; }
+.kr-ark .ark-betre { color: #17683f; }
+.kr-ark .ark-svakare { color: #a3262a; }
+.ark-punkt { margin-top: 10px; padding-left: 8px; font-size: 12.5px; }
+.ark-punkt ul { margin: 4px 0 0; padding-left: 18px; columns: 2; column-gap: 28px; }
+.ark-punkt li { break-inside: avoid; margin-bottom: 3px; color: #3c4043; }
+.kr-ark .ark-merknad { margin-top: 8px; padding-left: 8px; font-size: 12px; color: #63666a; }
 @media screen and (max-width: 640px) {
-  .plan-tabell :is(td, th):nth-child(n) { width: auto; }
-  .plan-tabell td + td { margin-top: 6px; }
-  .plan-tabell td::before { content: attr(data-kolonne); display: block; font-size: 12px; font-weight: 600; color: #63666a; }
+  .ark-punkt, .kr-ark .ark-merknad { padding-left: 0; }
+  .ark-punkt ul { columns: 1; }
+  .plan-ark :is(.plan-tabell, .ark-endring) :is(td, th):nth-child(n) { width: auto; }
+  .plan-ark :is(.plan-tabell, .ark-endring) td + td { margin-top: 6px; }
+  :is(.plan-tabell, .ark-endring) td::before { content: attr(data-kolonne); display: block; font-size: 12px; font-weight: 600; color: #63666a; }
 }
 @media print {
   body:has(.plan-ark) { background: #fff !important; }
@@ -226,9 +241,9 @@
   body:has(.plan-ark) :is(.skal, .side, main, .plan-side) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
   .kr-ark.plan-ark { display: block; max-width: none; padding: 0; min-height: 0; border-radius: 0; box-shadow: none; }
   .kr-ark.plan-ark > * + * { margin-top: 14px; }
-  .plan-ark :is(.a-boks, .plan-tabell tr, .ark-hovud) { break-inside: avoid; }
+  .plan-ark :is(.a-boks, .plan-tabell tr, .ark-endring tr, .ark-punkt, .ark-hovud) { break-inside: avoid; }
   .plan-ark h3 { break-after: avoid; }
-  .plan-tabell thead { display: table-header-group; }
+  :is(.plan-tabell, .ark-endring) thead { display: table-header-group; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-spor i { transition: none; }

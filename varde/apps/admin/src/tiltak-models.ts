@@ -149,6 +149,27 @@ export interface Plan {
   actions: PlanAction[];
   candidates: Candidate[];
 }
+interface Points {
+  points: string[];
+  /** So many more than the sheet names. */
+  more: number;
+}
+export interface Changes {
+  title: string;
+  rows: {
+    key: string;
+    what: string;
+    before: string;
+    before_when: string;
+    now: string;
+    now_when: string;
+    turn: 'betre' | 'svakare' | 'likt';
+    word: string;
+  }[];
+  fixed: Points;
+  lost: Points;
+  note: string | null;
+}
 export interface PlanSheet {
   title: string;
   meta: string;
@@ -157,6 +178,8 @@ export interface PlanSheet {
   next: string | null;
   progress: Progress;
   checks: Checked | null;
+  /** «Dette har endra seg»: what was measured twice, before and now. */
+  changes: Changes | null;
   groups: {
     key: string;
     title: string;

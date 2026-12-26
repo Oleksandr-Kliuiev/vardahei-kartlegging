@@ -107,6 +107,8 @@ export interface Audit {
   what: string;
   at: string;
   target: string | null;
+  /** What it is about, when the server knows it by name: a conversation, a survey, a seminar. */
+  target_name?: string;
 }
 export interface Invitation {
   languages?: string[];

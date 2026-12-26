@@ -532,7 +532,9 @@ describe('«alle» released twice on a client × role structure in pieces (accep
       expect(wrong(eqs)).toEqual([]);
       expect(model).toEqual([]);
     }
-  }, 30_000); // 3000 rounds take about 4.7 s alone: the 5 s default fails under a parallel run
+    // 3000 rounds take about 5 s alone, and took 42 s on a machine busy with other work (23.12). The limit is
+    // against a run that hangs; what is checked does not depend on it.
+  }, 120_000);
 });
 
 describe('«Før og etter» of every client next to the report of one client (BACKLOG 16.10)', () => {

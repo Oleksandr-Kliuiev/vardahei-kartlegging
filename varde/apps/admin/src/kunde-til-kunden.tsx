@@ -226,6 +226,7 @@ export function useUnsent(props: DeliveryProps) {
 export function TilKunden(props: DeliveryProps) {
   const { client, retrySources, highlights } = props;
   const { talks, report, docs, unsent, error, complete } = useDelivery(props);
+  const plan = usePlan(client).data?.progress;
   const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
   const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
@@ -300,6 +301,17 @@ export function TilKunden(props: DeliveryProps) {
             word={samla?.sent ? sentText(samla.sent.at) : samlaVentar ? 'Ikkje sendt' : null}
             open={!samla ? 'Vel funn' : samla.sent || samlaVentar ? 'Opne' : 'Skriv og les'}
             to={samla ? `${base}/rapport` : `${base}/funn`}
+          />
+        )}
+        {/* A status, not a letter: made anew each time and marked by nobody, so it never waits. */}
+        {complete && filter === 'all' && !!plan?.total && (
+          <Rad
+            title="Tiltaksplan"
+            under={`${plan.done} av ${plan.total} tiltak ${plan.total === 1 ? 'gjennomført' : 'gjennomførte'}`}
+            chip="chip"
+            word={null}
+            open="Opne"
+            to={`${base}/tiltaksplan?vis=ark`}
           />
         )}
         {shown.map((d) => (

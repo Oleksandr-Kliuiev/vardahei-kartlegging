@@ -82,7 +82,11 @@ export function Logg({
           <ol className={round ? undefined : 'kort'}>
             {list.map((row, i) => {
               const what = auditWhat(row.what);
-              const target = short(auditTarget(row.target, names));
+              const target =
+                // Planned for many clients at once: one line, about none of them by name.
+                row.what === 'activity.add' && !row.target
+                  ? 'fleire kundar'
+                  : short(row.target_name ?? auditTarget(row.target, names));
               // «Samtale fullført · Samtale»: the kind alone is already in the sentence.
               const known = what.toLowerCase().includes(target.toLowerCase());
               return (

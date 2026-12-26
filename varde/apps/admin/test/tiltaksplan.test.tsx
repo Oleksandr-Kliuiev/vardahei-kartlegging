@@ -288,6 +288,24 @@ it('the sheet says why a risk is accepted and what is late, in words', () => {
     next: null,
     progress,
     checks: null,
+    changes: {
+      title: 'Dette har endra seg',
+      rows: [
+        {
+          key: 'k',
+          what: 'Kontrollpunkt vi har sett på fleire gonger',
+          before: '5 av 14 i orden',
+          before_when: 'Første gong',
+          now: '11 av 14 i orden',
+          now_when: 'Sist',
+          turn: 'betre',
+          word: 'Betre',
+        },
+      ],
+      fixed: { points: ['Gjestenettet er skilt frå nettet'], more: 3 },
+      lost: { points: [], more: 0 },
+      note: null,
+    },
     groups: [
       { key: 'left', title: 'Dette står att', rows: [row] },
       {
@@ -301,4 +319,13 @@ it('the sheet says why a risk is accepted and what is late, in words', () => {
   view = mount(<PlanArk sheet={sheet} />);
   expect(view.div.textContent).toContain('Over fristen');
   expect(view.div.textContent).toContain('Grunngjeving: Vil vente.');
+  // What the work has led to stands before what is left, in words and not in a colour alone.
+  const change = view.div.querySelector('.ark-endring')!;
+  expect(change.textContent).toContain('5 av 14 i orden');
+  expect(change.querySelector('.ark-betre')?.textContent).toBe('Betre');
+  const said = view.div.textContent;
+  expect(said.indexOf('Dette har endra seg')).toBeLessThan(said.indexOf('Dette står att'));
+  expect(said).toContain('Hadde avvik, er no i orden');
+  expect(said).toContain('og 3 til');
+  expect(said).not.toContain('Var i orden, har no avvik');
 });

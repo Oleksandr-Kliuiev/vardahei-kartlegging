@@ -53,7 +53,14 @@ export interface RoundBlock {
   respondents: number | null;
   zone: { mean: number | null; zone: number | null; critical: number | null };
   /** Against the previous comparable round of the same family with this client released. */
-  change: { before: number; now: number; round: string } | null;
+  change: {
+    before: number;
+    now: number;
+    round: string;
+    /** The zone and the share with high risk of that earlier round: what a client without points is told. */
+    before_zone: number | null;
+    before_critical: number | null;
+  } | null;
   themes: InsightTheme[];
   findings: InsightFinding[];
   /** Role groups of the client hidden by privacy: a name, never a number. */
@@ -228,7 +235,13 @@ export class RoundInsight {
       },
       change:
         cmp && cmp.before.mean !== null && cmp.now.mean !== null
-          ? { before: cmp.before.mean, now: cmp.now.mean, round: cmp.round.name }
+          ? {
+              before: cmp.before.mean,
+              now: cmp.now.mean,
+              round: cmp.round.name,
+              before_zone: cmp.before.zone,
+              before_critical: cmp.before.critical,
+            }
           : null,
       themes,
       findings,

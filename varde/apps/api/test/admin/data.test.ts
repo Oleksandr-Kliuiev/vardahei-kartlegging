@@ -59,9 +59,8 @@ describe('admin lists and employee count (1.24)', () => {
     ])
       expect((await call('GET', url, undefined, false)).statusCode).toBe(401);
     expect(
-      (
-        await call('PUT', `/api/admin/clients/${fixture.client.id}`, { name: mark }, false)
-      ).statusCode,
+      (await call('PUT', `/api/admin/clients/${fixture.client.id}`, { name: mark }, false))
+        .statusCode,
     ).toBe(401);
   });
   it('lists expose metadata only, published versions only, never code or private rows', async () => {
@@ -111,9 +110,8 @@ describe('admin lists and employee count (1.24)', () => {
     ).toHaveProperty('title');
     // The number «Skjema» shows («v2»), so a round names its version the same way (09.12).
     expect(
-      versions
-        .json<{ id: string; version_no: number }[]>()
-        .find((v) => v.id === fixture.version.id)?.version_no,
+      versions.json<{ id: string; version_no: number }[]>().find((v) => v.id === fixture.version.id)
+        ?.version_no,
     ).toEqual(expect.any(Number));
   });
   it('rounds say whether they have answers, without leaking counts', async () => {
@@ -138,7 +136,9 @@ describe('admin lists and employee count (1.24)', () => {
     });
     expect(put.statusCode).toBe(200);
     expect(put.json()).not.toHaveProperty('employee_count');
-    expect((await prisma.client.findUnique({ where: { id: fixture.client.id } }))?.employee_count).toBeNull();
+    expect(
+      (await prisma.client.findUnique({ where: { id: fixture.client.id } }))?.employee_count,
+    ).toBeNull();
     const made = await call('POST', '/api/admin/rounds', {
       name: mark,
       template_version_id: fixture.version.id,
@@ -189,8 +189,7 @@ describe('admin lists and employee count (1.24)', () => {
     expect(cleared.statusCode).toBe(400);
     for (const tags of [['a'.repeat(25)], ['', 'it'], ['a', 'b', 'c', 'd', 'e', 'f', 'g']])
       expect(
-        (await call('POST', '/api/admin/clients', { name: `${mark}-x`, tags }))
-          .statusCode,
+        (await call('POST', '/api/admin/clients', { name: `${mark}-x`, tags })).statusCode,
       ).toBe(400);
   });
   it('«Legg til fleire kundar» adds the new ones and leaves the names that are clients already', async () => {
@@ -298,6 +297,45 @@ describe('admin lists and employee count (1.24)', () => {
     expect((await page('personvern')).items[0]?.what).toBe('retention.forget');
     for (const query of ['area=invalid', 'area=alle&before=bad', 'before=bad'])
       expect((await call('GET', '/api/admin/audit?' + query)).statusCode).toBe(400);
+  });
+  it('conversations, reviews and plans are work with clients, and reading what people said is Personvern', async () => {
+    const at = new Date('2099-11-12T00:00:00Z');
+    const work = ['interviews.done', 'tech.review.done', 'plan.save', 'activity.add'];
+    await prisma.auditLog.createMany({
+      data: [...work, 'interviews.export', 'tech.list.save'].map((what) => ({
+        who: mark,
+        what,
+        at,
+      })),
+    });
+    const of = async (area: string) =>
+      (await call('GET', `/api/admin/audit?limit=200&area=${area}`))
+        .json<{ items: { who: string; what: string; at: string }[] }>()
+        .items.filter((r) => r.who === mark && r.at.startsWith('2099-11'))
+        .map((r) => r.what)
+        .sort();
+    expect(await of('rundar')).toEqual([...work, 'interviews.export'].sort());
+    expect(await of('personvern')).toEqual(['interviews.export']);
+    expect(await of('skjema')).toEqual(['tech.list.save']);
+  });
+  it('says what a line is about by name, never for a contact, and only the kind when it is gone', async () => {
+    const at = new Date('2099-12-12T00:00:00Z');
+    const gone = '00000000-0000-4000-8000-00000000dead';
+    const version = `template_version:${fixture.version.id}`;
+    await prisma.auditLog.createMany({
+      data: [version, `seminar:${gone}`, `contact:${gone}`, null].map((target) => ({
+        who: mark,
+        what: 'test.name',
+        at,
+        target,
+      })),
+    });
+    const rows = (await call('GET', '/api/admin/audit?limit=200'))
+      .json<{ what: string; target: string | null; target_name?: string }[]>()
+      .filter((r) => r.what === 'test.name');
+    expect(rows).toHaveLength(4);
+    expect(rows.find((r) => r.target === version)?.target_name).toMatch(/ · v\d+$/);
+    expect(rows.filter((r) => r.target_name)).toHaveLength(1);
   });
   it('the journal of one round keeps its own entries and its clients (2.17)', async () => {
     const made = await call('POST', '/api/admin/rounds', {

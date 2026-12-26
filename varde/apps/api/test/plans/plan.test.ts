@@ -303,6 +303,15 @@ describe('data class innsikt: reviews and plans', () => {
       change: { count: 1, before: 0, now: 1 },
       latest: '2026-12-10',
     });
+    // The client reads the same on the sheet, with the point by name; a survey asked once is not mentioned.
+    const { changes } = (await t.call('GET', plan(a, '/sheet'))).json<{
+      changes: { title: string; rows: { key: string; now: string; word: string }[]; fixed: object };
+    }>();
+    expect(changes.title).toBe('Dette er blitt betre');
+    expect(changes.rows).toMatchObject([
+      { key: 'kontroll', now: '1 av 1 i orden', word: 'Betre' },
+    ]);
+    expect(changes.fixed).toEqual({ points: ['Alle har MFA.'], more: 0 });
   });
 
   it('hands over what the client may read, and forgets all of it, also after a restore', async () => {

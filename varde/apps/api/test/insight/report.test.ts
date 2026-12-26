@@ -363,7 +363,7 @@ describe('the report of a client (2.24)', () => {
       200,
     );
     expect((await exportIt()).statusCode).toBe(409);
-    expect(await message()).toBe('Ingen høgdepunkt er med i rapporten enno.');
+    expect(await message()).toBe('Ingen funn er med i rapporten enno.');
     // 2.29: nothing to mark as sent before it is saved as PDF.
     expect(
       (await call('PUT', `${base()}/sent`, { sent: true, version: 1, seen: '0'.repeat(32) }))
@@ -587,7 +587,7 @@ describe('the report of a client (2.24)', () => {
     const item = r.items.find((i) => i.kind === 'theme')!;
     expect(item).toMatchObject({ available: false, title_default: null });
     expect(JSON.stringify(r.sheet)).not.toContain(hidden!.label);
-    expect(r.sheet.samandrag).toBe('Ingen høgdepunkt er med i rapporten enno.');
+    expect(r.sheet.samandrag).toBe('Ingen funn er med i rapporten enno.');
     const p = (body: object) => call('PUT', `${base(client!.id)}/items/${item.id}`, body);
     expect((await p({ field: 'included', value: false, expect: true })).statusCode).toBe(200);
     expect((await p({ field: 'included', value: true, expect: false })).statusCode).toBe(400);

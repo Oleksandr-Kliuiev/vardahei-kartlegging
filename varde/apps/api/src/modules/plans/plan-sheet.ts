@@ -3,6 +3,7 @@
 // client has accepted. Pure. Vardahei's own note is never an input, so it cannot reach the sheet. The
 // numbers are counts of the plan's own rows and of the control points of the reviews — never a score.
 import { areaName } from '../insight/report-input.js';
+import type { Changes } from './plan-change.js';
 import type { CheckCount } from './tech-checks.js';
 import { PARTIES, PENDING, PLAN_STATUS, type Party, type PlanStatus } from './plan-input.js';
 import { PRIORITIES, PRIORITY_WORD, type Priority } from './tech-input.js';
@@ -91,6 +92,8 @@ export interface PlanSheetInput {
   next_review_on: string | null;
   rows: readonly PlanRow[];
   checks: Checked | null;
+  /** What was measured twice (plan-change.ts); null: nothing was. */
+  changes: Changes | null;
 }
 
 export function composePlanSheet(input: PlanSheetInput) {
@@ -132,6 +135,7 @@ export function composePlanSheet(input: PlanSheetInput) {
       ...input.checks,
       latest: input.checks.latest && longDay(input.checks.latest),
     },
+    changes: input.changes,
     groups: [
       ...group(
         'left',
