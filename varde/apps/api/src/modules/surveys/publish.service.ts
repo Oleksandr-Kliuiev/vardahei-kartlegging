@@ -1,6 +1,6 @@
 // Publication of a template version with the translation gate (1.5, ADR-019) and the rule for
 // frozen anchors (ADR-005): a changed frozen question needs `orthographic` (same anchor_key) or
-// `semantic` (new anchor_key); the choice goes to the version and to AuditLog.
+// `semantic` (new anchor_key), one taken out `removed` (2.44); the choice goes to the version and to AuditLog.
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { Question } from '@varde/schema/template/question';
@@ -12,7 +12,8 @@ import { respondentTexts, unfinishedTexts } from '@varde/schema/template/respond
 import { canonical, contentHash, sourceHash } from './hashes.js';
 import { structureOf } from './question-structure.js';
 
-export type FrozenChange = 'orthographic' | 'semantic';
+/** `removed` (2.44): the survey does without the question; what was counted from it stops with the version. */
+export type FrozenChange = 'orthographic' | 'semantic' | 'removed';
 export type Origin = 'authored' | 'kartlegging' | 'external_import';
 export interface Acceptance {
   source_hash: string;
@@ -38,25 +39,53 @@ function parseShape(content: unknown): TemplateContent {
 }
 
 // A section title belongs to the section, not to the frozen question that happens to open it: moving a
-// question to or from the top of a section, or renaming the section, changes no wording.
+// question to or from the top of a section, or renaming the section, changes no wording. Nor does a finding
+// Vardahei reads out of the answers (2.44).
 const withoutAnchor = (q: Question) =>
-  canonical({ ...q, anchor_key: undefined, texts: { ...q.texts, section_title: undefined } });
+  canonical({
+    ...q,
+    anchor_key: undefined,
+    findings: undefined,
+    texts: { ...q.texts, section_title: undefined, section_text: undefined },
+  });
 
-/** Frozen questions of `prev` that changed in `next`, checked against the marks. */
+/** Locked questions that the versions before the latest one had and it does without (2.44), as they were last: of the
+ * published versions, newest first. */
+export function frozenBefore(published: readonly TemplateContent[]): Question[] {
+  const [latest, ...older] = published;
+  const seen = new Set(latest?.questions.map((q) => q.id));
+  return older.flatMap((c) =>
+    c.questions.filter((q) => {
+      if (!q.frozen || seen.has(q.id)) return false;
+      seen.add(q.id);
+      return true;
+    }),
+  );
+}
+
+/** Frozen questions of `prev` that changed in `next`, checked against the marks. `former`: those taken out before
+ * `prev` — one that comes back is checked as if it had never been away, for its numbers go on where they stopped. */
 export function frozenChanges(
   prev: TemplateContent,
   next: TemplateContent,
   marks: Record<string, FrozenChange> = {},
+  former: readonly Question[] = [],
 ): { id: string; kind: FrozenChange }[] {
   const out: { id: string; kind: FrozenChange }[] = [];
-  for (const old of prev.questions.filter((q) => q.frozen)) {
+  for (const old of [...prev.questions.filter((q) => q.frozen), ...former]) {
     const q = next.questions.find((x) => x.id === old.id);
-    if (q === undefined) throw new PublishRejected(`frozen question ${old.id} removed`);
+    if (q === undefined && former.includes(old)) continue;
+    if (q === undefined) {
+      if (marks[old.id] !== 'removed')
+        throw new PublishRejected(`frozen question ${old.id} removed without a mark`);
+      out.push({ id: old.id, kind: 'removed' });
+      continue;
+    }
     // Without the flag no later version would check the question again.
     if (!q.frozen) throw new PublishRejected(`frozen question ${old.id} stays frozen`);
     if (withoutAnchor(q) === withoutAnchor(old) && q.anchor_key === old.anchor_key) continue;
     const kind = marks[old.id];
-    if (kind === undefined)
+    if (kind === undefined || kind === 'removed')
       throw new PublishRejected(`frozen question ${old.id} changed without a mark`);
     if (kind === 'orthographic' && q.anchor_key !== old.anchor_key) {
       throw new PublishRejected(`orthographic change of ${old.id} keeps anchor_key`);
@@ -228,11 +257,16 @@ export class PublishService {
       if (accepted[lang]?.source_hash !== hash)
         throw new PublishRejected(`language ${lang} is not accepted for the current source`);
     }
-    const prev = await tx.templateVersion.findFirst({
-      where: { template_id: v.template_id, status: 'published' },
-      orderBy: { version_no: 'desc' },
-    });
-    const changes = prev === null ? [] : frozenChanges(parseShape(prev.content), c, marks);
+    const published = (
+      await tx.templateVersion.findMany({
+        where: { template_id: v.template_id, status: 'published' },
+        orderBy: { version_no: 'desc' },
+        select: { content: true },
+      })
+    ).map((x) => parseShape(x.content));
+    const changes = published[0]
+      ? frozenChanges(published[0], c, marks, frozenBefore(published))
+      : [];
     await tx.templateVersion.update({
       where: { id: versionId },
       data: {

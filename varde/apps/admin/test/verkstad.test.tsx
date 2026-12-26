@@ -211,6 +211,8 @@ it('a frozen question is locked until «Rett ordlyden»; the choice holds for th
   expect($(again, '.vk-klassifiser-tittel').textContent).toBe(
     'Endringa i F1 er merkt som rettskriving.',
   );
+  // And the wording can be worked on from where it was left.
+  expect(question(again).readOnly).toBe(false);
 });
 
 it('the publish panel holds the focus while open and gives it back when it closes', async () => {

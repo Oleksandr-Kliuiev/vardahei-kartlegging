@@ -4,7 +4,18 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import { Icon, type IconName } from './icons.js';
-import { NODE, leaderOf, sectionKey, sectionsOf, type Lang, type Place } from './verkstad-model.js';
+import { type Lang, type Place } from './verkstad-model.js';
+import {
+  NODE,
+  leaderOf,
+  ordered,
+  sectionKey,
+  sectionOfKey,
+  sectionsOf,
+} from './verkstad-stader.js';
+import { IN_LANG } from './verkstad-felt.js';
+import type { Struktur } from './verkstad-struktur.js';
+import { fixed } from './verkstad-vilkar.js';
 
 /** The cairn of a section, as on the respondent's trail. */
 export function Cairn() {
@@ -27,21 +38,46 @@ export interface StiProps {
   readOnly: boolean;
   /** Issues per trail node (question id or node key). */
   problems: ReadonlyMap<string, number>;
+  /** Trail nodes with something not written yet in the language shown (2.44). */
+  untranslated: ReadonlySet<string>;
   changedFrozen: ReadonlySet<string>;
   onSelect: (key: string) => void;
-  onMove: (id: string, place: Place) => void;
-  onAdd: (where: number | 'leader') => void;
-  onAddSection: () => void;
+  structure: Struktur;
   /** «Hent spørsmål» (2.18): a ready question or one from another survey. */
   onBank?: (where: number | 'leader') => void;
   /** Open notes per question (2.18). */
   notes?: ReadonlyMap<string, number>;
 }
 
+function Manglar({ lang }: { lang: Lang }) {
+  return (
+    <span className="vk-merke vk-utan-sprak" title={`Manglar på ${IN_LANG[lang]}`}>
+      {lang}
+    </span>
+  );
+}
+
 export function Sti(p: StiProps) {
   const [query, setQuery] = useState('');
   const [drag, setDrag] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ key: string; after: boolean } | null>(null);
+  /** «Vel fleire» (2.44): the questions ticked; null while one is chosen at a time. */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const anchor = useRef('');
+  const pick = (id: string, range: boolean) => {
+    const next = new Set(picked ?? []);
+    const order = ordered(p.content).map((x) => x.id);
+    const from = order.indexOf(anchor.current),
+      to = order.indexOf(id);
+    if (range && from >= 0)
+      for (const x of order.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(x);
+    else if (next.has(id)) next.delete(id);
+    else next.add(id);
+    anchor.current = id;
+    setPicked(next);
+  };
+  // Questions that went (deleted, or undone) are not counted on.
+  const chosen = p.content.questions.filter((x) => picked?.has(x.id)).map((x) => x.id);
   const sections = sectionsOf(p.content),
     leader = leaderOf(p.content);
   const position = p.content.questions.findIndex((x) => x.id === p.selected) + 1;
@@ -49,8 +85,7 @@ export function Sti(p: StiProps) {
   const q = query.trim().toLowerCase();
   const match = (x: Question) =>
     !q || `${x.id} ${x.texts.text.nn} ${x.texts.text[p.lang] ?? ''}`.toLowerCase().includes(q);
-  const holder = (key: string) =>
-    key === p.selected || (key.startsWith(':seksjon:') && p.selected === key);
+  const holder = (key: string) => !picked && key === p.selected;
   const activeSection = (i: number) =>
     p.selected === sectionKey(i) || sections[i]?.questions.some((x) => x.id === p.selected);
   const inLeader = p.selected === NODE.leader || leader.some((x) => x.id === p.selected);
@@ -98,8 +133,11 @@ export function Sti(p: StiProps) {
     >
       <span className="vk-ikon">{icon === 'varde' ? <Cairn /> : <Icon name={icon} small />}</span>
       <span className="vk-tekst">{label}</span>
-      {count !== undefined && <span className="vk-tal">{count}</span>}
-      {p.problems.get(key) ? <span className="vk-feil" title="Må fiksast" /> : null}
+      <span className="vk-flagg">
+        {count !== undefined && <span className="vk-tal">{count}</span>}
+        {p.untranslated.has(key) && <Manglar lang={p.lang} />}
+        {p.problems.get(key) ? <span className="vk-feil" title="Må fiksast" /> : null}
+      </span>
     </button>
   );
   const question = (x: Question) => {
@@ -116,9 +154,15 @@ export function Sti(p: StiProps) {
           type="button"
           className={`vk-rad${x.part === 'leader' ? ' vk-leiarrad' : ''}${drag === x.id ? ' vk-dreg' : ''}`}
           data-sel={x.id}
-          aria-current={x.id === p.selected ? 'true' : undefined}
-          draggable={!p.readOnly && !q}
-          onClick={() => p.onSelect(x.id)}
+          aria-current={!picked && x.id === p.selected ? 'true' : undefined}
+          aria-pressed={picked ? picked.has(x.id) : undefined}
+          draggable={!p.readOnly && !q && !picked}
+          onClick={(e) => {
+            const more = !p.readOnly && (e.metaKey || e.ctrlKey || e.shiftKey);
+            if (more && !picked) anchor.current = p.selected;
+            if (picked || more) pick(x.id, e.shiftKey);
+            else p.onSelect(x.id);
+          }}
           onDragStart={(e) => {
             setDrag(x.id);
             e.dataTransfer.effectAllowed = 'move';
@@ -131,16 +175,25 @@ export function Sti(p: StiProps) {
           }}
           onDrop={(e) => {
             e.preventDefault();
-            if (drag && drop) p.onMove(drag, place(x, drop.after));
+            const from = sectionOfKey(drag ?? '');
+            // A section dropped on a question goes where that question's section is.
+            if (from !== null) {
+              const to = sections.findIndex((s) => s.questions.includes(x));
+              if (to >= 0) p.structure.moveSection(from, to);
+            } else if (drag && drop) p.structure.move(drag, place(x, drop.after));
             end();
           }}
         >
           <span className="vk-ikon">
-            <span className="vk-prikk" />
+            {picked ? (
+              <span className="vk-kryss">{picked.has(x.id) && <Icon name="hake" small />}</span>
+            ) : (
+              <span className="vk-prikk" />
+            )}
           </span>
           <span className="vk-tekst">
             <span className="vk-id">{x.id}</span>
-            <span className={text ? 'vk-ord' : 'vk-ord tom'}>{text || 'Nytt spørsmål'}</span>
+            <span className={text ? 'vk-ord' : 'vk-ord vk-ordlaus'}>{text || 'Nytt spørsmål'}</span>
           </span>
           <span className="vk-flagg">
             {x.role && (
@@ -148,9 +201,17 @@ export function Sti(p: StiProps) {
                 <Icon name="leiar" small />
               </span>
             )}
-            {x.visible_if !== undefined && (
-              <span title="Blir vist med vilkår">
-                <Icon name="greiner" small />
+            {x.visible_if !== undefined &&
+              (fixed(x.visible_if) === 'aldri' ? (
+                <span className="vk-merke">gøymt</span>
+              ) : (
+                <span title="Blir vist med vilkår">
+                  <Icon name="greiner" small />
+                </span>
+              ))}
+            {x.findings && (
+              <span title="Kan gi funn">
+                <Icon name="lyspare" small />
               </span>
             )}
             {x.frozen && (
@@ -176,6 +237,7 @@ export function Sti(p: StiProps) {
                 {p.notes.get(x.id)}
               </span>
             ) : null}
+            {p.untranslated.has(x.id) && <Manglar lang={p.lang} />}
             {p.problems.get(x.id) ? <span className="vk-feil" title="Må fiksast" /> : null}
           </span>
         </button>
@@ -188,10 +250,23 @@ export function Sti(p: StiProps) {
       onDrop={(e) => {
         e.preventDefault();
         const list = i === 'leader' ? leader : sections[i]!.questions;
-        if (drag) p.onMove(drag, { in: i, ...(list[0] ? { before: list[0].id } : {}) });
+        const from = sectionOfKey(drag ?? '');
+        if (from !== null) {
+          if (typeof i === 'number' && i !== from) p.structure.moveSection(from, i);
+        } else if (drag)
+          p.structure.move(drag, { in: i, ...(list[0] ? { before: list[0].id } : {}) });
         end();
       }}
       className={drop?.key === key ? 'vk-slipp-etter' : undefined}
+      // A section with a title is dragged whole (2.44); without one it would melt into its neighbour.
+      draggable={!p.readOnly && !q && !picked && typeof i === 'number' && sections.length > 1}
+      onDragStart={(e) => {
+        if (e.target !== e.currentTarget) return;
+        setDrag(key);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', label);
+      }}
+      onDragEnd={end}
     >
       {row(key, i === 'leader' ? 'leiar' : 'varde', label, count)}
     </div>
@@ -215,8 +290,25 @@ export function Sti(p: StiProps) {
         <p className="vk-sti-tal">
           {interview
             ? `${p.content.questions.length} spørsmål · `
-            : `${p.content.questions.length - leader.length} felles · ${leader.length} for leiarar · `}
-          {sections.length} {sections.length === 1 ? 'seksjon' : 'seksjonar'}
+            : leader.length
+              ? `${p.content.questions.length - leader.length} felles · ${leader.length} for leiarar`
+              : `${total} spørsmål · `}
+          {!leader.length &&
+            `${sections.length} ${sections.length === 1 ? 'seksjon' : 'seksjonar'}`}
+          {!p.readOnly && total > 1 && (
+            <button
+              type="button"
+              className="vk-lenkje vk-velfleire"
+              aria-pressed={picked !== null}
+              title="Flytt, dupliser eller slett fleire spørsmål på éin gong"
+              onClick={() => {
+                anchor.current = '';
+                setPicked(picked ? null : new Set());
+              }}
+            >
+              {picked ? 'Ferdig' : 'Vel fleire'}
+            </button>
+          )}
         </p>
         {total > 0 && (
           <div className="vk-kart">
@@ -241,7 +333,7 @@ export function Sti(p: StiProps) {
         )}
         {!sections.length && !p.readOnly && !q && (
           <li className="vk-tom">
-            <button type="button" className="vk-legg" onClick={() => p.onAdd(0)}>
+            <button type="button" className="vk-legg" onClick={() => p.structure.add(0)}>
               <Icon name="pluss" small />
               Første spørsmål
             </button>
@@ -262,13 +354,13 @@ export function Sti(p: StiProps) {
                 s.questions.length,
               )}
               <ul>{rows}</ul>
-              {!p.readOnly && !q && (
+              {!p.readOnly && !q && !picked && (
                 <div className="vk-legg-rad">
-                  <button type="button" className="vk-legg" onClick={() => p.onAdd(i)}>
+                  <button type="button" className="vk-legg" onClick={() => p.structure.add(i)}>
                     <Icon name="pluss" small />
                     Spørsmål
                   </button>
-                  {p.onBank && !interview && (
+                  {p.onBank && (
                     <button type="button" className="vk-legg" onClick={() => p.onBank?.(i)}>
                       <Icon name="kopi" small />
                       Hent
@@ -279,15 +371,23 @@ export function Sti(p: StiProps) {
             </li>
           );
         })}
-        {(leader.length > 0 || p.content.leader_roles.length > 0) && (
+        {p.structure.hasLeader && (
           <li className={inLeader ? 'vk-seksjon vk-leiardel aktiv' : 'vk-seksjon vk-leiardel'}>
             {header(NODE.leader, 'leader', 'Berre for leiarar', leader.length)}
             <ul>{leader.map(question)}</ul>
-            {!p.readOnly && !q && (
-              <button type="button" className="vk-legg" onClick={() => p.onAdd('leader')}>
-                <Icon name="pluss" small />
-                Leiarspørsmål
-              </button>
+            {!p.readOnly && !q && !picked && (
+              <div className="vk-legg-rad">
+                <button type="button" className="vk-legg" onClick={() => p.structure.add('leader')}>
+                  <Icon name="pluss" small />
+                  Leiarspørsmål
+                </button>
+                {p.onBank && (
+                  <button type="button" className="vk-legg" onClick={() => p.onBank?.('leader')}>
+                    <Icon name="kopi" small />
+                    Hent
+                  </button>
+                )}
+              </div>
             )}
           </li>
         )}
@@ -295,12 +395,94 @@ export function Sti(p: StiProps) {
       </ul>
       {!p.readOnly && (
         <div className="vk-sti-fot">
-          <button type="button" className="btn sm" onClick={p.onAddSection}>
-            <Icon name="pluss" small />
-            Ny seksjon
-          </button>
+          {picked ? (
+            <Fleire
+              ids={chosen}
+              content={p.content}
+              structure={p.structure}
+              onDone={() => setPicked(null)}
+            />
+          ) : (
+            <>
+              <button type="button" className="btn sm" onClick={() => p.structure.addSection()}>
+                <Icon name="pluss" small />
+                Ny seksjon
+              </button>
+              {!interview && !p.structure.hasLeader && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  title="Ekstra spørsmål til dei som har ansvar"
+                  onClick={() => p.structure.startLeader()}
+                >
+                  <Icon name="leiar" small />
+                  Leiardel
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
     </nav>
+  );
+}
+
+/** What can be done with the ticked questions. */
+function Fleire({
+  ids,
+  content,
+  structure,
+  onDone,
+}: {
+  ids: string[];
+  content: TemplateContent;
+  structure: Struktur;
+  onDone: () => void;
+}) {
+  const sections = sectionsOf(content);
+  const none = ids.length === 0;
+  const act = (run: () => void) => () => {
+    run();
+    onDone();
+  };
+  return (
+    <div className="vk-fleire-handling" role="group" aria-label="Dei valde spørsmåla">
+      <p role="status">{none ? 'Trykk på spørsmåla du vil velje' : `${ids.length} valde`}</p>
+      <select
+        className="input vk-flytt"
+        aria-label="Flytt dei valde til"
+        value=""
+        disabled={none}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v)
+            act(() => structure.moveMany(ids, { in: v === 'leader' ? 'leader' : Number(v) }))();
+        }}
+      >
+        <option value="">Flytt til …</option>
+        {sections.map((s, i) => (
+          <option key={i} value={i}>
+            {s.title?.nn || `Seksjon ${i + 1}`}
+          </option>
+        ))}
+        {structure.hasLeader && <option value="leader">Berre for leiarar</option>}
+      </select>
+      <button
+        type="button"
+        className="btn sm"
+        disabled={none}
+        onClick={act(() => structure.duplicate(ids))}
+      >
+        Dupliser
+      </button>
+      <button
+        type="button"
+        className="btn sm ghost vk-slett"
+        disabled={none}
+        onClick={act(() => structure.removeMany(ids))}
+      >
+        Slett
+      </button>
+    </div>
   );
 }

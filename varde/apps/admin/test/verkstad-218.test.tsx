@@ -5,13 +5,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { RoundClient } from '../src/models.js';
 import { SendtListe } from '../src/sendt.js';
-import { copyOf, standard } from '../src/verkstad-bank.js';
+import { fitted, standard } from '../src/verkstad-bank.js';
+import { bare, copiesOf } from '../src/verkstad-endre.js';
 import { Meir, openNotes, same, type Note } from '../src/verkstad-meir.js';
 import { mount, settle } from './support.js';
 import { byText, open, serve, versions, wait, workshopTests } from './verkstad-support.js';
 
 const json = (data: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(data), { status }));
+
+/** As «Hent» puts one question in: in the languages of this survey, with an id of its own. */
+const copyOf = (q: Question, languages: string[]) =>
+  copiesOf([fitted(q, languages)], () => 'N1', bare)[0]!;
 
 describe('a copy and the ready questions', () => {
   it('a question from another survey comes without its ties, in the languages of this survey', () => {
@@ -29,7 +34,7 @@ describe('a copy and the ready questions', () => {
     const copy = copyOf(q, ['nn', 'nb']) as Question & Record<string, unknown>;
     for (const key of ['frozen', 'anchor_key', 'role', 'visible_if'])
       expect(copy[key]).toBeUndefined();
-    expect(copy.part).toBe('common');
+    expect(copy.id).toBe('N1');
     expect(copy.texts.text).toEqual({ nn: 'Brukar du MFA?', nb: '' });
     expect(copy.texts.help).toEqual({ nn: 'Hjelp', nb: '' });
     expect((copy as Question & { options: unknown[] }).options[0]).toMatchObject({
@@ -60,8 +65,7 @@ describe('a copy and the ready questions', () => {
     ).toBeUndefined();
   });
   it('ready questions are written in Nynorsk and English, other languages left to fill in', () => {
-    const [nps] = standard(['nn', 'en', 'nb']);
-    expect(nps!.q.type).toBe('nps');
+    const nps = standard(['nn', 'en', 'nb']).find((s) => s.q.type === 'nps');
     expect(nps!.q.texts.text).toEqual({
       nn: 'Kor sannsynleg er det at du vil tilrå oss til ein kollega?',
       en: 'How likely are you to recommend us to a colleague?',

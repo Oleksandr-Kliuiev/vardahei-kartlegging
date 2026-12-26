@@ -1,140 +1,78 @@
 // The answers of a question in the workshop (2.15): rows that look like the runner's options, the risk
-// score as four buttons in zone colours, Enter for the next answer and pasting several lines at once.
-// Frozen questions keep their answers and scores; only the wording can change («Rett ordlyden»).
+// score as four buttons in zone colours, Enter for the next answer and pasting several lines at once. Since 2.44 an
+// answer can be dragged, moved with Alt+↑/↓, and has a menu for what it does besides being chosen. Frozen questions
+// keep their answers and scores; only the wording can change («Rett ordlyden»).
 // A question of a conversation guide is answered by Vardahei's rating: its criteria stand here (3.1).
 import { useEffect, useRef, useState } from 'react';
+import type { DeadCondition } from '../../../packages/schema/src/template/dead-conditions.js';
 import type { Question } from '../../../packages/schema/src/template/question.js';
+import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon } from './icons.js';
-import { TekstFelt } from './verkstad-felt.js';
+import { Nedtrekk } from './nedtrekk.js';
+import { ALT } from './tast.js';
+import { moved, withoutOption, type Choice } from './verkstad-endre.js';
 import { Kriteria } from './verkstad-kriteria.js';
-import { localized, nextOptionId, type Lang, type Text } from './verkstad-model.js';
+import { localized, nextOptionId, type Lang } from './verkstad-model.js';
+import { type Text } from './verkstad-stader.js';
+import { Skala, Tekstsvar } from './verkstad-skala.js';
+import { FREE, Tillegg } from './verkstad-tillegg.js';
+import { expressionWords, sourcesFor } from './verkstad-vilkar.js';
+import { Vilkar } from './verkstad-vilkar-felt.js';
+import { uten } from './uten.js';
 
-type Choice = Extract<Question, { type: 'single' | 'multi' }>;
-type Scaled = Extract<Question, { type: 'scale' | 'nps' }>;
-
-export function Svar({
-  q,
-  interview = false,
-  lang,
-  languages,
-  locked,
-  structureLocked,
-  scored,
-  onChange,
-}: {
+export interface SvarProps {
+  version: string;
+  content: TemplateContent;
   q: Question;
-  /** A conversation guide (2.20): no answers or answer field, the criteria of the rating instead. */
-  interview?: boolean;
   lang: Lang;
   languages: readonly Lang[];
   /** Nothing can change (published, or a frozen question before «Rett ordlyden»). */
   locked: boolean;
-  /** Texts can change, the answers themselves cannot (frozen, role). */
+  /** Texts can change, the answers themselves cannot (frozen, initials). */
   structureLocked: boolean;
-  /** The risk score 0–3 belongs to this survey's zone model. */
+  /** The risk score 0–3 is on, and this question can have one. */
   scored: boolean;
+  dead?: readonly DeadCondition[];
   onChange: (q: Question) => void;
-}) {
-  if (interview) return <Kriteria q={q} lang={lang} locked={locked} onChange={onChange} />;
-  if (q.type === 'single' || q.type === 'multi')
-    return (
-      <Valg
-        q={q}
-        lang={lang}
-        languages={languages}
-        locked={locked}
-        structureLocked={structureLocked}
-        scored={scored}
-        onChange={onChange}
-      />
-    );
-  if (q.type === 'text')
-    return (
-      <div className="vk-blokk">
-        <div className="vk-etikett">Svarfelt</div>
-        <div className="vk-to">
-          <label className="vk-sjekk">
-            <input
-              type="checkbox"
-              checked={!!q.single_line}
-              disabled={locked || structureLocked}
-              onChange={(e) => {
-                const next = { ...q };
-                if (e.target.checked) next.single_line = true;
-                else delete next.single_line;
-                onChange(next);
-              }}
-            />
-            Éi linje
-          </label>
-          <label className="vk-felt">
-            Maks teikn
-            <input
-              className="input"
-              type="number"
-              min={1}
-              value={q.max_length ?? ''}
-              placeholder="Inga grense"
-              readOnly={locked || structureLocked}
-              onChange={(e) => {
-                const next = { ...q };
-                if (e.target.value) next.max_length = Math.max(1, Number(e.target.value));
-                else delete next.max_length;
-                onChange(next);
-              }}
-            />
-          </label>
-        </div>
-        <TekstFelt
-          label="Plasshaldar i feltet"
-          text={q.texts.placeholder}
-          lang={lang}
-          readOnly={locked}
-          onChange={(placeholder) => onChange({ ...q, texts: { ...q.texts, placeholder } })}
-        />
-        {q.identifier && (
-          <small className="vk-hint">
-            Initialane blir lagra som ID for personen: éi linje, høgst 8 teikn, i fellesdelen.
-          </small>
-        )}
-      </div>
-    );
+  /** Turns the risk points of the survey on; absent where the question cannot have any. */
+  onScore?: (() => void) | undefined;
+}
+
+export function Svar(p: SvarProps & { interview?: boolean }) {
+  const { q } = p;
+  if (p.interview) return <Kriteria q={q} lang={p.lang} locked={p.locked} onChange={p.onChange} />;
+  if (q.type === 'text') return <Tekstsvar {...p} q={q} />;
   return (
-    <Skala
-      q={q}
-      lang={lang}
-      languages={languages}
-      locked={locked}
-      structureLocked={structureLocked}
-      onChange={onChange}
-    />
+    <>
+      {q.type === 'single' || q.type === 'multi' ? <Valg {...p} q={q} /> : <Skala {...p} q={q} />}
+      <Tillegg {...p} q={q} />
+    </>
   );
 }
 
 function Valg({
+  version,
+  content,
   q,
   lang,
   languages,
   locked,
   structureLocked,
   scored,
+  dead = [],
   onChange,
-}: {
-  q: Choice;
-  lang: Lang;
-  languages: readonly Lang[];
-  locked: boolean;
-  structureLocked: boolean;
-  scored: boolean;
-  onChange: (q: Question) => void;
-}) {
+}: SvarProps & { q: Choice }) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const [focus, setFocus] = useState<number | null>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [drop, setDrop] = useState<{ at: number; after: boolean } | null>(null);
+  /** The answer whose condition is being written: nothing is written before a rule is whole. */
+  const [asking, setAsking] = useState<string | null>(null);
   useEffect(() => {
     if (focus === null) return;
     inputs.current[focus]?.focus();
     setFocus(null);
-  }, [focus, q.options.length]);
+  }, [focus, q.options]);
   const options = q.options;
   const set = (next: Choice['options']) => onChange({ ...q, options: next });
   const setText = (i: number, text: Text) =>
@@ -146,41 +84,90 @@ function Valg({
     return at;
   };
   const remove = (i: number) => {
-    if (options.length <= 1) return;
-    set(options.filter((_, n) => n !== i));
+    if (options.length > 1) onChange(withoutOption(q, options[i]!.id));
+  };
+  const move = (i: number, to: number) => {
+    if (to < 0 || to >= options.length || to === i) return;
+    set(moved(options, i, to));
+    setFocus(to);
   };
   const editable = !locked && !structureLocked;
+  // Answers taken from another question are that question's: they are not added here.
+  const own = !q.choices_from;
+  const sources = sourcesFor(content, q);
+  const end = () => {
+    setDrag(null);
+    setDrop(null);
+  };
   return (
     <div className="vk-blokk">
       <div className="vk-svar-hovud" aria-hidden="true">
         <span>Svar</span>
         {scored && <span>Risiko 0–3</span>}
       </div>
-      <ol className={scored ? 'vk-svar med-risiko' : 'vk-svar'}>
+      <ol className={`vk-svar${scored ? ' med-risiko' : ''}${editable ? '' : ' fast'}`}>
         {options.map((o, i) => {
           const value = o.texts.text[lang] ?? '';
+          const name = o.texts.text.nn || `svar ${i + 1}`;
+          const alone = q.exclusive_options?.includes(o.id) ?? false;
+          const opens = q.free_text?.when?.includes(o.id) ?? false;
+          const right = q.scenario?.correct_options.includes(o.id) ?? false;
+          const lost = dead.filter((d) => d.part === o.id);
+          const at = drop?.at === i ? (drop.after ? ' vk-slipp-etter' : ' vk-slipp-foer') : '';
           return (
-            <li key={o.id} className="vk-svarrad">
+            <li
+              key={o.id}
+              className={`vk-svarrad${drag === i ? ' vk-dreg' : ''}${at}`}
+              onDragOver={(e) => {
+                if (drag === null) return;
+                e.preventDefault();
+                const r = e.currentTarget.getBoundingClientRect();
+                const after = e.clientY > r.top + r.height / 2;
+                if (drop?.at !== i || drop.after !== after) setDrop({ at: i, after });
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (drag !== null && drop) {
+                  const to = drop.at + (drop.after ? 1 : 0);
+                  set(moved(options, drag, to > drag ? to - 1 : to));
+                }
+                end();
+              }}
+            >
               <span
-                className={q.type === 'multi' ? 'vk-glyf firkant' : 'vk-glyf'}
+                className={editable && options.length > 1 ? 'vk-grep' : 'vk-grep tom-grep'}
+                draggable={editable && options.length > 1}
+                title={editable ? `Dra for å flytte, eller ${ALT}↑ og ${ALT}↓ i feltet` : undefined}
                 aria-hidden="true"
-              />
+                onDragStart={(e) => {
+                  setDrag(i);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', o.id);
+                }}
+                onDragEnd={end}
+              >
+                {editable && options.length > 1 && <Icon name="grep" small />}
+                <span className={q.type === 'multi' ? 'vk-glyf firkant' : 'vk-glyf'} />
+              </span>
               <input
                 ref={(el) => {
                   inputs.current[i] = el;
                 }}
                 className={lang !== 'nn' && o.texts.text.nn && !value ? 'input manglar' : 'input'}
                 value={value}
-                placeholder={lang === 'nn' ? `Svar ${i + 1}` : o.texts.text.nn}
+                placeholder={lang === 'nn' ? `Svar ${i + 1}` : undefined}
                 aria-label={`Svar ${i + 1}`}
                 readOnly={locked}
                 onChange={(e) => setText(i, { ...o.texts.text, [lang]: e.target.value })}
                 onKeyDown={(e) => {
                   if (!editable) return;
-                  if (e.key === 'Enter') {
+                  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                    e.preventDefault();
+                    move(i, i + (e.key === 'ArrowUp' ? -1 : 1));
+                  } else if (e.key === 'Enter') {
                     e.preventDefault();
                     const next = options[i + 1];
-                    if (next && !(next.texts.text[lang] ?? '').trim()) setFocus(i + 1);
+                    if (!own || (next && !(next.texts.text[lang] ?? '').trim())) setFocus(i + 1);
                     else setFocus(add(i + 1));
                   } else if (e.key === 'Backspace' && value === '' && options.length > 2) {
                     e.preventDefault();
@@ -189,7 +176,7 @@ function Valg({
                   }
                 }}
                 onPaste={(e) => {
-                  if (!editable) return;
+                  if (!editable || !own) return;
                   const lines = e.clipboardData
                     .getData('text')
                     .split(/\r?\n/)
@@ -212,42 +199,106 @@ function Valg({
                   setFocus(i + lines.length - 1);
                 }}
               />
-              {scored ? (
-                <div
-                  className="vk-risiko"
-                  role="group"
-                  aria-label={`Risiko for ${o.texts.text.nn || `svar ${i + 1}`}`}
-                >
-                  {[0, 1, 2, 3].map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      data-v={v}
-                      aria-pressed={o.score === v}
-                      disabled={!editable}
-                      onClick={() =>
-                        set(
-                          options.map((x, n) => {
-                            if (n !== i) return x;
-                            const next = { ...x };
-                            if (x.score === v) delete next.score;
-                            else next.score = v;
-                            return next;
-                          }),
-                        )
-                      }
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span />
+              {scored && (
+                <Risiko
+                  name={name}
+                  score={o.score}
+                  disabled={!editable}
+                  onChange={(score) =>
+                    set(
+                      options.map((x, n) => {
+                        if (n !== i) return x;
+                        const rest = uten(x, 'score');
+                        return score === undefined ? rest : { ...rest, score };
+                      }),
+                    )
+                  }
+                />
               )}
-              {editable ? (
+              {editable && (
+                <Nedtrekk
+                  label={`Meir om svar ${i + 1}`}
+                  outside
+                  className="iconbtn vk-svar-meir"
+                  knapp={<Icon name="meir" small />}
+                >
+                  {(close) => {
+                    const item = (
+                      text: string,
+                      run: () => void,
+                      opts: { on?: boolean; disabled?: boolean } = {},
+                    ) => (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={opts.disabled}
+                        aria-pressed={opts.on}
+                        onClick={() => {
+                          run();
+                          close();
+                        }}
+                      >
+                        {opts.on !== undefined && (
+                          <span className="vk-hake" aria-hidden="true">
+                            {opts.on && <Icon name="hake" small />}
+                          </span>
+                        )}
+                        {text}
+                      </button>
+                    );
+                    return (
+                      <>
+                        {item('Flytt opp', () => move(i, i - 1), { disabled: i === 0 })}
+                        {item('Flytt ned', () => move(i, i + 1), {
+                          disabled: i === options.length - 1,
+                        })}
+                        {q.type === 'multi' &&
+                          item(
+                            'Kan ikkje veljast saman med andre',
+                            () => {
+                              const now = q.exclusive_options ?? [];
+                              const next = alone ? now.filter((x) => x !== o.id) : [...now, o.id];
+                              const rest = uten(q, 'exclusive_options');
+                              onChange(next.length ? { ...rest, exclusive_options: next } : rest);
+                            },
+                            { on: alone },
+                          )}
+                        {item(
+                          'Opnar eit tekstfelt',
+                          () => {
+                            const free = q.free_text;
+                            const now = free?.when ?? [];
+                            const next = opens ? now.filter((x) => x !== o.id) : [...now, o.id];
+                            const rest = uten(q, 'free_text');
+                            onChange(
+                              next.length
+                                ? {
+                                    ...rest,
+                                    free_text: {
+                                      texts: free?.texts ?? FREE(languages),
+                                      when: next,
+                                    },
+                                  }
+                                : rest,
+                            );
+                          },
+                          { on: opens },
+                        )}
+                        {(sources.length > 0 || o.visible_if !== undefined) &&
+                          item(
+                            'Blir berre vist når …',
+                            () => setAsking(asking === o.id ? null : o.id),
+                            { on: o.visible_if !== undefined },
+                          )}
+                      </>
+                    );
+                  }}
+                </Nedtrekk>
+              )}
+              {editable && (
                 <button
                   type="button"
-                  className="iconbtn"
+                  className="iconbtn vk-svar-x"
                   aria-label={`Fjern svar ${i + 1}`}
                   title="Fjern svaret"
                   disabled={options.length <= 1}
@@ -255,14 +306,61 @@ function Valg({
                 >
                   <Icon name="lukk" small />
                 </button>
-              ) : (
-                <span />
+              )}
+              {lang !== 'nn' && o.texts.text.nn && (
+                <p className="vk-svar-merke">
+                  <span>Nynorsk: {o.texts.text.nn}</span>
+                </p>
+              )}
+              {(alone || opens || right || o.visible_if !== undefined) && (
+                <p className="vk-svar-merke">
+                  {alone && <span>Ikkje saman med andre</span>}
+                  {opens && <span>Opnar tekstfeltet</span>}
+                  {right && <span>Rett svar</span>}
+                  {o.visible_if !== undefined && asking !== o.id && (
+                    <span>{expressionWords(content, o.visible_if)}</span>
+                  )}
+                </p>
+              )}
+              {asking === o.id && editable && (
+                <div className="vk-svar-vilkar">
+                  <Vilkar
+                    content={content}
+                    sources={sources}
+                    value={o.visible_if}
+                    version={version}
+                    at={`${q.id}/${o.id}`}
+                    locked={false}
+                    label={`Når blir «${name}» vist?`}
+                    what="svaret"
+                    never="Ingen får sjå svaret. Det blir verande i skjemaet."
+                    dead={lost}
+                    onChange={(visible) =>
+                      set(
+                        options.map((x) => {
+                          if (x.id !== o.id) return x;
+                          const rest = uten(x, 'visible_if');
+                          return visible === undefined ? rest : { ...rest, visible_if: visible };
+                        }),
+                      )
+                    }
+                  />
+                  <button type="button" className="btn sm" onClick={() => setAsking(null)}>
+                    Ferdig
+                  </button>
+                </div>
+              )}
+              {asking !== o.id && lost.length > 0 && (
+                <p className="vk-problem vk-svar-merke">
+                  <Icon name="varsel" small />
+                  Vilkåret til svaret kan aldri stemme. Opne «Blir berre vist når …» i menyen.
+                </p>
               )}
             </li>
           );
         })}
       </ol>
-      {editable ? (
+      {editable && own && (
         <div className="vk-svar-fot">
           <button type="button" className="vk-lenkje" onClick={() => setFocus(add(options.length))}>
             <Icon name="pluss" small />
@@ -270,153 +368,70 @@ function Valg({
           </button>
           <small>Enter gir nytt svar. Lim inn fleire linjer for fleire svar.</small>
         </div>
-      ) : (
-        structureLocked &&
-        !locked && (
-          <small className="vk-hint">
-            Svara og risikoscoren i faste spørsmål ligg fast. Du kan rette ordlyden.
-          </small>
-        )
+      )}
+      {structureLocked && !locked && (
+        <small className="vk-hint">
+          Svara og risikoscoren i faste spørsmål ligg fast. Du kan rette ordlyden.
+        </small>
       )}
       {scored && editable && (
         <small className="vk-hint">
-          Risikoen går frå 0 (grøn) til 3 (raud). Eit nytt spørsmål gir berre svarfordeling til det
-          er med i utrekninga. Sjå «Brukt i». Trykk på same tal igjen for å fjerne det.
+          0 er trygt (grøn), 3 er stor risiko (raud). Poenga blir til ei samla vurdering av kunden
+          (sona) i resultatet. Trykk på same tal igjen for å fjerne det.
         </small>
       )}
-      {q.type === 'multi' && (
-        <label className="vk-felt vk-smal">
-          Høgst tal val
-          <input
-            className="input"
-            type="number"
-            min={1}
-            value={q.max_choices ?? ''}
-            placeholder="Alle"
-            readOnly={!editable}
-            onChange={(e) => {
-              const next = { ...q };
-              if (e.target.value) next.max_choices = Math.max(1, Number(e.target.value));
-              else delete next.max_choices;
-              onChange(next);
-            }}
-          />
-        </label>
+      {q.type === 'multi' && (editable || q.min_choices || q.max_choices) && (
+        <div className="vk-to vk-talval">
+          {(['min_choices', 'max_choices'] as const).map((k) => (
+            <label key={k} className="vk-felt">
+              {k === 'min_choices' ? 'Minst tal val' : 'Høgst tal val'}
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={options.length}
+                value={q[k] ?? ''}
+                placeholder={k === 'min_choices' ? '1' : 'Alle'}
+                readOnly={!editable}
+                onChange={(e) => {
+                  const rest = uten(q, k);
+                  const n = Math.max(1, Math.round(Number(e.target.value)) || 1);
+                  onChange(e.target.value ? { ...rest, [k]: n } : rest);
+                }}
+              />
+            </label>
+          ))}
+        </div>
       )}
     </div>
   );
 }
 
-function Skala({
-  q,
-  lang,
-  languages,
-  locked,
-  structureLocked,
+function Risiko({
+  name,
+  score,
+  disabled,
   onChange,
 }: {
-  q: Scaled;
-  lang: Lang;
-  languages: readonly Lang[];
-  locked: boolean;
-  structureLocked: boolean;
-  onChange: (q: Question) => void;
+  name: string;
+  score: number | undefined;
+  disabled: boolean;
+  onChange: (score: number | undefined) => void;
 }) {
-  const editable = !locked && !structureLocked;
-  const scale = q.scale;
   return (
-    <div className="vk-blokk">
-      <div className="vk-etikett">
-        {q.type === 'nps' ? 'Skala 0–10 (NPS)' : `Skala ${scale.min}–${scale.max}`}
-      </div>
-      <div className="vk-to">
-        <TekstFelt
-          label={`Tekst ved ${scale.min}`}
-          text={scale.low}
-          lang={lang}
-          readOnly={locked}
-          onChange={(low) => onChange({ ...q, scale: { ...scale, low } } as Question)}
-        />
-        <TekstFelt
-          label={`Tekst ved ${scale.max}`}
-          text={scale.high}
-          lang={lang}
-          readOnly={locked}
-          onChange={(high) => onChange({ ...q, scale: { ...scale, high } } as Question)}
-        />
-      </div>
-      {q.type === 'scale' && (
-        <>
-          <div className="vk-to">
-            {(['min', 'max'] as const).map((k) => (
-              <label key={k} className="vk-felt">
-                {k === 'min' ? 'Lågaste tal' : 'Høgaste tal'}
-                <input
-                  className="input"
-                  type="number"
-                  value={scale[k]}
-                  readOnly={!editable}
-                  onChange={(e) =>
-                    onChange({ ...q, scale: { ...scale, [k]: Number(e.target.value) } })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <div className="vk-etikett">Rader</div>
-          {q.rows.map((r, i) => (
-            <div key={r.id} className="vk-rad-tekst">
-              <TekstFelt
-                label={`Rad ${i + 1}`}
-                text={r.texts.text}
-                lang={lang}
-                readOnly={locked}
-                placeholder={q.rows.length === 1 ? 'Kan stå tom når skalaen har éi rad' : undefined}
-                onChange={(text) =>
-                  onChange({
-                    ...q,
-                    rows: q.rows.map((x, n) => (n === i ? { ...x, texts: { text } } : x)),
-                  })
-                }
-              />
-              {editable && q.rows.length > 1 && (
-                <button
-                  type="button"
-                  className="iconbtn"
-                  aria-label={`Fjern rad ${i + 1}`}
-                  onClick={() => onChange({ ...q, rows: q.rows.filter((_, n) => n !== i) })}
-                >
-                  <Icon name="lukk" small />
-                </button>
-              )}
-            </div>
-          ))}
-          {editable && (
-            <button
-              type="button"
-              className="vk-lenkje"
-              onClick={() =>
-                onChange({
-                  ...q,
-                  rows: [
-                    ...q.rows,
-                    {
-                      id: nextOptionId(
-                        q.rows.map((r) => r.id),
-                        'r',
-                      ),
-                      texts: { text: localized(languages) },
-                    },
-                  ],
-                })
-              }
-            >
-              <Icon name="pluss" small />
-              Legg til rad
-            </button>
-          )}
-        </>
-      )}
+    <div className="vk-risiko" role="group" aria-label={`Risiko for ${name}`}>
+      {[0, 1, 2, 3].map((v) => (
+        <button
+          key={v}
+          type="button"
+          data-v={v}
+          aria-pressed={score === v}
+          disabled={disabled}
+          onClick={() => onChange(score === v ? undefined : v)}
+        >
+          {v}
+        </button>
+      ))}
     </div>
   );
 }

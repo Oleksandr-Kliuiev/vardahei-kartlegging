@@ -165,9 +165,16 @@ describe('survey library, new surveys and settings (2.16)', () => {
     ).json<Version>();
     // The copy carries the new name, and the English one is blank: «Omsetjing» asks for it before
     // publishing, so the name of the survey it came from never goes out to anyone answering.
+    // Its questions are its own: no locks, for a copy has no earlier rounds to be compared with (2.44).
     expect(copy.content).toEqual({
       ...editorContent(copy.content.key),
       intro: { ...editorContent(key).intro, title: { nn: `Kopi ${run}`, en: '' } },
+      questions: editorContent(key).questions.map((q) => {
+        const own = { ...q };
+        delete own.frozen;
+        delete own.anchor_key;
+        return own;
+      }),
     });
     const draft = await call('POST', `/api/admin/surveys/${saved.template_id}/drafts`, {
       copy_from: saved.id,

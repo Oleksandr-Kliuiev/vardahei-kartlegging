@@ -77,6 +77,20 @@ export type BlockResult =
   | { status: 'unreleased'; name: string }
   | { status: 'ok'; block: RoundBlock };
 
+/** The round that says how the client stands as a whole: of the latest of each survey (newest first), the one whose
+ * zone rests on the most questions. A short survey with points of its own (2.44) gives a zone too, but never takes the
+ * place of the broad one; between equals the newest counts. */
+export function assessment<T extends { zone: { zone: number | null }; themes: readonly unknown[] }>(
+  blocks: readonly T[],
+): T | null {
+  return blocks
+    .filter((b) => b.zone.zone !== null)
+    .reduce<T | null>(
+      (best, b) => (best && best.themes.length >= b.themes.length ? best : b),
+      null,
+    );
+}
+
 type Client = { id: string; slug: string };
 type FullRound = Round & {
   template_version: { content: unknown; template: { key: string } } | null;
@@ -195,7 +209,7 @@ export class RoundInsight {
     if (!findings.length) return out;
     const r = await this.prisma.round.findUnique({ where: { id: round } });
     if (!r) return out;
-    const { cells } = await this.reports.side(r, client.slug);
+    const { cells, defs } = await this.reports.side(r, client.slug);
     const all = cells.filter((c) => c.group === 'all');
     const rows = await this.prisma.finding.findMany({
       where: { id: { in: [...findings] }, client_id: client.id },
@@ -205,8 +219,10 @@ export class RoundInsight {
       const row = await this.prisma.findingRule.findUnique({
         where: { key_version: { key: f.rule_key, version: f.rule_version } },
       });
-      const rule = row && FindingRule.parse(row.definition);
-      if (!rule || rule.computed) continue;
+      const found = row && FindingRule.parse(row.definition);
+      if (!found || found.computed) continue;
+      const rule = await this.reports.ruleIn(r, defs, found);
+      if (!rule) continue;
       const input = simpleInput(rule, all);
       if (input.state !== 'visible') continue;
       const { medium, high } = rule.threshold;
@@ -222,6 +238,11 @@ export class RoundInsight {
       );
     }
     return out;
+  }
+
+  /** Is a question the same measure in two rounds (2.44)? */
+  sameTheme(before: string, after: string, question: string): Promise<boolean> {
+    return this.reports.sameTheme(before, after, question);
   }
 
   /** The survey a round is of. */

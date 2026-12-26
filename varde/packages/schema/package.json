@@ -67,6 +67,16 @@
       "source": "./src/template/structure.ts",
       "default": "./dist/template/structure.js"
     },
+    "./template/hidden": {
+      "types": "./src/template/hidden.ts",
+      "source": "./src/template/hidden.ts",
+      "default": "./dist/template/hidden.js"
+    },
+    "./template/dead-conditions": {
+      "types": "./src/template/dead-conditions.ts",
+      "source": "./src/template/dead-conditions.ts",
+      "default": "./dist/template/dead-conditions.js"
+    },
     "./template/respondent-texts": {
       "types": "./src/template/respondent-texts.ts",
       "source": "./src/template/respondent-texts.ts",

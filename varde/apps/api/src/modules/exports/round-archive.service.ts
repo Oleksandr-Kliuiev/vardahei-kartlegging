@@ -8,6 +8,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { auditWho } from '../auth/audit-who.js';
 import { MetricDefinition } from '@varde/schema/metrics/metric-definition';
+import { countsFor, versionOf } from '../findings/own-rules.js';
 import { MetricsService } from '../metrics/metrics.service.js';
 import { PrivacyService, type PrivacySession } from '../privacy/privacy.service.js';
 import { canonical } from '../surveys/hashes.js';
@@ -51,10 +52,21 @@ export class RoundArchiveService {
     if (!['closed', 'archived'].includes(r.status) || !v || !r.identification)
       throw new ConflictException('Arkivet kan lagast når runden er avslutta.');
     const family = v.template.key;
-    const rules = await this.prisma.findingRule.findMany({
-      where: { key: { startsWith: `${family}.` } },
-      orderBy: [{ key: 'asc' }, { version: 'asc' }],
-    });
+    // Of the rules a survey carries itself (2.44) only those of this version are the round's; the words the client
+    // reads about them were written in the survey, so they go with the rule.
+    const rules = (
+      await this.prisma.findingRule.findMany({
+        where: { key: { startsWith: `${family}.` } },
+        orderBy: [{ key: 'asc' }, { version: 'asc' }],
+      })
+    ).filter((x) => countsFor(x.key, v.version_no));
+    const own = rules.filter((x) => versionOf(x.key) !== null).map((x) => x.key);
+    const words = own.length
+      ? await this.prisma.findingClientText.findMany({
+          where: { rule_key: { in: own } },
+          orderBy: { rule_key: 'asc' },
+        })
+      : [];
     const set = await this.prisma.roundMetricSet.findUnique({ where: { round_id: round } });
     const snapshots = await this.privacy.archiveSnapshots(round);
     const findings = await this.prisma.finding.findMany({
@@ -130,6 +142,16 @@ export class RoundArchiveService {
         channel: x.channel as 'aggregate' | 'leader',
         definition: x.definition as unknown as RoundArchive['finding_rules'][number]['definition'],
       })),
+      ...(words.length
+        ? {
+            finding_client_texts: words.map((x) => ({
+              rule_key: x.rule_key,
+              area: x.area,
+              action: x.action as { nn: string; en: string },
+              why: x.why as { nn: string; en: string },
+            })),
+          }
+        : {}),
       round_metric_set: set
         ? { metric_keys: set.metric_keys, fixed_at: set.fixed_at.toISOString() }
         : null,
@@ -208,7 +230,7 @@ export class RoundArchiveService {
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'archive.restore:' + id}, 0))`;
         await this.parents(tx, body);
-        await this.definitions(tx, body);
+        await this.definitions(tx, body, who);
         const written = await this.privacy.restoreSnapshots(tx, id, body.snapshots, {
           roundClients: new Map(body.round_clients.map((rc) => [rc.id, rc.client_id])),
           metrics: body.metric_definitions.map((d) => ({
@@ -322,7 +344,7 @@ export class RoundArchiveService {
    * family the database already has: definitionsFor() and FindingsService.rules() read every
    * key of the family. Several rounds of one family are restored from the newest archive to the
    * oldest: an older archive carries a subset of the newer one's definitions. */
-  private async definitions(tx: Prisma.TransactionClient, a: ArchiveBody) {
+  private async definitions(tx: Prisma.TransactionClient, a: ArchiveBody, who: string) {
     const family = `${a.template.key}.`;
     const inFamily = { key: { startsWith: family } };
     const metricFamily = (await tx.metricDefinition.count({ where: inFamily })) > 0;
@@ -369,11 +391,26 @@ export class RoundArchiveService {
         throw new ArchiveConflict(
           `finding rule ${x.key} is in the database in other versions; adding version ${x.version} would change other rounds`,
         );
-      if (!found && !ruleKeys.has(x.key) && ruleFamily && x.key.startsWith(family))
+      // A rule a survey carries itself (2.44) counts for its own version only: it changes no other round.
+      if (
+        !found &&
+        !ruleKeys.has(x.key) &&
+        ruleFamily &&
+        x.key.startsWith(family) &&
+        versionOf(x.key) === null
+      )
         throw new ArchiveConflict(
           `finding rule ${x.key} is new to the ${a.template.key} rules in the database; adding it would change other rounds`,
         );
       if (!found) await tx.findingRule.create({ data: x });
+    }
+    for (const t of a.finding_client_texts ?? []) {
+      if (versionOf(t.rule_key) === null || !a.finding_rules.some((x) => x.key === t.rule_key))
+        throw new ArchiveConflict(`words for ${t.rule_key} belong to no rule of the archive`);
+      if (!(await tx.findingClientText.findUnique({ where: { rule_key: t.rule_key } })))
+        await tx.findingClientText.create({
+          data: { ...t, updated_by: who, updated_at: new Date() },
+        });
     }
     const rules = new Set(a.finding_rules.map((x) => `${x.key}@${x.version}`));
     const clients = new Set(a.clients.map((c) => c.id));

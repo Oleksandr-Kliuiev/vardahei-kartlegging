@@ -166,6 +166,8 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
       client: { id: C, name: 'Daco' },
       k: 3,
       rounds: [unscored, scored],
+      // The newest round has no points: the one that says how the client stands is named (2.44).
+      assessed: scored.id,
       round_pending: null,
       interview: null,
       interview_pending: null,

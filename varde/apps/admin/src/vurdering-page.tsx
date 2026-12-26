@@ -60,14 +60,27 @@ export function VurderingPage() {
     );
   return (
     <div className="vurdering">
-      {surveys.length > 1 && (
+      {surveys.length > 4 ? (
+        <select
+          className="input"
+          aria-label="Skjema"
+          value={survey?.key ?? ''}
+          onChange={(e) => setValt(e.target.value)}
+        >
+          {surveys.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      ) : surveys.length > 1 ? (
         <Seg
           label="Skjema"
           value={survey?.key ?? ''}
           options={surveys.map((s) => [s.key, s.name] as const)}
           onChange={setValt}
         />
-      )}
+      ) : null}
       {!survey ? (
         <section className="del">
           <p>Ingen publiserte skjema gir poeng enno.</p>

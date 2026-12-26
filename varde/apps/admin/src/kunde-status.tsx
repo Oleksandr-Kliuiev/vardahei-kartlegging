@@ -187,8 +187,9 @@ function Kort({
   const { main } = parts(funn?.rows ?? [], !!funn?.report?.settled);
   const must = main.filter((r) => r.level === 'kritisk').length;
   const open = main.filter(isOpen).length;
-  // A survey without a score says nothing of how it stands: the latest that has one does.
-  const round = funn?.rounds.find((r) => r.zone.zone !== null) ?? funn?.rounds[0];
+  // A survey without a score says nothing of how it stands, and a short one with a few points does not take the
+  // place of the broad one: the server says which round does.
+  const round = funn?.rounds.find((r) => r.id === funn.assessed) ?? funn?.rounds[0];
   const zone = round?.zone.zone ?? null;
   const p = plan.data?.progress;
   const lenkje = (to: string, text: string) => (

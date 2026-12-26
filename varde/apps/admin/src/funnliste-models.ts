@@ -49,6 +49,8 @@ export interface Findings {
   k: number;
   /** The rounds the survey findings are of: the latest of each survey, newest first. */
   rounds: FindingRound[];
+  /** The round that says how the client stands as a whole: the one with the broadest score (2.44). */
+  assessed?: string | null;
   round_pending: { name: string; open: boolean } | null;
   interview: { id: string; held_on: string | null; round: string; counts: Counts } | null;
   interview_pending: { name: string } | null;

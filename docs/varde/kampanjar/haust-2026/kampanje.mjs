@@ -47,9 +47,13 @@ const help = (nn, en) => ({ texts: { help: w(nn, en) } });
 
 // ---------- 1. tryggleik, version «Haust 2026» ----------
 const F = seed.questions.filter((q) => q.id.startsWith('F')).map(clone);
-// F1 is frozen: only its help text changes (there is no previous round for these companies);
+// F1 is frozen: only its help text and the words about the initials change (no previous round for these companies);
 // publish it as an orthographic change so the anchor and the comparison stay.
 const f1 = F.find((q) => q.id === 'F1');
+// 24.12: Oleksandr decided that the example is right (OLNOR), not «2 første og 3 siste»; published as «Rettskriving».
+const initials = w('Skriv inn initialane dine: 2 første i førenamnet og 3 første i etternamnet. Eksempel: Ola Nordman = OLNOR',
+  'Enter your initials: first 2 letters of your first name and first 3 of your last name. Example: Ola Nordman = OLNOR');
+f1.texts.text = clone(initials);
 f1.texts.help = w(
   'Initialane gjer at vi kan sjå svar og score per rolle og per tilsett, og samanlikne når vi spør att seinare.',
   'Your initials let us see answers and scores per role and per employee, and compare when we ask again later.',
@@ -179,7 +183,7 @@ const it = {
     section({
       ...clone(byId.get('F1')), id: 'I1', anchor_key: undefined, frozen: undefined,
       texts: {
-        text: clone(byId.get('F1').texts.text),
+        text: clone(initials),
         help: w('Initialane gjer at vi veit kven vi kan spørje om noko er uklart. Svara ser berre Vardahei IT.',
           'Your initials tell us who to ask if something is unclear. Only Vardahei IT sees the answers.'),
         placeholder: w('OLNOR', 'OLNOR'),

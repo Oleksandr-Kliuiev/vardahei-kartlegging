@@ -108,7 +108,15 @@ function BruktI({
   // A distribution that no longer holds is counted again by the version's own (2.16): it is only no
   // longer compared. What drops out is the rest, said on the question that changed and named on the
   // others that lose it with it.
-  const lost = mine.filter((u) => !u.holds && u.kind !== 'distribution');
+  // A zone that goes is counted anew by the version itself (2.44): what is lost is only the comparison.
+  const recount = (Array.isArray(uses.data) ? uses.data : []).some(
+    (u) => u.own && u.kind === 'zone',
+  );
+  const counts = (u: Use) =>
+    recount && ['zone', 'mean_score', 'critical_share', 'persons_per_zone'].includes(u.kind);
+  const gone = mine.filter((u) => !u.holds && u.kind !== 'distribution');
+  const alone = gone.some(counts);
+  const lost = gone.filter((u) => !counts(u));
   const here = lost.filter((u) => (u.causes ?? [q.id]).includes(q.id));
   const elsewhere = lost.filter((u) => !(u.causes ?? [q.id]).includes(q.id));
   const recounted = mine.some(
@@ -171,6 +179,11 @@ function BruktI({
           <Icon name="varsel" small />
           {because.join(', ')} har endra meining eller svar, så rundar på denne versjonen får ikkje{' '}
           {words(elsewhere).join(', ')}.
+        </p>
+      )}
+      {alone && (
+        <p className="vk-dempa">
+          Versjonen reknar si eiga sone. Ho blir ikkje samanlikna med tidlegare rundar.
         </p>
       )}
       {recounted && (

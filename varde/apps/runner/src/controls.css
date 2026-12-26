@@ -13,6 +13,7 @@
 .sp-steg { height: 5px; margin: 0 0 18px; position: relative; overflow: hidden; border-radius: 4px; background: var(--bg-sunken); }
 .sp-steg i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--t-move) var(--ease-sti); }
 .sp-steg b { position: absolute; top: 0; height: 100%; width: 3px; margin-left: -1px; background: var(--surface); }
+.seksjon-tekst { margin: 0 0 14px; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 16px; line-height: 1.5; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .sp { font-size: clamp(1.32rem, 4vw, 1.61rem); line-height: 1.24; font-weight: 720; letter-spacing: -0.022em; overflow-wrap: anywhere; color: var(--ink-strong); }
 .hjelp { margin-top: 10px; color: var(--ink-muted); font-size: 16px; }
 

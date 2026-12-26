@@ -185,7 +185,7 @@ export function Finish({
           })}
         </section>
       )}
-      {version.tips.length > 0 && (
+      {tips.length > 0 && (
         <section data-section="tips" class="anim">
           <h2>{ui(lang, 'rad')}</h2>
           <div class="tips">

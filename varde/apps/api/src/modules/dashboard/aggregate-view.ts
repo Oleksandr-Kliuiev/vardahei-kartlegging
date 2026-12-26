@@ -1,4 +1,5 @@
 import { FindingsService } from '../findings/findings.service.js';
+import { versionOf } from '../findings/own-rules.js';
 import { Injectable } from '@nestjs/common';
 import type { Question } from '@varde/schema/template/question';
 import { evaluate } from '@varde/rules/runner';
@@ -139,20 +140,29 @@ export class AggregateView {
     // An absent/hidden role never resolves back to total or bypasses the k filter.
     const selectedCells = selectedRole && !roles.some((r) => r.id === selectedRole) ? [] : cells;
     const prefix = content.key;
+    // The seeded survey's own scores, or those a survey made in the workshop counts itself (2.44).
+    const score = (kind: 'mean_score' | 'critical_share' | 'zone' | 'persons_per_zone') =>
+      common.find((d) => d.kind === kind)?.key ?? `${prefix}.${kind}`;
+    const keysOf = {
+      mean: score('mean_score'),
+      critical: score('critical_share'),
+      zone: score('zone'),
+      persons: score('persons_per_zone'),
+    };
     const stats = (input: readonly ViewCell[], g: string, suffix = 'all') => ({
-      mean: valueOf(cellAt(input, `${prefix}.mean_score.${suffix}`, g)),
-      critical: valueOf(cellAt(input, `${prefix}.critical_share.${suffix}`, g)),
-      zone: valueOf(cellAt(input, `${prefix}.zone.${suffix}`, g)),
+      mean: valueOf(cellAt(input, `${keysOf.mean}.${suffix}`, g)),
+      critical: valueOf(cellAt(input, `${keysOf.critical}.${suffix}`, g)),
+      zone: valueOf(cellAt(input, `${keysOf.zone}.${suffix}`, g)),
       n: (() => {
-        const c = cellAt(input, `${prefix}.mean_score.${suffix}`, g);
+        const c = cellAt(input, `${keysOf.mean}.${suffix}`, g);
         const population = suffix === 'all' ? cellAt(input, marker, g) : undefined;
         if (population && !population.suppressed) return population.n + population.missing;
         return c && !c.suppressed ? c.n + (suffix === 'all' ? c.missing : 0) : null;
       })(),
     });
-    const scored = content.questions.filter(
-      (q) => 'options' in q && q.options.some((o) => o.score !== undefined),
-    );
+    const mean = common.find((d) => d.kind === 'mean_score');
+    const counted = new Set(mean?.questions.map((q) => q.key));
+    const scored = content.questions.filter((q) => counted.has(q.id));
     const roleClients =
       selectedRole && !scope.client && roles.some((r) => r.id === selectedRole)
         ? await this.privacy.roleClientCells(round, common, selectedRole)
@@ -224,18 +234,21 @@ export class AggregateView {
     );
     // The thresholds these findings were computed with (editable per rule since 2.5): one value
     // when every counted rule of the view shares it, otherwise null.
-    const used = closed
-      ? await this.findings.rulesFor(scope.round, prefix, 'aggregate', saved?.release)
-      : await this.findings.rules(prefix, 'aggregate');
-    const counted = used.filter((r) => !r.computed);
+    const used = await this.findings.rulesFor(scope.round, prefix, 'aggregate', saved?.release);
+    const simple = used.filter((r) => !r.computed);
     const same = (values: number[]) =>
       values.length > 0 && values.every((v) => v === values[0]) ? values[0]! : null;
     return {
       findings: findings.map((f) => ({ ...f, latest_version: latest.get(f.key) ?? f.version })),
+      // Whether the survey can give findings at all, and whether it carries them itself (2.44).
+      finding_rules: {
+        total: used.length,
+        own: used.length > 0 && used.every((r) => versionOf(r.key) !== null),
+      },
       finding_thresholds: {
-        min_count: same(counted.map((r) => r.min_count)),
-        medium: same(counted.map((r) => r.threshold.medium)),
-        high: same(counted.map((r) => r.threshold.high)),
+        min_count: same(simple.map((r) => r.min_count)),
+        medium: same(simple.map((r) => r.threshold.medium)),
+        high: same(simple.map((r) => r.threshold.high)),
       },
       class: 'aggregate' as const,
       round,
@@ -251,7 +264,7 @@ export class AggregateView {
         'Roller',
       ),
       zones:
-        prefix === 'tryggleik'
+        mean !== undefined
           ? {
               ...stats(selectedCells, group),
               questions: scored.map((q) => ({
@@ -261,7 +274,7 @@ export class AggregateView {
               })),
               persons: ['gron', 'gul', 'oransje', 'raud'].map((id) => ({
                 id,
-                cell: cellAt(selectedCells, `${prefix}.persons_per_zone.${id}`, group) ?? null,
+                cell: cellAt(selectedCells, `${keysOf.persons}.${id}`, group) ?? null,
               })),
               grid,
             }

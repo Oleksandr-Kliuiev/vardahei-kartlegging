@@ -15,39 +15,39 @@ import { LANG_NAME, type Issue } from './verkstad-felt.js';
 import { useHistory } from './verkstad-historikk.js';
 import { savesOf, useOwner } from './verkstad-lagring.js';
 import {
-  NODE,
-  addSection,
   frozenChanges,
-  insertQuestion,
+  lockedBase,
+  frozenGone,
   issueNode,
-  leaderOf,
   markFrozen,
   missingIn,
   moveBy,
-  moveQuestion,
-  moveSection,
-  firstQuestion,
-  nextId,
-  ordered,
-  removeQuestion,
-  restoreQuestion,
   revertFrozen,
-  sectionOfKey,
-  sectionsOf,
+  setSectionText,
   setSectionTitle,
-  nodeOfOwner,
   type Lang,
-  type Place,
 } from './verkstad-model.js';
-import { Invitasjon, Leiardel, OmSkjemaet, Seksjon, Slutt, Velkomen } from './verkstad-nodar.js';
+import { NODE, sectionOfKey, sectionsOf, nodeOfOwner } from './verkstad-stader.js';
+import { Invitasjon, Leiardel, OmSkjemaet, Seksjon, Velkomen } from './verkstad-nodar.js';
+import { Raad } from './verkstad-raad.js';
+import { useStruktur } from './verkstad-struktur.js';
+import {
+  givesPoints,
+  inOrder,
+  onlyWords,
+  renumbered,
+  withPoints,
+  withQuestion,
+} from './verkstad-endre.js';
 import { Publiser } from './verkstad-publiser.js';
 import { useSpelling } from './verkstad-merke.js';
 import { lastNode, useHaldFram, useStanding } from './hald-fram.js';
 import { Bank } from './verkstad-bank.js';
 import { Meir, notesQuery, openNotes } from './verkstad-meir.js';
-import { Omsetjing } from './verkstad-omsetjing.js';
+import { Omsetjing, type Filter } from './verkstad-omsetjing.js';
+import { useMerknader } from './verkstad-merknader.js';
+import { useOmskrive } from './verkstad-omskrive.js';
 import { diffQuestions, withText } from './verkstad-tekst.js';
-import { duplicatedInto } from './verkstad-kopier.js';
 import { Versjonar } from './verkstad-versjonar.js';
 import { useHere, useNextDraft } from './verkstad-neste.js';
 import { useModal } from './widgets.js';
@@ -59,6 +59,7 @@ import { Uopna } from './verkstad-sletta.js';
 import { useUnsaved } from './verkstad-ulagra.js';
 import { expressionWords } from './verkstad-vilkar.js';
 import './verkstad.css';
+import './verkstad-bygg.css';
 
 const nodeOf = nodeOfOwner;
 
@@ -122,6 +123,7 @@ function Verkstad({
   useHaldFram(saved.id, content.intro.title.nn || content.key, sel);
   const [ask, setAsk] = useState(0);
   const [unlocked, setUnlocked] = useState<ReadonlySet<string>>(new Set());
+  const [pointed, setPointed] = useState<ReadonlySet<string>>(new Set());
   const [issues, setIssues] = useState<Issue[]>([]);
   // One side panel at a time: publishing or the versions; «Omsetjing» replaces the three panes.
   const [panel, showPanel] = useState<'publiser' | 'versjonar' | 'bank' | null>(null);
@@ -129,6 +131,7 @@ function Verkstad({
   // Open notes per trail node (2.18): a mark on the trail, the notes at the question.
   const notes = useQuery(notesQuery(initial.id));
   const [view, setView] = useState<'verkstad' | 'omsetjing'>('verkstad');
+  const [only, setOnly] = useState<Filter>('alle');
   const [phone, setPhone] = useState(false);
   const [busy, setBusy] = useState(false);
   // A panel stays while a step from it is on its way: what was written meanwhile, publishing wiped (15.12).
@@ -177,18 +180,22 @@ function Verkstad({
   }, [content]);
 
   const baseContent = base.data?.content ?? null;
-  const frozen = useMemo(() => frozenChanges(baseContent, content), [baseContent, content]);
+  const locked = useMemo(() => lockedBase(base.data), [base.data]);
+  const frozen = useMemo(() => frozenChanges(locked, content), [locked, content]);
+  const gone = useMemo(() => frozenGone(baseContent, content), [baseContent, content]);
   const { marks, spelling, mark, forget } = useSpelling(initial.id, frozen);
   // Texts a respondent would meet empty (2.16): the shared validator lets them pass, publishing does not.
   const empty = useMemo(() => emptyTexts(content), [content]);
-  const problems = useMemo(() => {
-    const m = new Map<string, number>();
-    const add = (node: string) => m.set(node, (m.get(node) ?? 0) + 1);
-    for (const i of issues) add(issueNode(content, i.path));
-    for (const t of empty) add(nodeOf(t.owner));
-    for (const f of frozen) if (!f.semantic && !spelling[f.id]) add(f.id);
-    return m;
-  }, [issues, empty, frozen, spelling, content]);
+  const { dead, halves, problems, untranslated } = useMerknader({
+    version: saved.id,
+    content,
+    lang,
+    readOnly,
+    issues,
+    empty,
+    frozen,
+    spelling,
+  });
   const pendingFrozen = frozen.filter((f) => !f.semantic && !spelling[f.id]).length;
   const languagesLeft = languages.filter(
     (l) => missingIn(content, l).length || save.dirty() || !saved.translation_acceptance[l],
@@ -222,77 +229,33 @@ function Verkstad({
     setSel(nodeOf(owner));
     setAsk((n) => n + 1);
   }, []);
-  const setQuestion = (q: Question, key = '') =>
-    change((c) => ({ ...c, questions: c.questions.map((x) => (x.id === q.id ? q : x)) }), key);
+  const setQuestion = (q: Question, key = '') => change((c) => withQuestion(c, q), key);
   const select = (key: string) => {
     setSel(key);
     setAsk((n) => n + 1);
     focusEditor();
   };
-  const add = (where: number | 'leader', from?: Question) => {
-    const id = nextId(content, used());
-    const q = from ? { ...from, id } : firstQuestion(content.audience, id, languages);
-    const current = content.questions.find((x) => x.id === sel);
-    const list =
-      where === 'leader' ? leaderOf(content) : (sectionsOf(content)[where]?.questions ?? []);
-    const after = current && list.includes(current) ? list[list.indexOf(current) + 1] : undefined;
-    const place: Place = { in: where, ...(after ? { before: after.id } : {}) };
-    change((c) => insertQuestion(c, q, current && list.includes(current) ? place : { in: where }));
-    setSel(id);
-  };
-  const addSectionAfter = () => {
-    const sections = sectionsOf(content);
-    const current = content.questions.find((x) => x.id === sel);
-    const at =
-      sectionOfKey(sel) ??
-      (current ? sections.findIndex((s) => s.questions.includes(current)) : -1);
-    const id = nextId(content, used());
-    change((c) =>
-      addSection(
-        c,
-        at < 0 ? sections.length - 1 : at,
-        { ...Object.fromEntries(languages.map((l) => [l, ''])), nn: 'Ny seksjon' },
-        firstQuestion(content.audience, id, languages),
-      ),
-    );
-    setSel(`:seksjon:${(at < 0 ? sections.length - 1 : at) + 1}`);
-  };
-  // «Angre» belongs to this page and the draft on it: the notice goes with them, or the press does nothing.
-  const undoing = useRef<(() => void)[]>([]);
-  useEffect(() => () => undoing.current.forEach((dismiss) => dismiss()), [readOnly]);
-  const remove = (q: Question) => {
-    const order = ordered(content);
-    const i = order.findIndex((x) => x.id === q.id);
-    const next = order[i + 1] ?? order[i - 1];
-    const before = content;
-    const after = removeQuestion(content, q.id);
-    change(() => after);
-    select(next?.id ?? NODE.intro);
-    const ref = new RegExp(`"var":"${q.id}(\\.|")`);
-    const used = content.questions.filter(
-      (x) => x.visible_if !== undefined && ref.test(JSON.stringify(x.visible_if)),
-    );
-    undoing.current.push(
-      toast(
-        used.length
-          ? `${q.id} er sletta. Vilkåret til ${used.map((u) => u.id).join(', ')} viser no til eit spørsmål som ikkje finst.`
-          : `${q.id} er sletta.`,
-        {
-          label: 'Angre',
-          run: () => {
-            change((c) => (c === after ? before : restoreQuestion(c, before, q.id)));
-            select(q.id);
-          },
-        },
-      ),
-    );
-  };
-  const duplicate = (q: Question) => {
-    const id = nextId(content, used());
-    change((c) => duplicatedInto(c, q, id));
-    setSel(id);
-  };
-  const move = (id: string, place: Place) => change((c) => moveQuestion(c, id, place));
+  const structure = useStruktur({
+    content,
+    change,
+    selected: sel,
+    setSelected: setSel,
+    select,
+    languages,
+    used,
+    readOnly,
+    say: toast,
+  });
+
+  const now = useRef(content);
+  now.current = content;
+  const omskrive = useOmskrive({
+    content: now,
+    lang,
+    languages,
+    change: (fn) => change(fn),
+    say: toast,
+  });
 
   const here = useHere();
   /** A step on the saved draft. Somebody else can have been first: then the page shows what there is now. */
@@ -340,11 +303,13 @@ function Verkstad({
       const current = await save.flush();
       if (!current) throw new Error('Utkastet må vere lagra før du publiserer.');
       // Only what was chosen: an unchosen change is refused by the server as well.
-      const changes = Object.fromEntries(
-        frozen
+      const changes = Object.fromEntries<string>([
+        ...frozen
           .filter((f) => f.semantic || spelling[f.id])
-          .map((f) => [f.id, f.semantic ? 'semantic' : 'orthographic']),
-      );
+          .map((f) => [f.id, f.semantic ? 'semantic' : 'orthographic'] as const),
+        // Taken out in the workshop, and named in the panel above the button.
+        ...gone.map((q) => [q.id, 'removed'] as const),
+      ]);
       const { content_hash } = current;
       await mutate(`${path}/publish`, 'POST', {
         content_hash,
@@ -438,8 +403,6 @@ function Verkstad({
         : section !== null
           ? (sectionsOf(content)[section]?.questions[0]?.id ?? ':intro')
           : ':intro');
-  const now = useRef(content);
-  now.current = content;
   const onHere = useCallback((at: string) => {
     if (at === ':intro')
       setSel((s) =>
@@ -469,19 +432,28 @@ function Verkstad({
       readOnly={readOnly}
       issues={issues.filter((i) => issueNode(content, i.path) === q.id)}
       frozen={frozen.find((f) => f.id === q.id)}
-      unlocked={unlocked.has(q.id)}
+      // Wording that is changed already stays open: the draft is taken up again another day.
+      unlocked={unlocked.has(q.id) || frozen.some((f) => f.id === q.id)}
       mark={frozen.find((f) => f.id === q.id)?.semantic ? 'semantic' : spelling[q.id]}
       markStale={!!marks[q.id] && !spelling[q.id]}
       baseLabel={baseLabel}
-      scored={!!content.score_scale}
-      onChange={(next) => setQuestion(next, `q:${q.id}`)}
+      // A plain question stays plain: the column is there where somebody has given points, or asked to.
+      scored={!!content.score_scale && (givesPoints(q) || pointed.has(q.id))}
+      dead={dead}
+      onScore={() => {
+        setPointed(new Set([...pointed, q.id]));
+        change((c) => withPoints(c, true));
+      }}
+      onChange={(next) => setQuestion(next, onlyWords(q, next) ? `q:${q.id}` : '')}
       onLang={setLang}
       onUnlock={() => setUnlocked(new Set([...unlocked, q.id]))}
       onMark={(kind) => markQuestion(q.id, kind)}
-      onRevert={() => baseContent && change((c) => revertFrozen(c, baseContent, q.id))}
-      onDelete={() => remove(q)}
-      onDuplicate={() => duplicate(q)}
-      onMove={(to) => move(q.id, { in: to })}
+      onRevert={() => locked && change((c) => revertFrozen(c, locked, q.id))}
+      onDelete={() => structure.remove(q)}
+      onDuplicate={() => structure.duplicate([q.id])}
+      onMove={(to) => structure.move(q.id, { in: to })}
+      onSplit={() => structure.split(q.id)}
+      onSettings={() => select(NODE.settings)}
       more={<Meir versionId={saved.id} hash={saved.content_hash} content={content} q={q} />}
     />
   ) : sel === NODE.settings ? (
@@ -489,29 +461,46 @@ function Verkstad({
       {...nodeProps}
       versionId={saved.id}
       versionLabel={`${readOnly ? 'Publisert' : 'Utkast'} v${saved.version_no}`}
+      // Nobody outside the draft knows its questions by their numbers yet: no version is published, no note written.
+      onRenumber={
+        readOnly || baseRef || notes.data?.length || inOrder(content)
+          ? undefined
+          : () => {
+              seen.current.clear();
+              change(renumbered);
+              toast('Spørsmåla er nummererte i den rekkjefølgja dei står.');
+            }
+      }
     />
   ) : sel === NODE.intro ? (
     <Velkomen {...nodeProps} languages={languages} />
   ) : sel === NODE.invitation ? (
     <Invitasjon {...nodeProps} />
   ) : sel === NODE.leader ? (
-    <Leiardel {...nodeProps} />
+    <Leiardel
+      {...nodeProps}
+      onAddRole={() => structure.addRole()}
+      onRole={(id) => structure.setRole(id)}
+      onGoto={select}
+    />
   ) : sel === NODE.end ? (
-    <Slutt {...nodeProps} />
+    <Raad {...nodeProps} version={saved.id} languages={languages} dead={dead} />
   ) : section !== null ? (
     <Seksjon
       {...nodeProps}
       index={section}
-      onMove={(dir) => {
-        change((c) => moveSection(c, section, dir));
-        setSel(`:seksjon:${section + dir}`);
-      }}
+      onMove={(dir) => structure.moveSection(section, section + dir)}
+      onDuplicate={() =>
+        structure.duplicate(sectionsOf(content)[section]!.questions.map((x) => x.id))
+      }
+      onDelete={() => structure.removeSection(section)}
       onTitle={(l, v) => change((c) => setSectionTitle(c, section, l, v), `seksjon:${section}`)}
+      onText={(t) => change((c) => setSectionText(c, section, t), `seksjontekst:${section}`)}
     />
   ) : null;
   function markQuestion(id: string, kind: 'orthographic' | 'semantic') {
-    if (!baseContent) return;
-    change((c) => markFrozen(c, baseContent, id, kind, saved.version_no));
+    if (!locked) return;
+    change((c) => markFrozen(c, locked, id, kind, saved.version_no));
     mark(
       id,
       kind,
@@ -538,6 +527,10 @@ function Verkstad({
         languages={languages}
         missing={(l) => missingIn(content, l).length}
         onLang={setLang}
+        onMissing={() => {
+          setOnly('manglar');
+          setView('omsetjing');
+        }}
         phone={phone}
         onPhone={() => setPhone(!phone)}
         busy={busy}
@@ -547,7 +540,10 @@ function Verkstad({
         onNewDraft={() => void nextDraft.open()}
         onPanel={() => openPanel('publiser')}
         view={view}
-        onView={setView}
+        onView={(to) => {
+          setOnly('alle');
+          setView(to);
+        }}
         onVersions={() => openPanel('versjonar')}
       />
       <Meldingar
@@ -566,6 +562,8 @@ function Verkstad({
           readOnly={readOnly}
           onText={onText}
           onGoto={onGotoText}
+          start={only}
+          key={only}
         />
       ) : (
         <div className="vk-flate">
@@ -577,11 +575,10 @@ function Verkstad({
               lang={lang}
               readOnly={readOnly}
               problems={problems}
+              untranslated={untranslated}
               changedFrozen={new Set(frozen.map((f) => f.id))}
               onSelect={select}
-              onMove={move}
-              onAdd={add}
-              onAddSection={addSectionAfter}
+              structure={structure}
               onBank={(where) => {
                 setBankAt(where);
                 opener.current = document.activeElement as HTMLElement | null;
@@ -590,7 +587,12 @@ function Verkstad({
               notes={openNotes(notes.data)}
             />
           </div>
-          <section className="vk-rute vk-redigering-flate" tabIndex={-1} aria-label="Redigering">
+          <section
+            className="vk-rute vk-redigering-flate"
+            tabIndex={-1}
+            aria-label="Redigering"
+            {...omskrive}
+          >
             <BackToTrail />
             {editor}
           </section>
@@ -617,6 +619,9 @@ function Verkstad({
           issues={issues}
           empty={empty}
           frozen={frozen}
+          gone={gone}
+          dead={dead}
+          halves={halves}
           marks={spelling}
           diff={diffQuestions(baseContent, content)}
           baseLabel={baseLabel}
@@ -628,12 +633,14 @@ function Verkstad({
             setView('verkstad');
             select(key);
           }}
-          onLang={(l) => {
+          onLang={() => {
             setPanel(null);
-            setLang(l);
+            setOnly('manglar');
+            setView('omsetjing');
           }}
           onTranslations={() => {
             setPanel(null);
+            setOnly('endra');
             setView('omsetjing');
           }}
           onMark={markQuestion}
@@ -660,8 +667,8 @@ function Verkstad({
           content={content}
           languages={languages}
           onPick={(picked) => {
-            add(bankAt, picked);
             setPanel(null);
+            structure.addAll(bankAt, picked);
           }}
           onClose={() => setPanel(null)}
         />

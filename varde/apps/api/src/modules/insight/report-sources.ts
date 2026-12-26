@@ -11,9 +11,11 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type DraftResult, InterviewDraft } from '../interviews/interview-draft.js';
 import { InterviewInsight } from '../interviews/interview-insight.js';
+import { questionOf, subjectOf } from '../findings/own-rules.js';
 import { clientTexts } from '../findings/client-text.js';
 import { areaOf } from '../plans/tech-import.js';
 import {
+  assessment,
   type InsightFinding,
   type InsightTheme,
   type RoundBlock,
@@ -107,7 +109,7 @@ export class ReportSources {
     let setting: Promise<DocSprak> | null = null;
     const sprak = () =>
       (setting ??= this.settings.sprak().then(({ ordsett, kunde }) => ({ ordsett, kunde })));
-    let newest: ReturnType<RoundInsight['latest']> | null = null;
+    let stands: Promise<RoundBlock | null> | null = null;
     const block = (round: string) => {
       let b = blocks.get(round);
       if (!b) {
@@ -188,7 +190,12 @@ export class ReportSources {
         return { kind: 'manual', available: true, title: 'Eige punkt', mark: 'manual' };
       return { kind: 'other', available: false, title: null, mark: null };
     };
-    return { block, resolve, latest: () => (newest ??= this.rounds.latest(client)), sprak };
+    // How the client stands as a whole; without any score, the latest round still says who answered.
+    const assessed = () =>
+      (stands ??= this.rounds
+        .latestOfEach(client)
+        .then((all) => assessment(all) ?? all[0] ?? null));
+    return { block, resolve, assessed, sprak };
   }
 
   /** A finding the client may be told about: of this client, in a review that is done (2.30). A review that
@@ -227,8 +234,9 @@ export class ReportSources {
     const out = new Map<string, string>();
     for (const m of marks) {
       const rule = m.kind === 'finding' && rules.get(ref(m).finding!);
+      // A survey's own finding is the same one in its next version (2.44).
       const guide = m.kind === 'interview' && guides.get(ref(m).interview!);
-      if (rule) out.set(m.id, `finding:${rule}`);
+      if (rule) out.set(m.id, `finding:${subjectOf(rule)}`);
       if (guide) out.set(m.id, `interview:${guide}:${ref(m).question}`);
     }
     return out;
@@ -244,7 +252,8 @@ export class ReportSources {
     const about = new Map<string, string>();
     for (const m of marks) {
       const r = (m.ref ?? {}) as Record<string, string>;
-      if (m.kind === 'finding' && rules.has(r.finding!)) about.set(m.id, rules.get(r.finding!)!);
+      if (m.kind === 'finding' && rules.has(r.finding!))
+        about.set(m.id, questionOf(rules.get(r.finding!)!));
       if (m.kind !== 'theme' || !r.round || !r.theme) continue;
       if (!surveys.has(r.round)) surveys.set(r.round, await this.rounds.surveyOf(r.round));
       const survey = surveys.get(r.round);
@@ -272,13 +281,16 @@ export class ReportSources {
       marks.flatMap((m) => (m.kind === 'finding' && ref(m).finding ? [ref(m).finding!] : [])),
     );
     const about = await this.about(rules, marks);
-    const words = await clientTexts(this.prisma, [...new Set(about.values())]);
+    const words = await clientTexts(this.prisma, [
+      ...new Set([...about.values(), ...rules.values()]),
+    ]);
     const out = new Map<string, string>();
     const reader = this.reader(client);
     for (const m of marks) {
-      const area = words.get(about.get(m.id) ?? '')?.area;
+      const rule = m.kind === 'finding' ? rules.get(ref(m).finding!) : undefined;
+      const area = words.get(rule ?? about.get(m.id) ?? '')?.area;
       if (area) out.set(m.id, area);
-      else if (m.kind === 'interview' || m.kind === 'finding') {
+      else if (m.kind === 'interview' || m.kind === 'finding' || m.kind === 'theme') {
         out.set(m.id, areaOf((await reader.resolve(m)).title ?? '', ''));
       }
     }

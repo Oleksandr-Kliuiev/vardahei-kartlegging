@@ -3,7 +3,7 @@ import { drafts } from './draft-session.js';
 // survey again on the question where the work stopped.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
-import { NODE, ordered, sectionKey, sectionOfKey, sectionsOf } from './verkstad-model.js';
+import { NODE, ordered, sectionKey, sectionOfKey, sectionsOf } from './verkstad-stader.js';
 
 const KEY = 'varde:hald-fram';
 export interface Spor {

@@ -34,7 +34,7 @@ export function diffQuestions(base: TemplateContent | null, c: TemplateContent):
 type Words = RespondentText['text'];
 /** The text object under a key in `c` (to read, or to change in a copy). */
 function textAt(c: TemplateContent, key: string): Words | undefined {
-  const [head, a, b, d] = key.split('.');
+  const [head, a, b, d, e] = key.split('.');
   if (head === 'intro') {
     if (a === 'letter' || a === 'facts') return c.intro[a][Number(b)];
     if (a === 'contact') return c.intro.contact.hours;
@@ -57,6 +57,11 @@ function textAt(c: TemplateContent, key: string): Words | undefined {
   if (b === 'criteria_ivaretatt' || b === 'criteria_forbetring' || b === 'criteria_manglar')
     return q.texts[b];
   if (b === 'section') return q.texts.section_title;
+  if (b === 'section_text') return q.texts.section_text;
+  if (b === 'finding') {
+    const f = q.findings?.find((x) => x.id === d);
+    return e === 'text' || e === 'action' || e === 'why' ? f?.texts[e] : undefined;
+  }
   if (b === 'option' && 'options' in q) return q.options.find((o) => o.id === d)?.texts.text;
   if (b === 'scenario' && 'options' in q)
     return d === 'title' || d === 'text' ? q.scenario?.explanation[d] : undefined;

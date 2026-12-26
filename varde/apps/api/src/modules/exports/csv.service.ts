@@ -28,10 +28,19 @@ export class CsvService {
           (q) => q.id === def?.questions[0]?.key.split('.')[0],
         );
         const option = def ? c.metric_key.slice(def.key.length + 1) : '';
-        const label =
+        const word = (id: string) =>
           question && 'options' in question
-            ? (question.options.find((o) => o.id === option)?.texts.text.nn ?? option)
-            : option;
+            ? question.options.find((o) => o.id === id)?.texts.text.nn
+            : undefined;
+        // Several answers counted as one (a finding about them, 2.44): name them all.
+        const together =
+          def?.scale === 'answer_categories'
+            ? Object.entries(def.options_mapping[def.questions[0]!.key] ?? {})
+                .filter(([, bucket]) => String(bucket) === option)
+                .map(([id]) => word(id) ?? id)
+                .join(' / ')
+            : '';
+        const label = together || (word(option) ?? option);
         return [
           question?.texts.text.nn ?? '',
           label,

@@ -130,7 +130,11 @@ export function Kort({ s, onCopy }: { s: SurveySummary; onCopy: () => void }) {
           {s.draft && (
             <>
               <span className="chip">Utkast v{s.draft.version_no}</span>
-              {s.draft.left ? `${s.draft.left} ting att før publisering` : 'Klar til publisering'}
+              {s.draft.missing
+                ? `${s.draft.missing.texts} ${s.draft.missing.texts === 1 ? 'tekst' : 'tekstar'} manglar på ${s.draft.missing.lang === 'nb' ? 'bokmål' : 'engelsk'}`
+                : s.draft.left
+                  ? `${s.draft.left} ting att før publisering`
+                  : 'Klar til publisering'}
             </>
           )}
         </span>

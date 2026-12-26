@@ -1,0 +1,111 @@
+/* Byggjeverktøya i verkstaden (2.44): svar med rekkjefølgje og meny, tillegg i eigne boksar, funn, vilkår i grupper, fleire spørsmål på éin gong, tekst limt inn. */
+.vk-svarrad, .vk-svar:not(.med-risiko) .vk-svarrad { position: relative; grid-template-columns: 38px minmax(0, 1fr) auto auto auto; }
+.vk-svar.med-risiko .vk-svarrad { grid-template-columns: 38px minmax(0, 1fr) 136px auto auto; }
+.vk-svar.fast .vk-svarrad { grid-template-columns: 38px minmax(0, 1fr) 0 0 0; }
+.vk-svar.fast.med-risiko .vk-svarrad { grid-template-columns: 38px minmax(0, 1fr) 136px 0 0; }
+.vk-svar-hovud { grid-template-columns: 38px minmax(0, 1fr) 136px 72px; }
+.vk-grep { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 32px; cursor: grab; color: var(--ink-muted); }
+.vk-grep:active { cursor: grabbing; }
+.vk-grep.tom-grep { cursor: default; }
+.vk-grep .icon { width: 14px; height: 14px; opacity: 0; transition: opacity 120ms; }
+.vk-svarrad:hover .vk-grep .icon, .vk-svarrad:focus-within .vk-grep .icon { opacity: 1; }
+.vk-svar .vk-slipp-foer::before, .vk-svar .vk-slipp-etter::after { left: 38px; }
+.vk-svarrad .iconbtn, .vk-skalarad .iconbtn, .vk-boksblokk header .iconbtn, .vk-regel .iconbtn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+.vk-svar-merke { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.vk-svar-merke > span + span::before { content: '·'; margin-right: 12px; margin-left: -8px; }
+.vk-svar-vilkar { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; padding: 10px 0 8px 38px; }
+.vk-svar-vilkar > .vk-blokk { width: 100%; }
+.vk-svar-fot { padding-left: 46px; }
+.vk-hake { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 4px; flex: none; }
+.vk-hake .icon { width: 12px; height: 12px; }
+.meny-innhald > .btn[aria-pressed='true'] .vk-hake { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.meny-innhald > .btn[aria-pressed='true'] { background: none; color: var(--ink-strong); }
+.vk-talval { max-width: 360px; }
+.vk-skalarad { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.vk-skalarad > :only-child { grid-column: 1 / -1; }
+.vk-rad-knappar { display: inline-flex; gap: 2px; align-items: center; min-height: 40px; }
+.vk-tillegg { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: -8px; }
+/* One more thing the question has: a box with its name, its fields and a way out. */
+.vk-boksblokk { display: grid; gap: 12px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.vk-boksblokk > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: -4px; }
+.vk-boksblokk > header .vk-rad-knappar { min-height: 32px; }
+.vk-boksblokk h3 { margin: 0; font-size: 14px; font-weight: 750; color: var(--ink-strong); }
+.vk-boksblokk > .vk-hint { margin-top: -6px; }
+.vk-boksblokk .seg, .vk-blokk > .seg, .vk-felt > .seg { justify-self: start; }
+.vk-funn { gap: 12px; }
+.vk-funn-ny { display: grid; gap: 2px; }
+.vk-tre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.vk-prosent > span { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink-muted); }
+.vk-prosent .input { max-width: 88px; }
+/* Conditions: a row of its own for the answer when there is a row of a scale to choose as well */
+.vk-regel { grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 32px; align-items: start; }
+.vk-regel-ord { padding-top: 8px; }
+.vk-regel.med-rad { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) 84px 32px; }
+.vk-gruppe { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 4px 0 4px 12px; border: 0; border-left: 3px solid var(--accent); }
+.vk-gruppe > legend { float: left; width: 100%; padding: 0; font-size: 13.5px; font-weight: 700; color: var(--ink-muted); }
+/* The trail: empty words, several questions at once */
+.vk-ord.vk-ordlaus { color: var(--ink-muted); font-style: italic; }
+.vk-sti-tal { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.vk .vk-velfleire { min-height: 24px; margin-left: auto; padding: 0 2px; font-size: 12.5px; }
+.vk-kryss { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface); }
+.vk-rad[aria-pressed='true'] .vk-kryss { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.vk-kryss .icon { width: 12px; height: 12px; }
+.vk .vk-rad[aria-pressed='true'] { background: var(--accent-soft); }
+/* Always in reach: what adds to the survey, or acts on the ticked questions */
+.vk-sti-fot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; background: var(--surface); }
+.vk-fleire-handling { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; width: 100%; align-items: center; }
+.vk-fleire-handling > p { grid-column: 1 / -1; margin: 0; font-size: 13px; font-weight: 650; color: var(--ink-strong); }
+.vk-fleire-handling > .vk-flytt { grid-column: 1 / -1; width: 100%; max-width: none; }
+.vk-fleire-handling { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vk-fot-merk { flex-basis: 100%; }
+/* «Hent spørsmål» */
+.vk-bank-gruppe { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.vk-bank-gruppe > legend { padding: 0; }
+.vk-bank-val.med-kryss { grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; cursor: pointer; }
+.vk-bank-val.med-kryss input { width: 16px; height: 16px; margin: 3px 0 0; }
+.vk-bank-val.med-kryss > span { display: grid; gap: 2px; min-width: 0; }
+.vk-bank-val.med-kryss:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+/* The foot of the list stands on the edge of the drawer: nothing shows under it. */
+.vk-bank .vk-skuff-innhald { padding-bottom: 0; }
+.vk-bank .vk-skuff-innhald > :last-child:not(.vk-bank-fot) { margin-bottom: 18px; }
+.vk-bank-val.med-kryss small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.vk-bank-fot { position: sticky; bottom: 0; display: grid; gap: 6px; justify-items: start; padding: 12px 0; border-top: 1px solid var(--line); background: var(--surface); }
+.vk textarea.vk-lim { min-height: 210px; font-size: 14px; }
+.vk-lim-liste { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vk-lim-liste > li { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); overflow-wrap: anywhere; }
+.vk-lim-liste small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 12.5px; }
+.vk-lim-seksjon { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; color: var(--accent-text); }
+@container vk-red (max-width: 600px) {
+  .vk-regel, .vk-regel.med-rad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: 'ord ord x' 'q q q' 'rad rad rad' 'op v v'; }
+  .vk-regel > .vk-regel-ord { grid-area: ord; padding: 6px 0 0; }
+  .vk-regel > .vk-regel-q { grid-area: q; }
+  .vk-regel > .vk-regel-rad { grid-area: rad; }
+  .vk-regel > .vk-regel-op { grid-area: op; }
+  .vk-regel > .vk-regel-v, .vk-regel > .vk-fleire { grid-area: v; }
+  .vk-regel > .vk-regel-x { grid-area: x; }
+}
+@container vk-red (max-width: 470px) {
+  .vk-svar .vk-svarrad, .vk-svar.med-risiko .vk-svarrad, .vk-svar:not(.med-risiko) .vk-svarrad { grid-template-columns: 22px minmax(0, 1fr) 32px 32px; grid-template-areas: 'g t m x' '. r r r' '. n n n' 'v v v v'; }
+  .vk-svarrad > .vk-grep { grid-area: g; }
+  .vk-svarrad > .input { grid-area: t; }
+  .vk-svarrad > .vk-risiko { grid-area: r; }
+  .vk-svarrad > .vk-svar-meir { grid-area: m; }
+  .vk-svarrad > .vk-svar-x { grid-area: x; }
+  .vk-svarrad > .vk-svar-merke { grid-area: n; }
+  .vk-svarrad > .vk-svar-vilkar { grid-area: v; padding-left: 0; }
+  .vk-svar-fot { padding-left: 30px; }
+  .vk-grep .icon { display: none; }
+  .vk-tre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* One column: the trail is a short box above the question, so only what acts on ticked questions stays pinned in it. */
+@container (max-width: 640px) {
+  .vk-sti-rute { max-height: 340px; }
+  .vk-sti-fot { position: static; }
+  .vk-sti-rute:has(.vk-fleire-handling) { max-height: 70dvh; }
+  .vk-sti-rute:has(.vk-fleire-handling) .vk-sti-fot { position: sticky; }
+}
+.vk-utan-sprak { padding: 0 4px; border-radius: 4px; background: var(--warning-bg); color: var(--warning-fg); font-size: 11px; text-transform: uppercase; }
+.vk-funn-prove { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--r-md) var(--r-md) 0; font-size: 14px; }
+.vk-funn-prove h4 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--ink-muted); }
+.vk-funn-prove p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.vk-funn-prove p > span { color: var(--ink-muted); }

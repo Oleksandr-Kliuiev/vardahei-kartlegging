@@ -5,7 +5,7 @@ import { Icon } from './icons.js';
 import { useToast } from './shell.js';
 import { Seg } from './widgets.js';
 import { goTo } from './nav.js';
-import { LANG_NAME } from './verkstad-felt.js';
+import { IN_LANG, LANG_NAME } from './verkstad-felt.js';
 import type { Backup, SaveState } from './verkstad-lagring.js';
 import type { Lang } from './verkstad-model.js';
 import type { EditorVersion } from './survey-models.js';
@@ -94,6 +94,8 @@ export function Topp(p: {
   languages: readonly Lang[];
   missing: (lang: Lang) => number;
   onLang: (lang: Lang) => void;
+  /** Opens «Omsetjing» with only what is missing. */
+  onMissing: () => void;
   phone: boolean;
   onPhone: () => void;
   busy: boolean;
@@ -183,7 +185,8 @@ export function Topp(p: {
               key={l}
               type="button"
               className="chip warn vk-chipknapp"
-              onClick={() => p.onLang(l)}
+              title={`Skriv det som manglar på ${IN_LANG[l]}`}
+              onClick={() => p.onMissing()}
             >
               {LANG_NAME[l]}: {p.missing(l)} manglar
             </button>

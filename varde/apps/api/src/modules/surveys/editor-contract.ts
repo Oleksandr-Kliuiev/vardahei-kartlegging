@@ -47,7 +47,7 @@ export const AcceptInput = z.strictObject({ content_hash: Hash, lang: Lang });
 export const PublishInput = z.strictObject({
   content_hash: Hash,
   confirmed: z.literal(true),
-  frozen_changes: z.record(z.string(), z.enum(['orthographic', 'semantic'])).default({}),
+  frozen_changes: z.record(z.string(), z.enum(['orthographic', 'semantic', 'removed'])).default({}),
 });
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);
@@ -55,7 +55,9 @@ export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
     throw new BadRequestException({ message: 'Kontroller felta.', issues: r.error.issues });
   return r.data;
 }
-/** Issues that only say a draft is not finished (texts, languages, the role and initials questions).
+/** Issues that only say a draft is not finished (texts, languages, the role and initials questions), or that
+ * something still asks about a question that was deleted: whoever deletes three questions must not lose what they
+ * write next because the condition of a fourth is to be put right (2.44).
  * A draft may be saved with them (autosave, decision 17.10); accept and publish need none (ADR-019). */
 const INCOMPLETE = [
   /^missing (nn|en|nb)$/,
@@ -64,6 +66,11 @@ const INCOMPLETE = [
   /^a role question is required when leader_roles is set$/,
   /^identification initials needs exactly one identifier$/,
   /^leader role .+ is not an option of the role question$/,
+  /^unknown (question|row) /,
+  /^choices_from/,
+  /^finding of /,
+  /^scenario of /,
+  /^finding: unknown /,
 ];
 export const incomplete = (message: string) => INCOMPLETE.some((r) => r.test(message));
 export function issues(content: unknown) {
@@ -79,8 +86,8 @@ export function issues(content: unknown) {
 export function validated(content: unknown): TemplateContent {
   return parse(TemplateVersionContent, content);
 }
-/** A draft as the workshop saves it: the schema shape and every reference hold (2.2: a broken
- * reference is never saved), while texts, translations and the role question may still be missing. */
+/** A draft as the workshop saves it: the schema shape holds, while texts, translations, the role question and what a
+ * condition asks about may still be missing (the runner reads a missing answer as none). */
 export function validatedDraft(content: unknown): TemplateContent {
   const blocking = issues(content).filter((i) => i.blocking);
   if (blocking.length)

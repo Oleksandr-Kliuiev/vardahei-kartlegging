@@ -102,6 +102,25 @@ describe('publish with the translation gate (1.5)', () => {
     expect(v.frozen_changes).toEqual([{ id: 'F3', kind: 'orthographic' }]);
   });
 
+  it('a locked question that was taken out is still locked when it comes back', async () => {
+    const full = content();
+    await publisher.publish((await draft(full)).id, WHO);
+    const without = structuredClone(full);
+    without.questions = without.questions.filter((q) => q.id !== 'F20');
+    without.tips = (without.tips as { when: unknown }[]).filter(
+      (t) => !JSON.stringify(t.when).includes('"F20"'),
+    );
+    await publisher.publish((await draft(without)).id, WHO, { F20: 'removed' });
+    // Out of the survey it is nobody's business: the next version needs no mark for it.
+    await publisher.publish((await draft(without)).id, WHO);
+    // Back as it was: no change. Back with other words: the same mark as if it had never been away.
+    const back = structuredClone(full);
+    F(back, 'F20').texts.text.nn = `${F(back, 'F20').texts.text.nn}.`;
+    const d = await draft(back);
+    await expect(publisher.publish(d.id, WHO)).rejects.toThrow(/F20 changed without a mark/);
+    await publisher.publish(d.id, WHO, { F20: 'orthographic' });
+  });
+
   it('a section title is no frozen change: moving a frozen question to the top of a section publishes', async () => {
     const c = content();
     await publisher.publish((await draft(c)).id, WHO);

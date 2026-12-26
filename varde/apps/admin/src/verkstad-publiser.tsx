@@ -3,19 +3,17 @@
 // like the other actions that cannot be undone. After publishing: the next step is a round.
 import { klokke } from './norsk.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DeadCondition } from '../../../packages/schema/src/template/dead-conditions.js';
+import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon } from './icons.js';
 import { HoldButton } from './widgets.js';
-import { LANG_NAME, issueText, type Issue } from './verkstad-felt.js';
+import { IN_LANG, LANG_NAME, issueText, type Issue } from './verkstad-felt.js';
 import type { RespondentText } from '../../../packages/schema/src/template/respondent-texts.js';
-import {
-  issueNode,
-  missingIn,
-  nodeOfOwner,
-  whereOf,
-  type FrozenChange,
-  type Lang,
-} from './verkstad-model.js';
+import { nobodyLeads } from './verkstad-endre.js';
+import { deadWords } from './verkstad-vilkar-felt.js';
+import { issueNode, missingIn, whereOf, type FrozenChange, type Lang } from './verkstad-model.js';
+import { NODE, nodeOfOwner } from './verkstad-stader.js';
 import { changedSince, type QuestionDiff } from './verkstad-tekst.js';
 import type { EditorVersion } from './survey-models.js';
 import { longDate } from './overview.js';
@@ -32,6 +30,12 @@ export interface PubliserProps {
   dirty: boolean;
   issues: readonly Issue[];
   frozen: readonly FrozenChange[];
+  /** Frozen questions this version does without (2.44). */
+  gone: readonly Question[];
+  /** Trail nodes with a condition that is begun and not finished. */
+  halves: readonly string[];
+  /** Conditions nobody can meet: worth a look, not in the way. */
+  dead: readonly DeadCondition[];
   marks: Readonly<Record<string, 'orthographic'>>;
   /** Texts a respondent would meet empty. */
   empty: readonly RespondentText[];
@@ -278,7 +282,60 @@ export function Publiser(p: PubliserProps) {
             )}
           </Punkt>
         )}
+        {(p.dead.length > 0 || p.halves.length > 0 || nobodyLeads(p.content)) && (
+          <Punkt ok="info" title="Sjå over dette">
+            <ul className="vk-punktliste">
+              {nobodyLeads(p.content) && (
+                <li>
+                  <span>Ingen får leiarspørsmåla: ingen rolle er valt som leiar.</span>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => p.onGoto(NODE.leader)}
+                  >
+                    Gå til
+                  </button>
+                </li>
+              )}
+              {p.halves.map((node) => (
+                <li key={`halv-${node}`}>
+                  <span>
+                    <b>{node === NODE.end ? 'Råd på slutten' : node}</b>: eit vilkår er ikkje
+                    ferdig, og gjeld ikkje.
+                  </span>
+                  <button type="button" className="btn sm ghost" onClick={() => p.onGoto(node)}>
+                    Gå til
+                  </button>
+                </li>
+              ))}
+              {p.dead.slice(0, 8).map((d, n) => (
+                <li key={n}>
+                  <span>
+                    <b>{d.owner === 'end' ? 'Råd på slutten' : d.owner}</b>:{' '}
+                    {deadWords(
+                      d,
+                      d.owner === 'end' ? 'rådet' : d.part === undefined ? 'spørsmålet' : 'svaret',
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => p.onGoto(d.owner === 'end' ? NODE.end : d.owner)}
+                  >
+                    Gå til
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Punkt>
+        )}
         <Punkt ok={!pending.length} title="Faste spørsmål">
+          {p.gone.length > 0 && (
+            <p>
+              Tekne bort: <b>{p.gone.map((q) => q.id).join(', ')}</b>. Versjonen får si eiga sone,
+              og ho blir ikkje samanlikna med tidlegare rundar.
+            </p>
+          )}
           {p.frozen.length ? (
             <ul className="vk-punktliste">
               {p.frozen.map((f) => (
@@ -313,7 +370,7 @@ export function Publiser(p: PubliserProps) {
               ))}
             </ul>
           ) : (
-            <p>Ingen faste spørsmål er endra.</p>
+            !p.gone.length && <p>Ingen faste spørsmål er endra.</p>
           )}
         </Punkt>
         {p.languages.map((lang) => {
@@ -325,13 +382,13 @@ export function Publiser(p: PubliserProps) {
             <Punkt
               key={lang}
               ok={!!a && !m}
-              title={lang === 'nn' ? 'Korrektur på nynorsk' : `Omsetjing til ${LANG_NAME[lang]}`}
+              title={lang === 'nn' ? 'Korrektur på nynorsk' : `Omsetjing til ${IN_LANG[lang]}`}
             >
               {m ? (
                 <p>
                   {m} {m === 1 ? 'tekst manglar' : 'tekstar manglar'}.{' '}
                   <button type="button" className="linkbtn" onClick={() => p.onLang(lang)}>
-                    Skriv på {LANG_NAME[lang]}
+                    Skriv på {IN_LANG[lang]}
                   </button>
                 </p>
               ) : a?.at ? (
@@ -357,7 +414,7 @@ export function Publiser(p: PubliserProps) {
                   )}
                   <p>
                     {lang === 'nn'
-                      ? 'Les gjennom teksten i telefonen eller her, og merk han som lesen.'
+                      ? 'Les gjennom skjemaet på telefonen eller i «Omsetjing», og merk det som lese.'
                       : `Sjekk den engelske teksten mot nynorsken.`}
                   </p>
                   <button

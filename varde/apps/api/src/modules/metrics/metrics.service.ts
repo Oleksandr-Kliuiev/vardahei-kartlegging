@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { FindingsService } from '../findings/findings.service.js';
 import type { TemplateContent } from '@varde/schema/template/template';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { subMetrics } from '@varde/rules/findings';
 import {
   type MetricDefinition,
@@ -14,13 +15,14 @@ import {
 } from '@varde/schema/metrics/metric-definition';
 import { POPULATIONS } from '@varde/schema/metrics/populations';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { editorMetricPrefix } from '../surveys/editor-metrics.js';
+import { editorMetricPrefix, scoreDefinitions } from '../surveys/editor-metrics.js';
 import { canonical } from '../surveys/hashes.js';
 import { type ReferenceVersion, referenceOf, sameMeaning } from './same-meaning.js';
 import {
   type ComputedCell,
   PrivacyService,
   type ReleaseActor,
+  zoneBounds,
 } from '../privacy/privacy.service.js';
 
 export interface RoundRelease {
@@ -95,15 +97,17 @@ export class MetricsService {
     version: { id: string; template_id: string; content: unknown },
     family: string,
     fixed?: readonly string[],
+    /** The transaction that publishes the version: its own definitions are not seen outside it yet. */
+    db: Prisma.TransactionClient = this.prisma,
   ): Promise<MetricDefinition[]> {
-    const generated = await this.prisma.metricDefinition.findMany({
+    const generated = await db.metricDefinition.findMany({
       where: { key: { startsWith: editorMetricPrefix(version.id) } },
     });
-    const authoredSet = await this.prisma.auditLog.findFirst({
+    const authoredSet = await db.auditLog.findFirst({
       where: { what: 'surveys.editor_metrics', target: `template_version:${version.id}` },
       select: { id: true },
     });
-    const rows = await this.prisma.metricDefinition.findMany({
+    const rows = await db.metricDefinition.findMany({
       where: { key: { startsWith: `${family}.` } },
       orderBy: [{ key: 'asc' }, { version: 'asc' }],
     });
@@ -129,7 +133,18 @@ export class MetricsService {
     const covered = new Set(
       kept.filter((d) => d.kind === 'distribution').map((d) => d.questions[0]?.key),
     );
-    return [...kept, ...own.filter((d) => !covered.has(d.questions[0]?.key))];
+    // One zone too (2.44): the template's while every question it reads means the same, else the version's own.
+    const scored = kept.some((d) => d.kind === 'mean_score' && d.part === 'common');
+    return [
+      ...kept,
+      ...own.filter((d) =>
+        d.scale === 'answer_categories'
+          ? true
+          : d.kind === 'distribution'
+            ? !covered.has(d.questions[0]?.key)
+            : !scored,
+      ),
+    ];
   }
 
   /**
@@ -147,12 +162,9 @@ export class MetricsService {
       where: { key: { startsWith: `${v.template.key}.` } },
       orderBy: [{ key: 'asc' }, { version: 'asc' }],
     });
-    if (!rows.length) return [];
-    const holds = sameMeaning(
-      v.content as unknown as TemplateContent,
-      await this.referenceVersions(v.template_id),
-    );
-    return rows.map((x) => {
+    const content = v.content as unknown as TemplateContent;
+    const holds = sameMeaning(content, await this.referenceVersions(v.template_id));
+    const seeded = rows.map((x) => {
       const def = MetricSchema.parse(x.definition);
       return {
         key: def.key,
@@ -162,8 +174,31 @@ export class MetricsService {
         holds: holds(def),
         // The questions that changed, so the workshop names the cause on the others.
         causes: holds(def) ? [] : holds.causes(def),
+        own: false,
       };
     });
+    // Without a zone of the template that holds, the version counts one of its own (2.44).
+    if (seeded.some((u) => u.kind === 'mean_score' && u.part === 'common' && u.holds))
+      return seeded;
+    let zone = scoreDefinitions(editorMetricPrefix(v.id), content);
+    if (v.status === 'published') {
+      // One published before 2.44 has none, whatever its points are.
+      const made = await this.prisma.metricDefinition.findMany({
+        where: { key: { in: zone.map((d) => d.key) } },
+        select: { key: true },
+      });
+      zone = zone.filter((d) => made.some((m) => m.key === d.key));
+    }
+    const own = zone.map((def) => ({
+      key: def.key,
+      kind: def.kind,
+      part: def.part,
+      questions: def.questions.map((q) => q.key),
+      holds: true,
+      causes: [],
+      own: true,
+    }));
+    return [...seeded, ...own];
   }
 
   /** The template's published versions made outside the workshop, by template; a published
@@ -229,6 +264,7 @@ export class MetricsService {
       else cells = await this.privacy.computeCells(round, population, defs);
       const r = await this.privacy.release(round, population, cells, 'db', actor, {
         metric_set: metricSet,
+        zones: zoneBounds(defs),
         ...(cross === undefined ? {} : { cross }),
       });
       out.populations[population] = { cells: r.released.length, carried: r.carried };

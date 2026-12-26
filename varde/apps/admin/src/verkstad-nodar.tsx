@@ -8,10 +8,12 @@ import { Cairn } from './verkstad-sti.js';
 import { TekstFelt, issueText, type Issue } from './verkstad-felt.js';
 import { InnhaldFil } from './verkstad-fil.js';
 import { Teknisk } from './verkstad-json.js';
-import { expressionWords } from './verkstad-vilkar.js';
-import { sectionsOf, setIdentification, whereOf, type Lang, type Text } from './verkstad-model.js';
+import { hasPoints, nobodyLeads, roleCandidates, withPoints } from './verkstad-endre.js';
+import { setIdentification, whereOf, type Lang } from './verkstad-model.js';
+import { sectionsOf, type Text } from './verkstad-stader.js';
+import { shortName } from './verkstad-vilkar.js';
 
-interface NodeProps {
+export interface NodeProps {
   content: TemplateContent;
   lang: Lang;
   readOnly: boolean;
@@ -19,7 +21,13 @@ interface NodeProps {
   onChange: (c: TemplateContent) => void;
 }
 
-function Problems({ issues, content }: { issues: readonly Issue[]; content: TemplateContent }) {
+export function Problems({
+  issues,
+  content,
+}: {
+  issues: readonly Issue[];
+  content: TemplateContent;
+}) {
   if (!issues.length) return null;
   return (
     <ul className="vk-problemliste">
@@ -34,7 +42,15 @@ function Problems({ issues, content }: { issues: readonly Issue[]; content: Temp
   );
 }
 /** The heading of a stop on the trail, with the same mark as on the trail. */
-function Head({ icon, title, note }: { icon: IconName | 'varde'; title: string; note?: string }) {
+export function Head({
+  icon,
+  title,
+  note,
+}: {
+  icon: IconName | 'varde';
+  title: string;
+  note?: string;
+}) {
   return (
     <header className="vk-hovud vk-hovud-node">
       <h2 className="vk-node-tittel">
@@ -108,7 +124,14 @@ function Tekstliste({
   );
 }
 
-export function OmSkjemaet(p: NodeProps & { versionId: string; versionLabel: string }) {
+export function OmSkjemaet(
+  p: NodeProps & {
+    versionId: string;
+    versionLabel: string;
+    /** Numbers the questions in their order; absent when they are in order, or known by their numbers elsewhere. */
+    onRenumber?: (() => void) | undefined;
+  },
+) {
   const c = p.content;
   const client = c.audience === 'client_survey';
   const setLang = (lang: Lang, on: boolean) =>
@@ -179,6 +202,50 @@ export function OmSkjemaet(p: NodeProps & { versionId: string; versionLabel: str
           )}
         </div>
       </div>
+      {c.audience !== 'interview' && (
+        <div className="vk-blokk">
+          <div className="vk-etikett">Risikopoeng</div>
+          <label className="vk-brytar">
+            <input
+              type="checkbox"
+              checked={!!c.score_scale}
+              // Points of locked questions are what earlier rounds are compared by.
+              disabled={
+                p.readOnly ||
+                (!!c.score_scale &&
+                  c.questions.some(
+                    (q) =>
+                      q.frozen && 'options' in q && q.options.some((o) => o.score !== undefined),
+                  ))
+              }
+              onChange={(e) => p.onChange(withPoints(c, e.target.checked))}
+            />
+            Svara kan få poeng frå 0 til 3
+          </label>
+          <small className="vk-hint">
+            {c.score_scale
+              ? hasPoints(c)
+                ? 'Poenga blir til ei sone for kvar kunde i resultatet og rapporten. Slår du av, blir poenga borte.'
+                : 'Set poeng på svara i spørsmål med eitt val. Dei blir til ei sone for kvar kunde.'
+              : 'Slå på for å få ei samla vurdering av kvar kunde, slik tryggleiksskjemaet har.'}
+          </small>
+        </div>
+      )}
+      {p.onRenumber && (
+        <div className="vk-blokk">
+          <div className="vk-etikett">Nummer på spørsmåla</div>
+          <div className="vk-knappar">
+            <button type="button" className="btn sm" onClick={p.onRenumber}>
+              <Icon name="nummer" small />
+              Nummerer i rekkjefølgje
+            </button>
+          </div>
+          <small className="vk-hint">
+            Kvart spørsmål får eit nummer når det blir laga, og held på det når du flyttar det.
+            Vilkåra følgjer med når du nummererer på nytt.
+          </small>
+        </div>
+      )}
       {c.score_scale && (
         <div className="vk-blokk">
           <div className="vk-etikett">Namn på sonene (berre i admin)</div>
@@ -370,9 +437,19 @@ export function Invitasjon(p: NodeProps) {
   );
 }
 
-export function Leiardel(p: NodeProps) {
+export function Leiardel(
+  p: NodeProps & {
+    onAddRole: () => void;
+    /** Another question says who is a leader. */
+    onRole: (id: string | null) => void;
+    onGoto: (key: string) => void;
+  },
+) {
   const c = p.content;
   const role = c.questions.find((q) => q.role);
+  const candidates = roleCandidates(c);
+  // Another role question would break the comparison the locked one holds.
+  const fixed = p.readOnly || !!role?.frozen;
   return (
     <article className="vk-redigering">
       <Head
@@ -383,13 +460,23 @@ export function Leiardel(p: NodeProps) {
       <Problems issues={p.issues} content={p.content} />
       <div className="vk-blokk">
         <div className="vk-etikett">Kven får leiardelen?</div>
-        {role && (role.type === 'single' || role.type === 'multi') ? (
+        {role && 'options' in role ? (
           <>
-            <p className="vk-dempa">
-              Avgjort av svaret på {role.id} «{role.texts.text.nn}».
-            </p>
-            <div className="vk-roller">
-              {role.options.map((o) => (
+            <label className="vk-felt">
+              Rollespørsmålet
+              <select
+                className="input"
+                value={role.id}
+                disabled={fixed}
+                onChange={(e) => p.onRole(e.target.value)}
+              >
+                {candidates.map((q) => (
+                  <option key={q.id} value={q.id}>{`${q.id} ${shortName(q)}`}</option>
+                ))}
+              </select>
+            </label>
+            <div className="vk-roller" role="group" aria-label="Roller som får leiardelen">
+              {role.options.map((o, i) => (
                 <label key={o.id} className="vk-sjekk vk-boks">
                   <input
                     type="checkbox"
@@ -404,13 +491,52 @@ export function Leiardel(p: NodeProps) {
                       })
                     }
                   />
-                  {o.texts.text.nn || o.id}
+                  {o.texts.text.nn || `Svar ${i + 1}`}
                 </label>
               ))}
             </div>
+            {!p.readOnly && (
+              <button type="button" className="vk-lenkje" onClick={() => p.onGoto(role.id)}>
+                <Icon name="blyant" small />
+                Endre rollene i {role.id}
+              </button>
+            )}
           </>
         ) : (
-          <p>Legg til eit rollespørsmål først.</p>
+          <>
+            <p className="vk-dempa">
+              Eit rollespørsmål avgjer kven som er leiar. Skjemaet har ingen slike spørsmål enno.
+            </p>
+            {!p.readOnly && (
+              <div className="vk-knappar">
+                <button type="button" className="btn sm" onClick={p.onAddRole}>
+                  <Icon name="pluss" small />
+                  Lag rollespørsmål
+                </button>
+                {candidates.length > 0 && (
+                  <select
+                    className="input vk-flytt"
+                    aria-label="Bruk eit spørsmål som finst"
+                    value=""
+                    onChange={(e) => e.target.value && p.onRole(e.target.value)}
+                  >
+                    <option value="">Bruk eit spørsmål som finst …</option>
+                    {candidates.map((q) => (
+                      <option key={q.id} value={q.id}>{`${q.id} ${shortName(q)}`}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {nobodyLeads(c) && (
+          <p className="vk-problem">
+            <Icon name="varsel" small />
+            {role
+              ? 'Ingen får leiarspørsmåla enno. Kryss av for rollene som er leiarar.'
+              : 'Ingen får leiarspørsmåla utan eit rollespørsmål.'}
+          </p>
         )}
       </div>
       <TekstFelt
@@ -432,75 +558,14 @@ export function Leiardel(p: NodeProps) {
   );
 }
 
-export function Slutt(p: NodeProps) {
-  const c = p.content;
-  return (
-    <article className="vk-redigering">
-      <Head
-        icon="topp"
-        title="Råd på slutten"
-        note="Etter siste svar kan den som svarar få råd ut frå svara sine."
-      />
-      <Problems issues={p.issues} content={p.content} />
-      {c.tips.length === 0 ? (
-        <p className="vk-info">
-          <Icon name="lyspare" small />
-          Dette skjemaet gir ingen råd på slutten. Råd blir lagde med tittel, tekst og eit vilkår
-          (under «Om skjemaet», Teknisk).
-        </p>
-      ) : (
-        <>
-          <label className="vk-felt vk-smal">
-            Høgst tal råd
-            <input
-              className="input"
-              type="number"
-              min={0}
-              value={c.max_tips}
-              readOnly={p.readOnly}
-              onChange={(e) =>
-                p.onChange({ ...c, max_tips: Math.max(0, Number(e.target.value) || 0) })
-              }
-            />
-          </label>
-          {c.tips.map((t, i) => (
-            <div key={t.id} className="vk-raad">
-              <p className="vk-setning">
-                <Icon name="greiner" small />
-                <span>{expressionWords(c, t.when)}</span>
-              </p>
-              <TekstFelt
-                label="Tittel"
-                text={t.title}
-                lang={p.lang}
-                readOnly={p.readOnly}
-                onChange={(title) =>
-                  p.onChange({ ...c, tips: c.tips.map((x, n) => (n === i ? { ...x, title } : x)) })
-                }
-              />
-              <TekstFelt
-                label="Tekst"
-                text={t.text}
-                lang={p.lang}
-                multiline
-                readOnly={p.readOnly}
-                onChange={(text) =>
-                  p.onChange({ ...c, tips: c.tips.map((x, n) => (n === i ? { ...x, text } : x)) })
-                }
-              />
-            </div>
-          ))}
-        </>
-      )}
-    </article>
-  );
-}
-
 export function Seksjon(
   p: NodeProps & {
     index: number;
     onMove: (dir: -1 | 1) => void;
     onTitle: (lang: Lang, v: string) => void;
+    onText: (text: Text) => void;
+    onDuplicate: () => void;
+    onDelete: () => void;
   },
 ) {
   const sections = sectionsOf(p.content);
@@ -522,6 +587,17 @@ export function Seksjon(
         readOnly={p.readOnly}
         onChange={(t) => p.onTitle(p.lang, t[p.lang] ?? '')}
       />
+      {p.content.audience !== 'interview' && (
+        <TekstFelt
+          label="Tekst under tittelen (valfritt)"
+          text={s.text ?? { nn: '' }}
+          lang={p.lang}
+          multiline
+          readOnly={p.readOnly || !s.title?.nn.trim()}
+          placeholder={p.lang === 'nn' ? 'Til dømes: No handlar det om e-posten din.' : undefined}
+          onChange={p.onText}
+        />
+      )}
       {!p.readOnly && (
         <div className="vk-knappar">
           <button
@@ -539,6 +615,24 @@ export function Seksjon(
             onClick={() => p.onMove(1)}
           >
             Flytt ned
+          </button>
+          <button type="button" className="btn sm" onClick={p.onDuplicate}>
+            <Icon name="kopi" small />
+            Dupliser spørsmåla
+          </button>
+          <button
+            type="button"
+            className="btn sm ghost vk-slett"
+            disabled={sections.length === 1 || s.questions.some((q) => q.identifier)}
+            title={
+              s.questions.some((q) => q.identifier)
+                ? 'Initialspørsmålet står her. Slå av initialar under «Om skjemaet» først.'
+                : undefined
+            }
+            onClick={p.onDelete}
+          >
+            <Icon name="slett" small />
+            Slett seksjonen
           </button>
           <span className="vk-hint">
             {untitled(p.index)

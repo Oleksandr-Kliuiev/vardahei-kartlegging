@@ -117,7 +117,7 @@ export class EditorController {
         const message = language
           ? `Godkjenn teksten på ${language[1]} for den lagra versjonen.`
           : /frozen|orthographic|semantic/.test(e.message)
-            ? 'Kontroller endringane i frosne spørsmål: vel rettskriving med same ankernøkkel, eller meiningsendring med ny nøkkel. Frosne spørsmål kan ikkje fjernast.'
+            ? 'Kontroller endringane i dei faste spørsmåla: vel rettskriving eller ny meining for kvart, og stadfest kvart spørsmål du har teke bort.'
             : 'Kontroller innhaldet og dei obligatoriske språka før publisering.';
         throw new BadRequestException(message);
       }

@@ -2,6 +2,7 @@
 // stands over everything at the button's place, so a row of tools that scrolls sideways on a phone never cuts it.
 // The text cursor of the editor stays where it is: a press here takes no focus from the text.
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import './meny.css';
 
 const GAP = 6;
@@ -11,6 +12,7 @@ export function Nedtrekk({
   className = 'vt',
   disabled = false,
   wide = false,
+  outside = false,
   onOpen,
   children,
 }: {
@@ -21,6 +23,8 @@ export function Nedtrekk({
   className?: string;
   disabled?: boolean;
   wide?: boolean;
+  /** Under the whole page instead of beside the button: where a pane (a container, a scroll box) would cut it. */
+  outside?: boolean;
   onOpen?: () => void;
   children: (close: () => void) => ReactNode;
 }) {
@@ -79,6 +83,7 @@ export function Nedtrekk({
       window.removeEventListener('focusin', away, true);
     };
   }, [open]);
+  const place = (panel: ReactNode) => (outside ? createPortal(panel, document.body) : panel);
   return (
     <>
       <button
@@ -103,20 +108,21 @@ export function Nedtrekk({
       >
         {knapp}
       </button>
-      {open && (
-        <div
-          className={`meny-innhald nedtrekk${wide ? ' brei' : ''}`}
-          id={id}
-          ref={panel}
-          role="group"
-          aria-label={label}
-          onMouseDown={(e) => {
-            if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault();
-          }}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {open &&
+        place(
+          <div
+            className={`meny-innhald nedtrekk${wide ? ' brei' : ''}`}
+            id={id}
+            ref={panel}
+            role="group"
+            aria-label={label}
+            onMouseDown={(e) => {
+              if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault();
+            }}
+          >
+            {children(() => setOpen(false))}
+          </div>,
+        )}
     </>
   );
 }

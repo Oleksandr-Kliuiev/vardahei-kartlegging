@@ -16,7 +16,8 @@ import type { Prisma } from '@prisma/client';
 import { type PrivacyConfig, readPrivacyConfig } from '../../config/privacy-config.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { suppressedGroups, aggregate, assertAggregateQuery } from './aggregate.js';
-import { liveCells, type ViewCell } from './view-cells.js';
+import { hiddenCell, liveCells, type ViewCell } from './view-cells.js';
+import { sharedScores, zoneBounds } from './shared-score.js';
 import { type ClientGroup, clientGroup, cohortCells } from './cohort.js';
 import { PrivacyViolation } from './types.js';
 import { PrismaSnapshotStore } from './prisma-snapshot-store.js';
@@ -65,6 +66,7 @@ export type { ClientGroup } from './cohort.js';
 export { ReleaseRejected } from './release.js';
 // Pure decisions over margins (release rule 7), exported for their tests; they hold no data.
 export { cellToHide, smallCut } from './cross.js';
+export { zoneBounds } from './shared-score.js';
 export type { Cut, Structure, View } from './cross.js';
 export { ArchiveRejected, ArchivedSnapshot } from './archive.js';
 export type { ArchiveRefs } from './archive.js';
@@ -199,9 +201,13 @@ export class PrivacyService {
     if (!releasedOnly && r.status !== 'closed' && r.status !== 'archived') {
       if (population === 'all_clients') {
         const { cells, cross } = await this.allClientsCells(round, defs);
-        return liveCells(cells, this.adminK, cross);
+        return liveCells(cells, this.adminK, zoneBounds(defs), cross);
       }
-      return liveCells(await this.computeCells(round, population, defs, client), this.adminK);
+      return liveCells(
+        await this.computeCells(round, population, defs, client),
+        this.adminK,
+        zoneBounds(defs),
+      );
     }
     const c = client ? await this.prisma.client.findUnique({ where: { slug: client } }) : null;
     if (client && !c) throw new NotFoundException('Kunden finst ikkje.');
@@ -298,7 +304,7 @@ export class PrivacyService {
         ),
       )
     ).flat();
-    return totals.flatMap((total): ViewCell[] => {
+    const checked = totals.flatMap((total): ViewCell[] => {
       const own = parts.filter(
         (c) => c.metric_key === total.metric_key && c.metric_version === total.metric_version,
       );
@@ -329,6 +335,13 @@ export class PrivacyService {
             : c,
         ),
       ];
+    });
+    return sharedScores(checked, {
+      k: this.adminK,
+      bounds: zoneBounds(defs),
+      strict: true,
+      counted: () => undefined,
+      hide: hiddenCell,
     });
   }
 

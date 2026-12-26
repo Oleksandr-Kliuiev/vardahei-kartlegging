@@ -15,7 +15,9 @@
 //      structure (privacy/cross.ts, BACKLOG «до этапа 4» 16.10) — the values released now and
 //      their differences to every earlier all_clients release. A small cut of the values hides a
 //      role cell, never a client or the total (decision of Oleksandr 16.10); a small cut of the
-//      differences carries a cell of the cut as rule 2 does, a role first.
+//      differences carries a cell of the cut as rule 2 does, a role first;
+//  (8) figures over several questions (the shared mean, share and zone) leave out a question whose
+//      answers they would give away next to the shown ones (privacy/shared-score.ts).
 // computed → released happens only in `markReleased`, which is not exported.
 import { randomUUID } from 'node:crypto';
 import {
@@ -27,6 +29,7 @@ import {
 import type { Population } from '@varde/schema/metrics/populations';
 import { suppressedGroups, TOTAL } from './aggregate.js';
 import { cellToHide, smallCut, type Structure, structures, type View } from './cross.js';
+import { sharedScores, type ZoneBounds } from './shared-score.js';
 import { PrivacyViolation } from './types.js';
 
 /** One computed cell offered for release. */
@@ -80,6 +83,8 @@ export interface ReleaseOptions {
   /** all_clients: per-client cells (`all`, `role:<id>`, with `client`) that give the client ×
    * role structure of rule 7; read only for that check, never released. */
   cross?: readonly ComputedCell[];
+  /** Limits of the zones among the cells (rule 8); a zone to count anew without them is hidden. */
+  zones?: ZoneBounds;
 }
 
 export interface ReleaseAudit {
@@ -294,7 +299,7 @@ export async function release(
     blocks.set(blockOf(c), [...(blocks.get(blockOf(c)) ?? []), c]);
 
   const now = day();
-  const out: ReleasedSnapshot[] = [];
+  const drafts: ComputedSnapshot[] = [];
   let carried = 0;
   for (const block of blocks.values()) {
     // The exact counter is the named exception only as round_client × group `all` (1.10b);
@@ -430,9 +435,17 @@ export async function release(
         const { n, numerator, denominator, missing } = c;
         snapshot = { ...base, n, numerator, denominator, missing, suppressed: false };
       }
-      out.push(markReleased(snapshot, now));
+      drafts.push(snapshot);
     }
   }
+  const counted = new Map(cells.map((c) => [unitOf(c), c]));
+  const out = sharedScores(drafts, {
+    k,
+    bounds: opts.zones ?? new Map(),
+    strict: population !== 'all_clients',
+    counted: (c) => counted.get(unitOf(c)),
+    hide: (c) => ({ ...c, n: 0, numerator: 0, denominator: 0, missing: 0, suppressed: true }),
+  }).map((c) => markReleased(c, now));
 
   const superseded = previous.map((s) => transition(s, 'superseded', { reason: 'new release' }));
   if (toFix !== null) await store.fixMetricSet(round, toFix);

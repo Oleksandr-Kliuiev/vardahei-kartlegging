@@ -99,7 +99,7 @@ test('phone overlay keeps background controls inert and restores keyboard focus'
   await expect(opener).toBeFocused();
   await expect(page.locator('.vk-redigering-flate')).not.toHaveAttribute('inert', '');
   await page.getByRole('button', { name: 'Omsetjing', exact: true }).click();
-  const search = page.getByLabel('Finn tekst eller ID');
+  const search = page.getByLabel('Finn tekst', { exact: true });
   await search.fill('xyz-0-treff');
   await expect(page.getByText('Ingen tekstar passar søket.')).toBeVisible();
   await search.clear();

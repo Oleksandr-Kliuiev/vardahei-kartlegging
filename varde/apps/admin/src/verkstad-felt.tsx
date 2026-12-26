@@ -3,10 +3,12 @@
 import { useId } from 'react';
 import { Icon } from './icons.js';
 import { schemaMessage } from './schema-message.js';
-import type { Lang, Text } from './verkstad-model.js';
+import type { Lang } from './verkstad-model.js';
+import type { Text } from './verkstad-stader.js';
 
 export const LANG_NAME: Record<Lang, string> = { nn: 'Nynorsk', en: 'English', nb: 'Bokmål' };
-const IN_LANG: Record<Lang, string> = { nn: 'nynorsk', en: 'engelsk', nb: 'bokmål' };
+/** «på engelsk», «til engelsk»: the language in a Nynorsk sentence. */
+export const IN_LANG: Record<Lang, string> = { nn: 'nynorsk', en: 'engelsk', nb: 'bokmål' };
 const MISSING: Record<Lang, string> = {
   nn: 'Manglar tekst',
   en: 'Manglar på engelsk',
@@ -58,7 +60,8 @@ export function TekstFelt({
     value,
     readOnly,
     maxLength,
-    placeholder: placeholder ?? (lang === 'nn' ? undefined : source),
+    // The source stands over the field; in it, grey, it looked as if it were written already (2.44).
+    placeholder,
     'aria-describedby': source ? `${id}-kjelde` : undefined,
     onChange: (e: { target: { value: string } }) => set(e.target.value),
   };

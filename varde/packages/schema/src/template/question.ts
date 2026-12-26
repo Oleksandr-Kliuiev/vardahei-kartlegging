@@ -15,6 +15,8 @@ export const QuestionTexts = z.strictObject({
   text: LocalizedText,
   help: LocalizedText.optional(),
   section_title: LocalizedText.optional(),
+  /** A few words under the section's title (2.44); they stand on its first question, as the title does. */
+  section_text: LocalizedText.optional(),
   placeholder: LocalizedText.optional(),
   short_label: LocalizedText.optional(),
   /** A conversation guide only (3.1, `criteria.ts`): when the answer is Ivaretatt, Forbetringspotensial
@@ -41,9 +43,33 @@ export const FreeText = z.strictObject({
 });
 
 export const Scenario = z.strictObject({
-  correct_options: z.array(OptionId).min(1),
+  /** None yet while the draft is being written (2.44): the validator asks for one before publishing. */
+  correct_options: z.array(OptionId),
   explanation: z.strictObject({ title: LocalizedText, text: LocalizedText }),
 });
+
+/** What an answer means to Vardahei (2.44): enough people who say so are a finding of the client, with these words
+ * in the results and the report. Never shown to the one who answers. A new one has no answers or words yet. */
+export const QuestionFinding = z.strictObject({
+  id: z.string().regex(/^f[1-9]\d*$/),
+  /** The row of a scale with several. */
+  row: OptionId.optional(),
+  /** Answer ids, or the numbers of a scale. */
+  answers: z.array(z.string().min(1)),
+  /** Shares of those who answered: from `medium` it is a finding, from `high` a serious one. */
+  medium: z.number().min(0).max(1),
+  high: z.number().min(0).max(1),
+  min_count: z.number().int().min(1),
+  severity: z.enum(['risk', 'opportunity']),
+  /** One of the report's areas, or a name of its own; guessed from the words when absent. */
+  area: z.string().trim().min(1).max(60).optional(),
+  texts: z.strictObject({
+    text: LocalizedText,
+    action: LocalizedText,
+    why: LocalizedText.optional(),
+  }),
+});
+export type QuestionFinding = z.infer<typeof QuestionFinding>;
 
 const common = {
   id: Id,
@@ -56,6 +82,7 @@ const common = {
   anchor_key: z.string().min(1).optional(),
   frozen: z.literal(true).optional(),
   identifier: z.literal(true).optional(),
+  findings: z.array(QuestionFinding).min(1).optional(),
 };
 
 const choice = {

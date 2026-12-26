@@ -27,7 +27,11 @@ export const referenceOf = (c: TemplateContent): ReferenceVersion => ({
 });
 
 const exactly = (q: Question) =>
-  canonical({ ...q, texts: { ...q.texts, section_title: undefined } });
+  canonical({
+    ...q,
+    findings: undefined,
+    texts: { ...q.texts, section_title: undefined, section_text: undefined },
+  });
 
 /** The questions a question depends on: in its condition and the conditions of its answers, the
  * source of its answers, and — for a leader question — the role question that decides who gets it. */

@@ -14,8 +14,8 @@ const parts = (text: string) => {
 describe('heil', () => {
   it('keeps a hyphenated name and a number with its word on one line', () => {
     expect(
-      parts('Skriv inn initialane dine: 2 første og 3 siste. Eksempel: Ola Nordman = OLNOR'),
-    ).toEqual(['2 første', '3 siste']);
+      parts('Skriv inn initialane dine: 2 første i førenamnet og 3 første i etternamnet.'),
+    ).toEqual(['2 første', '3 første']);
     expect(parts('Kan dei tilsette bruke jobb-e-post og IT-utstyr?')).toEqual([
       'jobb-e-post',
       'IT-utstyr',

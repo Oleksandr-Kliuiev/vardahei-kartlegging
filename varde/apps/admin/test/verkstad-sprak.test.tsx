@@ -30,6 +30,9 @@ function panel(extra: Partial<Parameters<typeof Publiser>[0]> = {}) {
       dirty={false}
       issues={[{ path: ['questions', 0, 'texts', 'text'], message: 'missing en', blocking: false }]}
       frozen={[]}
+      gone={[]}
+      dead={[]}
+      halves={[]}
       marks={{}}
       empty={[]}
       diff={{ added: [], changed: [], removed: [] }}
@@ -76,7 +79,7 @@ it('publishing separates questions outside the saved scoring formula', async () 
   );
   view = mount(<Utrekning saved={saved} />, true);
   await settle();
-  expect(view.div.textContent).toContain('Desse 2 spørsmåla tel i sona. F3, F4.');
+  expect(view.div.textContent).toContain('Desse 2 spørsmåla tel i sona: F3, F4.');
   expect(view.div.textContent).toContain('berre svarfordeling og tel ikkje i sona. QExtra.');
 });
 

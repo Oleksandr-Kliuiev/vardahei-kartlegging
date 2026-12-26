@@ -5,6 +5,14 @@ import type { TemplateContent } from '../../../packages/schema/src/template/temp
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import { initialsQuestion } from '../../../packages/schema/src/template/structure.js';
 import { respondentTexts } from '../../../packages/schema/src/template/respondent-texts.js';
+import {
+  leaderOf,
+  NODE,
+  nodeOfOwner,
+  type Section,
+  sectionsOf,
+  type Text,
+} from './verkstad-stader.js';
 
 /** JSON with sorted keys and no undefined values, so equal content compares equal. */
 export function canonical(value: unknown): string {
@@ -19,54 +27,7 @@ export function canonical(value: unknown): string {
 }
 
 export type Lang = 'nn' | 'en' | 'nb';
-export type Text = { nn: string; en?: string | undefined; nb?: string | undefined };
 export type QuestionType = Question['type'];
-
-/** Selection keys: a question id, or a node of the trail. Question ids never start with «:». */
-export const NODE = {
-  settings: ':om',
-  intro: ':velkomen',
-  invitation: ':invitasjon',
-  leader: ':leiar',
-  end: ':slutt',
-} as const;
-export const sectionKey = (n: number) => `:seksjon:${n}`;
-/** The trail node of a respondent text's owner (2.16): a question, or a part of the survey. */
-export const nodeOfOwner = (owner: string): string =>
-  owner === 'intro'
-    ? NODE.intro
-    : owner === 'invitation'
-      ? NODE.invitation
-      : owner === 'leader'
-        ? NODE.leader
-        : owner === 'end'
-          ? NODE.end
-          : owner;
-export const sectionOfKey = (key: string) =>
-  key.startsWith(':seksjon:') ? Number(key.slice(9)) : null;
-
-export interface Section {
-  title: Text | undefined;
-  questions: Question[];
-}
-
-/** Common questions in sections: a section starts at the first question and at every section title. */
-export function sectionsOf(c: TemplateContent): Section[] {
-  const out: Section[] = [];
-  for (const q of c.questions) {
-    if (q.part === 'leader') continue;
-    if (!out.length || q.texts.section_title)
-      out.push({ title: q.texts.section_title, questions: [] });
-    out[out.length - 1]!.questions.push(q);
-  }
-  return out;
-}
-export const leaderOf = (c: TemplateContent) => c.questions.filter((q) => q.part === 'leader');
-/** The order a respondent meets the questions in: common part, then the leader part. */
-export const ordered = (c: TemplateContent) => [
-  ...c.questions.filter((q) => q.part !== 'leader'),
-  ...leaderOf(c),
-];
 
 /** Content from sections: a section's title sits on its first question; empty sections disappear. */
 export function withSections(
@@ -79,6 +40,9 @@ export function withSections(
       const texts = { ...q.texts };
       if (i === 0 && s.title) texts.section_title = s.title;
       else delete texts.section_title;
+      // Words of a section without a title have nothing to stand under.
+      if (i === 0 && s.title && s.text) texts.section_text = s.text;
+      else delete texts.section_text;
       return { ...q, texts };
     }),
   );
@@ -99,11 +63,15 @@ const insertAt = (list: Question[], q: Question, before?: string) => {
 const stripTitle = (q: Question): Question => {
   const texts = { ...q.texts };
   delete texts.section_title;
+  delete texts.section_text;
   return { ...q, texts };
 };
 
 /** Removes a question; the section keeps its title on the next question, or goes when empty. */
-export function removeQuestion(c: TemplateContent, id: string): TemplateContent {
+export function removeQuestion(from: TemplateContent, id: string): TemplateContent {
+  // Without the role question nobody is told apart as a leader.
+  const role = from.questions.some((q) => q.id === id && q.role);
+  const c = role ? { ...from, leader_roles: [] } : from;
   const sections = sectionsOf(c).map((s) => ({
     ...s,
     questions: s.questions.filter((q) => q.id !== id),
@@ -166,7 +134,11 @@ export function restoreQuestion(
     .reverse()
     .find(kept);
   const at = prev ? where(prev) + 1 : 0;
-  sections.splice(at, 0, { title: q.texts.section_title, questions: [{ ...q, part: 'common' }] });
+  sections.splice(at, 0, {
+    title: q.texts.section_title,
+    text: q.texts.section_text,
+    questions: [{ ...q, part: 'common' }],
+  });
   return withSections(c, sections);
 }
 
@@ -271,6 +243,16 @@ export function setSectionTitle(
   return withSections(c, sections);
 }
 
+/** The words under a section's title; none at all when every language is empty. */
+export function setSectionText(c: TemplateContent, index: number, text: Text): TemplateContent {
+  const sections = sectionsOf(c);
+  const s = sections[index];
+  if (!s) return c;
+  const said = Object.values(text).some((v) => v?.trim());
+  sections[index] = { ...s, text: said ? text : undefined };
+  return withSections(c, sections);
+}
+
 /** A new section after `index` with one empty question in it. */
 export function addSection(
   c: TemplateContent,
@@ -346,6 +328,7 @@ export function changeType(
 ): Question {
   if (q.type === type) return q;
   const fresh = newQuestion(type, q.id, languages);
+  const free = q.type !== 'text' && type !== 'text' ? q.free_text : undefined;
   const keep = {
     part: q.part,
     texts: q.texts,
@@ -353,8 +336,17 @@ export function changeType(
     ...(q.visible_if !== undefined ? { visible_if: q.visible_if } : {}),
   };
   if ((type === 'single' || type === 'multi') && (q.type === 'single' || q.type === 'multi'))
-    return { ...fresh, ...keep, options: q.options } as Question;
-  return { ...fresh, ...keep };
+    return {
+      ...fresh,
+      ...keep,
+      options: q.options,
+      ...(free ? { free_text: free } : {}),
+      ...(q.scenario ? { scenario: q.scenario } : {}),
+      ...(q.choices_from ? { choices_from: q.choices_from } : {}),
+      ...(q.findings ? { findings: q.findings } : {}),
+    } as Question;
+  // Other answers: the free text field stays, always shown; findings counted the answers that are gone.
+  return { ...fresh, ...keep, ...(free ? { free_text: { texts: free.texts } } : {}) };
 }
 
 /** Answer and row ids stay stable: a new one is the first free `aN` (rows: `rN`). */
@@ -366,9 +358,15 @@ export function nextOptionId(ids: readonly string[], prefix = 'a'): string {
 
 /* ---------- frozen questions (ADR-005) ---------- */
 
-/** A question as wording and answers, apart from its anchor and the section it opens (key order aside). */
+/** A question as wording and answers, apart from its anchor, the section it opens and what Vardahei reads out of the
+ * answers (key order aside). */
 export const withoutAnchor = (q: Question) =>
-  canonical({ ...q, anchor_key: undefined, texts: { ...q.texts, section_title: undefined } });
+  canonical({
+    ...q,
+    anchor_key: undefined,
+    findings: undefined,
+    texts: { ...q.texts, section_title: undefined, section_text: undefined },
+  });
 
 export interface FrozenChange {
   id: string;
@@ -377,6 +375,17 @@ export interface FrozenChange {
   /** A new anchor means a new meaning; otherwise the workshop asks. */
   semantic: boolean;
 }
+/** The published base with the locked questions that versions before it had and it does without (2.44): one that comes
+ * back is still locked. */
+export const lockedBase = (
+  base: { content: TemplateContent; frozen_before?: Question[] } | undefined,
+): TemplateContent | null =>
+  base
+    ? {
+        ...base.content,
+        questions: [...base.content.questions, ...(base.frozen_before ?? [])],
+      }
+    : null;
 /** Frozen questions of the published base that this draft changed (moving them is no change). */
 export function frozenChanges(base: TemplateContent | null, c: TemplateContent): FrozenChange[] {
   if (!base) return [];
@@ -390,6 +399,10 @@ export function frozenChanges(base: TemplateContent | null, c: TemplateContent):
   }
   return out;
 }
+/** Frozen questions of the base this draft does without (2.44). */
+export const frozenGone = (base: TemplateContent | null, c: TemplateContent): Question[] =>
+  (base?.questions ?? []).filter((q) => q.frozen && !c.questions.some((x) => x.id === q.id));
+
 /** Marks a changed frozen question: spelling keeps the anchor, a new meaning gets a new one. */
 export function markFrozen(
   c: TemplateContent,
@@ -421,7 +434,12 @@ export function revertFrozen(
       const texts = { ...before.texts };
       if (q.texts.section_title) texts.section_title = q.texts.section_title;
       else delete texts.section_title;
-      return { ...before, texts };
+      if (q.texts.section_text) texts.section_text = q.texts.section_text;
+      else delete texts.section_text;
+      const back = { ...before, texts };
+      if (q.findings) back.findings = q.findings;
+      else delete back.findings;
+      return back;
     }),
   };
 }
@@ -432,6 +450,7 @@ export interface TextRef {
   node: string;
   where: string;
   text: Text;
+  hidden?: true;
 }
 /** Every text a respondent can see, with the trail node it belongs to (one list with the API, 2.16). */
 export function textsOf(c: TemplateContent): TextRef[] {
@@ -439,12 +458,13 @@ export function textsOf(c: TemplateContent): TextRef[] {
     node: nodeOfOwner(t.owner),
     where: t.where,
     text: t.text,
+    ...(t.hidden ? { hidden: true as const } : {}),
   }));
 }
 /** Texts that have Nynorsk but not `lang` yet (an empty row label is allowed, B14). */
 export function missingIn(c: TemplateContent, lang: Lang): TextRef[] {
   if (lang === 'nn') return [];
-  return textsOf(c).filter((t) => t.text.nn.trim() && !(t.text[lang] ?? '').trim());
+  return textsOf(c).filter((t) => !t.hidden && t.text.nn.trim() && !(t.text[lang] ?? '').trim());
 }
 
 /* ---------- where an issue belongs ---------- */
@@ -472,11 +492,14 @@ const PART: Record<string, string> = {
   'texts.text': 'spørsmålet',
   'texts.help': 'hjelpeteksten',
   'texts.section_title': 'seksjonstittelen',
+  'texts.section_text': 'teksten under seksjonstittelen',
   'texts.placeholder': 'plasshaldaren',
   'texts.short_label': 'kortnamnet',
   'scale.low': 'lågaste på skalaen',
   'scale.high': 'høgaste på skalaen',
-  free_text: 'fritekst',
+  free_text: 'tekstfeltet',
+  scenario: 'rett svar',
+  findings: 'funnet',
   visible_if: 'vilkåret',
   choices_from: 'svar frå anna spørsmål',
 };

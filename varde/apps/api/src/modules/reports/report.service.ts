@@ -36,6 +36,7 @@ import {
   scoreStats,
   weakest,
 } from './report-parts.js';
+import { ruleIn, sameTheme } from './same-measure.js';
 
 const CLOSED = ['closed', 'archived'];
 const day = (d: Date | null) => (d === null ? null : osloDay(d));
@@ -60,6 +61,14 @@ export class ReportService {
     const defs = (await this.metrics.definitionsFor(round.id)).filter((d) => d.part === 'common');
     const cells = await this.privacy.ownCells(round.id, slug, defs);
     return { round, defs, cells };
+  }
+
+  /** Does a question measure the same in two rounds, and what does a rule read in a round of another version? */
+  sameTheme(before: string, after: string, question: string): Promise<boolean> {
+    return sameTheme(this.prisma, this.metrics, before, after, question);
+  }
+  ruleIn(round: Round, defs: readonly MetricDefinition[], rule: FindingRule) {
+    return ruleIn(this.prisma, round, defs, rule);
   }
 
   /** The latest earlier closed round of the same template family with this client released; an

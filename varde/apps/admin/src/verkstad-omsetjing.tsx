@@ -7,11 +7,11 @@ import { respondentTexts } from '../../../packages/schema/src/template/responden
 import { Icon } from './icons.js';
 import { longDate } from './overview.js';
 import type { EditorVersion } from './survey-models.js';
-import { LANG_NAME } from './verkstad-felt.js';
+import { IN_LANG, LANG_NAME } from './verkstad-felt.js';
 import type { Lang } from './verkstad-model.js';
 import { changedSince } from './verkstad-tekst.js';
 
-type Filter = 'alle' | 'manglar' | 'endra';
+export type Filter = 'alle' | 'manglar' | 'endra';
 const FILTER: Record<Filter, string> = {
   alle: 'Alle',
   manglar: 'Manglar',
@@ -31,8 +31,10 @@ export function Omsetjing(p: {
   onText: (key: string, lang: Lang, value: string) => void;
   /** Stable: the trail node of a text's owner, back in the workshop. */
   onGoto: (owner: string) => void;
+  /** Opened to write what is missing: only that stands here. */
+  start?: Filter;
 }) {
-  const [filter, setFilter] = useState<Filter>('alle');
+  const [filter, setFilter] = useState<Filter>(p.start ?? 'alle');
   const [find, setFind] = useState('');
   const [editing, setEditing] = useState('');
   const term = flatNorsk(find.trim());
@@ -47,7 +49,7 @@ export function Omsetjing(p: {
     return out;
   }, [p.content, basis, p.languages]);
   const missing = (t: (typeof rows)[number]) =>
-    t.text.nn.trim() !== '' && others.some((l) => !(t.text[l] ?? '').trim());
+    !t.hidden && t.text.nn.trim() !== '' && others.some((l) => !(t.text[l] ?? '').trim());
   const shown = rows.filter((t) => {
     if (editing === t.key) return true;
     if (filter === 'manglar' && !missing(t)) return false;
@@ -86,8 +88,8 @@ export function Omsetjing(p: {
           type="search"
           value={find}
           onChange={(e) => setFind(e.target.value)}
-          placeholder="Finn tekst eller ID"
-          aria-label="Finn tekst eller ID"
+          placeholder="Finn tekst"
+          aria-label="Finn tekst"
         />
         <span role="status">
           {shown.length} av {rows.length}
@@ -101,7 +103,7 @@ export function Omsetjing(p: {
           const n = changedSince(b, p.content, l).length;
           return (
             <li key={l}>
-              <b>{l === 'nn' ? 'Korrektur på nynorsk' : `Omsetjing til ${LANG_NAME[l]}`}:</b>{' '}
+              <b>{l === 'nn' ? 'Korrektur på nynorsk' : `Omsetjing til ${IN_LANG[l]}`}:</b>{' '}
               {a?.at
                 ? `godkjend av ${name(a.accepted_by)} ${when(a.at)}`
                 : b
@@ -185,7 +187,6 @@ const Rad = memo(function Rad(r: {
         aria-label={`${r.where}, ${LANG_NAME[l]}`}
         readOnly={r.readOnly}
         value={(l === 'nn' ? r.nn : l === 'en' ? r.en : r.nb) ?? ''}
-        placeholder={l === 'nn' ? '' : r.nn}
         onChange={(e) => r.onText(r.k, l, e.target.value)}
       />
       {changed.includes(l) && <small className="vk-oms-endra">Endra etter godkjenning</small>}

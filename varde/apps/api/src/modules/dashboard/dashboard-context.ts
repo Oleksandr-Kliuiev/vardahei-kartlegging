@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { MetricDefinition } from '@varde/schema/metrics/metric-definition';
 import type { TemplateContent } from '@varde/schema/template/template';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MetricsService } from '../metrics/metrics.service.js';
@@ -7,6 +8,12 @@ import { MetricsService } from '../metrics/metrics.service.js';
  * ordinary rounds and the imported round 1 — never a survey after a seminar or a live poll. Used by
  * «Svar per tilsett» and its export, the comparison with round 1 and the client report (5.1). */
 export const PREVIOUS_TYPES: readonly string[] = ['regular', 'external_import'];
+
+/** What the points of a round are counted with. */
+const zoneOf = (defs: readonly MetricDefinition[]): string => {
+  const d = defs.find((x) => x.kind === 'zone' && x.part === 'common');
+  return d ? `${d.key}@${d.version}` : '';
+};
 
 @Injectable()
 export class DashboardContext {
@@ -33,12 +40,19 @@ export class DashboardContext {
         .map((q) => q.anchor_key)
         .sort()
         .join('|');
-    const match = candidates.find(
-      (r) =>
-        anchors(r.template_version!.content as unknown as TemplateContent) ===
-        anchors(scope.content),
-    );
-    return match ? this.load(match.id, scope.client) : undefined;
+    // A survey without anchors (made in the workshop) says of no question that it is the same in another version:
+    // only rounds of its own version compare. Nor do two rounds whose points are counted differently (2.44).
+    const own = anchors(scope.content);
+    const zone = zoneOf(scope.defs);
+    for (const r of candidates) {
+      const same =
+        r.template_version_id === scope.round.template_version_id ||
+        (own !== '' && own === anchors(r.template_version!.content as unknown as TemplateContent));
+      if (!same) continue;
+      const found = await this.load(r.id, scope.client);
+      if (zoneOf(found.defs) === zone) return found;
+    }
+    return undefined;
   }
   async load(round: string, client?: string) {
     const r = await this.prisma.round.findUnique({

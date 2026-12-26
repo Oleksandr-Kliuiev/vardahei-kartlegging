@@ -124,16 +124,15 @@ describe('admin survey editor and launch (1d)', () => {
   });
   it('returns field paths from the shared validator, rejects invalid saves without an audit write', async () => {
     const c = content();
-    c.questions[1]!.visible_if = { '==': [{ var: 'missing' }, 'ja'] };
+    // A condition that asks about nothing is saved and waits for publishing (2.44); two questions with one id are not.
+    c.questions[1]!.id = c.questions[0]!.id;
     const result = await call('PUT', path(version.id), {
       content_hash: version.content_hash,
       content: c,
     });
     expect(result.statusCode).toBe(400);
     expect(
-      result
-        .json<{ issues: { path: unknown[] }[] }>()
-        .issues.some((i) => i.path.includes('visible_if')),
+      result.json<{ issues: { path: unknown[] }[] }>().issues.some((i) => i.path.includes('id')),
     ).toBe(true);
     expect(await db.auditLog.count({ where: { who, what: 'surveys.save' } })).toBe(0);
     const validation = await call('POST', '/api/admin/surveys/validate', c);
@@ -178,7 +177,7 @@ describe('admin survey editor and launch (1d)', () => {
     version = (await call('GET', path(version.id))).json<Version>();
     expect(version.content_hash).toBe(contentHash(version.content));
   });
-  it('saves and previews an unfinished draft, never a broken reference; accept still needs a complete version', async () => {
+  it('saves and previews an unfinished draft; accept and publish still need a complete version', async () => {
     const c = content();
     delete c.questions[1]!.texts.text.en;
     // leader_roles is empty here, so dropping the role question is a valid final state, not just
@@ -211,14 +210,19 @@ describe('admin survey editor and launch (1d)', () => {
     expect(en.json<{ message: string }>().message).toMatch(/manglar/);
     const broken = structuredClone(c);
     broken.questions[1]!.visible_if = { '==': [{ var: 'missing' }, 'ja'] };
-    const rejected = await call('PUT', path(version.id), {
+    // A question that something asks about can be deleted (2.44): the draft goes on being saved, and is not published.
+    const kept = await call('PUT', path(version.id), {
       content_hash: version.content_hash,
       content: broken,
     });
-    expect(rejected.statusCode).toBe(400);
-    expect(
-      rejected.json<{ issues: { blocking: boolean }[] }>().issues.every((i) => i.blocking),
-    ).toBe(true);
+    expect(kept.statusCode).toBe(200);
+    version = kept.json<Version>();
+    const refused = await call('POST', `${path(version.id)}/publish`, {
+      content_hash: version.content_hash,
+      confirmed: true,
+      frozen_changes: {},
+    });
+    expect(refused.statusCode).toBe(400);
     const shapeless = structuredClone(c) as unknown as { intro: { contact: { name: string } } };
     shapeless.intro.contact.name = '';
     expect(

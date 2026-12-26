@@ -25,3 +25,13 @@ it('a survey of only the structural questions is a valid template, with initials
   const bokmal = roleQuestion('Q1', ['nn', 'nb']);
   expect(bokmal.texts.text).toEqual({ nn: 'Kva rolle har du i bedrifta?', nb: '' });
 });
+
+it('the initials asked for are the ones the example shows (24.12)', () => {
+  const { nn, en } = initialsQuestion('Q1', ['nn', 'en']).texts.text;
+  expect(nn).toContain('2 første i førenamnet og 3 første i etternamnet');
+  expect(en).toContain('first 2 letters of your first name and first 3 of your last name');
+  for (const text of [nn, en!]) {
+    const [, first = '', last = '', example] = /: (\w+) (\w+) = (\w+)$/.exec(text)!;
+    expect(`${first.slice(0, 2)}${last.slice(0, 3)}`.toUpperCase()).toBe(example);
+  }
+});

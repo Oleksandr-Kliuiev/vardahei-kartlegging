@@ -53,8 +53,8 @@ export function initialsQuestion(id: string, langs: Langs): Question {
     texts: {
       text: text(
         langs,
-        'Skriv inn initialane dine: 2 første og 3 siste. Eksempel: Ola Nordman = OLNOR',
-        'Enter your initials: first 2 and last 3 letters. Example: Ola Nordman = OLNOR',
+        'Skriv inn initialane dine: 2 første i førenamnet og 3 første i etternamnet. Eksempel: Ola Nordman = OLNOR',
+        'Enter your initials: first 2 letters of your first name and first 3 of your last name. Example: Ola Nordman = OLNOR',
       ),
       help: text(
         langs,

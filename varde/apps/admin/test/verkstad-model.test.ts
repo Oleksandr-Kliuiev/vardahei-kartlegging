@@ -2,12 +2,12 @@ import { expect, it } from 'vitest';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import {
-  NODE,
   addSection,
   changeType,
   frozenChanges,
   insertQuestion,
   issueNode,
+  lockedBase,
   markFrozen,
   missingIn,
   moveBy,
@@ -17,11 +17,11 @@ import {
   removeQuestion,
   restoreQuestion,
   revertFrozen,
-  sectionsOf,
   setIdentification,
   setSectionTitle,
   whereOf,
 } from '../src/verkstad-model.js';
+import { NODE, sectionsOf } from '../src/verkstad-stader.js';
 import {
   conditionWords,
   expressionWords,
@@ -182,6 +182,18 @@ it('frozen changes: moving is no change; spelling keeps the anchor, a new meanin
   expect(frozenChanges(base, meaning)[0]!.semantic).toBe(true);
   expect(frozenChanges(base, revertFrozen(meaning, base, 'B1'))).toEqual([]);
 });
+it('a locked question an earlier version had is still locked when it comes back (2.44)', () => {
+  const full = content();
+  const base = { ...full, questions: full.questions.filter((q) => q.id !== 'B1') };
+  const before = full.questions.filter((q) => q.id === 'B1');
+  expect(lockedBase(undefined)).toBeNull();
+  const locked = lockedBase({ content: base, frozen_before: before })!;
+  expect(frozenChanges(locked, full)).toEqual([]);
+  const changed = structuredClone(full);
+  changed.questions.find((q) => q.id === 'B1')!.texts.text.nn = 'Noko anna';
+  expect(frozenChanges(base, changed)).toEqual([]);
+  expect(frozenChanges(locked, changed)).toMatchObject([{ id: 'B1', semantic: false }]);
+});
 it('missing translations and where an issue belongs', () => {
   const c = content();
   delete c.questions[1]!.texts.text.en;
@@ -217,10 +229,9 @@ it('conditions: the simple forms round-trip, read as Nynorsk, and use only earli
   const words = conditionWords(c, { logic: 'og', rules: [{ q: 'A1', op: 'er', v: ['nei'] }] });
   expect(words).toBe('Blir berre vist når A1 «Spørsmål A1» er «Nei».');
   expect(writeCondition({ logic: 'og', rules: [{ q: '', op: 'er', v: [] }] })).toBeUndefined();
-  expect(readCondition({ '>=': [{ count: [{ var: 'B2' }] }, 2] })).toBe('avansert');
-  expect(expressionWords(c, { '>=': [{ count: [{ var: 'B2' }] }, 2] })).toBe(
-    'Blir berre vist når minst 2 val i B2.',
-  );
+  const more = { '>': [{ count: [{ var: 'B2' }] }, 2] };
+  expect(readCondition(more)).toBe('avansert');
+  expect(expressionWords(c, more)).toBe('Blir berre vist når det er meir enn 2 val i B2.');
   expect(sourcesFor(c, c.questions[3]!).map((x) => x.id)).toEqual(['A1', 'A2', 'B1']);
   expect(sourcesFor(c, c.questions[4]!).map((x) => x.id)).toEqual(['A1', 'A2', 'B1', 'B2']);
 });

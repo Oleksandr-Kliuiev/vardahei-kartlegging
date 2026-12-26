@@ -125,8 +125,8 @@
       "part": "common",
       "texts": {
         "text": {
-          "nn": "Skriv inn initialane dine: 2 første og 3 siste. Eksempel: Ola Nordman = OLNOR",
-          "en": "Enter your initials: first 2 and last 3 letters. Example: Ola Nordman = OLNOR"
+          "nn": "Skriv inn initialane dine: 2 første i førenamnet og 3 første i etternamnet. Eksempel: Ola Nordman = OLNOR",
+          "en": "Enter your initials: first 2 letters of your first name and first 3 of your last name. Example: Ola Nordman = OLNOR"
         },
         "help": {
           "nn": "Initialane gjer at vi kan sjå svar og score per rolle og per tilsett, og samanlikne når vi spør att seinare.",

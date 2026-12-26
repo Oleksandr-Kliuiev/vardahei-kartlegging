@@ -55,6 +55,9 @@ export function templateTexts(
       add([...p, 'scale', 'high'], q.scale.high);
     }
     if (q.type !== 'text') add([...p, 'free_text', 'texts', 'text'], q.free_text?.texts.text);
+    q.findings?.forEach((f, m) => {
+      for (const [key, t] of Object.entries(f.texts)) add([...p, 'findings', m, 'texts', key], t);
+    });
   });
   return out;
 }
@@ -105,6 +108,7 @@ function interviewIssues(
   if (c.identification !== 'none') issue('interview has identification none', ['identification']);
   if (c.leader_roles.length > 0) issue('interview has no leader part', ['leader_roles']);
   if (c.tips.length > 0) issue('interview has no tips', ['tips']);
+  if (c.questions.some((q) => q.findings)) issue('interview has no findings', ['questions']);
   if (c.invitation !== undefined) issue('interview has no invitation', ['invitation']);
 }
 
@@ -126,6 +130,35 @@ function criteriaIssues(
   });
 }
 
+/** A finding (2.44) counts answers its question has, and says from which share. */
+function findingIssues(
+  q: Question,
+  p: (string | number)[],
+  issue: (message: string, path: (string | number)[]) => void,
+) {
+  const ids = q.findings?.map((f) => f.id) ?? [];
+  if (new Set(ids).size !== ids.length)
+    issue(`duplicate finding id in ${q.id}`, [...p, 'findings']);
+  q.findings?.forEach((f, m) => {
+    const at = [...p, 'findings', m];
+    const row = q.type === 'scale' ? (f.row ?? q.rows[0]?.id) : undefined;
+    if (f.row !== undefined && !(q.type === 'scale' && q.rows.some((r) => r.id === f.row)))
+      issue(`finding: unknown row ${f.row} in ${q.id}`, [...at, 'row']);
+    if (f.high < f.medium) issue(`finding of ${q.id}: high below medium`, [...at, 'high']);
+    if (!f.answers.length) issue(`finding of ${q.id} counts no answer`, [...at, 'answers']);
+    const known = new Set(
+      q.type === 'scale' || q.type === 'nps'
+        ? Array.from({ length: Math.max(0, q.scale.max - q.scale.min + 1) }, (_, n) =>
+            String(n + q.scale.min),
+          )
+        : optionIds(q),
+    );
+    if (row !== undefined || q.type !== 'scale')
+      for (const a of f.answers)
+        if (!known.has(a)) issue(`finding: unknown answer ${a} in ${q.id}`, [...at, 'answers']);
+  });
+}
+
 export function validateTemplate(c: TemplateContent): TemplateIssue[] {
   const issues: TemplateIssue[] = [];
   const issue = (message: string, path: (string | number)[]) => issues.push({ message, path });
@@ -133,6 +166,9 @@ export function validateTemplate(c: TemplateContent): TemplateIssue[] {
   const order = new Map<string, number>();
   c.questions.forEach((q, n) => {
     if (byId.has(q.id)) issue(`duplicate question id ${q.id}`, ['questions', n, 'id']);
+    // The keys of findings are in small letters: two such questions would share theirs.
+    else if ([...byId.keys()].some((id) => id.toLowerCase() === q.id.toLowerCase()))
+      issue(`question id ${q.id} differs from another in its capitals only`, ['questions', n, 'id']);
     byId.set(q.id, q);
     order.set(q.id, n);
     const ids = q.type === 'scale' ? q.rows.map((r) => r.id) : optionIds(q);
@@ -172,6 +208,8 @@ export function validateTemplate(c: TemplateContent): TemplateIssue[] {
         for (const id of list ?? [])
           if (!ids.has(id)) issue(`${field}: unknown option ${id}`, [...p, field]);
       }
+      if (q.scenario && !q.scenario.correct_options.length)
+        issue(`scenario of ${q.id} has no right answer`, [...p, 'scenario', 'correct_options']);
       if (q.choices_from !== undefined) {
         const src = byId.get(q.choices_from);
         deps.push(q.choices_from);
@@ -190,6 +228,7 @@ export function validateTemplate(c: TemplateContent): TemplateIssue[] {
         issue('min_choices > max_choices', [...p, 'min_choices']);
       }
     }
+    findingIssues(q, p, issue);
     if (q.type === 'scale' && q.scale.min >= q.scale.max)
       issue('scale.min must be < scale.max', [...p, 'scale']);
     edges.set(

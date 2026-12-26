@@ -10,6 +10,8 @@ export interface Use {
   holds: boolean;
   /** The questions that changed, when it does not hold. */
   causes?: string[];
+  /** Counted by the version itself (2.44), not by the template's own definition. */
+  own?: boolean;
 }
 
 export function useMetrics(versionId: string, hash: string) {
@@ -38,8 +40,11 @@ export function Utrekning({ saved }: { saved: EditorVersion }) {
       <h3>Utrekning av sone</h3>
       <p>
         {zone
-          ? `Desse ${included.size} spørsmåla tel i sona. ${zone.questions.join(', ')}.`
-          : 'Denne versjonen har inga utrekning av samla sone.'}
+          ? `${included.size === 1 ? 'Dette spørsmålet' : `Desse ${included.size} spørsmåla`} tel i sona: ${zone.questions.join(', ')}.`
+          : 'Ingen svar har risikopoeng, så versjonen får inga sone.'}
+        {zone?.own && saved.version_no > 1
+          ? ' Sona gjeld rundar på denne versjonen og blir ikkje samanlikna med eldre versjonar.'
+          : ''}
       </p>
       {!!outside.length && (
         <p>

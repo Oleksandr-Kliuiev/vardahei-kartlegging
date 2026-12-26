@@ -156,6 +156,9 @@ export function QuestionRenderer({
             ))}
         </div>
       )}
+      {section && q.texts.section_text && text(q.texts.section_text, lang).trim() && (
+        <p class="seksjon-tekst anim">{heil(text(q.texts.section_text, lang))}</p>
+      )}
       <h1 class="sp anim" id={`sp-${q.id}`} tabIndex={-1}>
         {heil(text(q.texts.text, lang))}
       </h1>

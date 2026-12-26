@@ -107,8 +107,19 @@ export function DashboardRound({
           </p>
           {data.zones && <Zones data={data.zones} />}
           <Fold title={data.template === 'ki' ? 'Kvar KI kan hjelpe' : 'Dette bør vi ta tak i'}>
-            <p className="under">{thresholdText(data.finding_thresholds, ordsett)}</p>
-            <Findings findings={data.findings} />
+            {data.finding_rules?.total === 0 ? (
+              <p className="under">
+                Skjemaet har ingen funn. Du lagar dei ved spørsmåla i skjemaet, under «Lag funn av
+                svara», og dei gjeld frå neste versjon.
+              </p>
+            ) : (
+              <>
+                <p className="under">
+                  {thresholdText(data.finding_thresholds, ordsett, data.finding_rules?.own)}
+                </p>
+                <Findings findings={data.findings} />
+              </>
+            )}
           </Fold>
           {data.template === 'tryggleik' && (
             <>
@@ -125,9 +136,8 @@ export function DashboardRound({
           </p>
           {data.mode === 'initials' && <AllAnswersSection query={rowsQuery} />}
           {data.mode === 'initials' &&
-            (data.template === 'ki' || data.template === 'tryggleik') && (
-              <EmployeeSection query={rowsQuery} />
-            )}
+            // People are listed by their score, or by the columns the AI survey has of its own.
+            (data.template === 'ki' || data.zones) && <EmployeeSection query={rowsQuery} />}
           <QuotesSection query={rowsQuery} showClient={!client} />
           <LeaderSection round={round} client={client} />
         </>
@@ -143,8 +153,11 @@ const percentText = (share: number) => `${talNorsk(share * 100)} %`;
 export function thresholdText(
   t: Dashboard['finding_thresholds'],
   ordsett: Ordsett = 'handling',
+  own = false,
 ): string {
   if (!t || t.min_count === null || t.medium === null || t.high === null)
-    return 'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn og tiltak» under Skjema og lister).';
+    return own
+      ? 'Funn rekna ut frå svara etter det som står ved kvart spørsmål i skjemaet.'
+      : 'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn og tiltak» under Skjema og lister).';
   return `Funn rekna ut frå svara: minst ${t.min_count} personar og minst ${percentText(t.medium)} av svara. Ein risiko frå ${percentText(t.high)} er «${levelWord('kritisk', ordsett)}», under det «${levelWord('bor', ordsett)}».`;
 }

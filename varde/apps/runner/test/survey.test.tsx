@@ -30,7 +30,11 @@ async function start() {
   await vi.waitFor(() => expect(root.querySelector('#start')).not.toBeNull());
   await act(() => { root.querySelector<HTMLButtonElement>('#start')!.click(); });
 }
-async function click(selector: string) { await act(() => { root.querySelector<HTMLButtonElement>(selector)!.click(); }); }
+async function click(selector: string) {
+  // The frame draws its buttons once the survey has told it the language: a moment later on a busy machine.
+  await vi.waitFor(() => expect(root.querySelector(selector)).not.toBeNull());
+  await act(() => { root.querySelector<HTMLButtonElement>(selector)!.click(); });
+}
 it('answers and language survive unmount/reload at the current question', async () => {
   await start();
   await click('.opt[data-id="a"]');
@@ -41,7 +45,7 @@ it('answers and language survive unmount/reload at the current question', async 
   await act(() => { render(<Survey round={round} />, root); });
   await vi.waitFor(() => expect(root.querySelector('#sp-Q2')).not.toBeNull());
   expect(root.querySelector('.opt[data-id="b"]')!.getAttribute('aria-checked')).toBe('true');
-  expect(root.querySelector('#sprak-en')!.getAttribute('aria-pressed')).toBe('true');
+  await vi.waitFor(() => expect(root.querySelector('#sprak-en')?.getAttribute('aria-pressed')).toBe('true'));
 });
 it('a rejected submission keeps the draft; matching 201 confirmation removes it', async () => {
   await start();

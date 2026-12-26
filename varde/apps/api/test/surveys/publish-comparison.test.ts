@@ -263,8 +263,9 @@ describe('2.16 acceptance: workshop publication keeps the comparison with round 
     const guide = (await f.app.get(VurderingService).read()).surveys.find(
       (s) => s.key === 'tryggleik',
     )!;
-    expect(guide.zone).toBeNull();
-    expect(guide.scored).toEqual([]);
+    // The template's zone is gone; the version counts one of its own from the points it has (2.44).
+    expect(guide.zone).not.toBeNull();
+    expect(guide.scored.map((q) => q.id)).toContain('F5');
     const now = await view.load(round);
     const f5 = now?.questions.find((q) => q.id === 'F5');
     expect(f5?.before.mean ?? null, 'F5 is a new series').toBeNull();

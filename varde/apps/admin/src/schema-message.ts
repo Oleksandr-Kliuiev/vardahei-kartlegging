@@ -21,6 +21,8 @@ export function schemaMessage(message: string): string {
   if (message.includes('required_languages must be unique'))
     return 'Vel kvart språk berre éin gong.';
   if (message.includes('duplicate')) return 'ID-en er brukt fleire gonger. Vel ein unik ID.';
+  if (message.includes('in its capitals only'))
+    return 'To spørsmål har same ID, berre med små eller store bokstavar. Vel ein annan ID.';
   if (message.includes('exactly one role')) return 'Vel nøyaktig eitt spørsmål for rolle.';
   if (message.includes('initials needs exactly one'))
     return 'Skjemaet må ha nøyaktig eitt felt for initialar.';
@@ -30,9 +32,17 @@ export function schemaMessage(message: string): string {
     return 'Feltet for initialar må vere tekst på éi linje, høgst 8 teikn, i fellesdelen.';
   if (message.includes('cycle'))
     return 'Vilkåra for vising viser til kvarandre i ein sirkel. Endre ei tilvising.';
+  if (/^finding of .* counts no answer/.test(message))
+    return 'Kryss av for svara funnet skal telje.';
+  if (message.startsWith('finding'))
+    return 'Funnet tel eit svar som ikkje finst lenger. Vel svara på nytt.';
+  if (message.startsWith('scenario of')) return 'Kryss av for det rette svaret.';
+  if (message.startsWith('choices_from: unknown'))
+    return 'Svara er henta frå eit spørsmål som er sletta. Vel eit anna, eller bruk eigne svar.';
   if (message.includes('unknown question'))
-    return 'Tilvisinga viser til eit spørsmål som ikkje finst.';
-  if (message.includes('unknown row')) return 'Tilvisinga viser til ei rad som ikkje finst.';
+    return 'Vilkåret spør etter eit spørsmål som er sletta. Vel eit anna, eller fjern vilkåret.';
+  if (message.includes('unknown row'))
+    return 'Vilkåret spør etter ei rad som er sletta. Vel ei anna, eller fjern vilkåret.';
   if (message.includes('unknown option'))
     return 'Tilvisinga viser til eit svaralternativ som ikkje finst.';
   if (message.includes('choices_from must'))

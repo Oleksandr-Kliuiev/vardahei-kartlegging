@@ -8,6 +8,7 @@ interface Cell {
   group: string;
   n: number;
   numerator: number;
+  denominator?: number;
   suppressed?: boolean;
 }
 
@@ -56,6 +57,67 @@ export function assertReleaseSafety(now: readonly Cell[], before?: readonly Cell
   return checked;
 }
 
+const familyOf = (key: string) => key.replace(/\.[^.]+\.[^.]+$/, '');
+const questionCells = (now: readonly Cell[], kind: string, c: Cell) =>
+  now.filter(
+    (x) =>
+      x.population === c.population &&
+      x.client === c.client &&
+      x.group === c.group &&
+      x.metric_key.startsWith(`${familyOf(c.metric_key)}.${kind}.`) &&
+      !x.metric_key.endsWith('.all'),
+  );
+
+/** Is a question hidden from a group of the same partition that is itself large enough? */
+function hiddenQuestionBeside(now: readonly Cell[], raw: ReadonlyMap<string, Cell>, c: Cell) {
+  const prefix = c.group.split(':')[0]!;
+  return now
+    .filter((x) => blockKey(x) === blockKey(c) && x.suppressed && x.group.startsWith(prefix))
+    .some((x) =>
+      questionCells(now, 'mean_score', x).some((q) => q.suppressed && raw.get(unitKey(q))!.n > 0),
+    );
+}
+
+/** Rule 8, counted apart from the code under test: a figure over several questions is the sum of the questions less
+ * those hidden from the group — the ones with fewer than k answers, or all of them. The client's own channel leaves
+ * out all of them; all_clients may keep the others only when they give away k answers or more. Returns whether any
+ * question was left out. */
+export function assertSharedScore(
+  c: Cell,
+  now: readonly Cell[],
+  raw: readonly Cell[],
+  k = 3,
+): boolean {
+  const offered = new Map(raw.map((x) => [unitKey(x), x]));
+  const kind = c.metric_key.includes('.critical_share.') ? 'critical_share' : 'mean_score';
+  const cells = questionCells(now, kind, c).map((x) => ({ x, raw: offered.get(unitKey(x))! }));
+  const hidden = cells.filter((q) => q.x.suppressed && q.raw.n > 0);
+  const small = hidden.filter((q) => q.raw.n < k);
+  const sum = (without: typeof cells) =>
+    cells
+      .filter((q) => !without.includes(q))
+      .reduce((s, q) => [s[0]! + q.raw.numerator, s[1]! + (q.raw.denominator ?? 0)], [0, 0]);
+  const is = ([a, b]: number[]) =>
+    c.metric_key.includes('.zone.')
+      ? c.numerator === [0.5, 1.5, 2.5].filter((limit) => a! / b! > limit).length
+      : c.numerator === a && c.denominator === b;
+  if (is(sum(hidden))) return hidden.length > 0;
+  expect(c.population, `${unitKey(c)}: a hidden question is counted`).toBe('all_clients');
+  expect(is(sum(small)), `${unitKey(c)}: ${c.numerator} of ${c.denominator}`).toBe(true);
+  const prefix = c.group.split(':')[0]!;
+  const given = hidden
+    .filter((q) => !small.includes(q))
+    .map((q) => {
+      const same = now.filter((x) => blockKey(x) === blockKey(q.x));
+      const total = same.find((x) => x.group === 'all')!;
+      const shown = same.filter((x) => !x.suppressed && x.group.startsWith(`${prefix}:`));
+      return total.suppressed ? k : total.n - q.raw.n - shown.reduce((s, x) => s + x.n, 0);
+    })
+    .reduce((s, n) => s + n, 0);
+  expect(given, `${unitKey(c)}: gives away ${given} answers`).toBeGreaterThanOrEqual(k);
+  return small.length > 0;
+}
+
 /** First release: every hidden cell must be justified, so hiding an entire partition cannot
  * make parity/completeness pass vacuously. Restoring a complementary cell must expose < k. */
 export function assertSuppressionJustified(
@@ -68,6 +130,9 @@ export function assertSuppressionJustified(
     const source = offered.get(unitKey(c));
     expect(source, unitKey(c)).toBeDefined();
     if (source!.n < k) continue;
+    // Rule 8 (2.44): a figure of every person's answers together is hidden with a question of its partition.
+    if (c.metric_key.includes('.persons_per_zone.') && hiddenQuestionBeside(now, offered, c))
+      continue;
     const block = now.filter((x) => blockKey(x) === blockKey(c));
     const total = block.find((x) => x.group === 'all');
     expect(total, unitKey(c)).toBeDefined();

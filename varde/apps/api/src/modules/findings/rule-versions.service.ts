@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { versionOf } from './own-rules.js';
 import { canonical } from '../surveys/hashes.js';
 import {
   type Channel,
@@ -67,7 +68,8 @@ export class RuleVersions {
       orderBy: [{ key: 'asc' }, { version: 'asc' }],
     });
     const latest = new Map<string, { rule: FindingRule; versions: number; updated_at: Date }>();
-    for (const r of rows)
+    // What a survey carries itself (2.44) is written in the survey, version by version.
+    for (const r of rows.filter((x) => versionOf(x.key) === null))
       latest.set(r.key, {
         rule: FindingRule.parse(r.definition),
         versions: (latest.get(r.key)?.versions ?? 0) + 1,
@@ -96,6 +98,10 @@ export class RuleVersions {
       orderBy: { version: 'desc' },
     });
     if (!row) throw new NotFoundException('Regelen finst ikkje.');
+    if (versionOf(key) !== null)
+      throw new NotFoundException(
+        'Funnet høyrer til skjemaet. Du endrar det i spørsmålet det kjem frå.',
+      );
     const rule = FindingRule.parse(row.definition);
     return { rule, context: await ruleContext(this.prisma, rule) };
   }

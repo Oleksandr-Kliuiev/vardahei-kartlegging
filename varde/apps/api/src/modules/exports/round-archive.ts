@@ -78,6 +78,17 @@ export const RoundArchive = z.strictObject({
       definition: FindingRule,
     }),
   ),
+  // 2.44: what the client reads about the findings the survey carries itself; absent without them.
+  finding_client_texts: z
+    .array(
+      z.strictObject({
+        rule_key: z.string().min(1),
+        area: z.string().min(1),
+        action: z.strictObject({ nn: z.string(), en: z.string() }),
+        why: z.strictObject({ nn: z.string(), en: z.string() }),
+      }),
+    )
+    .optional(),
   round_metric_set: z
     .strictObject({ metric_keys: z.array(z.string()), fixed_at: Stamp })
     .nullable(),
@@ -175,6 +186,7 @@ export function restorable(a: ArchiveBody): string {
     round_clients: a.round_clients,
     metric_definitions: a.metric_definitions,
     finding_rules: a.finding_rules,
+    finding_client_texts: a.finding_client_texts ?? [],
     round_metric_set: a.round_metric_set,
     snapshots: a.snapshots,
     findings: a.findings,

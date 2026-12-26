@@ -17,6 +17,7 @@ import { ReportSources } from './report-sources.js';
 import { composeSince, longDay, type Since, type SinceView } from './report-since.js';
 import type { Client, Reader, Row } from './report-store.js';
 import { type Kept, keptOf, notedOf } from './report-versions.js';
+import { subjectOf } from '../findings/own-rules.js';
 import { type DocSprak, levelWord, zoneWord } from './sprak-ord.js';
 
 /** A point of the report before: its title as the client read it, and its item while that is there. */
@@ -255,7 +256,7 @@ export class ReportSince {
     const before = (await at.reader.block(own))?.findings.find((f) => f.id === id);
     const asked = at.again.get(id);
     const rule = (await this.rounds.rulesOf(client.id, [id])).get(id);
-    const found = later.findings.find((f) => f.key === rule);
+    const found = rule && later.findings.find((f) => subjectOf(f.key) === subjectOf(rule));
     if (found) {
       // Less serious, or more, by one and the same rule: an edited rule is no change at the client.
       const step =
@@ -286,6 +287,7 @@ export class ReportSince {
     const after = later?.themes.find((t) => t.id === id)?.zone ?? null;
     const before = (await at.reader.block(round))?.themes.find((t) => t.id === id)?.zone ?? null;
     if (!later || after === null || before === null) return null;
+    if (!(await this.rounds.sameTheme(round, later.id, id))) return null;
     const now = zoneWord(after, at.sprak.ordsett);
     return { ...moved(before, after, ZONE_LEVEL[after] === 'ok', now), where: later.name };
   }

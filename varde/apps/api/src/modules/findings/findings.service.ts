@@ -9,6 +9,7 @@ import { canonical } from '../surveys/hashes.js';
 import { type Channel, FindingRule, type FindingView } from './finding-rule.js';
 import { evaluate } from './evaluate.js';
 import { byLevel } from './leader-rules.js';
+import { countsFor } from './own-rules.js';
 
 const CLOSED = ['closed', 'archived'];
 export interface RuleRound {
@@ -86,6 +87,20 @@ export class FindingsService {
     for (const r of found) latest.set(r.key, FindingRule.parse(r.definition));
     return [...latest.values()].sort((a, b) => a.order - b.order);
   }
+  /** The rules that count for a round: those of the family, and those its own version carries (2.44). */
+  private async rulesOfRound(round: RuleRound, family: string, channel: Channel) {
+    const all = await this.rules(family, channel);
+    if (all.every((r) => countsFor(r.key, null))) return all;
+    const version = await this.versionNo(this.prisma, round.id);
+    return all.filter((r) => countsFor(r.key, version));
+  }
+  private async versionNo(db: Pick<Prisma.TransactionClient, 'round'>, round: string) {
+    const r = await db.round.findUnique({
+      where: { id: round },
+      select: { template_version: { select: { version_no: true } } },
+    });
+    return r?.template_version?.version_no ?? null;
+  }
   /** Rules at the given `key@version`, limited to a family and channel. */
   private async at(db: Db, keys: readonly string[], family: string, channel: Channel) {
     const pairs = keys.map(split).filter(([key]) => key.startsWith(`${family}.`));
@@ -100,7 +115,7 @@ export class FindingsService {
    * versions its release was computed with: the given release and scope, else the round's latest.
    */
   async rulesFor(round: RuleRound, family: string, channel: Channel, release?: ReleaseScope) {
-    if (!CLOSED.includes(round.status)) return this.rules(family, channel);
+    if (!CLOSED.includes(round.status)) return this.rulesOfRound(round, family, channel);
     const set = release
       ? await this.prisma.findingSet.findUnique({
           where: { release_id_scope: { release_id: release.id, scope: release.scope } },
@@ -109,7 +124,9 @@ export class FindingsService {
           where: { round_id: round.id },
           orderBy: [{ computed_at: 'desc' }, { release_id: 'asc' }],
         });
-    return set ? this.at(this.prisma, set.rule_keys, family, channel) : this.rules(family, channel);
+    return set
+      ? this.at(this.prisma, set.rule_keys, family, channel)
+      : this.rulesOfRound(round, family, channel);
   }
   async calculate(
     round: RuleRound,
@@ -153,7 +170,11 @@ export class FindingsService {
           where: { key: { startsWith: `${content.key}.` } },
           _max: { version: true },
         });
-        const keys = latest.map((l) => `${l.key}@${l._max.version ?? 1}`).sort();
+        const version = await this.versionNo(tx, round.id);
+        const keys = latest
+          .filter((l) => countsFor(l.key, version))
+          .map((l) => `${l.key}@${l._max.version ?? 1}`)
+          .sort();
         const rules = await this.at(tx, keys, content.key, 'aggregate');
         const out = evaluate(rules, cells, content, 'all', 'aggregate');
         for (const f of out) {
@@ -243,7 +264,9 @@ export class FindingsService {
     });
     type Row = (typeof rows)[number];
     const key = (r: Row) => `${r.round_id}:${r.rule_key}`;
-    const inCurrent = new Set(rows.filter((r) => r.release_id === current.get(r.round_id)).map(key));
+    const inCurrent = new Set(
+      rows.filter((r) => r.release_id === current.get(r.round_id)).map(key),
+    );
     // Per round and rule: the current set's row, and the row with the newest status of any release
     // (`holder`, where a new status goes).
     const out = new Map<string, { row: Row; holder: Row | null }>();
@@ -276,7 +299,9 @@ export class FindingsService {
         status: holder?.status ?? null,
       };
       if (inCurrent.has(k)) return saved;
-      const rule = rules.find((r) => r.key === holder!.rule_key && r.version === holder!.rule_version);
+      const rule = rules.find(
+        (r) => r.key === holder!.rule_key && r.version === holder!.rule_version,
+      );
       const parsed = rule ? FindingRule.safeParse(rule.definition) : undefined;
       return {
         ...saved,

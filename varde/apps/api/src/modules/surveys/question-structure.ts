@@ -1,6 +1,6 @@
 // What a question measures, without its words (2.16 acceptance): type, part, answers with their ids
 // and scores, rows, scale, conditions and the frozen flag. Wording in every language, help, section
-// titles and the anchor are left out, so a spelling fix keeps the structure and a changed answer,
+// titles, the anchor and the findings read out of it (2.44) are left out, so a spelling fix keeps the structure and a changed answer,
 // score or type does not. Publishing (ADR-005) and the metric definitions (ADR-020) read it.
 import type { Question } from '@varde/schema/template/question';
 import { canonical } from './hashes.js';
@@ -19,7 +19,7 @@ function strip(v: unknown): unknown {
   if (v === null || typeof v !== 'object') return v;
   return Object.fromEntries(
     Object.entries(v as Record<string, unknown>)
-      .filter(([k, x]) => k !== 'texts' && k !== 'anchor_key' && !isWords(x))
+      .filter(([k, x]) => k !== 'texts' && k !== 'anchor_key' && k !== 'findings' && !isWords(x))
       .map(([k, x]) => [k, strip(x)]),
   );
 }

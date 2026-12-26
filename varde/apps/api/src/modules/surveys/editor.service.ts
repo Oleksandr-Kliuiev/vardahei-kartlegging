@@ -12,7 +12,9 @@ import type { LocalizedText } from '@varde/schema/template/texts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { namesOf } from '../auth/people.js';
 import { contentHash, sourceHash } from './hashes.js';
-import { PublishService } from './publish.service.js';
+import { type FrozenChange, frozenBefore, PublishService } from './publish.service.js';
+import { createOwnRules, versionOf } from '../findings/own-rules.js';
+import { MetricsService } from '../metrics/metrics.service.js';
 import { createEditorMetrics, editorMetricPrefix } from './editor-metrics.js';
 import { SettingsService } from './settings.service.js';
 import { keyOf, starterContent } from './starters.js';
@@ -36,6 +38,20 @@ function renamed(text: LocalizedText, title: string): LocalizedText {
   };
 }
 
+/** A copy is a survey of its own (2.44): the locks of the one it came from hold a comparison with rounds the copy
+ * does not have, so its questions can be changed and taken out like any others. */
+function unlocked(c: TemplateContent): TemplateContent {
+  return {
+    ...c,
+    questions: c.questions.map((q) => {
+      const own = { ...q };
+      delete own.frozen;
+      delete own.anchor_key;
+      return own;
+    }),
+  };
+}
+
 /** What is left before a draft can be published: issues, empty texts, languages not approved. */
 function leftOf(v: { content: unknown; translation_acceptance: unknown }): number {
   const shape = TemplateContentShape.safeParse(v.content);
@@ -55,12 +71,26 @@ function leftOf(v: { content: unknown; translation_acceptance: unknown }): numbe
   return issues(c).length + emptyTexts(c).length + languages;
 }
 
+/** Texts still to be translated, in the language that lacks most (2.44): «1 ting att» hid forty of them. */
+function missingOf(content: unknown): { lang: string; texts: number } | null {
+  const shape = TemplateContentShape.safeParse(content);
+  if (!shape.success) return null;
+  return shape.data.required_languages
+    .filter((lang) => lang !== 'nn')
+    .map((lang) => ({ lang, texts: unfinishedIn(shape.data, lang).length }))
+    .reduce<{ lang: string; texts: number } | null>(
+      (most, x) => (x.texts > (most?.texts ?? 0) ? x : most),
+      null,
+    );
+}
+
 @Injectable()
 export class EditorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly publisher: PublishService,
     private readonly settings: SettingsService,
+    private readonly metrics: MetricsService,
   ) {}
 
   /** The library (2.16): each survey by its title, with its versions, rounds and open draft. */
@@ -122,7 +152,14 @@ export class EditorService {
           interview_rounds: t.versions.reduce((n, v) => n + v._count.interview_rounds, 0),
           // Drafts in the trash: deleting the whole survey takes them too, and the question says so (15.12).
           trashed: t._count.versions,
-          draft: draft ? { id: draft.id, version_no: draft.version_no, left: leftOf(draft) } : null,
+          draft: draft
+            ? {
+                id: draft.id,
+                version_no: draft.version_no,
+                left: leftOf(draft),
+                missing: missingOf(draft.content),
+              }
+            : null,
           next_version_no: (last.get(t.id) ?? 0) + 1,
           versions: t.versions.map((v) => ({
             id: v.id,
@@ -199,14 +236,21 @@ export class EditorService {
       await this.unplanned(tx, id);
       const prefixes = t.versions.map((v) => editorMetricPrefix(v.id));
       const rules = await tx.findingRule.findMany({ select: { key: true, definition: true } });
-      const used = rules.filter((r) =>
-        prefixes.some((p) => JSON.stringify(r.definition).includes(p)),
+      // The findings the survey carries itself (2.44) go with it.
+      const mine = rules
+        .map((r) => r.key)
+        .filter((k) => k.startsWith(`${t.key}.`) && versionOf(k) !== null);
+      const used = rules.filter(
+        (r) =>
+          !mine.includes(r.key) && prefixes.some((p) => JSON.stringify(r.definition).includes(p)),
       );
       if (used.length > 0)
         throw new ConflictException(
           `Funn-regelen «${used[0]!.key}» byggjer på tala i skjemaet. Ta regelen bort først.`,
         );
       await tx.$executeRaw`SELECT set_config('varde.slett_skjema', 'on', true)`;
+      await tx.findingClientText.deleteMany({ where: { rule_key: { in: mine } } });
+      await tx.findingRule.deleteMany({ where: { key: { in: mine } } });
       for (const p of prefixes)
         await tx.metricDefinition.deleteMany({ where: { key: { startsWith: p } } });
       await tx.templateVersion.deleteMany({ where: { template_id: id } });
@@ -247,7 +291,22 @@ export class EditorService {
       ...v,
       people: await namesOf(this.prisma, [v.published_by, ...accepted, ...basis]),
       used_ids: ids.map((r) => r.id).filter(Boolean),
+      frozen_before: v.status === 'published' ? await this.frozenBefore(v) : [],
     };
+  }
+  /** Locked questions of the versions before this one that it does without (2.44): one that comes back is still
+   * locked, and the workshop asks of its changes what publishing asks. */
+  private async frozenBefore(v: { template_id: string; version_no: number }) {
+    const published = await this.prisma.templateVersion.findMany({
+      where: {
+        template_id: v.template_id,
+        status: 'published',
+        version_no: { lte: v.version_no },
+      },
+      orderBy: { version_no: 'desc' },
+      select: { content: true },
+    });
+    return frozenBefore(published.map((x) => x.content as unknown as TemplateContent));
   }
   async get(id: string) {
     const version = await this.prisma.templateVersion.findUnique({
@@ -307,7 +366,7 @@ export class EditorService {
         const key = input.key ?? (await this.freeKey(tx, keyOf(title)));
         let content: TemplateContent;
         if (base) {
-          content = { ...validated(base.content), key };
+          content = { ...unlocked(validated(base.content)), key };
           // The copy takes the new name, and the name in the other languages is cleared instead of
           // kept from the survey it came from: «Omsetjing» then asks for it, as it does for a new
           // survey, and the old name never goes out to anyone answering in English.
@@ -588,15 +647,13 @@ export class EditorService {
       return acceptance;
     });
   }
-  publish(
-    id: string,
-    hash: string,
-    marks: Record<string, 'orthographic' | 'semantic'>,
-    who: string,
-  ) {
+  publish(id: string, hash: string, marks: Record<string, FrozenChange>, who: string) {
     return this.locked(id, hash, async (tx, v) => {
       await this.publisher.publishIn(tx, id, who, marks);
-      await createEditorMetrics(tx, id, validated(v.content));
+      const content = validated(v.content);
+      await createEditorMetrics(tx, id, content);
+      const defs = await this.metrics.definitionsForVersion(v, v.template.key, undefined, tx);
+      await createOwnRules(tx, { version_no: v.version_no, content }, defs, who);
       await this.audit(tx, who, 'editor_metrics', id);
       return { id, status: 'published' };
     });

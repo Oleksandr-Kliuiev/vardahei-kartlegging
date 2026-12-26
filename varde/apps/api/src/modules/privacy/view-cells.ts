@@ -4,6 +4,7 @@
 import { suppressedGroups } from './aggregate.js';
 import { hideJointRoles, structures } from './cross.js';
 import type { ComputedCell } from './release.js';
+import { sharedScores, type ZoneBounds } from './shared-score.js';
 
 export type ViewCell = { metric_key: string; metric_version: number; group: string } & (
   | { suppressed: true }
@@ -18,10 +19,19 @@ export type ViewCell = { metric_key: string; metric_version: number; group: stri
     }
 );
 
+/** The cell with no numbers left. */
+export const hiddenCell = (c: ViewCell): ViewCell => ({
+  metric_key: c.metric_key,
+  metric_version: c.metric_version,
+  group: c.group,
+  suppressed: true,
+});
+
 /** `cross`: per-client cells of all_clients (`all`, `role:<id>`), never shown themselves. */
 export function liveCells(
   cells: readonly ComputedCell[],
   k: number,
+  zones: ZoneBounds,
   cross?: readonly ComputedCell[],
 ): ViewCell[] {
   const shapes = cross === undefined ? undefined : structures(cross);
@@ -31,7 +41,7 @@ export function liveCells(
     const key = `${c.metric_key}@${c.metric_version}`;
     blocks.set(key, [...(blocks.get(key) ?? []), c]);
   }
-  return [...blocks.entries()].flatMap(([key, block]) => {
+  const shown = [...blocks.entries()].flatMap(([key, block]) => {
     const total = block.find((c) => c.group === 'all');
     const hidden = new Set(block.filter((c) => c.n < k).map((c) => c.group));
     if (total) {
@@ -72,5 +82,15 @@ export function liveCells(
             missing: c.missing,
           };
     });
+  });
+  const id = (c: { metric_key: string; metric_version: number; group: string }) =>
+    `${c.metric_key}@${c.metric_version}|${c.group}`;
+  const counted = new Map(cells.map((c) => [id(c), c]));
+  return sharedScores(shown, {
+    k,
+    bounds: zones,
+    strict: cross === undefined,
+    counted: (c) => counted.get(id(c)),
+    hide: hiddenCell,
   });
 }

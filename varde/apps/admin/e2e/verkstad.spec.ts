@@ -52,7 +52,7 @@ test('an edit saves itself and stays after a reload; the phone follows the trail
   await page.getByLabel('Svar 2', { exact: true }).fill('Eg veit ikkje korleis');
   // The phone stands at the question when the condition comes, as it does for anybody who types.
   await expect(phone.locator('[data-question-id="Q3"]')).toContainText('Eg veit ikkje korleis');
-  await page.getByRole('button', { name: 'Legg til vilkår' }).click();
+  await page.getByRole('button', { name: 'Når …' }).click();
   await page.getByLabel('Spørsmål i vilkår 1').selectOption('Q2');
   await page.getByLabel('Svar i vilkår 1').selectOption('nei');
   await expect(page.locator('.vk-setning').first()).toHaveText(
@@ -97,7 +97,7 @@ test('a question that gets a condition stays in the phone and in the workshop', 
   const at = phone.locator('[data-question-id]');
   await row(page, 'Q2').click();
   await expect(at).toHaveAttribute('data-question-id', 'Q2');
-  await page.getByRole('button', { name: 'Legg til vilkår' }).click();
+  await page.getByRole('button', { name: 'Når …' }).click();
   await page.getByLabel('Spørsmål i vilkår 1').selectOption('R');
   await page.getByLabel('Svar i vilkår 1').selectOption({ index: 1 });
   await expect(phone.locator('.forhand-skjult')).toContainText('Blir berre vist når R');

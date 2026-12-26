@@ -1,3 +1,4 @@
+import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 
 export interface EditorVersion {
@@ -19,6 +20,8 @@ export interface EditorVersion {
   people?: Record<string, string>;
   /** Every question id any version of the survey has used (2.18). */
   used_ids?: string[];
+  /** Of a published version: the locked questions the versions before it had and it does without (2.44). */
+  frozen_before?: Question[];
 }
 /** A deleted draft in «Papirkorg» (2.19). */
 export interface TrashedDraft {
@@ -68,7 +71,13 @@ export interface SurveySummary {
   /** Drafts of it in the trash: deleting the whole survey takes them too (15.12). */
   trashed?: number;
   /** The open draft and what is left before it can be published. */
-  draft?: { id: string; version_no: number; left: number } | null;
+  draft?: {
+    id: string;
+    version_no: number;
+    left: number;
+    /** Texts still to be translated, in the language that lacks most. */
+    missing?: { lang: string; texts: number } | null;
+  } | null;
   /** The number of the next draft: after every version, also one in the trash. */
   next_version_no?: number;
   versions: VersionSummary[];

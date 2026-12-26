@@ -2,24 +2,27 @@
 // when it is shown, and the technical details last. Frozen questions (F1–F22) are locked until
 // «Rett ordlyden»; a changed wording then asks whether it is spelling or a new meaning.
 import type { ReactNode } from 'react';
+import type { DeadCondition } from '../../../packages/schema/src/template/dead-conditions.js';
 import type { Question } from '../../../packages/schema/src/template/question.js';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon, type IconName } from './icons.js';
 import { Seg } from './widgets.js';
 import { AndreSprak, TekstFelt, issueText, type Issue } from './verkstad-felt.js';
+import { canSplit } from './verkstad-endre.js';
+import { Funn } from './verkstad-funn.js';
 import { Teknisk } from './verkstad-json.js';
 import {
   changeType,
-  leaderOf,
-  sectionsOf,
   whereOf,
   type FrozenChange,
   type Lang,
   type QuestionType,
 } from './verkstad-model.js';
+import { leaderOf, sectionsOf } from './verkstad-stader.js';
 import { Cairn } from './verkstad-sti.js';
 import { Svar } from './verkstad-svar.js';
 import { VilkarFelt } from './verkstad-vilkar-felt.js';
+import { uten } from './uten.js';
 
 const TYPES: readonly (readonly [QuestionType, string, IconName])[] = [
   ['single', 'Eitt val', 't_single'],
@@ -45,6 +48,10 @@ export interface SporsmalProps {
   markStale: boolean;
   baseLabel: string;
   scored: boolean;
+  /** Conditions of this question or its answers that nobody can meet (2.44). */
+  dead: readonly DeadCondition[];
+  /** Turns the points of risk on for the survey. */
+  onScore: () => void;
   onChange: (q: Question) => void;
   onLang: (lang: Lang) => void;
   onUnlock: () => void;
@@ -53,6 +60,9 @@ export interface SporsmalProps {
   onDelete: () => void;
   onDuplicate: () => void;
   onMove: (to: number | 'leader') => void;
+  /** This question and those after it in the section become a section of their own. */
+  onSplit: () => void;
+  onSettings: () => void;
   /** Where the question is used, what the last round answered and notes (2.18). */
   more?: ReactNode;
 }
@@ -60,7 +70,10 @@ export interface SporsmalProps {
 export function Sporsmal(p: SporsmalProps) {
   const { q, content, lang } = p;
   const locked = p.readOnly || (!!q.frozen && !p.unlocked);
-  const fixed = !!q.frozen || !!q.role || !!q.identifier;
+  // Frozen questions keep their answers for the comparison, and the initials are what the survey is built on. The
+  // role question has answers like any other (2.44): every company has roles of its own.
+  const fixed = !!q.frozen || !!q.identifier;
+  const kind = fixed || !!q.role;
   // A conversation guide (2.20): text questions only, asked to everyone at the table, always shown.
   const interview = content.audience === 'interview';
   const sections = sectionsOf(content);
@@ -119,7 +132,8 @@ export function Sporsmal(p: SporsmalProps) {
       {q.role && (
         <p className="vk-info">
           <Icon name="info" small />
-          Svaret her avgjer kven som får leiardelen. Eit skjema har høgst eitt rollespørsmål.
+          Svaret her avgjer kven som får leiardelen, og deler resultatet etter rolle. Du kan endre
+          svara fritt.
         </p>
       )}
       {!interview && (
@@ -134,7 +148,7 @@ export function Sporsmal(p: SporsmalProps) {
                 type="button"
                 aria-pressed={q.type === type}
                 className="vk-type"
-                disabled={p.readOnly || fixed}
+                disabled={p.readOnly || kind}
                 onClick={() => p.onChange(changeType(q, type, p.languages))}
               >
                 <Icon name={icon} small />
@@ -185,14 +199,18 @@ export function Sporsmal(p: SporsmalProps) {
         )}
       </div>
       <Svar
+        version={p.versionId}
+        content={content}
         q={q}
         interview={interview}
         lang={lang}
         languages={p.languages}
         locked={locked}
         structureLocked={fixed}
-        scored={p.scored && q.part === 'common' && !q.role && q.type === 'single'}
+        scored={p.scored && canScore(q)}
+        dead={p.dead}
         onChange={p.onChange}
+        onScore={canScore(q) ? p.onScore : undefined}
       />
       {other.length > 0 && (
         <ul className="vk-problemliste">
@@ -212,7 +230,7 @@ export function Sporsmal(p: SporsmalProps) {
         <div className="vk-to">
           <div className="vk-blokk">
             <div className="vk-etikett">Kven får spørsmålet?</div>
-            {fixed || p.readOnly ? (
+            {kind || p.readOnly ? (
               <p>{q.part === 'leader' ? 'Berre leiarar' : 'Alle tilsette'}</p>
             ) : (
               <Seg
@@ -254,13 +272,24 @@ export function Sporsmal(p: SporsmalProps) {
         <VilkarFelt
           content={content}
           q={q}
+          version={p.versionId}
           locked={p.readOnly || fixed}
+          dead={p.dead}
           onChange={(visible_if) => {
             const next = { ...q };
             if (visible_if === undefined) delete next.visible_if;
             else next.visible_if = visible_if;
             p.onChange(next);
           }}
+        />
+      )}
+      {!interview && (
+        <Funn
+          q={q}
+          lang={lang}
+          languages={p.languages}
+          readOnly={p.readOnly}
+          onChange={p.onChange}
         />
       )}
       {p.more}
@@ -281,7 +310,8 @@ export function Sporsmal(p: SporsmalProps) {
               value=""
               onChange={(e) => {
                 const v = e.target.value;
-                if (v) p.onMove(v === 'leader' ? 'leader' : Number(v));
+                if (v === 'ny') p.onSplit();
+                else if (v) p.onMove(v === 'leader' ? 'leader' : Number(v));
               }}
             >
               <option value="">Flytt til …</option>
@@ -290,31 +320,39 @@ export function Sporsmal(p: SporsmalProps) {
                   {x.title?.nn || `Seksjon ${i + 1}`}
                 </option>
               ))}
-              {!fixed && !interview && (
+              {canSplit(content, q.id) && <option value="ny">Ny seksjon frå og med dette</option>}
+              {!kind && !interview && (
                 <option value="leader" disabled={q.part === 'leader'}>
                   Berre for leiarar
                 </option>
               )}
             </select>
           </div>
-          {fixed ? (
-            <span className="vk-grunn">
-              <Icon name="las" small />
-              {q.frozen
-                ? 'Faste spørsmål kan ikkje slettast: dei held samanlikninga med tidlegare rundar.'
-                : 'Rolle- og initialspørsmålet kan ikkje slettast.'}
-            </span>
+          {q.identifier ? (
+            <button type="button" className="vk-lenkje" onClick={p.onSettings}>
+              <Icon name="tannhjul" small />
+              Slå av initialar under «Om skjemaet»
+            </button>
           ) : (
             <button type="button" className="btn sm ghost vk-slett" onClick={p.onDelete}>
               <Icon name="slett" small />
               Slett spørsmålet
             </button>
           )}
+          {q.frozen && (
+            <small className="vk-hint vk-fot-merk">
+              Utan dette spørsmålet reknar versjonen si eiga sone, og ho blir ikkje samanlikna med
+              tidlegare rundar.
+            </small>
+          )}
         </footer>
       )}
     </article>
   );
 }
+
+/** Points of risk belong to one answer from everybody. */
+export const canScore = (q: Question) => q.type === 'single' && q.part === 'common' && !q.role;
 
 function Fast({
   q,
@@ -411,8 +449,9 @@ function Fast({
               onChange={() => onMark('semantic')}
             />
             <span>
-              <b>Ny meining.</b> Spørsmålet blir nytt i statistikken. Samanlikninga startar på nytt,
-              og sona og funna som byggjer på spørsmålet, blir ikkje rekna for denne versjonen.
+              <b>Ny meining.</b> Spørsmålet blir nytt i statistikken. Versjonen får si eiga sone
+              utan samanlikning med før, og dei faste funna som byggjer på spørsmålet, blir ikkje
+              rekna.
             </span>
           </label>
         </fieldset>
@@ -451,6 +490,20 @@ function Fleire({
       }}
       onApply={onApply}
     >
+      {q.type === 'text' && !q.identifier && (
+        <label className="vk-sjekk">
+          <input
+            type="checkbox"
+            checked={!!q.uppercase}
+            disabled={readOnly}
+            onChange={(e) => {
+              const rest = uten(q, 'uppercase');
+              onApply(e.target.checked ? { ...rest, uppercase: true } : rest);
+            }}
+          />
+          Berre store bokstavar
+        </label>
+      )}
       <label className="vk-felt">
         Kortnamn i resultatet
         <input

@@ -20,7 +20,11 @@ import { clients, fixtureText, kundar, tilgang } from '../support/fixtures.js';
 import { released, type Snap } from '../support/golden.js';
 import { IMPORT_ROUND_NAMES, resetImports } from '../support/imports.js';
 import { withPg } from '../support/rounds.js';
-import { assertReleaseSafety, assertSuppressionJustified } from '../support/release-safety.js';
+import {
+  assertReleaseSafety,
+  assertSharedScore,
+  assertSuppressionJustified,
+} from '../support/release-safety.js';
 import { temporaryDatabase } from '../support/test-database.js';
 import { SEED_DIR } from '../support/seed-dir.js';
 
@@ -93,6 +97,7 @@ afterAll(async () => {
 describe('invariants 1a: completeness of snapshots', () => {
   it('every released cell that is not suppressed equals the calculation from raw', async () => {
     let compared = 0;
+    let without = 0;
     for (const r of rounds) {
       const snaps = await released(r.id);
       before.set(r.id, snaps);
@@ -103,11 +108,20 @@ describe('invariants 1a: completeness of snapshots', () => {
         [...raw].map(([key, c]) => ({ ...c, population: key.split('|')[0]! })),
       );
       expect(snaps.size, r.name).toBe(raw.size);
+      const all = [...snaps.values()];
+      const counted = [...raw].map(([key, c]) => ({ ...c, population: key.split('|')[0]! }));
       for (const [key, s] of snaps) {
         const c = raw.get(key);
         expect(c, key).toBeDefined();
         if (s.suppressed) {
           expect([s.n, s.numerator, s.denominator]).toEqual([0, 0, 0]);
+          continue;
+        }
+        // Figures over all questions leave out what they would give away (ADR-021 rule 8).
+        if (/\.(mean_score|critical_share|zone)\.all$/.test(c!.metric_key)) {
+          expect(s.n, key).toBe(c!.n);
+          if (assertSharedScore(s, all, counted)) without += 1;
+          compared += 1;
           continue;
         }
         // numerator is float8 (hours of KI blocks): equal within float precision.
@@ -117,6 +131,7 @@ describe('invariants 1a: completeness of snapshots', () => {
       }
     }
     expect(compared).toBeGreaterThan(1000);
+    expect(without).toBeGreaterThan(0);
   });
 
   it('five deletions per fixture round and repeated import/release keep every partition and diff safe', async () => {

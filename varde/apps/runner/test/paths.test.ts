@@ -34,4 +34,16 @@ describe('paths from synthetic old-runner fixtures (1.13c)', () => {
     const office = scenarios.find((s) => s.id === 'ki-kontor')!;
     expect(optionsFor(q, practical.answers).map((o) => o.id)).not.toEqual(optionsFor(q, office.answers).map((o) => o.id));
   });
+  it('a section keeps its name when its first question is not asked (2.44)', () => {
+    const q = (id: string, over: object = {}) => ({ id, type: 'text', part: 'common', texts: { text: { nn: id } }, ...over });
+    const titled = (id: string, title: string, over: object = {}) =>
+      q(id, { texts: { text: { nn: id }, section_title: { nn: title }, section_text: { nn: `Om ${title}` } }, ...over });
+    const never = { visible_if: { '==': ['vis', 'aldri'] } };
+    const version = {
+      identification: 'none', leader_roles: [],
+      questions: [titled('Q1', 'A'), titled('Q2', 'B', never), q('Q3'), q('Q4'), titled('Q5', 'C', never), titled('Q6', 'D')],
+    } as unknown as TemplateContent;
+    const seen = steps(version, {}).map((s) => s === 'B-intro' ? s : [s.id, s.texts.section_title?.nn, s.texts.section_text?.nn]);
+    expect(seen).toEqual([['Q1', 'A', 'Om A'], ['Q3', 'B', 'Om B'], ['Q4', undefined, undefined], ['Q6', 'D', 'Om D']]);
+  });
 });

@@ -58,6 +58,8 @@ export interface Dashboard {
   suppression_note: string;
   findings: Finding[];
   /** One value when every rule of the view shares it, null when the rules differ (2.5). */
+  /** Can the survey give findings, and are they written in it (2.44)? */
+  finding_rules?: { total: number; own: boolean };
   finding_thresholds?: { min_count: number | null; medium: number | null; high: number | null };
   zones:
     | (Stats & {

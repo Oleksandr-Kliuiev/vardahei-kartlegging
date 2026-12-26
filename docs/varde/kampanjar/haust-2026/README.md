@@ -8,7 +8,7 @@
 
 ## Файлы
 
-- `tryggleik-haust-2026.json` — content новой версии шаблона `tryggleik` («Haust 2026»). Сотрудники: F1–F22 дословно (у F1 только новая подсказка, публиковать как «Rettskriving»), новые T1–T5. Блок руководителя (`leader_roles` прежние: leiar, it) — ровно seed'овские B1–B19, без изменений (04.11: блок R1–R23 убран).
+- `tryggleik-haust-2026.json` — content новой версии шаблона `tryggleik` («Haust 2026»). Сотрудники: F1–F22 дословно (у F1 новая подсказка и, с 24.12, исправленные слова об инициалах; публиковать как «Rettskriving»), новые T1–T5. Блок руководителя (`leader_roles` прежние: leiar, it) — ровно seed'овские B1–B19, без изменений (04.11: блок R1–R23 убран).
 - `it-kartlegging.json` — content нового шаблона `it-kartlegging` («Teknisk kartlegging»), 49 вопросов, без паролей, ключей и IP.
 - `nokkelpersonar-intervju.json` — content нового шаблона `nokkelpersonar-intervju` («Samtale med nøkkelpersonar»), 28 вопросов: N1 — стандартный вопрос про роль (единственный с вариантами ответа; обязателен для любого опроса Varde, decision 5 17.10), N2–N28 — все 27 вопросов интервью «Kartlegging nøkkelpersoner» (16.02.2025) как `type: "text"`, без вариантов. Одна анкета на компанию (`identification: "none"`), адресат — ключевой человек (dagleg leiar/eigar), отвечает своими словами.
 - `review-meta.json` — куда ушли 27 вопросов интервью «Kartlegging nøkkelpersoner» (на N2–N28 в `nokkelpersonar-intervju`).

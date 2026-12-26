@@ -30,11 +30,8 @@ select.vt-stil { display: inline-block; width: 136px; padding: 0 28px 0 10px; bo
 .vt-farge::after { content: ''; position: absolute; left: 1px; right: 1px; bottom: -2px; height: 3px; border-radius: 2px; background: var(--ink); }
 .vt-farge.marker::after { background: #f1c93a; }
 
-.nedtrekk.meny-innhald { position: fixed; top: 0; left: 0; right: auto; z-index: 60; width: max-content; max-width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; }
-.nedtrekk > .btn, .sett-inn > .btn { justify-content: flex-start; min-height: 38px; padding-inline: 12px; gap: 10px; border-color: transparent; background: none; font-weight: 600; box-shadow: none; }
-:is(.nedtrekk, .sett-inn) > .btn:hover:enabled { background: var(--surface-hover); }
-.nedtrekk > .btn.fare { color: var(--danger-fg); }
-.nedtrekk > .btn[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.sett-inn > .btn { justify-content: flex-start; min-height: 38px; padding-inline: 12px; gap: 10px; border-color: transparent; background: none; font-weight: 600; box-shadow: none; }
+.sett-inn > .btn:hover:enabled { background: var(--surface-hover); }
 .nedtrekk > .under { margin: 0; padding: 0 12px 6px 42px; max-width: 34ch; }
 .sett-inn { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); gap: 2px; }
 .sett-inn > .btn:first-child { grid-column: 1 / -1; }

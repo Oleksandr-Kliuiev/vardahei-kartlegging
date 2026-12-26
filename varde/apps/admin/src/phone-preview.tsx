@@ -95,6 +95,9 @@ export function WorkshopPhone({
   );
 }
 
+/** How long the phone takes to answer, in ms; a press in it comes later than that. */
+const REPLY = 400;
+
 export function PhonePreview({
   id,
   content,
@@ -118,7 +121,7 @@ export function PhonePreview({
   const heard = useRef<string | null>(null);
   // The spot asked for last: the phone confirming it is no move of its own (a section asks for its
   // first question, and the trail must stay on the section).
-  const asked = useRef<string | null>(null);
+  const asked = useRef<{ at: string; when: number } | null>(null);
   const here = useRef(onHere);
   here.current = onHere;
   const posted = useRef<TemplateContent | null>(null);
@@ -131,7 +134,10 @@ export function PhonePreview({
         heard.current = m.at;
         // The draft changed under it, nobody went anywhere: the workshop stays where it is.
         if (m.redrafted) return;
-        if (m.at !== asked.current) here.current?.(m.at);
+        // An answer to a spot it cannot show (the leader part before any role leads to it) is no move either:
+        // the workshop stays at what was chosen on the trail (2.44).
+        const reply = asked.current && Date.now() - asked.current.when < REPLY;
+        if (!reply && m.at !== asked.current?.at) here.current?.(m.at);
         asked.current = null;
       }
     };
@@ -150,7 +156,7 @@ export function PhonePreview({
       posted.current = content;
       post({ type: 'varde:forhand-innhald', content });
       if (at && (at !== heard.current || (edited && note))) {
-        asked.current = at;
+        asked.current = { at, when: Date.now() };
         post({ type: 'varde:forhand-ga', to: at, ...(note ? { note } : {}) });
       }
     }, 250);

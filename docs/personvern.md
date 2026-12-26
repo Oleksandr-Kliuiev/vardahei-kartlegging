@@ -39,7 +39,7 @@ Vardahei работает как MSP: опрос проводится для к�
 > - **Rolle:** Vardahei IT er databehandlar for kunden (behandlingsansvarleg).
 > - **Føremål:** Finne kva IT-tryggleiken i kvardagen manglar hos kunden, sjå utviklinga frå runde til runde og føreslå tiltak. KI-skjemaet skal finne arbeidsoppgåver der KI kan hjelpe.
 > - **Kven det gjeld:** Tilsette hos kundane.
-> - **Opplysningar:** Initialar (2 første og 3 siste bokstavar), bedrift, rolle og svar på 22 spørsmål om IT-vanar. Leiarar svarar i tillegg på spørsmål om rutinar i bedrifta. KI-skjemaet: initialar, bedrift, rolle og svar om arbeidsoppgåver og KI-bruk. Ingen IP-adresser.
+> - **Opplysningar:** Initialar (dei 2 første bokstavane i førenamnet og dei 3 første i etternamnet), bedrift, rolle og svar på 22 spørsmål om IT-vanar. Leiarar svarar i tillegg på spørsmål om rutinar i bedrifta. KI-skjemaet: initialar, bedrift, rolle og svar om arbeidsoppgåver og KI-bruk. Ingen IP-adresser.
 > - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging. Bedrifta får eit samla bilete utan initialar.
 > - **Lagring:** Eigen server hos Hostinger i Düsseldorf (EU). Kryptert overføring (HTTPS), passord lagra som scrypt-hash, datamappa er berre lesbar for tenesta.
 > - **Sletting:** Så lenge kundeforholdet varer. Innan tre månader etter at avtalen med kunden sluttar.

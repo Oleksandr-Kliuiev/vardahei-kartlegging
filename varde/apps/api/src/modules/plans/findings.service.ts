@@ -3,6 +3,8 @@
 // Read here and nowhere copied: round numbers through «Innsikt» (released cells of the client's own channel),
 // conversations through what the report may read of them, reviews and measures from this module's tables.
 import { Injectable } from '@nestjs/common';
+import { subjectOf } from '../findings/own-rules.js';
+import { assessment } from '../reports/round-insight.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type Level, PRIORITY_LEVEL } from '../insight/insight-input.js';
 import { InsightService } from '../insight/insight.service.js';
@@ -58,11 +60,11 @@ export class FindingsService {
       out.push(
         ...(await Promise.all(
           clients.slice(i, i + AT_ONCE).map(async ({ id }) => {
-            const { rounds, rows } = await this.view(id);
+            const { rounds, rows, assessed } = await this.view(id);
             return {
               id,
               // A survey without a score says nothing of how the client stands.
-              zone: rounds.find((r) => r.zone.zone !== null)?.zone ?? null,
+              zone: rounds.find((r) => r.id === assessed)?.zone ?? null,
               urgent: rows.filter((r) => r.kind !== 'theme' && r.level === 'kritisk' && !r.plan)
                 .length,
             };
@@ -169,6 +171,8 @@ export class FindingsService {
         hidden_themes: r.themes.filter((t) => t.hidden).length,
         hidden_groups: r.hidden_groups,
       })),
+      /** The one of them that says how the client stands as a whole (2.44). */
+      assessed: assessment(surveys)?.id ?? null,
       rows: rows.map((row) => ({
         ...row,
         /** The day a measure made now is due. */
@@ -224,7 +228,7 @@ export class FindingsService {
           source,
           plan: known.of({
             highlight: own.get(key) ?? null,
-            subject: `finding:${f.key}`,
+            subject: `finding:${subjectOf(f.key)}`,
             title,
             day: survey.closed,
           }),

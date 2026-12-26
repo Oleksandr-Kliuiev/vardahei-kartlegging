@@ -221,7 +221,7 @@ export class ReportStore {
       const b = await reader.block(id);
       if (b) rounds.set(id, round(b));
     }
-    const latest = (await reader.latest()).block;
+    const latest = await reader.assessed();
     const since = await this.since(client, report, rows, resolved, reader, legacy);
     return composeSheet({
       client: client.name,
