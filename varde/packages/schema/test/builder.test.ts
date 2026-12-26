@@ -48,8 +48,7 @@ describe('a finding of a question (2.44)', () => {
   it('counts the numbers of a scale, in one of its rows', () => {
     const scale = (over: object) =>
       edit((t) => {
-        const { options: _o, exclusive_options: _e, ...rest } = q(t, 'Q3');
-        Object.assign(q(t, 'Q3'), rest, {
+        Object.assign(q(t, 'Q3'), {
           type: 'scale',
           rows: [{ id: 'r1', texts: { text: { nn: 'Rad', en: 'Row' } } }],
           scale: { min: 1, max: 5, low: { nn: 'a', en: 'a' }, high: { nn: 'b', en: 'b' } },
