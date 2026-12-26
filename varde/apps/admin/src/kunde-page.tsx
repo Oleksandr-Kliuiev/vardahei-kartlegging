@@ -20,7 +20,11 @@ import { KundeInnsikt } from './kunde-innsikt.js';
 import { KundeKontaktar } from './kunde-kontaktar.js';
 import { KundeRapport } from './kunde-rapport.js';
 import { useInsight } from './innsikt-models.js';
+import { KundeOpplegg } from './kunde-opplegg.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
+import { KundeTeknisk } from './kunde-teknisk.js';
+import { KundeTiltaksplan } from './kunde-tiltaksplan.js';
+import { PlanArkSide } from './tiltaksplan-ark.js';
 import { ClientNextStep, TilKunden } from './kunde-til-kunden.js';
 import { SlettKunde } from './kunde-slett.js';
 import { Merkelappar } from './merkelappar.js';
@@ -48,8 +52,10 @@ const query = (round: string, client: string) => new URLSearchParams({ round, cl
 const SECTION: Record<string, string> = {
   innsikt: 'Innsikt',
   samtalar: 'Samtalar',
+  teknisk: 'Teknisk gjennomgang',
   dokument: 'Dokument',
   rapport: 'Samla kunderapport',
+  tiltaksplan: 'Tiltaksplan',
   'til-kunden': 'Til kunden',
 };
 
@@ -205,6 +211,13 @@ export function KundePage({
             </>,
           ],
           [
+            `${base}/teknisk`,
+            <>
+              <Icon name="teknisk" small />
+              Teknisk
+            </>,
+          ],
+          [
             `${base}/dokument`,
             <>
               <Icon name="mappe" small />
@@ -227,6 +240,13 @@ export function KundePage({
             </>,
           ],
           [
+            `${base}/tiltaksplan`,
+            <>
+              <Icon name="tiltak" small />
+              Tiltaksplan
+            </>,
+          ],
+          [
             `${base}/til-kunden`,
             <>
               <Icon name="send" small />
@@ -238,6 +258,14 @@ export function KundePage({
       />
       {tab === 'samtalar' ? (
         <KundeSamtalar client={client.id} full />
+      ) : tab === 'teknisk' ? (
+        <KundeTeknisk key={client.id} client={client.id} asked={params.get('gjennomgang')} />
+      ) : tab === 'tiltaksplan' ? (
+        params.get('vis') === 'ark' ? (
+          <PlanArkSide key={client.id} client={client.id} name={client.name} />
+        ) : (
+          <KundeTiltaksplan key={client.id} client={client.id} />
+        )
       ) : tab === 'til-kunden' ? (
         <TilKunden {...documents} full />
       ) : tab === 'dokument' ? (
@@ -261,6 +289,7 @@ export function KundePage({
       ) : (
         <div className="flate">
           {!client.archived_at && <ClientNextStep {...documents} />}
+          {!client.archived_at && <KundeOpplegg key={client.id} client={client.id} />}
           <div className="s7 rom-side">
             <KundeSamtalar client={client.id} />
             <section className="kort" aria-labelledby="kunde-tid">

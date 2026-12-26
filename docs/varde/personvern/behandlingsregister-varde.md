@@ -57,6 +57,14 @@ Til protokollen til Vardahei, som eiga oppføring (utkast 14.12.2026, ikkje godk
 > - **Sletting:** Dokumenta blir lagra til nokon i Vardahei IT slettar dei, eller til kunden ber om sletting. Varde slettar dei ikkje av seg sjølv. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
 > - **Overføring til tredjeland:** Nei. Dokumenta går ikkje til KI-assistenten.
 
+> **Teknisk gjennomgang og tiltaksplan i Varde** (utkast 23.12)
+>
+> - **Føremål:** Halde oversikt over kva Vardahei IT fann hos kunden, kva som skal gjerast, og kor langt det er kome.
+> - **Kva opplysningar:** Funn om nettverk, PC-ar og kontoar, tilrådingar, og tiltak med frist og status. Namnet på den som er ansvarleg for eit tiltak, kan stå der. Passord og nøklar skal aldri skrivast inn.
+> - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging. Kunden får arket med tiltaksplanen og det som er godkjent i rapporten. Notata «Til oss» kjem ikkje med.
+> - **Sletting:** Så lenge kunden er hos Vardahei IT, eller til kunden ber om sletting. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
+> - **Overføring til tredjeland:** Nei.
+
 ## Пометки для Oleksandr
 
 - Черновик, не утверждён. Каждый факт об Anthropic — из чек-листа 0.13 (`docs/varde/evidence/stage-0/0.13-anthropic-checklist.md`, ссылки проверены 16.10.2026); пока там `pending`, запись не вносится в протокол.

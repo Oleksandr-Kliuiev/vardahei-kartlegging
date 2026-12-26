@@ -5,6 +5,15 @@ import { deadlineText } from './runde-frist.js';
 import type { ClientInterview } from './samtale-models.js';
 import type { Report } from './rapport-models.js';
 import { Icon } from './icons.js';
+import {
+  type Activity,
+  type ActivityState,
+  factsOf,
+  type Kind,
+  type Opplegg,
+  placeOf,
+} from './opplegg-models.js';
+import { type Plan, planDay, plural, type ReviewHead } from './tiltak-models.js';
 import './neste-steg.css';
 
 interface Inputs {
@@ -15,6 +24,11 @@ interface Inputs {
   /** Answers so far per client of a round (`round_client_id`), when they are known. */
   answers?: ReadonlyMap<string, number> | undefined;
   waiting?: { title: string; under: string; to: string } | undefined;
+  /** The technical reviews and the action plan (2.30, 2.31), when they are known. */
+  reviews?: readonly ReviewHead[] | undefined;
+  plan?: Plan | undefined;
+  /** What is planned for the client (2.32). Without a report or a plan in it, neither is asked for. */
+  opplegg?: Opplegg | undefined;
 }
 interface Step {
   title: string;
@@ -24,8 +38,26 @@ interface Step {
 }
 
 // One destination from the same facts as the delivery list. Opening it never sends or edits anything.
-export function nextStep({ client, report, talks, rounds, answers, waiting }: Inputs): Step | null {
+export function nextStep(inputs: Inputs): Step | null {
+  const { client, report, talks, rounds, answers, waiting, reviews = [], plan, opplegg } = inputs;
+  const planned = opplegg?.activities ?? [];
+  const wants = (kind: Kind) => !planned.length || planned.some((a) => a.kind === kind);
+  const due = (state: ActivityState) => planned.find((a) => a.state === state);
+  const time = (a: Activity) => ({
+    title: `Tid for: ${a.title}`,
+    detail: factsOf(a),
+    action: placeOf(a, client)?.word ?? 'Sjå opplegget',
+    to: placeOf(a, client)?.to ?? base + '#kunde-opplegg',
+  });
   const base = '/admin/clients/' + client;
+  // A promise that is late comes before everything else.
+  if (plan?.progress.overdue)
+    return {
+      title: 'Følg opp tiltaka som er over fristen',
+      detail: `${plural(plan.progress.overdue, 'tiltak', 'tiltak')} skulle vore ferdig. Set ny frist, eller skriv kva som er gjort.`,
+      action: 'Opne tiltaksplanen',
+      to: base + '/tiltaksplan',
+    };
   const to = base + '/rapport';
   if (report?.items?.length) {
     const r = report.report;
@@ -124,6 +156,44 @@ export function nextStep({ client, report, talks, rounds, answers, waiting }: In
       action: 'Gå til kunden i runden',
       to: place(shut.r, `vald=${shut.rc.id}`),
     };
+  const draft = reviews.find((r) => r.status === 'draft');
+  if (draft)
+    return {
+      title: 'Gjer ferdig den tekniske gjennomgangen',
+      detail: `${draft.name} · utkast`,
+      action: 'Opne gjennomgangen',
+      to: `${base}/teknisk?gjennomgang=${draft.id}`,
+    };
+  const done = reviews.find((r) => r.status === 'done');
+  if (
+    done &&
+    !report &&
+    wants('rapport') &&
+    done.findings.hog + done.findings.middels + done.findings.lag > 0
+  )
+    return {
+      title: 'Ta funna med i kunderapporten',
+      detail: `${done.name} er ferdig, men ikkje noko er med i rapporten enno.`,
+      action: 'Opne gjennomgangen',
+      to: `${base}/teknisk?gjennomgang=${done.id}`,
+    };
+  const overdue = due('late');
+  if (overdue) return time(overdue);
+  // What was found is offered whatever was planned: a finding nobody does anything about helps no one.
+  if (plan?.candidates.length)
+    return {
+      title: plan.actions.length ? 'Legg nye tiltak i planen' : 'Lag tiltaksplanen',
+      detail: `${plural(plan.candidates.length, 'tilråding', 'tilrådingar')} er klare for planen.`,
+      action: 'Opne tiltaksplanen',
+      to: base + '/tiltaksplan',
+    };
+  if (plan?.progress.total && !plan.plan.agreed_on)
+    return {
+      title: 'Avtal planen med kunden',
+      detail: 'Gå gjennom tiltaka, fristane og kven som gjer kva. Skriv inn når de vart samde.',
+      action: 'Opne tiltaksplanen',
+      to: base + '/tiltaksplan',
+    };
   if (open[0]) {
     const { r, rc } = open[0];
     const n = answers?.get(rc.id);
@@ -136,27 +206,43 @@ export function nextStep({ client, report, talks, rounds, answers, waiting }: In
       to: place(r, `vald=${rc.id}`),
     };
   }
-  const planned = talks.find((i) => i.status === 'planned');
-  if (planned)
+  const meeting = talks.find((i) => i.status === 'planned');
+  if (meeting)
     return {
       title: 'Førebu samtalen',
-      detail: planned.round.name,
+      detail: meeting.round.name,
       action: 'Opne samtalerunden',
-      to: '/admin/samtalar/runde/' + planned.round.id,
+      to: '/admin/samtalar/runde/' + meeting.round.id,
     };
-  if (!report && !talks.length && !rounds.length)
+  if (!report && !talks.length && !rounds.length && !reviews.length && !planned.length)
     return {
       title: 'Legg til det du veit om kunden',
       detail: 'Har du ein rapport frå før? Hent ut høgdepunkt frå ein PDF eller eit Word-dokument.',
       action: 'Opne rapportbanken',
       to: base + '/dokument',
     };
-  if (!report && (rounds.some((r) => r.has_data) || talks.some((i) => i.status === 'done')))
+  const soon = due('soon');
+  if (soon) return time(soon);
+  if (
+    !report &&
+    wants('rapport') &&
+    (rounds.some((r) => r.has_data) || talks.some((i) => i.status === 'done'))
+  )
     return {
       title: 'Sjå etter høgdepunkt',
       detail: 'Vel kva du vil ta med i kunderapporten.',
       action: 'Opne innsikt',
       to: base + '/innsikt',
+    };
+  const pending = plan ? plan.progress.open + plan.progress.doing : 0;
+  if (plan && pending > 0)
+    return {
+      title: plan.plan.next_review_on ? 'Følg planen' : 'Avtal neste statusmøte',
+      detail: `${plan.progress.done} av ${plan.progress.total} tiltak er gjennomførte.${
+        plan.plan.next_review_on ? ` Neste statusmøte er ${planDay(plan.plan.next_review_on)}.` : ''
+      }`,
+      action: 'Opne tiltaksplanen',
+      to: base + '/tiltaksplan',
     };
   return null;
 }

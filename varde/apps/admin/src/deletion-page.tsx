@@ -14,6 +14,9 @@ type Answers = {
   reports?: number;
   report_exports?: number;
   documents?: number;
+  tech_reviews?: number;
+  plan_actions?: number;
+  activities?: number;
 };
 type Counts = { total: number; dry_run: boolean; preview_id?: string } & (
   Answers | { contacts: number; registrations: number }
@@ -33,6 +36,15 @@ export function answersText(c: Answers, wholeClient: boolean) {
   if (!wholeClient) return `${common} og ${leader}`;
   const parts = [common, leader, `${c.interviews} ${c.interviews === 1 ? 'samtale' : 'samtalar'}`];
   if (c.documents) parts.push(c.documents + ' dokument');
+  if (c.tech_reviews)
+    parts.push(
+      c.tech_reviews + (c.tech_reviews === 1 ? ' teknisk gjennomgang' : ' tekniske gjennomgangar'),
+    );
+  if (c.plan_actions) parts.push(c.plan_actions + ' tiltak');
+  if (c.activities)
+    parts.push(
+      c.activities + (c.activities === 1 ? ' planlagd aktivitet' : ' planlagde aktivitetar'),
+    );
   if (c.highlights) parts.push(c.highlights + ' høgdepunkt');
   if (c.reports) parts.push(c.reports + (c.reports === 1 ? ' rapport' : ' rapportar'));
   if (c.report_items) parts.push(c.report_items + ' rapportpunkt');

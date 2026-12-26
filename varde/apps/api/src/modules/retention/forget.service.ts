@@ -16,6 +16,7 @@ import { forgetDocuments } from '../insight/documents-retention.js';
 import { lockDocuments } from '../insight/documents.service.js';
 import { forgetHighlights } from '../insight/insight-retention.js';
 import { forgetReport } from '../insight/report-retention.js';
+import { forgetPlan } from '../plans/plan-retention.js';
 import { forgetInterviews } from '../interviews/interview-retention.js';
 import { EventsService } from '../events/events.service.js';
 
@@ -29,6 +30,9 @@ export type ClientCounts = DeleteCounts & {
   reports: number;
   report_exports: number;
   documents?: number;
+  tech_reviews?: number;
+  plan_actions?: number;
+  activities?: number;
 };
 
 @Injectable()
@@ -101,7 +105,15 @@ export class ForgetService {
     if (!dryRun && result.total) {
       await requestLedgerExport();
       this.events.changed(scope.scope === 'participant' ? 'seminars' : 'responses');
-      if ('reports' in result && (result.reports || result.highlights || result.documents))
+      if (
+        'reports' in result &&
+        (result.reports ||
+          result.highlights ||
+          result.documents ||
+          result.tech_reviews ||
+          result.plan_actions ||
+          result.activities)
+      )
         this.events.changed('innsikt');
     }
     return result;
@@ -125,10 +137,12 @@ export class ForgetService {
     const report = await forgetReport(...args);
     const highlights = await forgetHighlights(...args);
     const documents = await forgetDocuments(...args);
+    const plan = await forgetPlan(...args);
     return {
       ...responses,
       ...report,
       ...(documents ? { documents } : {}),
+      ...(plan.total ? plan.counts : {}),
       interviews,
       highlights,
       total:
@@ -136,6 +150,7 @@ export class ForgetService {
         interviews +
         highlights +
         documents +
+        plan.total +
         report.reports +
         report.report_items +
         report.report_exports,

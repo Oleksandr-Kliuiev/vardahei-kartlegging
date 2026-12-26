@@ -12,8 +12,10 @@ import { follow, useTitle } from './nav.js';
 import { daysTo, Ingress, longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
 import { useRounds } from './queries.js';
+import { type Coming, KIND, useComing } from './opplegg-models.js';
 import type { SeminarList } from './seminar-models.js';
 import type { SurveySummary } from './survey-models.js';
+import { daysBetween, planDay, type PlanOverview, plural, usePlans } from './tiltak-models.js';
 
 export interface Ting {
   key: string;
@@ -196,6 +198,58 @@ export function todos(input: {
   return out;
 }
 
+/** The plans that need somebody today (2.31): measures past their day, one row per client, and a status
+ * meeting that is over or comes within a week. */
+export function planTodos(data: PlanOverview): Ting[] {
+  return data.clients.flatMap((c) => {
+    const to = `/admin/clients/${c.id}/tiltaksplan`;
+    const out: Ting[] = [];
+    const first = c.pending[0];
+    if (c.progress.overdue && first)
+      out.push({
+        key: `tiltak:${c.id}`,
+        to,
+        tone: 'warn',
+        icon: 'tiltak',
+        title: `${c.name}: ${plural(c.progress.overdue, 'tiltak', 'tiltak')} over fristen`,
+        text: `Først: ${first.title} (frist ${planDay(first.due_on)}).`,
+      });
+    const days = c.next_review_on ? daysBetween(data.today, c.next_review_on) : null;
+    if (days !== null && days <= DAYS_AHEAD)
+      out.push({
+        key: `statusmote:${c.id}`,
+        to,
+        tone: days < 0 ? 'warn' : '',
+        icon: 'kalender',
+        title: `Statusmøte med ${c.name} ${days < 0 ? 'skulle vore' : 'er'} ${planDay(c.next_review_on)}`,
+        text: `${c.progress.done} av ${c.progress.total} tiltak er gjennomførte. Etter møtet set du ny dato i planen.`,
+      });
+    return out;
+  });
+}
+
+/** What is time for (2.32): late, or due within a week. The same thing for several clients is one row. */
+export function comingTodos(list: readonly Coming[], now = new Date()): Ting[] {
+  const until = new Date(now.getTime() + DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
+  const groups = new Map<string, Coming[]>();
+  for (const a of list.filter((x) => x.next !== null && (x.state === 'late' || x.next <= until))) {
+    const key = `${a.kind}|${a.template?.id ?? ''}|${a.title.toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  return [...groups.values()].map((g) => {
+    const a = g[0]!;
+    const one = g.length === 1;
+    return {
+      key: `opplegg:${a.id}`,
+      to: one ? `/admin/clients/${a.client.id}` : '/admin/tiltak',
+      tone: g.some((x) => x.state === 'late') ? 'warn' : '',
+      icon: KIND[a.kind].icon,
+      title: `${a.title} ${one ? `hos ${a.client.name}` : `for ${kundar(g.length)}`}`,
+      text: one ? `Planlagd ${planDay(a.next)}.` : `Den første var planlagd ${planDay(a.next)}.`,
+    };
+  });
+}
+
 function TingRad({ t }: { t: Ting }) {
   const body = (
     <>
@@ -286,6 +340,8 @@ export function IdagPage() {
     queryKey: ['archive-reminder'],
     queryFn: () => api<Reminder | null>('/api/admin/cutover/reminder'),
   });
+  const plans = usePlans();
+  const coming = useComing();
   const [chosen, choose] = useListState('round', '');
   const open = (rounds.data ?? []).filter((r) => r.status === 'open');
   const selected = open.find((r) => r.id === chosen) ?? open[0];
@@ -297,9 +353,11 @@ export function IdagPage() {
   );
   const name = useQueryClient().getQueryData<{ name: string | null }>(['session'])?.name ?? null;
   const loading = progress.some((p) => p.isLoading);
-  const sources = [rounds, surveys, seminars, reminder, pending, ...progress];
+  const sources = [rounds, surveys, seminars, reminder, pending, plans, coming, ...progress];
   const failed = sources.filter((source) => source.isError);
   const loaded = sources.every((source) => source.isSuccess);
+  const work = Array.isArray(plans.data?.clients) ? planTodos(plans.data) : [];
+  const time = Array.isArray(coming.data) ? comingTodos(coming.data) : [];
   const items = todos({
     rounds: rounds.data ?? [],
     progress: byClient,
@@ -312,7 +370,7 @@ export function IdagPage() {
     { name: 'Hald fram med samtalar', rows: extra.filter((p) => p.kind === 'talk') },
     { name: 'Dokument som ventar', rows: extra.filter((p) => p.kind !== 'talk') },
   ];
-  const total = items.length + extra.length;
+  const total = items.length + extra.length + work.length + time.length;
   return (
     <>
       <div className="sidetittel idag-hovud">
@@ -404,6 +462,30 @@ export function IdagPage() {
                 </li>
               ))}
             </ul>
+            {time.length > 0 && (
+              <details open className="arbeidsliste">
+                <summary>Tid for ({time.length})</summary>
+                <ul className="ting-liste">
+                  {time.map((t) => (
+                    <li key={t.key}>
+                      <TingRad t={t} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {work.length > 0 && (
+              <details open className="arbeidsliste">
+                <summary>Tiltaksplanar ({work.length})</summary>
+                <ul className="ting-liste">
+                  {work.map((t) => (
+                    <li key={t.key}>
+                      <TingRad t={t} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {groups
               .filter((g) => g.rows.length)
               .map((g) => (

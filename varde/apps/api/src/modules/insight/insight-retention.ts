@@ -66,6 +66,7 @@ const KIND: Record<string, string> = {
   interview: 'Spørsmål i ein samtale',
   document: 'Utdrag frå eit dokument',
   manual: 'Eige høgdepunkt',
+  tech: 'Funn i ein teknisk gjennomgang',
 };
 const LEVEL: Record<string, string> = {
   kritisk: 'Må følgjast opp',
@@ -74,7 +75,7 @@ const LEVEL: Record<string, string> = {
 };
 
 /** The ids of a reference in a fixed order (Postgres keeps JSONB keys in its own order). */
-const ORDER = ['round', 'theme', 'finding', 'interview', 'question', 'document'];
+const ORDER = ['round', 'theme', 'finding', 'interview', 'question', 'document', 'tech'];
 function reference(ref: Prisma.JsonValue): string {
   const entries = Object.entries((ref ?? {}) as Record<string, unknown>);
   const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);

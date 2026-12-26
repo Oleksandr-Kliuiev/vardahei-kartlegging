@@ -13,6 +13,8 @@ import { longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
 import { useReport } from './rapport-models.js';
 import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
+import { useOpplegg } from './opplegg-models.js';
+import { usePlan, useReviews } from './tiltak-models.js';
 import './kunde-til-kunden.css';
 
 /** A conversation as GET /clients/:id/interviews gives it since 2.29: with the referat's sent mark. */
@@ -154,6 +156,10 @@ function useDelivery({ client, rounds, highlights, sourceError, ready }: Deliver
 
 export function ClientNextStep(props: DeliveryProps) {
   const { report, list, unsent, error, complete } = useDelivery(props);
+  // Without them (an error, an API before 2.30) the next step is what it was.
+  const reviews = useReviews(props.client);
+  const plan = usePlan(props.client);
+  const opplegg = useOpplegg(props.client);
   const open = props.rounds.filter(
     (r) =>
       r.status === 'open' &&
@@ -166,7 +172,13 @@ export function ClientNextStep(props: DeliveryProps) {
     ),
   );
   if (error) return null; // The document list below already names the source and offers retry.
-  if (!complete || progress.some((p) => p.isPending))
+  if (
+    !complete ||
+    reviews.isPending ||
+    plan.isPending ||
+    opplegg.isPending ||
+    progress.some((p) => p.isPending)
+  )
     return (
       <div className="s12" role="status">
         Hentar neste steg …
@@ -180,6 +192,9 @@ export function ClientNextStep(props: DeliveryProps) {
       talks={list}
       report={props.highlights ? report.data : undefined}
       waiting={unsent[0]}
+      reviews={Array.isArray(reviews.data) ? reviews.data : undefined}
+      plan={plan.data?.progress ? plan.data : undefined}
+      opplegg={opplegg.data?.activities ? opplegg.data : undefined}
     />
   );
 }

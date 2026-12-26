@@ -54,6 +54,7 @@ model SurveyTemplate {
   created_at         DateTime          @default(now()) @db.Timestamptz(6)
   versions           TemplateVersion[]
   comments           QuestionComment[]
+  activities         ClientActivity[]
 
   @@map("survey_template")
 }
@@ -156,6 +157,10 @@ model Client {
   highlights        ClientHighlight[]
   documents         ClientDocument[]
   report            ClientReport?
+  tech_reviews      TechReview[]
+  plan              ClientPlan?
+  plan_actions      PlanAction[]
+  activities        ClientActivity[]
 
   @@map("client")
 }
@@ -736,6 +741,7 @@ model ClientDocument {
   created_at DateTime  @default(now()) @db.Timestamptz(6)
   created_by String
   highlights ClientHighlight[]
+  tech_reviews TechReview[]
 
   @@unique([client_id, digest])
   @@unique([id, client_id])
@@ -746,7 +752,7 @@ model ClientDocument {
 /// fact of the client — a theme or a saved finding of a released round, a rated question of a finished
 /// conversation; later (2.25) a passage of a document or one written by hand. It keeps the reference,
 /// never a copy of numbers or texts: those are read from the source (privacy, interviews) every time.
-/// `kind` ∈ {theme, finding, interview, document, manual}, `level` ∈ {kritisk, bor, ok} (CHECK);
+/// `kind` ∈ {theme, finding, interview, document, manual, tech}, `level` ∈ {kritisk, bor, ok} (CHECK);
 /// `source` is the canonical key of `ref`, so a fact is marked once per client. A report item (2.24)
 /// will point at a highlight.
 model ClientHighlight {
@@ -762,6 +768,7 @@ model ClientHighlight {
   created_by String
   created_at DateTime @default(now()) @db.Timestamptz(6)
   item       ClientReportItem?
+  action     PlanAction?
 
   @@unique([client_id, kind, source])
   @@map("client_highlight")
@@ -847,4 +854,150 @@ model ClientReportItem {
 
   @@index([report_id])
   @@map("client_report_item")
+}
+
+/// One technical review of a client (2.30, «Teknisk»; data class `innsikt`): what was looked at and how,
+/// its own list of control points (`points`: [{id, group, text, state}], state ok | avvik | ikkje_aktuelt |
+/// null = «ikkje kontrollert», tech-checks.ts), what is in order and what nobody could check. `status` ∈
+/// {draft, done} (CHECK): only a done review reaches the client report and the action plan. `document_id`: the
+/// report it was read from.
+model TechReview {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id   String          @db.Uuid
+  client      Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  document_id String?         @db.Uuid
+  document    ClientDocument? @relation(fields: [document_id], references: [id], onDelete: SetNull)
+  name        String
+  held_on     DateTime?       @db.Date
+  status      String          @default("draft")
+  scope       String          @default("")
+  summary     String          @default("")
+  in_order    String          @default("")
+  unchecked   String          @default("")
+  points      Json            @default("[]") @db.JsonB
+  done_at     DateTime?       @db.Timestamptz(6)
+  done_by     String?
+  created_at  DateTime        @default(now()) @db.Timestamptz(6)
+  created_by  String
+  updated_at  DateTime        @default(now()) @db.Timestamptz(6)
+  updated_by  String?
+  tech_findings TechFinding[]
+
+  @@index([client_id])
+  @@map("tech_review")
+}
+
+/// One finding of a technical review (2.30), or a recommended step without a finding of its own
+/// (`kind` ∈ {funn, steg}). `priority` ∈ {hog, middels, lag} (CHECKs); `area` is one of the report's or a
+/// free name.
+model TechFinding {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  review_id  String      @db.Uuid
+  review     TechReview  @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  kind       String      @default("funn")
+  position   Int
+  priority   String
+  area       String      @default("anna")
+  title      String
+  place      String      @default("")
+  detail     String      @default("")
+  advice     String      @default("")
+  updated_at DateTime    @default(now()) @db.Timestamptz(6)
+  updated_by String?
+  action     PlanAction?
+
+  @@index([review_id, position])
+  @@map("tech_finding")
+}
+
+/// What was agreed about the action plan of a client (2.31, «Tiltaksplan»; data class `innsikt`): when and
+/// with whom, and the day of the next status meeting. The plan itself is the client's PlanAction rows.
+model ClientPlan {
+  client_id      String    @id @db.Uuid
+  client         Client    @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  agreed_on      DateTime? @db.Date
+  agreed_with    String    @default("")
+  next_review_on DateTime? @db.Date
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_by     String?
+
+  @@map("client_plan")
+}
+
+/// One measure of a client's action plan (2.31): what, why, who, when and how far. The texts are the
+/// plan's own (a commitment does not change when its source does); `finding_id` or `highlight_id` says where
+/// it came from, once each. `party` ∈ {vardahei, kunde, leverandor}; `status` ∈ {open, doing, done,
+/// accepted, dropped}; done has a day, accepted and dropped have a reason in `outcome` (CHECKs).
+/// `note` is Vardahei's own and never on the sheet for the client.
+model PlanAction {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id    String           @db.Uuid
+  client       Client           @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  finding_id   String?          @unique @db.Uuid
+  finding      TechFinding?     @relation(fields: [finding_id], references: [id], onDelete: SetNull)
+  highlight_id String?          @unique @db.Uuid
+  highlight    ClientHighlight? @relation(fields: [highlight_id], references: [id], onDelete: SetNull)
+  title        String
+  detail       String           @default("")
+  reason       String           @default("")
+  priority     String
+  area         String           @default("anna")
+  party        String           @default("vardahei")
+  person       String           @default("")
+  due_on       DateTime?        @db.Date
+  status       String           @default("open")
+  outcome      String           @default("")
+  note         String           @default("")
+  done_on      DateTime?        @db.Date
+  created_at   DateTime         @default(now()) @db.Timestamptz(6)
+  created_by   String
+  updated_at   DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by   String?
+
+  @@index([client_id])
+  @@map("plan_action")
+}
+
+/// A list of control points to start a review from (2.30): Vardahei's own, as many as there is use for. The
+/// content is the text people edit: «# Gruppe», then one point per line. A review takes a copy, so changing
+/// or deleting a list changes no review.
+model CheckList {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String   @unique
+  content    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String?
+
+  @@map("check_list")
+}
+
+/// Something Vardahei does for a client, once or again and again (2.32, «Opplegg»; data class `innsikt`). No
+/// client has to have any, or any particular ones. `kind` ∈ {runde, samtale, teknisk, rapport, plan, anna}
+/// (CHECK) only says where Varde can see by itself that it is done; `anna` is marked by hand (`last_on`).
+/// `planned_on`: the day this was planned or its day chosen anew; what happened before is not it.
+/// `every_months` null: once. `next_on`: a day somebody chose; without it the interval counts from the last
+/// time. `template_id`: the survey of a `runde`, or any.
+model ClientActivity {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id    String          @db.Uuid
+  client       Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  template_id  String?         @db.Uuid
+  template     SurveyTemplate? @relation(fields: [template_id], references: [id], onDelete: Restrict)
+  kind         String
+  title        String
+  every_months Int?
+  next_on      DateTime?       @db.Date
+  last_on      DateTime?       @db.Date
+  planned_on   DateTime        @default(dbgenerated("CURRENT_DATE")) @db.Date
+  paused       Boolean         @default(false)
+  note         String          @default("")
+  created_at   DateTime        @default(now()) @db.Timestamptz(6)
+  created_by   String
+  updated_at   DateTime        @default(now()) @db.Timestamptz(6)
+  updated_by   String?
+
+  @@index([client_id])
+  @@map("client_activity")
 }

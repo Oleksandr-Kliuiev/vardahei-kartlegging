@@ -100,7 +100,14 @@ export function RundarPage() {
     versions = useVersions();
   const queries = useQueryClient();
   // «Start ein runde med v3» (the workshop) and «Start ein runde» («I dag») open the wizard.
-  const [asked] = useState(() => new URLSearchParams(window.location.search).get('ny'));
+  const [params] = useState(() => new URLSearchParams(window.location.search));
+  const asked = params.get('ny');
+  // From «Opplegg» (2.32): the clients, the survey and the name are known.
+  const asks = params.get('kundar');
+  const newest = (key: string | null) =>
+    [...(versions.data ?? [])]
+      .filter((v) => key !== null && v.template.key === key)
+      .sort((a, b) => (b.version_no ?? 0) - (a.version_no ?? 0))[0]?.id;
   const slot = useFormSlot('round');
   useListPosition(!!rounds.data);
   const [making, setMaking] = useState(asked !== null);
@@ -182,7 +189,12 @@ export function RundarPage() {
           <LaunchForm
             clients={clients.data}
             versions={versions.data}
-            version={asked && asked !== '1' ? asked : undefined}
+            version={asked && asked !== '1' ? asked : newest(params.get('skjema'))}
+            preset={
+              asks
+                ? { clients: asks.split(','), name: (params.get('namn') ?? '').slice(0, 200) }
+                : undefined
+            }
             onCreated={(id) => {
               void queries
                 .invalidateQueries({ queryKey: ['rounds'] })
@@ -194,7 +206,8 @@ export function RundarPage() {
             className="btn"
             onClick={() => {
               if (mayLeave()) {
-                slot.discard();
+                // The filled-in wizard has no draft of its own; the one kept here is of another round.
+                if (!asks) slot.discard();
                 flushSync(() => setMaking(false));
                 // The address asks for the wizard no more, so «Ny runde» in the search opens it again.
                 if (asked !== null) replaceTo('/admin/rounds');

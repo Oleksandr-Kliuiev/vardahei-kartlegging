@@ -1,6 +1,7 @@
 import { CutoverModule } from './modules/cutover/cutover.module.js';
 import { InsightModule } from './modules/insight/insight.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
+import { PlansModule } from './modules/plans/plans.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
 import { SeminarsModule } from './modules/seminars/seminars.module.js';
 import { LiveModule } from './modules/live/live.module.js';
@@ -52,6 +53,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     LiveModule,
     InterviewsModule,
     InsightModule,
+    PlansModule,
   ],
 })
 export class AppModule {}

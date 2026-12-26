@@ -10,7 +10,8 @@ import { goTo } from './nav.js';
 import { KJELDE, NIVA_REKKJE } from './innsikt-models.js';
 import { NivaMerke, useSprak } from './sprak-val.js';
 import { type Key, type RapportLagring } from './rapport-lagring.js';
-import { AREAS, DUES, NAAR, OMR, type Shown, STATUS } from './rapport-models.js';
+import { OmradeVal } from './omrade-val.js';
+import { DUES, NAAR, type Shown, STATUS } from './rapport-models.js';
 
 // Optional prompts share the actual client comment. There is only one draft, backup and approval.
 const prompts = [
@@ -168,6 +169,7 @@ export function Konflikt({ store, field }: { store: RapportLagring; field: Key }
 
 export function RapportKort({
   h,
+  areas,
   store,
   writing,
   onDraft,
@@ -175,6 +177,7 @@ export function RapportKort({
   onFocus,
 }: {
   h: Shown;
+  areas: readonly string[];
   store: RapportLagring;
   writing: boolean;
   onDraft: () => void;
@@ -297,17 +300,12 @@ export function RapportKort({
           <div className="bk-val">
             <label>
               <span>Område</span>
-              <select
+              <OmradeVal
                 value={h.area}
-                onChange={(e) => store.set(key('area'), e.target.value)}
-                aria-label={`Område: ${title}`}
-              >
-                {AREAS.map((a) => (
-                  <option key={a} value={a}>
-                    {OMR[a]}
-                  </option>
-                ))}
-              </select>
+                known={areas}
+                label={`Område: ${title}`}
+                onChange={(area) => store.set(key('area'), area)}
+              />
             </label>
             <label>
               <span>Nivå</span>

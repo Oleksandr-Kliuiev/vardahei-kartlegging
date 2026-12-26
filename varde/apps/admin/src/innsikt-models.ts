@@ -74,7 +74,7 @@ export interface InsightTalk {
 export type Kind = 'theme' | 'finding' | 'interview';
 export interface Highlight {
   id: string;
-  kind: Kind | 'document' | 'manual';
+  kind: Kind | 'document' | 'manual' | 'tech';
   source: string;
   ref: Record<string, string | number>;
   level: Level;

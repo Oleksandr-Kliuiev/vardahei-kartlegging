@@ -7,7 +7,14 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
 import { type Actor } from './insight.service.js';
-import { type Draft, findingDraft, interviewDraft, lengthOf, themeDraft } from './report-draft.js';
+import {
+  type Draft,
+  findingDraft,
+  interviewDraft,
+  lengthOf,
+  techDraft,
+  themeDraft,
+} from './report-draft.js';
 import type { Status, Tone } from './report-input.js';
 import type { Resolved } from './report-sources.js';
 import {
@@ -61,6 +68,10 @@ export class ReportDrafts {
       );
       return m.status === 'ok' ? interviewDraft(m.source, tone, ok, sprak.ordsett) : null;
     }
+    if (source.kind === 'tech')
+      return (
+        source.finding && techDraft(source.finding, tone, ok, `Frå «${source.finding.review.name}»`)
+      );
     return null;
   }
 

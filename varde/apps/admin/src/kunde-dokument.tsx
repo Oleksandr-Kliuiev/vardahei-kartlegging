@@ -9,7 +9,7 @@ import { innsiktKey, NIVA_REKKJE, type useInsight } from './innsikt-models.js';
 import { shortDate, talNorsk } from './norsk.js';
 import { replaceTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
-import { AREAS, OMR } from './rapport-models.js';
+import { areaName, AREAS } from './rapport-models.js';
 import { useSprak } from './sprak-val.js';
 import './dokument.css';
 
@@ -391,7 +391,7 @@ function Confirm({
                 </option>
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
-                    {OMR[a]}
+                    {areaName(a)}
                   </option>
                 ))}
               </select>

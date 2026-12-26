@@ -207,9 +207,9 @@ describe('the report of a client (2.24)', () => {
       (await f.prisma.clientHighlight.findFirstOrThrow({ where: { id: item.highlight } })).level,
     ).toBe(to);
     expect((await put(item.id, { field: 'level', value: level, expect: to })).statusCode).toBe(200);
-    // Refused: an unknown area, a title over two lines, a foreign field, another client's item.
+    // Refused: an area without a name, a title over two lines, a foreign field, another client's item.
     expect(
-      (await put(item.id, { field: 'area', value: 'kjøkken', expect: 'innlogging' })).statusCode,
+      (await put(item.id, { field: 'area', value: ' ', expect: 'innlogging' })).statusCode,
     ).toBe(400);
     expect((await put(item.id, { field: 'title', value: 'a\nb', expect: title })).statusCode).toBe(
       400,

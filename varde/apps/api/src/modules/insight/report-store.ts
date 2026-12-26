@@ -8,9 +8,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
-import { type Area, type Due, SECTIONS, type Section, type Status } from './report-input.js';
+import { type Due, SECTIONS, type Section, type Status } from './report-input.js';
 import { activeItems, composeSheet, type SheetItem, type SheetRound } from './report-sheet.js';
-import { type Resolved, ReportSources } from './report-sources.js';
+import { type Resolved, ReportSources, type TechSource } from './report-sources.js';
+import { readPoints } from '../plans/tech-checks.js';
 
 export type Tx = Prisma.TransactionClient;
 export type Client = { id: string; slug: string; name: string };
@@ -40,8 +41,16 @@ export function changed(current: unknown, by: string | null, at: Date) {
 /** The default due of a new item: by its level (the concept: urgent now, the rest within three months). */
 const DEFAULT_DUE: Record<string, Due | null> = { kritisk: 'no', bor: 'tre', ok: null };
 export const ORIGIN = { theme: 'runde', finding: 'runde', interview: 'samtale' } as const;
+/** And of a finding of a technical review by its own priority (2.30). */
+const TECH_DUE: Record<string, Due> = { hog: 'no', middels: 'tre', lag: 'seks' };
 export const sectionsOf = (r: ClientReport) =>
   Object.fromEntries(SECTIONS.map((s) => [s, r[s]])) as Record<Section, boolean>;
+
+const reviewOf = ({ review: r }: TechSource) => ({
+  id: r.id,
+  held_on: r.held_on?.toISOString().slice(0, 10) ?? null,
+  points: readPoints(r.points),
+});
 
 @Injectable()
 export class ReportStore {
@@ -71,16 +80,23 @@ export class ReportStore {
       where: { client_id: client.id, item: null },
       select: { id: true, level: true, kind: true, ref: true },
     });
-    if (missing.length)
+    if (missing.length) {
+      const tech = new Map<string, { area: string; due: Due | null }>();
+      for (const h of missing.filter((m) => m.kind === 'tech')) {
+        const f = await this.sources.techFinding(client.id, (h.ref as { tech: string }).tech);
+        if (f) tech.set(h.id, { area: f.area, due: TECH_DUE[f.priority] ?? null });
+      }
       await this.prisma.clientReportItem.createMany({
         data: missing.map((h) => ({
           report_id: report.id,
           highlight_id: h.id,
           ...(h.kind === 'document' ? { area: (h.ref as { area: string }).area } : {}),
           due: DEFAULT_DUE[h.level] ?? null,
+          ...tech.get(h.id),
         })),
         skipDuplicates: true,
       });
+    }
     return { report, rows: await this.rows(this.prisma, report.id) };
   }
 
@@ -113,7 +129,7 @@ export class ReportStore {
       id: r.id,
       origin: ORIGIN[r.highlight.kind as keyof typeof ORIGIN] ?? 'dok',
       level: r.highlight.level as Level,
-      area: r.area as Area,
+      area: r.area,
       due: r.due as Due | null,
       title: (r.title ?? s.title ?? '').trim(),
       action: r.action,
@@ -123,6 +139,7 @@ export class ReportStore {
       round: s.kind === 'theme' || s.kind === 'finding' ? s.round : null,
       talk: s.kind === 'interview' ? s.talk : null,
       document: s.kind === 'document' ? r.highlight.document_id : null,
+      ...(s.kind === 'tech' && s.finding ? { review: reviewOf(s.finding) } : {}),
     };
   }
 

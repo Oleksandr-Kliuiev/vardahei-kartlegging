@@ -28,5 +28,7 @@ import { ReportService } from './report.service.js';
     ReportSources,
   ],
   controllers: [DocumentsController, InsightController, ReportController],
+  // «Teknisk» marks its findings and «Tiltaksplan» reads the approved items (2.30, 2.31).
+  exports: [InsightService, ReportStore],
 })
 export class InsightModule {}

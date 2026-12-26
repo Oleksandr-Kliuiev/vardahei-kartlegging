@@ -168,17 +168,29 @@ export class ClientsService {
     if ((await db.client.findUnique({ where: { id } }))?.kind !== 'client')
       throw new NotFoundException('Kunden finst ikkje.');
     const where = { client_id: id };
-    const [rounds, seminars, interviews, findings, tombstones, contacts, snapshots, documents] =
-      await Promise.all([
-        db.roundClient.count({ where }),
-        db.seminarClient.count({ where }),
-        interviewCountForClient(db, id),
-        db.finding.count({ where }),
-        db.deletionTombstone.count({ where }),
-        this.privacy.participants.clientCount(db, id),
-        this.privacy.clientSnapshotCount(db, id),
-        db.clientDocument.count({ where }),
-      ]);
+    const [
+      rounds,
+      seminars,
+      interviews,
+      findings,
+      tombstones,
+      contacts,
+      snapshots,
+      documents,
+      reviews,
+      actions,
+    ] = await Promise.all([
+      db.roundClient.count({ where }),
+      db.seminarClient.count({ where }),
+      interviewCountForClient(db, id),
+      db.finding.count({ where }),
+      db.deletionTombstone.count({ where }),
+      this.privacy.participants.clientCount(db, id),
+      this.privacy.clientSnapshotCount(db, id),
+      db.clientDocument.count({ where }),
+      db.techReview.count({ where }),
+      db.planAction.count({ where }),
+    ]);
     return {
       rounds,
       seminars,
@@ -186,6 +198,8 @@ export class ClientsService {
       contacts: contacts.total,
       history: snapshots + findings + tombstones,
       ...(documents ? { documents } : {}),
+      ...(reviews ? { reviews } : {}),
+      ...(actions ? { actions } : {}),
     };
   }
 
@@ -201,7 +215,7 @@ export class ClientsService {
       const ties = await this.ties(id, tx);
       if (Object.values(ties).some((n) => n > 0))
         throw new ConflictException(
-          'Kunden er knytt til rundar, seminar, samtalar, dokument eller kontaktar og kan ikkje slettast.',
+          'Kunden er knytt til rundar, seminar, samtalar, dokument, tekniske gjennomgangar, tiltak eller kontaktar og kan ikkje slettast.',
         );
       const { name } = await tx.client.delete({ where: { id } });
       await tx.auditLog.create({

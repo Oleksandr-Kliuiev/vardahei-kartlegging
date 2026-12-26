@@ -18,10 +18,10 @@ import { RapportKort } from './rapport-kort.js';
 import { Dialog } from './samtale-start.js';
 import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
 import {
-  AREAS,
+  areaName,
   active,
   klar,
-  OMR,
+  sortAreas,
   type ReportItem,
   SECTIONS,
   type Section,
@@ -329,10 +329,13 @@ export function KundeRapport({
     }
   }
 
+  // Names of their own in use in this report, offered on every card.
+  const areas = sortAreas(items.map((h) => h.area));
   const card = (h: Shown) => (
     <RapportKort
       key={h.id}
       h={h}
+      areas={areas}
       store={store}
       writing={writing.has(h.id)}
       onDraft={() => draft(h)}
@@ -342,9 +345,9 @@ export function KundeRapport({
   );
   const funn = items.filter((h) => h.level !== 'ok');
   const bra = items.filter((h) => h.level === 'ok');
-  const groups = AREAS.map(
+  const groups = sortAreas(funn.map((h) => h.area)).map(
     (a) => [a, funn.filter((h) => h.area === a).sort(byLevel)] as const,
-  ).filter(([, l]) => l.length);
+  );
   // As the sheet lists them: in the report, with a due and an action line.
   const actions = funn.filter((h) => h.included && h.available && h.action.trim());
   const tiltak = sections.funn && sections.tiltak ? actions.length : 0;
@@ -454,7 +457,7 @@ export function KundeRapport({
                       (groups.length
                         ? groups.map(([a, l]) => (
                             <div key={a} className="omr">
-                              <h3 className="omr-tittel">{OMR[a]}</h3>
+                              <h3 className="omr-tittel">{areaName(a)}</h3>
                               {l.map(card)}
                             </div>
                           ))

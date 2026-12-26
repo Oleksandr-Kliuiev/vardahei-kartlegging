@@ -74,6 +74,10 @@ const SamtaleRundePage = pageOnDemand(
 );
 const SeminarPage = pageOnDemand(async () => (await import('./seminar-page.js')).SeminarPage);
 const SurveysPage = pageOnDemand(async () => (await import('./surveys-page.js')).SurveysPage);
+const TiltakPage = pageOnDemand(async () => (await import('./tiltak-page.js')).TiltakPage);
+const SjekklisterPage = pageOnDemand(
+  async () => (await import('./sjekklister-page.js')).SjekklisterPage,
+);
 const VerkstadPage = pageOnDemand(async () => (await import('./verkstad-page.js')).VerkstadPage);
 const SettingsPage = pageOnDemand(async () => (await import('./settings-page.js')).SettingsPage);
 const VurderingPage = pageOnDemand(async () => (await import('./vurdering-page.js')).VurderingPage);
@@ -152,6 +156,7 @@ function FlyttRunde({ kind, rc }: { kind: 'resultat' | 'rapportar'; rc?: string 
 
 const INNSTILLINGAR_FANER = [
   ['/admin/settings', 'Innstillingar'],
+  ['/admin/settings/sjekklister', 'Sjekklister'],
   ['/admin/settings/vurdering', 'Korleis vi vurderer'],
 ] as const;
 
@@ -223,10 +228,11 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />);
-  // Deep links to the client's overview, findings, conversations, report and documents.
+  if (path === '/admin/tiltak') return page(<TiltakPage />);
+  // Deep links to the client's overview, findings, conversations, reviews, report, plan and documents.
   const client = match(
     path,
-    `/admin/clients/${ID}(?:/(innsikt|samtalar|dokument|rapport|til-kunden))?`,
+    `/admin/clients/${ID}(?:/(innsikt|samtalar|teknisk|dokument|rapport|tiltaksplan|til-kunden))?`,
   );
   if (client)
     return page(
@@ -284,6 +290,19 @@ export function resolve(path: string, search: string): Page {
         <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
         <SettingsPage />
       </>,
+    );
+  if (path === '/admin/settings/sjekklister')
+    return page(
+      <>
+        <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
+        <SjekklisterPage />
+      </>,
+      {
+        title: 'Sjekklister',
+        intro:
+          'Punkta ein teknisk gjennomgang kan starte med. Lag så mange lister du treng. Ein gjennomgang tek ein kopi, så det du endrar her, endrar ikkje dei som finst.',
+        doc: 'Sjekklister · Innstillingar',
+      },
     );
   if (path === '/admin/settings/vurdering')
     return page(

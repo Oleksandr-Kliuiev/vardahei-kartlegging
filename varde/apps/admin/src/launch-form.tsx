@@ -18,6 +18,7 @@ export function LaunchForm({
   versions,
   seminar,
   version,
+  preset,
   onLaunched,
   onCreated,
 }: {
@@ -26,6 +27,8 @@ export function LaunchForm({
   seminar?: { id: string; topic: string };
   /** The published version to start from («Start ein runde med v3» in the workshop). */
   version?: string | undefined;
+  /** The clients and the name from what was planned for them («Opplegg», 2.32); all can be changed. */
+  preset?: { clients: string[]; name: string } | undefined;
   onLaunched?: () => void;
   /** The round page takes over (its «Utsending» has the invitations); without it they show here. */
   onCreated?: (id: string, open: boolean) => void;
@@ -34,13 +37,14 @@ export function LaunchForm({
   const action = useAction();
   const deadlines: Record<string, { deadline: string }> = {};
   const draft = useFormDraft(
-    seminar ? null : 'round',
+    // Filled in from «Opplegg», it is no draft of its own: one begun for another round stays where it is.
+    seminar || preset ? null : 'round',
     {
-      selected: seminar ? clients.map((c) => c.id) : [],
+      selected: seminar ? clients.map((c) => c.id) : (preset?.clients ?? []),
       each: deadlines,
       common: '',
       open: false,
-      name: seminar ? `Etter seminaret: ${seminar.topic}`.slice(0, 200) : '',
+      name: seminar ? `Etter seminaret: ${seminar.topic}`.slice(0, 200) : (preset?.name ?? ''),
       version: version ?? '',
     },
     action.isPending,

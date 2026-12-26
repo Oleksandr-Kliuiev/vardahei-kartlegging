@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** What the server said beside the message: for a 409, what is there now. */
+    readonly body: unknown = null,
   ) {
     super(message);
   }
@@ -129,6 +131,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       response.status,
       typeof said === 'string' ? said : 'Noko gjekk gale. Prøv igjen.',
+      body,
     );
   }
   return (await response.json()) as T;

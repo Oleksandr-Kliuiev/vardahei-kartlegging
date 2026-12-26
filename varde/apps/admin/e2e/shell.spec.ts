@@ -13,7 +13,7 @@ test('non-member → 403 and no protected API access', async ({ page }) => {
   expect((await page.request.get('/api/admin/rounds')).status()).toBe(401);
 });
 // 2.20 (decision 1 of 06.11): «Samtalar» joins the places of the work, after «Seminar».
-test('eight places in menu order, back navigation and direct reload (2.17)', async ({ page }) => {
+test('nine places in menu order, back navigation and direct reload (2.17)', async ({ page }) => {
   await login(page);
   expect(
     await page.getByRole('navigation', { name: 'Hovudmeny' }).locator('a').allTextContents(),
@@ -24,6 +24,7 @@ test('eight places in menu order, back navigation and direct reload (2.17)', asy
     'Kundar',
     'Seminar',
     'Samtalar',
+    'Tiltak',
     'Personvern',
     'Innstillingar',
   ]);
@@ -33,6 +34,7 @@ test('eight places in menu order, back navigation and direct reload (2.17)', asy
     'Kundar',
     'Seminar',
     'Samtalar',
+    'Tiltak',
     'Personvern',
     'Innstillingar',
     'I dag',

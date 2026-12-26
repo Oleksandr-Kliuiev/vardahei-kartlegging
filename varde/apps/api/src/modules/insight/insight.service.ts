@@ -24,6 +24,7 @@ import {
   type Kind,
   type Level,
   type MarkInput,
+  PRIORITY_LEVEL,
   RATING_LEVEL,
   sourceOf,
   ZONE_LEVEL,
@@ -185,6 +186,8 @@ export class InsightService {
       title = q.status === 'ok' ? q.question.text : null;
     }
     if (h.kind === 'document') title = h.document?.name ?? null;
+    if (h.kind === 'tech' && ref.tech)
+      title = (await this.reports.sources.techFinding(client.id, ref.tech))?.title ?? null;
     return highlightView(h, title);
   }
 
@@ -211,6 +214,12 @@ export class InsightService {
       if (!finding)
         throw new NotFoundException('Funnet er ikkje med i det publiserte resultatet for kunden.');
       return FINDING_LEVEL[finding.level];
+    }
+    if (input.kind === 'tech') {
+      const finding = await this.reports.sources.techFinding(client.id, input.ref.tech);
+      if (!finding)
+        throw new NotFoundException('Funnet finst ikkje i ein ferdig teknisk gjennomgang.');
+      return PRIORITY_LEVEL[finding.priority] ?? 'bor';
     }
     const q = await this.interviews.question(client.id, input.ref.interview, input.ref.question);
     if (q.status === 'ok') return RATING_LEVEL[q.question.rating];

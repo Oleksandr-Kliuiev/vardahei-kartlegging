@@ -16,7 +16,7 @@ import { EventsService } from '../events/events.service.js';
 import { requestLedgerExport } from '../retention/ledger-signal.js';
 import { type Actor } from './insight.service.js';
 import { LEVELS } from './insight-input.js';
-import { AREAS, type Area } from './report-input.js';
+import { areaField } from './report-input.js';
 import { extract, MAX_FILE, passages } from './document-text.js';
 
 const fields = {
@@ -34,7 +34,7 @@ const selection = z.strictObject({
   start: z.number().int().min(0),
   end: z.number().int().positive(),
   level: z.enum(LEVELS),
-  area: z.enum(AREAS as [Area, ...Area[]]),
+  area: areaField,
 });
 const missing = () => new NotFoundException('Dokumentet finst ikkje hos denne kunden.');
 const tooLarge = () => new PayloadTooLargeException('Vel ei fil på høgst 20 MB.');

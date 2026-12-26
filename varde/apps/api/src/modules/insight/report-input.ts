@@ -21,8 +21,17 @@ export const OMR = {
   program: 'Programvare og lisensar',
   anna: 'Anna',
 } as const;
-export type Area = keyof typeof OMR;
-export const AREAS = Object.keys(OMR) as Area[];
+/** One of the seven, or a name of its own (23.12): what a client needs is not always foreseen. */
+export type Area = string;
+export const AREAS: readonly Area[] = Object.keys(OMR);
+export const areaName = (area: Area): string => (OMR as Record<string, string>)[area] ?? area;
+/** The areas in use in the order they are shown: the known ones, then the own names, «Anna» last. */
+export function sortAreas(used: Iterable<Area>): Area[] {
+  const own = new Set(used);
+  const known = AREAS.filter((a) => a !== 'anna' && own.has(a));
+  const free = [...own].filter((a) => !AREAS.includes(a)).sort((a, b) => a.localeCompare(b, 'nb'));
+  return [...known, ...free, ...(own.has('anna') ? ['anna'] : [])];
+}
 
 export const NAAR = {
   no: 'Så snart som mogleg',
@@ -60,12 +69,21 @@ export const ReportFieldInput = z.union([
 ]);
 export type ReportFieldInput = z.infer<typeof ReportFieldInput>;
 
-const area = z.enum(AREAS as [Area, ...Area[]]);
+/** «Nettverk» written by hand is the known area, not a second one with the same name. */
+export const areaField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine((a) => !/\p{Cc}/u.test(a))
+  .transform(
+    (a) => Object.entries(OMR).find(([, name]) => name.toLowerCase() === a.toLowerCase())?.[0] ?? a,
+  );
 const due = z.enum(DUES as [Due, ...Due[]]).nullable();
 const level = z.enum(LEVELS);
 export const ItemFieldInput = z.discriminatedUnion('field', [
   z.strictObject({ field: z.literal('included'), value: flag, expect: flag }),
-  z.strictObject({ field: z.literal('area'), value: area, expect: area }),
+  z.strictObject({ field: z.literal('area'), value: areaField, expect: areaField }),
   z.strictObject({ field: z.literal('due'), value: due, expect: due }),
   z.strictObject({ field: z.literal('level'), value: level, expect: level }),
   z.strictObject({ field: z.literal('title'), value: text(LINE), expect: text(LONG) }),

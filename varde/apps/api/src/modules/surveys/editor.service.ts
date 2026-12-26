@@ -196,6 +196,7 @@ export class EditorService {
             ? `Skjemaet er brukt i ${talks} ${talks === 1 ? 'samtalerunde' : 'samtalerunder'}. Slett dei først.`
             : `Skjemaet er brukt i ${rounds} ${rounds === 1 ? 'runde' : 'rundar'}, så det kan ikkje slettast.`,
         );
+      await this.unplanned(tx, id);
       const prefixes = t.versions.map((v) => editorMetricPrefix(v.id));
       const rules = await tx.findingRule.findMany({ select: { key: true, definition: true } });
       const used = rules.filter((r) =>
@@ -542,6 +543,14 @@ export class EditorService {
       return { id, template_id: found.template_id };
     });
   }
+  /** A survey planned for clients («Opplegg», 2.32) is in use: without it the plan would mean any survey. */
+  private async unplanned(tx: Prisma.TransactionClient, id: string) {
+    const n = await tx.clientActivity.count({ where: { template_id: id } });
+    if (n > 0)
+      throw new ConflictException(
+        `Skjemaet er planlagt for ${n} ${n === 1 ? 'kunde' : 'kundar'}. Ta det ut av opplegget deira først.`,
+      );
+  }
   /** Remove a draft from the trash for good; a survey with nothing left goes with it. */
   purge(id: string, who: string) {
     return this.prisma.$transaction(async (tx) => {
@@ -551,7 +560,10 @@ export class EditorService {
       await tx.$queryRaw`SELECT id FROM survey_template WHERE id = ${found.template_id}::uuid FOR UPDATE`;
       await tx.templateVersion.delete({ where: { id } });
       const left = await tx.templateVersion.count({ where: { template_id: found.template_id } });
-      if (left === 0) await tx.surveyTemplate.delete({ where: { id: found.template_id } });
+      if (left === 0) {
+        await this.unplanned(tx, found.template_id);
+        await tx.surveyTemplate.delete({ where: { id: found.template_id } });
+      }
       await this.audit(tx, who, 'purge', id);
       return { id, survey_removed: left === 0 };
     });

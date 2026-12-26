@@ -179,7 +179,7 @@ it('keeps originals per client, resolves only valid offsets, and excludes intern
     { end: 9999 },
     { start: -1 },
     { end: view.text.indexOf('🔐') + 1 },
-    { area: 'unknown' },
+    { area: '' },
     { excerpt: 'forged' },
   ]) {
     expect((await t.call('POST', url + '/highlights', { ...mark, ...patch })).statusCode).toBe(400);

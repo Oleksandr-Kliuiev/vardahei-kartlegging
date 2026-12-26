@@ -49,6 +49,9 @@ describe('conversations stay in their own module (2.20)', () => {
       // 2.24: what a report draft may use of one marked question (rating, «Konklusjon og tiltak», the
       // chosen catalogue actions); never the answer, the notes or the people.
       'modules/interviews/interview-draft.ts',
+      // 2.32: that a conversation took place, and when, for «Opplegg»: the client, the day and the state,
+      // never who sat there or what was said (the test below holds it to that).
+      'modules/interviews/interview-facts.ts',
       // 2.23: what «Innsikt» on the client page shows of a conversation; the insight module asks it.
       'modules/interviews/interview-insight.ts',
       'modules/interviews/interview-move.ts',
@@ -60,7 +63,7 @@ describe('conversations stay in their own module (2.20)', () => {
     ]);
   });
 
-  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, a deleted seminar (reopening its actions) and «Innsikt» (2.23) import it', () => {
+  it('outside it, only the app module, retention (forget, ledger, handover) the check before deleting a client, a deleted seminar (reopening its actions), «Innsikt» (2.23) and «Opplegg» (2.32) import it', () => {
     expect(
       files
         .filter((f) => !f.path.startsWith('modules/interviews/'))
@@ -79,6 +82,8 @@ describe('conversations stay in their own module (2.20)', () => {
       // (interview-insight.ts, interview-draft.ts), never the conversation tables.
       'modules/insight/report-draft.ts',
       'modules/insight/report-sources.ts',
+      // 2.32: when the last conversation was held (interview-facts.ts), to say when the next one is due.
+      'modules/plans/activities.service.ts',
       'modules/retention/forget.service.ts',
       'modules/retention/handover.ts',
       'modules/retention/ledger.ts',
@@ -86,6 +91,18 @@ describe('conversations stay in their own module (2.20)', () => {
       'modules/seminars/seminars.service.ts',
     ]);
   });
+});
+
+it('«Opplegg» learns of a conversation its day and its state, nothing else (2.32)', () => {
+  const facts = files.find((f) => f.path === 'modules/interviews/interview-facts.ts')!.text;
+  const code = facts.replace(/^\s*(?:\/\/|\*|\/\*\*).*$/gm, '');
+  expect([...code.matchAll(/select: \{([^}]*)\}/g)].map((m) => m[1]!.trim())).toEqual([
+    'client_id: true, held_on: true, done_at: true, status: true',
+  ]);
+  const plans = files.find((f) => f.path === 'modules/plans/activities.service.ts')!.text;
+  expect([...plans.matchAll(/from '[./]+interviews\/([^']+)'/g)].map((m) => m[1])).toEqual([
+    'interview-facts.js',
+  ]);
 });
 
 describe('the boundary «samtale → client report» (2.24)', () => {

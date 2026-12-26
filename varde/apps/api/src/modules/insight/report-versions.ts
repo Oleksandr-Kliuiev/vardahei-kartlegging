@@ -12,6 +12,8 @@ function fingerprints(sheet: Sheet) {
   return {
     ramme: digest({ title, meta, footer, sprak }),
     ...Object.fromEntries(SECTIONS.map((k) => [k, sheet[k] === null ? null : digest(sheet[k])])),
+    // The control points (2.30) stand under «Nøkkeltal»: a change of them is a change there.
+    ...(sheet.kontroll ? { tal: digest([sheet.tal, sheet.kontroll]) } : {}),
   };
 }
 

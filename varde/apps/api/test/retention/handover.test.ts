@@ -79,10 +79,13 @@ it('AES-256 ZIP contains all client common and leader rows, including anonymous 
     'LES-MEG.txt',
     'hogdepunkt.csv',
     'leiar.csv',
+    'opplegg.csv',
     'rapport.csv',
     'samla.csv',
     'samtalar.csv',
     'svar.csv',
+    'teknisk.csv',
+    'tiltaksplan.csv',
   ]);
   // 2.20: no conversations in this fixture, so samtalar.csv is the header alone; 2.23: nor highlights.
   expect(files['samtalar.csv']).toMatch(/^﻿Samtalerunde;Dato;Nr;Spørsmål;/);

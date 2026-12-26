@@ -148,6 +148,32 @@ export function interviewDraft(s: DraftSource, tone: Tone, ok: boolean, ordsett:
   };
 }
 
+/** The advice of a finding as the one action line of the report: whole sentences up to its length. */
+export function adviceLine(advice: string, max = 300): string {
+  const t = advice.trim().replace(/\s+/g, ' ');
+  if (t.length <= max) return sentence(t);
+  const end = [...t.slice(0, max).matchAll(/[.!?](?=\s)/g)].at(-1)?.index;
+  return end === undefined ? `${t.slice(0, max - 1).trimEnd()}…` : t.slice(0, end + 1);
+}
+
+/** A finding of a technical review (2.30): what was found and where, in the words of the review; the advice
+ * is the action line. «Utfyllande», or an advice too long for the line, gives the advice under it too. */
+export function techDraft(
+  f: { title: string; place: string; detail: string; advice: string },
+  tone: Tone,
+  ok: boolean,
+  source: string,
+): Draft {
+  const line = adviceLine(f.advice);
+  const more = tone === 'lang' || line.length < sentence(f.advice).length;
+  const said = join(f.detail || f.title, f.place ? `Dette gjeld: ${f.place}` : '');
+  return {
+    comment: more ? join(said, f.advice) : said,
+    action: ok ? '' : line,
+    note: source,
+  };
+}
+
 /** The length of a draft (the concept's `generer`): an empty comment gets the report's length; writing
  * again turns the item's last length round. */
 export function lengthOf(comment: string, last: string | null, tone: Tone): Tone {

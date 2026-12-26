@@ -82,7 +82,7 @@ describe('admin shell', () => {
     await settle();
     expect(count()).toBe(before + 1);
   });
-  it('loads the member name with same-origin credentials and navigates eight places using history', async () => {
+  it('loads the member name with same-origin credentials and navigates nine places using history', async () => {
     view = mount(<App />);
     await settle();
     expect(view.div.textContent).toContain('Syntetisk admin');
@@ -98,6 +98,7 @@ describe('admin shell', () => {
       'Kundar',
       'Seminar',
       'Samtalar',
+      'Tiltak',
       'Personvern',
       'Innstillingar',
     ]);

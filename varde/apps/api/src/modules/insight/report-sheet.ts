@@ -9,17 +9,18 @@
 // fingerprint of the print sheet (the read-through mark) changes with it.
 import type { Level } from './insight-input.js';
 import {
-  AREAS,
   type Area,
+  areaName,
   DUES,
   type Due,
   KJELDE,
   NAAR,
-  OMR,
+  sortAreas,
   type Section,
   type Status,
 } from './report-input.js';
 import { listText } from './report-draft.js';
+import { byGroup, lastSeen, type Point } from '../plans/tech-checks.js';
 import {
   type DocSprak,
   levelWord,
@@ -49,6 +50,8 @@ export interface SheetItem {
   talk: { id: string; held_on: string | null } | null;
   /** Internal grouping key only. No document metadata is printed. */
   document?: string | null;
+  /** The technical review a finding is of (2.30), with its control points. */
+  review?: { id: string; held_on: string | null; points: readonly Point[] } | null;
 }
 export interface SheetRound {
   id: string;
@@ -180,6 +183,15 @@ export function composeSheet(input: SheetInput) {
     ? `${documents === 1 ? 'eitt' : documents} dokument frå den tekniske kartlegginga`
     : null;
 
+  const reviews = [
+    ...new Map(a.flatMap((h) => (h.review ? [[h.review.id, h.review]] : []))).values(),
+  ].sort((x, y) => (x.held_on ?? '').localeCompare(y.held_on ?? ''));
+  // What was looked at, by group, over the reviews the report uses: each point as it was seen last. The key is
+  // there only when there is such a review: a sheet without one is the same sheet, with the same
+  // fingerprint, as before 2.30.
+  const seen = input.sections.tal ? byGroup(lastSeen(reviews.map((r) => r.points))) : [];
+  const kontroll = seen.length ? seen.map(({ group, ...c }) => ({ area: group, ...c })) : null;
+
   let samandrag: string | null = null;
   if (input.sections.samandrag) {
     if (!a.length) samandrag = EMPTY;
@@ -194,6 +206,11 @@ export function composeSheet(input: SheetInput) {
           ? ['ein samtale med leiinga']
           : talks.length
             ? [`${talks.length} samtalar med leiinga`]
+            : []),
+        ...(reviews.length === 1
+          ? ['ein teknisk gjennomgang']
+          : reviews.length
+            ? [`${reviews.length} tekniske gjennomgangar`]
             : []),
         ...(material ? [material] : []),
       ];
@@ -239,16 +256,16 @@ export function composeSheet(input: SheetInput) {
           .map((h) => ({
             item: h.id,
             due: due ? NAAR[due] : 'Utan frist',
-            area: OMR[h.area],
+            area: areaName(h.area),
             action: h.action.trim(),
           })),
       )
     : [];
 
   const groups = input.sections.funn
-    ? AREAS.flatMap((area) => {
+    ? sortAreas(funn.map((h) => h.area)).map((area) => {
         const list = funn.filter((h) => h.area === area).sort(byLevel);
-        return list.length ? [{ area, title: OMR[area], blocks: list.map(block) }] : [];
+        return { area, title: areaName(area), blocks: list.map(block) };
       })
     : [];
 
@@ -271,6 +288,10 @@ export function composeSheet(input: SheetInput) {
       ...talks.map((t) => ({
         text: t.held_on ? 'ein samtale med leiinga {day}' : 'ein samtale med leiinga',
         day: t.held_on,
+      })),
+      ...reviews.map((r) => ({
+        text: r.held_on ? 'ein teknisk gjennomgang {day}' : 'ein teknisk gjennomgang',
+        day: r.held_on,
       })),
       ...(material ? [{ text: material, day: null }] : []),
     ];
@@ -299,6 +320,7 @@ export function composeSheet(input: SheetInput) {
     meta: [input.client, monthOf(input.now), ...(input.print ? [] : ['Utkast'])].join(' · '),
     samandrag,
     tal,
+    ...(kontroll ? { kontroll } : {}),
     tiltak: tiltak.length ? tiltak : null,
     funn: groups.length ? groups : null,
     bra: input.sections.bra && bra.length ? bra.map(block) : null,

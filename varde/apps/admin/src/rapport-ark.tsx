@@ -94,6 +94,33 @@ export function RapportArk({
           </div>
         </div>
       )}
+      {sheet.kontroll && (
+        <div>
+          <h3>Dette kontrollerte vi</h3>
+          <div className="a-tabell-boks">
+            <table className="a-tabell a-kontroll">
+              <thead>
+                <tr>
+                  <th scope="col">Område</th>
+                  <th scope="col">I orden</th>
+                  <th scope="col">Avvik</th>
+                  <th scope="col">Ikkje kontrollert</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.kontroll.map((k) => (
+                  <tr key={k.area}>
+                    <td>{k.area}</td>
+                    <td data-kolonne="I orden">{k.ok}</td>
+                    <td data-kolonne="Avvik">{k.avvik}</td>
+                    <td data-kolonne="Ikkje kontrollert">{k.ukjent}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {sheet.tiltak && (
         <div>
           <h3>Prioriterte tiltak</h3>

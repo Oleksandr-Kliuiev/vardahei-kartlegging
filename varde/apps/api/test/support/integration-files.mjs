@@ -1,6 +1,9 @@
 // Integration test files (Postgres). Excluded from `pnpm test`, run by `pnpm test:integration`.
 export const INTEGRATION_FILES = [
   'test/surveys/editor.test.ts',
+  'test/plans/tech.test.ts',
+  'test/plans/plan.test.ts',
+  'test/plans/activities.test.ts',
   'test/surveys/library.test.ts',
   'test/surveys/sprak.test.ts',
   'test/surveys/vurdering.test.ts',

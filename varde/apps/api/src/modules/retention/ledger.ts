@@ -5,6 +5,7 @@ import { PrivacyService } from '../privacy/privacy.service.js';
 import { applyDocumentLedger } from '../insight/documents-retention.js';
 import { applyHighlightLedger } from '../insight/insight-retention.js';
 import { applyReportLedger } from '../insight/report-retention.js';
+import { applyPlanLedger } from '../plans/plan-retention.js';
 import { applyInterviewLedger } from '../interviews/interview-retention.js';
 
 @Injectable()
@@ -20,8 +21,8 @@ export class DeletionLedger {
       orderBy: [{ source_id: 'asc' }, { part: 'asc' }],
     });
   }
-  /** Responses, (3.1) seminar contacts, (2.20) conversations, (2.23) highlights and (2.24) reports
-   * deleted on request; returns how many rows went. */
+  /** Responses, (3.1) seminar contacts, (2.20) conversations, (2.23) highlights, (2.24) reports
+   * and (2.30) technical reviews and plans deleted on request; returns how many rows went. */
   async applyToDatabase(tx: Prisma.TransactionClient) {
     return (
       (await this.privacy.store.applyLedger(tx)) +
@@ -29,7 +30,8 @@ export class DeletionLedger {
       (await applyInterviewLedger(tx)) +
       (await applyReportLedger(tx)) +
       (await applyHighlightLedger(tx)) +
-      (await applyDocumentLedger(tx))
+      (await applyDocumentLedger(tx)) +
+      (await applyPlanLedger(tx))
     );
   }
   apply() {

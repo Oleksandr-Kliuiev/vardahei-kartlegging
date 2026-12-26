@@ -33,7 +33,7 @@ export interface Section {
   /** Has pages below its URL (`/admin/rounds/<round>`). */
   sub?: boolean;
 }
-/** Six workspaces and two sections below. Each object has its own page. */
+/** Seven workspaces and two sections below. Each object has its own page. */
 export const SECTIONS: Section[] = [
   { url: '/admin', label: 'I dag', icon: 'heim' },
   {
@@ -74,6 +74,14 @@ export const SECTIONS: Section[] = [
     intro:
       'Samtalar med nøkkelpersonar hos kundane, runde for runde. Opne runda for å finne kunden og starte samtalen.',
     sub: true,
+  },
+  {
+    // 2.31: what is done about the findings, for every client.
+    url: '/admin/tiltak',
+    label: 'Tiltak',
+    icon: 'tiltak',
+    intro:
+      'Kva som er planlagt for kundane, og tiltaka de har avtalt: kva som er over tida, og kva som kjem.',
   },
   {
     url: '/admin/personvern',

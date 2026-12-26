@@ -7,6 +7,7 @@
 // the client gets (Eitt språk, 2.29) are read once per request too, so one sheet speaks one language.
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type DraftResult, InterviewDraft } from '../interviews/interview-draft.js';
 import { InterviewInsight } from '../interviews/interview-insight.js';
@@ -55,8 +56,14 @@ export type Resolved = (
       question: string;
     }
   | { kind: 'document'; available: true; title: string; excerpt: string }
+  | { kind: 'tech'; available: boolean; title: string | null; finding: TechSource | null }
   | { kind: 'other'; available: false; title: null }
 ) & { mark: string | null; former?: string | null };
+
+/** A finding of a done technical review (2.30) with the review it is of. */
+export type TechSource = Prisma.TechFindingGetPayload<{
+  include: { review: { select: { id: true; name: true; held_on: true; points: true } } };
+}>;
 
 const markOf = (...said: (string | number | null)[]) =>
   createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 32);
@@ -152,9 +159,28 @@ export class ReportSources {
             mark: markOf('document', doc.digest, from, to),
           };
       }
+      if (h.kind === 'tech' && ref.tech) {
+        const f = await this.techFinding(client.id, ref.tech);
+        return {
+          kind: 'tech',
+          available: !!f,
+          title: f?.title ?? null,
+          finding: f,
+          mark: f ? markOf('tech', f.title, f.priority, f.place, f.detail, f.advice) : null,
+        };
+      }
       return { kind: 'other', available: false, title: null, mark: null };
     };
     return { block, resolve, latest: () => (newest ??= this.rounds.latest(client)), sprak };
+  }
+
+  /** A finding the client may be told about: of this client, in a review that is done (2.30). A review that
+   * is opened again takes its findings out of the report until it is done once more. */
+  techFinding(client: string, id: string): Promise<TechSource | null> {
+    return this.prisma.techFinding.findFirst({
+      where: { id, kind: 'funn', review: { client_id: client, status: 'done' } },
+      include: { review: { select: { id: true, name: true, held_on: true, points: true } } },
+    });
   }
 
   /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */

@@ -149,6 +149,16 @@ const P = {
       d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
     />,
   ],
+  // «Tiltak» (2.31): what is to be done and what is ticked off; «Teknisk» (2.30): what was looked at.
+  tiltak: [
+    <path key="a" d="M4 6.5l1.8 1.8L9 5M4 13.5l1.8 1.8L9 12" />,
+    <path key="b" d="M12.5 7H20M12.5 14H20M12.5 19.5H20" />,
+  ],
+  teknisk: [
+    <rect key="a" x="3" y="4" width="18" height="7" rx="2" />,
+    <rect key="b" x="3" y="13" width="18" height="7" rx="2" />,
+    <path key="c" d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />,
+  ],
   t_single: [
     <circle key="a" cx="12" cy="12" r="8.5" />,
     <circle key="b" cx="12" cy="12" r="3.2" />,

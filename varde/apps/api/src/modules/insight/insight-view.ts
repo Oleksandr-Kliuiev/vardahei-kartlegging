@@ -75,6 +75,7 @@ const ORIGIN: Record<string, 'runde' | 'samtale' | 'dok'> = {
   interview: 'samtale',
   document: 'dok',
   manual: 'dok',
+  tech: 'dok',
 };
 
 export function highlightView(h: Stored, title: string | null) {

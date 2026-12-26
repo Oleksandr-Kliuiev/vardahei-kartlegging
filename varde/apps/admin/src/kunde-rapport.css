@@ -195,3 +195,23 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
   .rapport-bygg .a-funn.vis { animation: rapport-fokus var(--t-move) var(--ease-inn); }
   @keyframes rapport-fokus { from { transform: translateX(5px); } }
 }
+
+/* «Dette kontrollerte vi» (2.30): three counts per area, each with its word on a phone. */
+.a-kontroll :is(th, td):not(:first-child) {
+  text-align: end;
+  width: 17%;
+  font-variant-numeric: tabular-nums;
+}
+@media screen and (max-width: 640px) {
+  .a-kontroll td:not(:first-child) {
+    display: flex;
+    justify-content: space-between;
+    width: auto;
+    font-size: 13px;
+    color: #242729;
+  }
+  .a-kontroll td[data-kolonne]::before {
+    content: attr(data-kolonne);
+    color: #63666a;
+  }
+}

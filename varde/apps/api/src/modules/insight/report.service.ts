@@ -16,7 +16,6 @@ import { latestVersion, recordVersion, versionView } from './report-versions.js'
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import {
-  type Area,
   type Due,
   type ItemFieldInput,
   type ReportFieldInput,
@@ -83,7 +82,7 @@ export class ReportService {
           level: r.highlight.level as Level,
           included: r.included,
           available: s.available,
-          area: r.area as Area,
+          area: r.area,
           due: r.due as Due | null,
           title: r.title ?? s.title ?? '',
           title_default: s.title,

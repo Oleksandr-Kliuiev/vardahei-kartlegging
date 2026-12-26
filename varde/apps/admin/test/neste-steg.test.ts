@@ -3,6 +3,8 @@ import { nextStep } from '../src/neste-steg.js';
 import type { Report } from '../src/rapport-models.js';
 import type { ClientInterview } from '../src/samtale-models.js';
 import type { Round } from '../src/models.js';
+import type { Opplegg } from '../src/opplegg-models.js';
+import type { Plan, ReviewHead } from '../src/tiltak-models.js';
 
 const base = { client: 'demo', talks: [], rounds: [] };
 const waiting = { title: 'Referat', under: 'Oppfølging', to: '/admin/samtalar/1/referat' };
@@ -94,4 +96,92 @@ it('says the same about a round as «I dag», and opens the client in it', () =>
   for (const over of [{}, { status: 'draft' }])
     expect(step({ status: 'draft' }, undefined, over)?.title).toBe('Opne for svar');
   expect(step({ status: 'closed' }, 3)).toBeNull();
+});
+
+it('goes on from the technical review to the plan, and a late measure comes first', () => {
+  const review = (over: object) =>
+    ({
+      id: 'g',
+      name: 'Synfaring',
+      status: 'done',
+      findings: { hog: 1, middels: 0, lag: 0 },
+      ...over,
+    }) as unknown as ReviewHead;
+  const plan = (progress: object, over: object = {}) =>
+    ({
+      plan: { agreed_on: null, next_review_on: null },
+      progress: { total: 0, done: 0, doing: 0, open: 0, overdue: 0, ...progress },
+      actions: [],
+      candidates: [],
+      ...over,
+    }) as unknown as Plan;
+  const sent = report({ sent: saved });
+  const step = (over: object) => nextStep({ ...base, ...over });
+  expect(step({ reviews: [review({ status: 'draft' })] })).toMatchObject({
+    title: 'Gjer ferdig den tekniske gjennomgangen',
+    to: '/admin/clients/demo/teknisk?gjennomgang=g',
+  });
+  expect(step({ reviews: [review({})] })?.title).toBe('Ta funna med i kunderapporten');
+  // The report has something of it: from there the plan is next.
+  expect(
+    step({ reviews: [review({})], report: sent, plan: plan({}, { candidates: [{}, {}] }) }),
+  ).toMatchObject({ title: 'Lag tiltaksplanen', detail: '2 tilrådingar er klare for planen.' });
+  const going = { total: 4, done: 1, open: 3 };
+  expect(step({ report: sent, plan: plan(going) })?.title).toBe('Avtal planen med kunden');
+  const agreed = { agreed_on: '2026-12-20', next_review_on: null };
+  expect(step({ report: sent, plan: plan(going, { plan: agreed }) })?.title).toBe(
+    'Avtal neste statusmøte',
+  );
+  expect(step({ report: sent, plan: plan({ total: 4, done: 4 }, { plan: agreed }) })).toBeNull();
+  expect(step({ report: report({}), waiting, plan: plan({ ...going, overdue: 1 }) })).toMatchObject(
+    {
+      title: 'Følg opp tiltaka som er over fristen',
+      to: '/admin/clients/demo/tiltaksplan',
+    },
+  );
+});
+
+it('asks a client that only gets surveys for nothing but the survey', () => {
+  const activity = (over: object) => ({
+    id: 'o',
+    kind: 'runde',
+    title: 'Undersøking blant tilsette',
+    template: null,
+    every_months: 6,
+    last: '2026-06-20',
+    next: '2026-12-20',
+    state: 'planned',
+    ...over,
+  });
+  const opplegg = (...activities: object[]) => ({ activities, other: [] }) as unknown as Opplegg;
+  const answered = [round({ status: 'closed' }, { status: 'closed', has_data: true })];
+  const done = {
+    id: 'g',
+    name: 'Synfaring',
+    status: 'done',
+    findings: { hog: 1, middels: 0, lag: 0 },
+  } as unknown as ReviewHead;
+  const step = (o: Opplegg | undefined, over: object = {}) =>
+    nextStep({ ...base, rounds: answered, opplegg: o, ...over });
+  // Without a plan for the client the report is what comes, as before.
+  expect(step(undefined)?.title).toBe('Sjå etter høgdepunkt');
+  expect(step(opplegg(activity({})))).toBeNull();
+  expect(step(opplegg(activity({})), { reviews: [done] })).toBeNull();
+  // The report is not asked for, but what the review advises is.
+  const plan = { candidates: [{}], actions: [], progress: { total: 0 } } as unknown as Plan;
+  expect(step(opplegg(activity({})), { reviews: [done], plan })?.title).toBe('Lag tiltaksplanen');
+  const late = step(opplegg(activity({ state: 'late' })));
+  expect(late).toMatchObject({
+    title: 'Tid for: Undersøking blant tilsette',
+    action: 'Start runde',
+  });
+  expect(late!.to).toMatch(/^\/admin\/rounds\?ny=1&kundar=demo&namn=/);
+  // An open round past its deadline is more urgent than something of its own that is late.
+  const open = [round({ deadline: day(-1) })];
+  const own = opplegg(activity({ kind: 'anna', title: 'Øving', state: 'late' }));
+  expect(step(own, { rounds: open })?.title).toBe('Steng for svar eller flytt fristen');
+  // Something Varde has no place for leads to the plan of the client itself.
+  expect(step(opplegg(activity({ kind: 'anna', title: 'Øving', state: 'soon' })))?.to).toBe(
+    '/admin/clients/demo#kunde-opplegg',
+  );
 });

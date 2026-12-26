@@ -16,6 +16,8 @@ export interface ClientTies {
   contacts: number;
   history: number;
   documents?: number;
+  reviews?: number;
+  actions?: number;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -28,6 +30,8 @@ export function tiesText(t: ClientTies) {
     t.interviews && count(t.interviews, 'samtale', 'samtalar'),
     t.contacts && count(t.contacts, 'kontakt', 'kontaktar'),
     t.documents && count(t.documents, 'dokument', 'dokument'),
+    t.reviews && count(t.reviews, 'teknisk gjennomgang', 'tekniske gjennomgangar'),
+    t.actions && count(t.actions, 'tiltak', 'tiltak'),
     t.history && 'tidlegare resultat',
   ].filter((p): p is string => !!p);
   return parts.length < 2

@@ -20,8 +20,23 @@ export const OMR = {
   program: 'Programvare og lisensar',
   anna: 'Anna',
 } as const;
-export type Area = keyof typeof OMR;
-export const AREAS = Object.keys(OMR) as Area[];
+/** One of the seven, or a name of its own (23.12). */
+export type Area = string;
+export const AREAS: readonly Area[] = Object.keys(OMR);
+export const areaName = (a: Area): string => (OMR as Record<string, string>)[a] ?? a;
+/** «Nettverk» by its name is the known area; anything else is a name of its own. */
+export const areaKey = (name: string): Area =>
+  Object.entries(OMR).find(([, n]) => n.toLowerCase() === name.trim().toLowerCase())?.[0] ??
+  name.trim();
+/** The areas in use as they are shown: the known ones in order, then the own names, «Anna» last. */
+export function sortAreas(used: Iterable<Area>): Area[] {
+  const own = new Set(used);
+  return [
+    ...AREAS.filter((a) => a !== 'anna' && own.has(a)),
+    ...[...own].filter((a) => !AREAS.includes(a)).sort((a, b) => a.localeCompare(b, 'nb')),
+    ...(own.has('anna') ? ['anna'] : []),
+  ];
+}
 export const NAAR = {
   no: 'Så snart som mogleg',
   tre: 'Innan tre månader',
@@ -93,6 +108,8 @@ export interface Sheet {
     respondents: number | null;
     follow: number;
   } | null;
+  /** What was looked at in the technical review the report uses, by area (2.30); absent without one. */
+  kontroll?: { area: string; ok: number; avvik: number; ukjent: number; total: number }[];
   tiltak: { item: string; due: string; area: string; action: string }[] | null;
   funn: { area: Area; title: string; blocks: SheetBlock[] }[] | null;
   bra: SheetBlock[] | null;
