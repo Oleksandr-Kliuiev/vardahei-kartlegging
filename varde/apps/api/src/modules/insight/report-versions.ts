@@ -1,9 +1,30 @@
 import { createHash } from 'node:crypto';
-import type { ClientReportExport, Prisma } from '@prisma/client';
+import { type ClientReportExport, Prisma } from '@prisma/client';
 import { SECTIONS } from './report-input.js';
 import type { Sheet } from './report-sheet.js';
 
 type Print = { mark: string; sheet: Sheet };
+
+/** What is kept of a saved version (2.41, decision of 24.12): the sheet the client was given, and what was known
+ * by then, for the next report to compare with. `format` is for a sheet that will look otherwise some day. */
+export interface Kept {
+  format: 1;
+  sheet: Sheet;
+  /** The latest round of each survey, and the done technical reviews. */
+  rounds: string[];
+  reviews: string[];
+}
+export const keptOf = (json: Prisma.JsonValue | null): Kept | null =>
+  (json as { format?: unknown } | null)?.format === 1 ? (json as unknown as Kept) : null;
+
+/** Of a version saved before sheets were kept: the points to follow up that were in it, written down when the
+ * report was ended. Enough to say what became of them; not a sheet to open. */
+export interface Noted {
+  format: 0;
+  points: { item: string; title: string }[];
+}
+export const notedOf = (json: Prisma.JsonValue | null): Noted | null =>
+  (json as { format?: unknown } | null)?.format === 0 ? (json as unknown as Noted) : null;
 
 function fingerprints(sheet: Sheet) {
   const digest = (value: unknown) =>
@@ -11,7 +32,11 @@ function fingerprints(sheet: Sheet) {
   const { title, meta, footer, sprak } = sheet;
   return {
     ramme: digest({ title, meta, footer, sprak }),
-    ...Object.fromEntries(SECTIONS.map((k) => [k, sheet[k] === null ? null : digest(sheet[k])])),
+    ...(sheet.intro ? { intro: digest(sheet.intro) } : {}),
+    ...Object.fromEntries(
+      SECTIONS.flatMap((k) => (sheet[k] == null ? [] : [[k, digest(sheet[k])]])),
+    ),
+    ...(sheet.orden ? { bra: digest([sheet.bra, sheet.orden]) } : {}),
     // The control points (2.30) stand under «Nøkkeltal»: a change of them is a change there.
     ...(sheet.kontroll ? { tal: digest([sheet.tal, sheet.kontroll]) } : {}),
   };
@@ -19,7 +44,12 @@ function fingerprints(sheet: Sheet) {
 
 // Compare any two versions in the UI with equality labels valid for this one response.
 // Neither the historic section hashes nor the material they describe leave the server.
-export function versionView(history: ClientReportExport[], print: Print, approved: boolean) {
+export function versionView(
+  history: ClientReportExport[],
+  number: number,
+  print: Print,
+  approved: boolean,
+) {
   const labels = new Map<string, number>();
   function parts(json: Prisma.JsonValue) {
     if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
@@ -31,15 +61,20 @@ export function versionView(history: ClientReportExport[], print: Print, approve
       }),
     );
   }
-  const current = approved && history[0]?.mark === print.mark ? history[0] : null;
+  // Of the report being worked on: the last version of an ended one is not a version of this.
+  const own = history.filter((v) => v.number === number);
+  const current = approved && own[0]?.mark === print.mark ? own[0] : null;
   return {
     version: current?.version ?? null,
-    previous_sent_at: current?.sent_at ? null : (history.find((v) => v.sent_at)?.sent_at ?? null),
+    previous_sent_at: current?.sent_at ? null : (own.find((v) => v.sent_at)?.sent_at ?? null),
     exported: current ? { by: current.exported_by, at: current.exported_at } : null,
     sent: current?.sent_at ? { by: current.sent_by, at: current.sent_at } : null,
     parts: parts(fingerprints(print.sheet)),
     history: history.map((v) => ({
       version: v.version,
+      number: v.number,
+      /** The sheet is kept: it can be opened and printed again. */
+      kept: keptOf(v.sheet) !== null,
       at: v.exported_at,
       by: v.exported_by,
       sent: v.sent_at ? { at: v.sent_at, by: v.sent_by } : null,
@@ -58,9 +93,26 @@ export async function recordVersion(
   report_id: string,
   print: Print,
   by: string,
+  report: { number: number; rounds: string[]; reviews: string[] },
 ) {
+  const { number, rounds, reviews } = report;
+  const kept: Kept = { format: 1, sheet: print.sheet, rounds, reviews };
+  const sheet = kept as unknown as Prisma.InputJsonValue;
   const previous = await latestVersion(tx, report_id);
-  if (previous?.mark === print.mark) return previous;
+  if (previous?.mark === print.mark && previous.number === number) {
+    // Saved before sheets were kept, and still the same: it is kept from now on.
+    if (!keptOf(previous.sheet))
+      await tx.clientReportExport.update({
+        where: { report_id_version: { report_id, version: previous.version } },
+        data: { sheet },
+      });
+    return previous;
+  }
+  // A version replaced before it was sent was never the client's: its texts go (the row stays).
+  await tx.clientReportExport.updateMany({
+    where: { report_id, number, sent_at: null },
+    data: { sheet: Prisma.DbNull },
+  });
   const exported_at = new Date();
   const version = (previous?.version ?? 0) + 1;
   const data = { exported_at, exported_by: by, sent_at: null, sent_by: null };
@@ -69,6 +121,14 @@ export async function recordVersion(
     data: { ...data, exported_mark: print.mark, sent_mark: null },
   });
   return tx.clientReportExport.create({
-    data: { ...data, report_id, version, mark: print.mark, parts: fingerprints(print.sheet) },
+    data: {
+      ...data,
+      report_id,
+      version,
+      number,
+      sheet,
+      mark: print.mark,
+      parts: fingerprints(print.sheet),
+    },
   });
 }

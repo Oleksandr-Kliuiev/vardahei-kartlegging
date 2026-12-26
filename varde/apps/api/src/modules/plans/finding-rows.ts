@@ -21,6 +21,10 @@ export interface FindingRow {
   title: string;
   /** What to do about it, in the words the portal has; empty when somebody has to write it. */
   advice: string;
+  /** What the client reads under it (2.41); empty when there are no words, or somebody has written some. */
+  why: string;
+  /** To Vardahei: how it is done. Never the client's. */
+  note: string;
   place: string;
   /** More of what was found: the question of a conversation, the details of a review. */
   detail: string;
@@ -33,6 +37,10 @@ export interface FindingRow {
   rule?: string;
   /** What somebody wrote for it in the report, which goes when the highlight is deleted; null: nothing. */
   saved: { version: string; fields: string } | null;
+  /** It was in a report that is ended (2.41): what was written for it is kept there. */
+  ended?: boolean;
+  /** Of an earlier round or conversation than the one the list is of: it is here because it is in the report. */
+  older?: boolean;
   /** A theme of the survey: the released numbers. */
   score?: { zone: number; mean: number; critical: number | null };
 }
@@ -46,10 +54,13 @@ export interface Marked {
   /** What its source says now, when the list does not say it; null too when the source no longer gives it. */
   title: string | null;
   ref: Record<string, unknown>;
-  item: { included: boolean; title: string | null; action: string } | null;
+  item: { included: boolean; title: string | null; action: string; comment: string } | null;
+  ended: boolean;
+  /** A later round or conversation has measured the same since. */
+  older: boolean;
   saved: FindingRow['saved'];
 }
-export type Found = Omit<FindingRow, 'highlight' | 'in_report' | 'saved'>;
+export type Found = Omit<FindingRow, 'highlight' | 'in_report' | 'saved' | 'ended' | 'older'>;
 
 const RANK: Record<Level, number> = { kritisk: 0, bor: 1, ok: 2 };
 const ORDER: Record<RowKind, number> = { finding: 0, tech: 1, interview: 2, document: 3, theme: 4 };
@@ -59,14 +70,17 @@ const ORDER: Record<RowKind, number> = { finding: 0, tech: 1, interview: 2, docu
 export function findingRows(
   found: readonly Found[],
   marked: readonly Marked[],
-  extra: (m: Marked) => Pick<Found, 'source' | 'plan' | 'advice' | 'place' | 'detail'>,
+  extra: (
+    m: Marked,
+  ) => Pick<Found, 'source' | 'plan' | 'advice' | 'why' | 'note' | 'place' | 'detail'>,
 ): FindingRow[] {
   const byKey = new Map(marked.map((m) => [`${m.kind}:${m.source}`, m]));
   const on = (m: Marked | undefined) => ({
     highlight: m?.id ?? null,
-    saved: m?.saved ?? null,
+    saved: m?.ended ? null : (m?.saved ?? null),
     // The item is made when the report is first read; until then a highlight is in the report.
-    in_report: !!m && (m.item?.included ?? true),
+    in_report: !!m && !m.ended && (m.item?.included ?? true),
+    ...(m?.ended ? { ended: true } : {}),
   });
   const rows: FindingRow[] = found.map((f) => {
     const m = byKey.get(f.key);
@@ -77,10 +91,11 @@ export function findingRows(
       level: m?.level ?? f.level,
       title: m?.item?.title?.trim() || m?.title || f.title,
       advice: m?.item?.action.trim() || f.advice,
+      why: m?.item?.comment.trim() ? '' : f.why,
     };
   });
   for (const [key, m] of byKey) {
-    const { advice, ...rest } = extra(m);
+    const { advice, why, ...rest } = extra(m);
     rows.push({
       key,
       kind: m.kind as RowKind,
@@ -89,8 +104,10 @@ export function findingRows(
       opportunity: false,
       title: m.item?.title?.trim() || m.title || 'Kjelda er ikkje tilgjengeleg lenger',
       advice: m.item?.action.trim() || advice,
+      why: m.item?.comment.trim() ? '' : why,
       ...rest,
       ...on(m),
+      ...(m.older ? { older: true } : {}),
     });
   }
   return rows

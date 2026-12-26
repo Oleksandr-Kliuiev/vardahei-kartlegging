@@ -15,6 +15,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { auditWho } from '../auth/audit-who.js';
 import { PREVIOUS_TYPES } from '../dashboard/dashboard-context.js';
 import { change } from '../dashboard/round-pair.js';
+import { clientTexts } from '../findings/client-text.js';
 import { FindingRule } from '../findings/finding-rule.js';
 import { MetricsService } from '../metrics/metrics.service.js';
 import { PrivacyService, type PrivacySession, type ViewCell } from '../privacy/privacy.service.js';
@@ -124,15 +125,23 @@ export class ReportService {
     lang: ReportLang,
     content: TemplateContent,
   ) {
-    return (await this.savedFindings(round, clientId, now))
-      .slice(0, 3)
-      .map(({ rule, numbers }) => ({
+    const saved = (await this.savedFindings(round, clientId, now)).slice(0, 3);
+    // What is advised in the words for a client (2.41): the rule's own are a note to Vardahei.
+    const words = await clientTexts(
+      this.prisma,
+      saved.map((s) => s.rule.key),
+    );
+    return saved.map(({ rule, numbers }) => {
+      const text = findingText(rule, numbers, lang, now.cells, content);
+      return {
         key: rule.key,
         level: numbers.level,
         severity: rule.severity,
         lang: ruleLang(lang),
-        ...findingText(rule, numbers, lang, now.cells, content),
-      }));
+        ...text,
+        action: words.get(rule.key)?.action[ruleLang(lang)] ?? text.action,
+      };
+    });
   }
 
   comparison(now: Side, before: Side | undefined, content: TemplateContent) {

@@ -8,13 +8,17 @@ import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
-import { follow, goTo } from './nav.js';
+import { goTo } from './nav.js';
 import { shortDate } from './norsk.js';
+import { longDate } from './overview.js';
 import { ErrorMessage } from './queries.js';
 import { RapportArk } from './rapport-ark.js';
+import { StartNy } from './ny-rapport.js';
+import { Tapt } from './rapport-tapt.js';
+import { RapportTom } from './rapport-tom.js';
 import { Historikk } from './rapport-historikk.js';
 import { Klar } from './rapport-klar.js';
-import { RapportKort } from './rapport-kort.js';
+import { Konflikt, RapportKort } from './rapport-kort.js';
 import { Dialog } from './samtale-start.js';
 import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
 import {
@@ -156,17 +160,11 @@ export function KundeRapport({
   const data = report.data;
   if (!data.items.length)
     return (
-      <section className="kort">
-        <Historikk report={data.report} pending={false} />
-        <div className="tom">
-          <p>Ingen funn er valde enno.</p>
-          <p className="tom-handling">
-            <a className="btn sm" href={innsikt} onClick={(e) => follow(e, innsikt)}>
-              Gå til funna
-            </a>
-          </p>
-        </div>
-      </section>
+      <>
+        <Tapt store={store} />
+        <RapportTom client={client} report={data.report} funn={innsikt} />
+        <Historikk client={client} report={data.report} pending={false} />
+      </>
     );
 
   const items = data.items.map((i) => shownOf(i, store));
@@ -186,6 +184,21 @@ export function KundeRapport({
     ? data.report.previous_sent_at
     : (data.report.sent?.at ?? data.report.previous_sent_at);
   const empty = active(items, sections).filter((h) => h.kind !== 'document' && h.shown === 'tom');
+  const intro = store.text('r:intro');
+  // Saved and not changed since: what is done here now is a new version of it, or belongs in the next one.
+  const settled =
+    current && data.report.exported
+      ? { at: (data.report.sent ?? data.report.exported).at, sent: !!data.report.sent }
+      : null;
+  const startNy = (
+    <StartNy
+      client={client}
+      number={data.report.number}
+      settled={settled}
+      saved={(data.report.history ?? []).some((v) => v.number === data.report.number)}
+      before={() => store.flush()}
+    />
+  );
 
   async function switchView(showPreview: boolean) {
     if (showPreview) {
@@ -365,6 +378,19 @@ export function KundeRapport({
 
   return (
     <>
+      <Tapt store={store} />
+      {settled && (
+        <div className="rapport-ferdig">
+          <p>
+            <b>
+              Rapporten {settled.sent ? 'vart send' : 'vart lagra som PDF'}{' '}
+              {longDate(new Date(settled.at))}.
+            </b>{' '}
+            Endrar du noko her, blir det ein ny versjon av han.
+          </p>
+          {startNy}
+        </div>
+      )}
       <div className={`flate innsikt rapport-bygg${preview ? ' viser-ark' : ''}`}>
         <div
           className="rapport-visning seg"
@@ -438,7 +464,29 @@ export function KundeRapport({
                       : `${actions.length} tiltak kjem ikkje med. Vel både «Funn og kommentarar» og «Prioriterte tiltak».`}
                   </p>
                 )}
-                {SECTIONS.map(([s, name, text]) => (
+                <div className="sek">
+                  <div className="sek-hovud">
+                    <label htmlFor="rapport-intro">
+                      <b>Innleiing</b>
+                    </label>
+                    <small id="rapport-intro-om">
+                      Valfritt. Noko du vil seie til kunden, øvst på arket.
+                    </small>
+                  </div>
+                  <textarea
+                    id="rapport-intro"
+                    className="input"
+                    rows={2}
+                    aria-describedby="rapport-intro-om"
+                    aria-invalid={intro.length > 2000 || undefined}
+                    value={intro}
+                    onChange={(e) => store.set('r:intro', e.target.value)}
+                  />
+                  <Konflikt store={store} field="r:intro" />
+                </div>
+                {SECTIONS.filter(
+                  ([s]) => (s !== 'endring' && s !== 'uvisst') || data.report.has[s],
+                ).map(([s, name, text]) => (
                   <div key={s} className={`sek${sections[s] ? '' : ' av'}`}>
                     <div className="sek-hovud">
                       <label className="hake">
@@ -531,9 +579,12 @@ export function KundeRapport({
             onNext={nextField}
           />
           <Historikk
+            client={client}
             report={data.report}
             pending={store.state.kind !== 'saved' || !!store.conflicts.size || report.isFetching}
-          />
+          >
+            {!settled && startNy}
+          </Historikk>
         </div>
         <div className="s7 ark-kol" id="rapport-forhandsark">
           <div
@@ -546,7 +597,7 @@ export function KundeRapport({
               <span>Slik ser kunden rapporten</span>
               <span>Merka «Utkast» og «Kommentar manglar» kjem ikkje med i PDF-en</span>
             </div>
-            <RapportArk sheet={data.sheet} shown={byId} focus={focus} />
+            <RapportArk sheet={data.sheet} shown={byId} intro={intro} focus={focus} />
           </div>
         </div>
       </div>

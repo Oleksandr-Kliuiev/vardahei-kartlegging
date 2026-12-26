@@ -17,7 +17,7 @@ export type Value = string | boolean | null;
 
 const DELAY = 700;
 const RETRY = 4000;
-const TEXT = new Set(['title', 'action', 'comment', 'note']);
+const TEXT = new Set(['title', 'action', 'comment', 'note', 'intro']);
 const backupKey = (client: string) => `varde:rapport:${client}`;
 const isText = (key: Key) => TEXT.has(key.slice(key.lastIndexOf(':') + 1));
 /** One change kept in the tab; `sent`: what went out without an answer (see `maybe`). */
@@ -40,7 +40,7 @@ export type SaveState =
 
 /** Every field of the report as the server has it. */
 export function serverValues(r: Report): Record<Key, Value> {
-  const out: Record<Key, Value> = { 'r:tone': r.report.tone };
+  const out: Record<Key, Value> = { 'r:tone': r.report.tone, 'r:intro': r.report.intro };
   for (const [s, on] of Object.entries(r.report.sections)) out[`r:${s}`] = on;
   for (const i of r.items) {
     const k = (f: string) => `i:${i.id}:${f}`;
@@ -60,6 +60,8 @@ type Sent =
   | { ok: true; rev?: number }
   | { auth: true }
   | { conflict: true; current: Value; by: string | null }
+  /** Another screen has ended the report this was written in (2.41). */
+  | { ended: true }
   | { offline: true }
   | { error: string; invalid: boolean };
 
@@ -67,6 +69,10 @@ export class RapportLagring {
   private readonly session = sessionSignal();
   private reportId: string | null = null;
   private revision = -1;
+  /** Which report of the client the fields are of. */
+  private number: number | null = null;
+  /** Texts written here for a report that was ended meanwhile: saved nowhere, so they are shown until read. */
+  lost: string[] = [];
   private server = new Map<Key, Value>();
   private local = new Map<Key, Value>();
   private timers = new Map<Key, number>();
@@ -122,7 +128,7 @@ export class RapportLagring {
 
   /** The server's values: taken for every field with nothing waiting; the first time, what this
    * browser kept from an earlier visit goes out again (or waits for a choice when it changed since). */
-  sync(values: Record<Key, Value>, snapshot?: Pick<Report['report'], 'id' | 'rev'>) {
+  sync(values: Record<Key, Value>, snapshot?: Pick<Report['report'], 'id' | 'rev' | 'number'>) {
     if (this.session.aborted) return;
     // The GET triggered by an earlier field can arrive after a later PUT has
     // left the queue. Never let it change either the screen or the next PUT's
@@ -131,6 +137,8 @@ export class RapportLagring {
       if (this.reportId === snapshot.id && snapshot.rev < this.revision) return;
       this.reportId = snapshot.id;
       this.revision = snapshot.rev;
+      if (this.number !== null && this.number !== snapshot.number) this.end();
+      this.number = snapshot.number;
     }
     // A removed source also removes its pending edits. A late reply cannot restore them.
     for (const key of this.server.keys()) {
@@ -152,7 +160,14 @@ export class RapportLagring {
     }
     if (!this.loaded) {
       this.loaded = true;
-      for (const [key, kept] of Object.entries(readBackup(this.client))) {
+      const backup = readBackup(this.client);
+      const other = snapshot && backup.number !== undefined && backup.number !== snapshot.number;
+      for (const [key, kept] of Object.entries(backup.kept)) {
+        if (other) {
+          if (isText(key) && typeof kept.value === 'string' && kept.value.trim())
+            this.lost.push(kept.value);
+          continue;
+        }
         if (!this.server.has(key)) continue;
         const now = this.server.get(key) ?? null;
         if (kept.value === now) continue;
@@ -171,6 +186,33 @@ export class RapportLagring {
     }
     // Read while rendering: the new snapshot is seen by this render, no listener is told mid-render.
     this.version += 1;
+  }
+
+  /** The report was ended and another is there: nothing waiting for the first may land in the second. */
+  private end() {
+    for (const [key, value] of this.local)
+      if (
+        isText(key) &&
+        typeof value === 'string' &&
+        value.trim() &&
+        value !== (this.server.get(key) ?? '')
+      )
+        this.lost.push(value);
+    for (const timer of this.timers.values()) window.clearTimeout(timer);
+    this.timers.clear();
+    this.queue.length = 0;
+    this.local.clear();
+    this.server.clear();
+    this.conflicts.clear();
+    this.rejected.clear();
+    this.maybe.clear();
+    this.state = { kind: 'saved' };
+    this.writeBackup();
+  }
+  /** The lost texts have been read. */
+  seen() {
+    this.lost = [];
+    this.bump();
   }
 
   value(key: Key): Value {
@@ -317,6 +359,13 @@ export class RapportLagring {
           this.queue.shift();
           this.conflicts.set(key, { theirs: sent.current, by: sent.by });
         }
+      } else if ('ended' in sent) {
+        // What was written stays here until the new report is read; then it is shown (`lost`).
+        this.queue.length = 0;
+        this.state = { kind: 'error', message: 'Nokon har starta ein ny rapport.' };
+        this.writeBackup();
+        this.onSaved();
+        return;
       } else if ('auth' in sent) {
         this.remember(key, value);
         this.state = {
@@ -366,7 +415,7 @@ export class RapportLagring {
     const parts = key.split(':');
     const url =
       parts[0] === 'r'
-        ? `/api/admin/clients/${this.client}/report`
+        ? `/api/admin/clients/${this.client}/report${this.number === null ? '' : `?report=${this.number}`}`
         : `/api/admin/clients/${this.client}/report/items/${parts[1]}`;
     let response: Response;
     try {
@@ -391,7 +440,9 @@ export class RapportLagring {
       message?: unknown;
       current?: Value;
       updated_by?: string | null;
+      ended?: boolean;
     } | null;
+    if (response.status === 409 && body?.ended) return { ended: true };
     if (response.status === 409 && body && 'current' in body)
       return { conflict: true, current: body.current ?? null, by: body.updated_by ?? null };
     if (response.status >= 500 || response.status === 0) return { offline: true };
@@ -414,7 +465,10 @@ export class RapportLagring {
           kept[k] = { value, expect, ...(sent.length ? { sent } : {}) };
       }
       if (Object.keys(kept).length)
-        drafts.setItem(backupKey(this.client), JSON.stringify({ kept }));
+        drafts.setItem(
+          backupKey(this.client),
+          JSON.stringify({ kept, number: this.number ?? undefined }),
+        );
       else drafts.removeItem(backupKey(this.client));
     } catch {
       /* Storage may be full or off; the text is still on screen and the queue keeps trying. */
@@ -422,13 +476,13 @@ export class RapportLagring {
   }
 }
 
-function readBackup(client: string): Record<Key, Kept> {
+function readBackup(client: string): { kept: Record<Key, Kept>; number?: number } {
   try {
     const raw = drafts.getItem(backupKey(client));
-    if (!raw) return {};
-    return (JSON.parse(raw) as { kept?: Record<Key, Kept> }).kept ?? {};
+    const read = raw ? (JSON.parse(raw) as { kept?: Record<Key, Kept>; number?: number }) : {};
+    return { kept: read.kept ?? {}, ...(read.number ? { number: read.number } : {}) };
   } catch {
-    return {};
+    return { kept: {} };
   }
 }
 

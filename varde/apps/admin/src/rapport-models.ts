@@ -2,11 +2,13 @@
 // the sheet the server composed), the words of the concept (`OMR`, `NAAR`, `STATUS`), and the concept's
 // `teiknKlar` over what the screen shows — the server checks the same gate again before any PDF.
 import { useQuery } from '@tanstack/react-query';
-import { api } from './api.js';
+import { api, mutate } from './api.js';
 import type { Level, Origin } from './innsikt-models.js';
 import type { Ordsett, Visning } from './sprak.js';
 
-export type Section = 'samandrag' | 'tal' | 'tiltak' | 'funn' | 'bra' | 'grunnlag';
+/** `endring` and `uvisst` (2.41) are only offered when there is something to say (`Report.has`). */
+export type Section =
+  'samandrag' | 'tal' | 'endring' | 'tiltak' | 'funn' | 'bra' | 'uvisst' | 'grunnlag';
 export type Tone = 'kort' | 'lang';
 export type Status = 'tom' | 'utkast' | 'godkjend';
 
@@ -56,9 +58,15 @@ export const STATUS: Record<Status | 'skriv', [cls: string, word: string]> = {
 export const SECTIONS: readonly [Section, string, string][] = [
   ['samandrag', 'Samandrag', 'Blir skrive ut frå det du har valt under.'],
   ['tal', 'Nøkkeltal', 'Sone, svar og talet på punkt å følgje opp.'],
+  ['endring', 'Sidan førre rapport', 'Kva som er blitt betre, og kva som står att.'],
   ['tiltak', 'Prioriterte tiltak', ''],
   ['funn', 'Funn og kommentarar', 'Det som må følgjast opp eller bør rettast, samla per område.'],
   ['bra', 'Dette fungerer bra', 'Det som er i orden. Kunden skal sjå det òg.'],
+  [
+    'uvisst',
+    'Ikkje kontrollert',
+    'Opne spørsmål frå den tekniske gjennomgangen. Du endrar dei der.',
+  ],
   ['grunnlag', 'Grunnlaget for rapporten', 'Kva rapporten byggjer på, og kva som ikkje er med.'],
 ];
 
@@ -97,6 +105,8 @@ export interface SheetBlock {
 export interface Sheet {
   title: string;
   meta: string;
+  /** Vardahei's own words first (2.41). */
+  intro?: string;
   samandrag: string | null;
   tal: {
     zone: number | null;
@@ -110,18 +120,47 @@ export interface Sheet {
   } | null;
   /** What was looked at in the technical review the report uses, by area (2.30); absent without one. */
   kontroll?: { area: string; ok: number; avvik: number; ukjent: number; total: number }[];
+  /** What became of the report before (2.41); absent in a first report. */
+  endring?: {
+    line: string;
+    rows: {
+      key: string;
+      what: string;
+      before: string;
+      before_when: string;
+      now: string;
+      now_when: string;
+      turn: 'betre' | 'svakare' | 'likt';
+      word: string;
+    }[];
+    points: {
+      title: string;
+      became: 'betre' | 'retta' | 'att' | 'ukjent';
+      now: string;
+      turn?: 'betre' | 'svakare';
+      word: string;
+    }[];
+    note: string | null;
+  };
   tiltak: { item: string; due: string; area: string; action: string }[] | null;
   funn: { area: Area; title: string; blocks: SheetBlock[] }[] | null;
   bra: SheetBlock[] | null;
+  /** Lines of the technical review: what is in order, and what nobody could check (2.41). */
+  orden?: string[];
+  uvisst?: string[];
   grunnlag: string | null;
   footer: readonly [string, string];
   print: boolean;
   /** The portal's words and what the client gets, as the server composed the sheet (2.29). */
   sprak?: { ordsett: Ordsett; kunde: Visning };
 }
-export type ReportParts = Partial<Record<Section | 'ramme', number | null>>;
+export type ReportParts = Partial<Record<Section | 'ramme' | 'intro', number | null>>;
 export interface ReportVersion {
   version: number;
+  /** Which report of the client it is a version of (2.41). */
+  number: number;
+  /** Its sheet is kept: it can be opened and printed again. */
+  kept: boolean;
   at: string;
   by: string | null;
   sent: { at: string; by: string | null } | null;
@@ -144,6 +183,11 @@ export interface Report {
     previous_sent_at?: string | null;
     sent?: { by: string | null; at: string } | null;
     rev: number;
+    /** Which report of the client is being worked on (2.41), Vardahei's own words first on it, and which of the
+     * sections that only some reports have there is something to say in. */
+    number: number;
+    intro: string;
+    has: { endring: boolean; uvisst: boolean };
   };
   items: ReportItem[];
   sheet: Sheet;
@@ -156,6 +200,29 @@ export const useReport = (client: string, enabled = true) =>
     queryFn: ({ signal }) => api<Report>(`/api/admin/clients/${client}/report`, { signal }),
     enabled,
   });
+
+/** A saved version as the client was given it. */
+export interface KeptVersion {
+  client: { id: string; name: string };
+  version: number;
+  number: number;
+  exported: { by: string | null; at: string };
+  sent: { by: string | null; at: string } | null;
+  sheet: Sheet;
+}
+export const useVersion = (client: string, version: number) =>
+  useQuery({
+    queryKey: [...rapportKey(client), 'versjon', version],
+    queryFn: () => api<KeptVersion>(`/api/admin/clients/${client}/report/versions/${version}`),
+    retry: false,
+  });
+const period = (client: string, what: 'new' | 'back', number: number) =>
+  mutate<{ number: number }>(`/api/admin/clients/${client}/report/${what}`, 'POST', { number });
+/** «Start ny rapport», of the report the screen shows; and back to it while the new one is empty. */
+export const startReport = (client: string, number: number) => period(client, 'new', number);
+export const formerReport = (client: string, number: number) => period(client, 'back', number);
+export const markVersion = (client: string, version: number, sent: boolean) =>
+  mutate(`/api/admin/clients/${client}/report/versions/${version}/sent`, 'PUT', { sent });
 
 /** An item as the screen has it now: the texts being typed, and the state they give. */
 export interface Shown extends ReportItem {

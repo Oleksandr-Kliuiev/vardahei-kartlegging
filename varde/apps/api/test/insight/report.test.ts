@@ -136,18 +136,25 @@ describe('the report of a client (2.24)', () => {
     expect(r.report.sections).toEqual({
       samandrag: true,
       tal: true,
+      endring: true,
       tiltak: true,
       funn: true,
       bra: true,
+      uvisst: true,
       grunnlag: true,
     });
+    // The first report of a client: nothing to compare with, and nothing says so on the sheet.
+    expect(r.report).toMatchObject({ number: 1, has: { endring: false, uvisst: false } });
+    expect(r.sheet).not.toHaveProperty('endring');
     expect(r.report.read).toBeNull();
     for (const i of r.items) {
-      expect(i).toMatchObject({ included: true, available: true, area: 'anna', status: 'tom' });
+      expect(i).toMatchObject({ included: true, available: true, status: 'tom' });
       expect(i.title).toBe(i.title_default);
       expect(i.due).toBe({ kritisk: 'no', bor: 'tre', ok: null }[i.level]);
     }
     expect(itemOf(r, 'finding').title).toBe(`${finding.tal} ${finding.text}`);
+    // The words for the client say where a finding belongs (2.41).
+    expect(itemOf(r, 'finding').area).toBe(finding.client.area);
     expect(r.sheet.title).toBe(`IT-status for ${daco.name}`);
     expect(r.sheet.meta).toMatch(
       new RegExp(`^${daco.name} · [A-ZÆØÅ][a-zæøå]+ 20\\d\\d · Utkast$`),
@@ -167,6 +174,8 @@ describe('the report of a client (2.24)', () => {
 
   it('saves a field against the value it replaces; another screen gets 409 with the current value', async () => {
     const item = itemOf(await get(), 'finding');
+    if (item.area !== 'anna')
+      await put(item.id, { field: 'area', value: 'anna', expect: item.area });
     const saved = await put(item.id, { field: 'area', value: 'innlogging', expect: 'anna' });
     expect(saved.statusCode).toBe(200);
     expect(saved.json()).toEqual({ value: 'innlogging', rev: (await get()).report.rev });
@@ -240,15 +249,16 @@ describe('the report of a client (2.24)', () => {
       where: { rule_key: finding.key },
       include: { action: true },
     });
-    // The item's title is the finding's own sentence, so the comment starts at what we propose (09.12).
-    const short = finding.action;
+    // The item's title is the finding's own sentence, so the comment starts at what it means (09.12, 2.41).
+    const short = finding.client.why;
+    expect(short).not.toBe('');
     const d1 = await draft(fi.id, '');
     expect(d1.statusCode, d1.body).toBe(200);
     expect(d1.json()).toMatchObject({ comment: short, status: 'utkast', length: 'kort' });
     const key = (finding.key.split('.').at(-1) ?? '').toUpperCase();
     expect(d1.json()).toMatchObject({
-      action: finding.action,
-      note: `Funn-regel ${key} · Seminartema: «${link.action.seminar_topic}»`,
+      action: finding.client.action,
+      note: `${finding.action} · Funn-regel ${key} · Seminartema: «${link.action.seminar_topic}»`,
     });
     // «Skriv på nytt» turns the length round: the catalogue action's description is added.
     const d2 = await draft(fi.id, short);
@@ -281,7 +291,7 @@ describe('the report of a client (2.24)', () => {
         [
           finding.tal,
           finding.text,
-          finding.action,
+          finding.client.why,
           link.action.description,
           theme.label,
           String(poeng(theme.mean!)),
@@ -476,7 +486,7 @@ describe('the report of a client (2.24)', () => {
     expect(JSON.stringify(audit)).not.toContain(secret);
   });
 
-  it('binds manual delivery to a verified export and retains just fingerprints and dates', async () => {
+  it('binds manual delivery to a verified export and keeps the sheet that was sent', async () => {
     const first = (await get()).report;
     const version = first.version!;
     const sent = (value: boolean) =>
@@ -506,7 +516,13 @@ describe('the report of a client (2.24)', () => {
     expect(JSON.stringify(newest.history)).not.toContain('ZZTILOSS-');
     const versions = await f.prisma.clientReportExport.findMany({
       where: { report_id: newest.id },
+      orderBy: { version: 'asc' },
     });
+    // The sheet is kept of what was sent and of the last one (24.12), and never the note «Til oss».
+    expect(versions.map((v) => v.sheet !== null)).toEqual(
+      versions.map((v, i) => v.sent_at !== null || i === versions.length - 1),
+    );
+    expect(JSON.stringify(versions)).not.toContain('ZZTILOSS-');
     expect(versions).toHaveLength(newest.history.length);
     for (const v of versions) {
       for (const part of Object.values(v.parts as Record<string, unknown>))

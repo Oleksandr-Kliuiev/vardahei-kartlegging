@@ -48,20 +48,39 @@ const join = (...parts: string[]) => parts.map(sentence).filter(Boolean).join(' 
 /** «F12» from «tryggleik.f12», as the line under a finding on «Innsikt». */
 export const ruleName = (key: string) => (key.split('.').at(-1) ?? key).toUpperCase();
 
+/** What the client reads under a finding before anybody has written there (2.41), and Vardahei's own note on how
+ * it is done. Empty when the portal has no words for it: then the advice is all there is to say. */
+export function saidOf(
+  s:
+    | { kind: 'finding'; finding: Pick<InsightFinding, 'action' | 'client'> | null }
+    | { kind: 'tech'; finding: { place: string; detail: string } | null }
+    | { kind: 'theme' | 'interview' | 'document' | 'other' },
+): { why: string; note: string } {
+  if (s.kind === 'finding' && s.finding)
+    return { why: s.finding.client.why, note: sentence(s.finding.action) };
+  if (s.kind === 'tech' && s.finding?.detail.trim()) {
+    const { detail, place } = s.finding;
+    return { why: join(detail, place ? `Dette gjeld: ${place}` : ''), note: '' };
+  }
+  return { why: '', note: '' };
+}
+
 export function findingDraft(
-  f: Pick<InsightFinding, 'key' | 'tal' | 'text' | 'action'>,
+  f: Pick<InsightFinding, 'key' | 'tal' | 'text' | 'action' | 'client'>,
   linked: CatalogueAction | null,
   tone: Tone,
   ok: boolean,
   /** The item still has the finding's own sentence as its title, so the comment starts after it. */
   titled = false,
 ): Draft {
-  const short = titled ? join(f.action) : join(`${f.tal} ${f.text}`, f.action);
+  const said = f.client.why || f.client.action;
+  const short = titled ? join(said) : join(`${f.tal} ${f.text}`, said);
   return {
     comment:
       tone === 'lang' && linked?.description.trim() ? join(short, linked.description) : short,
-    action: ok ? '' : sentence(f.action),
+    action: ok ? '' : sentence(f.client.action),
     note: [
+      sentence(f.action),
       `Funn-regel ${ruleName(f.key)}`,
       ...(linked?.seminar_topic.trim() ? [`Seminartema: «${linked.seminar_topic.trim()}»`] : []),
     ].join(' · '),

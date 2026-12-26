@@ -25,9 +25,11 @@ const C = '11111111-1111-4111-8111-111111111111';
 const ALL: Record<Section, boolean> = {
   samandrag: true,
   tal: true,
+  endring: true,
   tiltak: true,
   funn: true,
   bra: true,
+  uvisst: true,
   grunnlag: true,
 };
 
@@ -104,6 +106,9 @@ function report(items: ReportItem[], read = true): Report {
       mark: 'sett-ark-1',
       exported: null,
       rev: 1,
+      number: 1,
+      intro: '',
+      has: { endring: false, uvisst: false },
     },
     items,
     sheet: sheet(),
@@ -557,4 +562,50 @@ it('keeps rejected text after a session expires, including sync and reload', asy
     activateSession('');
     vi.unstubAllGlobals();
   }
+});
+
+describe('the sheet of a later report (2.41)', () => {
+  const text = (over: Partial<Report['sheet']>) => {
+    const { div, close } = mount(<RapportArk sheet={{ ...sheet(true), ...over }} />);
+    const said = div.textContent ?? '';
+    close();
+    return said;
+  };
+  it('says what became of the report before, and what nobody could check', () => {
+    const said = text({
+      intro: 'Takk for sist.',
+      endring: {
+        line: 'Av dei 2 punkta i rapporten frå 4. mai 2026: 1 er retta og 1 står att.',
+        rows: [],
+        points: [
+          {
+            title: 'Eitt flatt nett',
+            became: 'retta',
+            now: 'Tiltaket er gjennomført',
+            word: 'Retta',
+          },
+          { title: '8 av 12 brukar same passord', became: 'att', now: '3 av 14', word: 'Står att' },
+        ],
+        note: null,
+      },
+      orden: ['Kopien er testa'],
+      uvisst: ['Skrivaren'],
+    });
+    for (const part of [
+      'Takk for sist.',
+      'Sidan førre rapport',
+      'Eitt flatt nettRettaTiltaket er gjennomført',
+      'Dette fungerer braKopien er testa',
+      'Ikkje kontrollert og opne spørsmålSkrivaren',
+    ])
+      expect(said).toContain(part);
+    expect(text({})).not.toContain('Sidan førre rapport');
+  });
+  it('does not say the advice twice when a comment is the same sentence', () => {
+    const funn = (comment: string) =>
+      sheet().funn!.map((g) => ({ ...g, blocks: g.blocks.map((b) => ({ ...b, comment })) }));
+    const count = (comment: string) => text({ funn: funn(comment) }).split('Tiltak 1').length - 1;
+    expect(count('Tiltak 1.')).toBe(1);
+    expect(count('Difor: Tiltak 1.')).toBe(2);
+  });
 });

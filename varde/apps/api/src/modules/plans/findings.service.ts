@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { type Level, PRIORITY_LEVEL } from '../insight/insight-input.js';
 import { InsightService } from '../insight/insight.service.js';
 import type { TalkView } from '../insight/insight-view.js';
-import { listText, sentence } from '../insight/report-draft.js';
+import { listText, saidOf, sentence } from '../insight/report-draft.js';
 import type { Resolved } from '../insight/report-sources.js';
 import { type Client, type Reader, ReportStore } from '../insight/report-store.js';
 import { type Found, findingRows, type Marked } from './finding-rows.js';
@@ -79,7 +79,14 @@ export class FindingsService {
       this.insight.surveys(client.id, round),
       this.prisma.clientReportItem.findMany({
         where: { report: { client_id: client.id } },
-        select: { highlight_id: true, included: true, title: true, action: true },
+        select: {
+          highlight_id: true,
+          included: true,
+          title: true,
+          action: true,
+          comment: true,
+          closed_in: true,
+        },
       }),
       knownMeasures(this.prisma, this.reports.sources, client.id),
     ]);
@@ -93,15 +100,32 @@ export class FindingsService {
     ];
     const urgency = new Map(tech.map((x) => [x.found.key, x.priority]));
     const listed = new Set(found.map((f) => f.key));
+    const itemOf = new Map(items.map((i) => [i.highlight_id, i]));
+    const ended = (h: Highlight) => (itemOf.get(h.id)?.closed_in ?? null) !== null;
+    // What an ended report (2.41) was about and a later round or conversation has measured since stands in that
+    // report; the list says how it is now. The words of a document are measured by nobody, so they stay.
+    const away = seen.highlights.filter((h) => !listed.has(keyOf(h)));
+    const talks = await this.reports.sources.outdated(
+      client.id,
+      away.flatMap((h) =>
+        h.kind === 'interview' ? [(h.ref as { interview: string }).interview] : [],
+      ),
+    );
+    // A round that is not on the list has a later one of its survey there.
+    const older = (h: Highlight) =>
+      !listed.has(keyOf(h)) &&
+      (h.kind === 'finding' ||
+        h.kind === 'theme' ||
+        (h.kind === 'interview' && talks.has((h.ref as { interview: string }).interview)));
+    const marks = seen.highlights.filter((h) => !ended(h) || !older(h));
     const rest = await this.elsewhere(
       client,
-      seen.highlights.filter((h) => !listed.has(keyOf(h))),
+      marks.filter((h) => !listed.has(keyOf(h))),
       { tech, own, known },
     );
-    const itemOf = new Map(items.map((i) => [i.highlight_id, i]));
     const rows = findingRows(
       found,
-      seen.highlights.map((h) => {
+      marks.map((h) => {
         const from = rest.get(h.id);
         return {
           id: h.id,
@@ -112,6 +136,8 @@ export class FindingsService {
           title: from?.title ?? null,
           ref: h.ref as Marked['ref'],
           item: itemOf.get(h.id) ?? null,
+          ended: ended(h),
+          older: older(h),
           saved: h.edits && { version: h.edits.version, fields: h.edits.fields },
         };
       }),
@@ -131,6 +157,7 @@ export class FindingsService {
       },
       interview_pending: seen.interview_pending,
       documents: seen.documents,
+      report: await this.report(client.id),
       /** The rounds the findings are of, one per survey, newest first. */
       rounds: surveys.map((r) => ({
         id: r.id,
@@ -147,6 +174,26 @@ export class FindingsService {
         /** The day a measure made now is due. */
         due_on: dueDay(DUE_OF[urgency.get(row.key) ?? PRIORITY[row.level]], now),
       })),
+    };
+  }
+
+  /** The client report in short (2.41): which it is, how many findings are in it, whether any was ever saved, and
+   * whether it stands as it was saved — then what is chosen now may belong in the next one. */
+  private async report(client: string) {
+    const r = await this.prisma.clientReport.findUnique({
+      where: { client_id: client },
+      include: {
+        _count: {
+          select: { exports: true, items: { where: { closed_in: null, included: true } } },
+        },
+      },
+    });
+    const settled = !!r?.exported_mark && r.read_mark === r.exported_mark;
+    return {
+      number: r?.number ?? 1,
+      included: r?._count.items ?? 0,
+      versions: r?._count.exports ?? 0,
+      settled: settled ? { at: r.sent_at ?? r.exported_at, sent: r.sent_at !== null } : null,
     };
   }
 
@@ -169,7 +216,9 @@ export class FindingsService {
           level: f.level,
           opportunity: f.severity === 'opportunity',
           title,
-          advice: sentence(f.action),
+          advice: sentence(f.client.action),
+          why: f.client.why,
+          note: sentence(f.action),
           place: '',
           detail: '',
           source,
@@ -193,6 +242,8 @@ export class FindingsService {
             opportunity: false,
             title: t.label,
             advice: '',
+            why: '',
+            note: '',
             place: '',
             detail: '',
             source,
@@ -238,6 +289,8 @@ export class FindingsService {
           opportunity: false,
           title,
           advice: q.level === 'ok' ? '' : await this.concluded(client, talk.id, q.id),
+          why: '',
+          note: '',
           place: '',
           detail: q.short ? q.text : '',
           source,
@@ -293,6 +346,7 @@ export class FindingsService {
           opportunity: false,
           title: f.title,
           advice: f.advice.trim(),
+          ...saidOf({ kind: 'tech', finding: f }),
           place: f.place,
           detail: f.detail,
           source: { id: f.review.id, name: f.review.name, day: dayOf(f.review.held_on) },
@@ -312,7 +366,7 @@ export class FindingsService {
   ) {
     const reader = this.reports.sources.reader(client);
     const subjects = await this.reports.sources.subjects(client.id, marks);
-    type Rest = Pick<Found, 'source' | 'plan' | 'advice' | 'place' | 'detail'> & {
+    type Rest = Pick<Found, 'source' | 'plan' | 'advice' | 'why' | 'note' | 'place' | 'detail'> & {
       key: string;
       title: string | null;
       priority?: Priority;
@@ -324,7 +378,14 @@ export class FindingsService {
     );
     for (const m of marks) {
       const s = await reader.resolve(m);
-      const base = { key: keyOf(m), title: s.title, advice: '', place: '', detail: '' };
+      const base = {
+        key: keyOf(m),
+        title: s.title,
+        advice: '',
+        ...saidOf(s),
+        place: '',
+        detail: '',
+      };
       if (s.kind === 'tech' && s.finding) {
         const f = s.finding;
         // Found again, and as serious as the report says: one row, with what the report has. Otherwise both

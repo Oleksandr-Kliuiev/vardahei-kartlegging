@@ -52,6 +52,7 @@ export const fetcher = vi.fn((url: string, init?: RequestInit) => {
       interview: null,
       interview_pending: null,
       documents: 0,
+      report: { number: 1, included: 0, versions: 0, settled: null },
       rows: [],
     },
   };

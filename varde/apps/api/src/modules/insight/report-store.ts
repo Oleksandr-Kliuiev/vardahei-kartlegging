@@ -1,5 +1,5 @@
 // The working report of a client (2.24) as the report's services share it: the client, its report with an
-// item for every highlight (made the first time the report is read, or found when the highlight is newer),
+// item for every highlight that is not of an earlier report (2.41: ended with it, `closed_in`) (made the first time the report is read, or found when the highlight is newer),
 // each item's source read now, the sheet composed from them, the row locks, and the gate of the export.
 import { createHash } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -11,6 +11,8 @@ import { type Actor } from './insight.service.js';
 import { type Due, SECTIONS, type Section, type Status } from './report-input.js';
 import { activeItems, composeSheet, type SheetItem, type SheetRound } from './report-sheet.js';
 import { type Resolved, ReportSources, type TechSource } from './report-sources.js';
+import type { SinceView } from './report-since.js';
+import { ReportSince } from './report-since.service.js';
 import { readPoints } from '../plans/tech-checks.js';
 
 export type Tx = Prisma.TransactionClient;
@@ -23,6 +25,13 @@ export const NOT_READ = 'Hak av at du har lese gjennom, så kan du lagre.';
 export const EMPTY = 'Ingen funn er med i rapporten enno.';
 export const GONE = 'Kjelda er ikkje tilgjengeleg lenger, så punktet kan ikkje takast med.';
 export const STALE = 'Rapporten er endra. Last sida på nytt.';
+/** A field written for a report that somebody has ended meanwhile (2.41): it is saved nowhere, and says so. */
+export const ended = () =>
+  new ConflictException({
+    message: 'Rapporten er avslutta på ein annan skjerm. Teksten er ikkje lagra.',
+    ended: true,
+    statusCode: 409,
+  });
 export const STALE_READ = 'Rapporten er endra sidan du las han. Les gjennom på nytt og hak av.';
 
 /** The 409 of a field another screen changed, as conversations answer it. */
@@ -50,6 +59,16 @@ const reviewOf = ({ review: r }: TechSource) => ({
   id: r.id,
   held_on: r.held_on?.toISOString().slice(0, 10) ?? null,
   points: readPoints(r.points),
+  in_order: r.in_order,
+  unchecked: r.unchecked,
+});
+/** An item of an earlier report that is taken into this one: with the words it had, to be read once more. */
+export const again = (r: Pick<ClientReportItem, 'comment_status'>) => ({
+  closed_in: null,
+  included: true,
+  ...(r.comment_status === 'godkjend'
+    ? { comment_status: 'utkast', approved_by: null, approved_at: null, approved_mark: null }
+    : {}),
 });
 
 @Injectable()
@@ -58,6 +77,7 @@ export class ReportStore {
     private readonly prisma: PrismaService,
     readonly sources: ReportSources,
     private readonly privacy: PrivacyService,
+    readonly past: ReportSince,
   ) {}
 
   async client(id: string): Promise<Client> {
@@ -81,6 +101,7 @@ export class ReportStore {
       select: { id: true, level: true, kind: true, ref: true },
     });
     if (missing.length) {
+      const areas = await this.sources.areas(client, missing);
       const tech = new Map<string, { area: string; due: Due | null }>();
       for (const h of missing.filter((m) => m.kind === 'tech')) {
         const f = await this.sources.techFinding(client.id, (h.ref as { tech: string }).tech);
@@ -90,7 +111,8 @@ export class ReportStore {
         data: missing.map((h) => ({
           report_id: report.id,
           highlight_id: h.id,
-          ...(h.kind === 'document' ? { area: (h.ref as { area: string }).area } : {}),
+          area:
+            h.kind === 'document' ? (h.ref as { area: string }).area : (areas.get(h.id) ?? 'anna'),
           due: DEFAULT_DUE[h.level] ?? null,
           ...tech.get(h.id),
         })),
@@ -100,11 +122,11 @@ export class ReportStore {
     return { report, rows: await this.rows(db, report.id) };
   }
 
-  /** The items of a report in their one order (by when the highlight was made): the sheet lists items
-   * of one level in this order, so every reader of the rows must use it. */
+  /** The items of the report being worked on, in their one order (by when the highlight was made): the sheet
+   * lists items of one level in this order, so every reader of the rows must use it. */
   rows(db: Pick<Tx, 'clientReportItem'>, report: string): Promise<Row[]> {
     return db.clientReportItem.findMany({
-      where: { report_id: report },
+      where: { report_id: report, closed_in: null },
       include: { highlight: true },
       orderBy: [{ highlight: { created_at: 'asc' } }, { id: 'asc' }],
     });
@@ -176,6 +198,7 @@ export class ReportStore {
       if (b) rounds.set(id, round(b));
     }
     const latest = (await reader.latest()).block;
+    const since = await this.since(client, report, rows, resolved, reader);
     return composeSheet({
       client: client.name,
       now: at,
@@ -186,7 +209,36 @@ export class ReportStore {
       k: this.privacy.minimumGroupSize,
       print,
       sprak: await reader.sprak(),
+      intro: report.intro,
+      since,
     });
+  }
+
+  /** One reading per request and set of rows: a request composes the sheet more than once. */
+  private readonly read = new WeakMap<object, Promise<SinceView | null>>();
+  private since(
+    client: Client,
+    report: ClientReport,
+    rows: readonly Row[],
+    resolved: ReadonlyMap<string, Resolved>,
+    reader: Reader,
+  ) {
+    const known = this.read.get(rows);
+    if (known) return known;
+    const items = rows.map((r) => this.sheetItem(r, resolved.get(r.id)!));
+    const on = new Set(
+      activeItems({ items, sections: sectionsOf(report), print: false }).flatMap((h) =>
+        h.level === 'ok' ? [] : [h.id],
+      ),
+    );
+    const view = this.past.view(
+      client,
+      report,
+      rows.filter((r) => on.has(r.id)),
+      reader,
+    );
+    this.read.set(rows, view);
+    return view;
   }
 
   /** The sheet as it would be printed now, and its fingerprint: «Eg har lese gjennom» holds for exactly
@@ -246,7 +298,11 @@ export class ReportStore {
   async item(client: Client, itemId: string) {
     const { report, rows } = await this.load(client);
     const row = rows.find((r) => r.id === itemId);
-    if (!row) throw new NotFoundException('Punktet finst ikkje i rapporten.');
+    if (!row) {
+      const former = { id: itemId, report_id: report.id, closed_in: { not: null } };
+      if (await this.prisma.clientReportItem.count({ where: former })) throw ended();
+      throw new NotFoundException('Punktet finst ikkje i rapporten.');
+    }
     const reader = this.sources.reader(client);
     return { report, row, reader, source: await reader.resolve(row.highlight) };
   }

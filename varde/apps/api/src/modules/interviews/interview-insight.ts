@@ -152,6 +152,50 @@ export class InterviewInsight {
     return new Map(rows.map((r) => [r.id, r.round.template_version.template_id]));
   }
 
+  /** The latest finished conversation of the client on the same guide, held after this one; null when there is none,
+   * or when this one is not finished (any more) or has no day. */
+  private async laterOnGuide(client: string, interview: string) {
+    const own = await this.prisma.interview.findFirst({
+      where: { id: interview, client_id: client, status: 'done' },
+      select: {
+        held_on: true,
+        round: { select: { template_version: { select: { template_id: true } } } },
+      },
+    });
+    if (!own?.held_on) return null;
+    const { template_id } = own.round.template_version;
+    return this.prisma.interview.findFirst({
+      where: {
+        client_id: client,
+        status: 'done',
+        held_on: { gt: own.held_on },
+        round: { template_version: { template_id } },
+      },
+      orderBy: [{ held_on: 'desc' }, { done_at: 'desc' }],
+      select: { id: true },
+    });
+  }
+
+  /** A question of a conversation and the same question in the latest later one on the guide (2.41): both ratings,
+   * and the day of the later. Null when either has none: then nothing is known of what became of it. */
+  async askedAgain(client: string, interview: string, question: string) {
+    const later = await this.laterOnGuide(client, interview);
+    if (!later) return null;
+    const [before, now] = [
+      await this.question(client, interview, question),
+      await this.question(client, later.id, question),
+    ];
+    if (before.status !== 'ok' || now.status !== 'ok') return null;
+    return { before: before.question.rating, now: now.question.rating, held_on: now.held_on };
+  }
+
+  /** Of these conversations, those with a later finished one on the same guide. */
+  async outdated(client: string, interviews: readonly string[]): Promise<Set<string>> {
+    const out = new Set<string>();
+    for (const id of new Set(interviews)) if (await this.laterOnGuide(client, id)) out.add(id);
+    return out;
+  }
+
   /** One rated question of a finished conversation of the client: a highlight's source. */
   async question(client: string, interview: string, question: string): Promise<QuestionResult> {
     // Only the columns named here are read: who took part, the summary and the notes stay in the table.

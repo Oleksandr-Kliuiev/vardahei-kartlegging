@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { follow } from './nav.js';
 import { klokke, shortDate } from './norsk.js';
 import { SECTIONS, type Report, type ReportParts } from './rapport-models.js';
 import './rapport-historikk.css';
 
 const fields: readonly [keyof ReportParts, string][] = [
   ['ramme', 'Tittel, dato og språk'],
+  ['intro', 'Innleiing'],
   ...SECTIONS.map(([k, label]) => [k, label] as [typeof k, string]),
 ];
 const stamp = (at: string, by: string | null) =>
   [shortDate(at) + ' kl. ' + klokke(new Date(at)), by].filter(Boolean).join(' · ');
 
 function Changes({ before, after }: { before: ReportParts; after: ReportParts }) {
-  const changed = fields.filter(([k]) => before[k] !== after[k]);
+  const changed = fields.filter(([k]) => (before[k] ?? null) !== (after[k] ?? null));
   if (!changed.length) return <p>Ingen endringar i innhaldet.</p>;
   return (
     <ul className="versjon-skilnad">
@@ -25,13 +27,27 @@ function Changes({ before, after }: { before: ReportParts; after: ReportParts })
   );
 }
 
-export function Historikk({ report, pending }: { report: Report['report']; pending: boolean }) {
+export function Historikk({
+  client,
+  report,
+  pending,
+  children,
+}: {
+  client: string;
+  report: Report['report'];
+  pending: boolean;
+  /** «Start ny rapport», when the report itself does not say it. */
+  children?: ReactNode;
+}) {
   const [left, setLeft] = useState<number>();
   const [right, setRight] = useState<number>(-1);
   const history = report.history ?? [];
   const known = history.filter((v) => v.version > 0);
   const latest = history[0];
   if (!latest) return null;
+  const open = (v: number) => `/admin/clients/${client}/rapport?versjon=${v}`;
+  /** Several reports: each version says which it belongs to. */
+  const many = report.number > 1;
   const before =
     known.find((v) => v.version === left) ?? known[report.version && known.length > 1 ? 1 : 0];
   const after = known.find((v) => v.version === right);
@@ -40,10 +56,11 @@ export function Historikk({ report, pending }: { report: Report['report']; pendi
     <details className="kort rapport-historikk">
       <summary>PDF-historikk ({history.length})</summary>
       <p className="muted">
-        Varde registrerer versjonen når du stadfestar at du har lagra PDF-en. Sjølve PDF-fila blir
-        ikkje lagra her.
+        Varde tek vare på innhaldet når du stadfestar at du har lagra PDF-en. Du kan opne rapportane
+        kunden har fått, og lagre dei på nytt.
       </p>
-      {!pending && !report.version && (
+      {children}
+      {!pending && !report.version && latest.number === report.number && (
         <p role="status">
           {latest.version
             ? 'Rapporten har endra seg sidan førre PDF.'
@@ -92,11 +109,19 @@ export function Historikk({ report, pending }: { report: Report['report']; pendi
       <ol>
         {history.map((v) => (
           <li key={v.version}>
-            <strong>{v.version ? 'Versjon ' + v.version : 'Tidlegare PDF'}</strong>
+            <strong>
+              {v.version ? 'Versjon ' + v.version : 'Tidlegare PDF'}
+              {many && ` · rapport ${v.number}`}
+            </strong>
             <span>{stamp(v.at, v.by)}</span>
             <span className={v.sent ? 'chip ok' : 'chip'}>
               {v.sent ? 'Sendt ' + stamp(v.sent.at, v.sent.by) : 'Ikkje merkt som sendt'}
             </span>
+            {v.kept && (
+              <a href={open(v.version)} onClick={(e) => follow(e, open(v.version))}>
+                Opne<span className="sr-only"> versjon {v.version}</span>
+              </a>
+            )}
           </li>
         ))}
       </ol>

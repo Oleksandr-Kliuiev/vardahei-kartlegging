@@ -70,7 +70,8 @@ export class ActivitiesService {
           client_id: true,
           sent_at: true,
           exports: { where: { sent_at: { not: null } }, select: { sent_at: true } },
-          _count: { select: { items: true } },
+          // Of the report being worked on (2.41): one that is ended is no work in progress.
+          _count: { select: { items: { where: { closed_in: null, included: true } } } },
         },
       }),
       this.prisma.clientPlan.findMany({

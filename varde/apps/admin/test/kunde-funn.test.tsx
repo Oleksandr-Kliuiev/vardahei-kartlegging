@@ -37,6 +37,8 @@ const row = (key: string, over: Partial<FindingRow> = {}): FindingRow => ({
   opportunity: false,
   title: `Funn ${key}`,
   advice: 'Gjer noko med det.',
+  why: '',
+  note: '',
   place: '',
   detail: '',
   source: { id: R, name: 'Tryggleik haust 2026', day: '2026-11-02T10:00:00.000Z' },
@@ -80,6 +82,7 @@ const findings = (rows: FindingRow[], over: Partial<Findings> = {}): Findings =>
   round_pending: null,
   interview: null,
   interview_pending: null,
+  report: { number: 1, included: 0, versions: 0, settled: null },
   documents: 0,
   rows,
   ...over,
@@ -238,7 +241,12 @@ describe('the list', () => {
       { ...TECH, level: 'ok' as const },
       THEME,
     ];
-    expect(parts(rows)).toEqual({ main: [rows[1]], done: [rows[0]], good: [rows[2], rows[3]] });
+    expect(parts(rows)).toEqual({
+      main: [rows[1]],
+      done: [rows[0]],
+      good: [rows[2], rows[3]],
+      past: [],
+    });
     data = findings([rows[0]!]);
     const div = await open();
     expect(div.querySelector('.funn-tomt b')?.textContent).toBe('Alt som vart funne, er retta.');
@@ -359,6 +367,76 @@ describe('«Rapport»', () => {
   });
 });
 
+describe('a report that is finished (2.41)', () => {
+  const settled = { at: '2026-05-04T10:00:00.000Z', sent: true };
+  const OLD = row('finding:old', {
+    title: '9 av 12 brukar ikkje MFA',
+    highlight: 'h-old',
+    in_report: true,
+    older: true,
+    source: { id: R0, name: 'Tryggleik vår 2026', day: '2026-05-01' },
+  });
+  beforeEach(() => {
+    data = findings([F12, F14, OLD], {
+      report: { number: 1, included: 1, versions: 1, settled },
+    });
+    answer = (path, method) =>
+      method === 'POST' && path.endsWith('/report/new') ? json({ number: 2 }) : null;
+  });
+  const NEW = { path: `/api/admin/clients/${C}/report/new`, method: 'POST', body: { number: 1 } };
+
+  it('keeps what it was about apart, so only what was found since is chosen', async () => {
+    const div = await open();
+    expect(div.querySelectorAll('.funn-liste-alle')[0]!.textContent).not.toContain('9 av 12');
+    expect(div.textContent).toContain('I rapporten som vart send 4. mai (1)');
+    expect(button(div, 'Vel dei 2 som må følgjast opp')).toBeTruthy();
+  });
+
+  it('asks whether this is the next one, and starts it before the finding goes in', async () => {
+    await open();
+    await press(toggle('Rapport', F12.title));
+    expect(dialog()!.textContent).toContain('Kunderapporten vart send 4. mai.');
+    await press(button(dialog()!, 'Avbryt'));
+    expect(sent).toEqual([]);
+    await press(toggle('Rapport', F12.title));
+    await press(button(dialog()!, 'Hald fram'));
+    await settle();
+    expect(sent).toMatchObject([
+      NEW,
+      { path: `/api/admin/clients/${C}/findings/report`, method: 'PUT', body: { on: true } },
+    ]);
+  });
+
+  it('changes the one that is out when that is the answer', async () => {
+    await open();
+    await press(toggle('Rapport', F12.title));
+    const same = dialog()!.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!;
+    act(() => same.click());
+    await press(button(dialog()!, 'Hald fram'));
+    expect(sent.map((s) => s.method)).toEqual(['PUT']);
+  });
+
+  it('asks in the panel too, and does not ask when a finding is taken out', async () => {
+    const div = await open();
+    await press(button(div, 'Vel dei 2 som må følgjast opp'));
+    await press(button(div, 'Til rapport og plan'));
+    expect(dialog()!.textContent).toContain('Start ny rapport');
+    answer = (path, method) =>
+      method !== 'POST'
+        ? null
+        : json(path.endsWith('/new') ? { number: 2 } : { added: 2, unread: 0, asked: 2 });
+    await press(button(dialog()!, 'Legg til 2 i rapport og plan'));
+    expect(sent.map((s) => s.path)).toEqual([
+      NEW.path,
+      `/api/admin/clients/${C}/findings/measures`,
+    ]);
+    sent.length = 0;
+    await press(toggle('Rapport', OLD.title));
+    expect(dialog()).toBeNull();
+    expect(sent).toMatchObject([{ method: 'PUT', body: { on: false, highlight: 'h-old' } }]);
+  });
+});
+
 describe('«Til rapport og plan»', () => {
   it('takes every serious finding on in few presses, and sends what the screen showed', async () => {
     const div = await open();
@@ -378,6 +456,7 @@ describe('«Til rapport og plan»', () => {
             title: r.title,
             level: 'kritisk',
             advice: 'Gjer noko med det.',
+            why: '',
             text: 'Gjer noko med det.',
           })),
         },
@@ -385,6 +464,20 @@ describe('«Til rapport og plan»', () => {
     ]);
     expect(dialog()).toBeNull();
     expect(div.querySelector('.funn-valde')).toBeNull();
+  });
+
+  it('shows what the client reads and what is only for us, and sends the words that were read', async () => {
+    data = findings([
+      row('finding:f8', { why: 'Eitt passord opnar mange dører.', note: 'Pilot først.' }),
+    ]);
+    await open();
+    await press(toggle('Plan', 'Funn finding:f8'));
+    const text = dialog()!.textContent;
+    expect(text).toContain('Kunden les òg: Eitt passord opnar mange dører.');
+    expect(text).toContain('Til oss: Pilot først.');
+    answer = (path, method) => (method === 'POST' ? json({ added: 1, unread: 0, asked: 1 }) : null);
+    await press(button(dialog()!, 'Legg til 1 i rapport og plan'));
+    expect(sent[0]!.body).toMatchObject({ items: [{ why: 'Eitt passord opnar mange dører.' }] });
   });
 
   it('asks for the words nobody has written, and keeps what is typed when the panel closes', async () => {

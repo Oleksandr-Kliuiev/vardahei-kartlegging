@@ -177,7 +177,7 @@ test('builds the report from three highlights, approves it and prints only the s
   await expect(printed).toBeVisible();
   await expect(page.locator('.rapport-bygg')).toBeHidden();
   await expect(tabs).toBeHidden();
-  await expect(page.locator('.rom-tilbake')).toBeHidden();
+  await expect(page.locator('.rom-tilbake:visible')).toHaveCount(0);
   await expect(page.getByRole('navigation').first()).toBeHidden();
   await page.pdf({
     path:

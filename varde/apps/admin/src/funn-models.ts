@@ -41,9 +41,21 @@ export interface Choice {
   label: string;
   group?: string;
 }
+/** What a client reads about a finding (2.41): what it means, what we advise, and its area in the report. */
+export interface ClientWords {
+  area: string;
+  action: Texts;
+  why: Texts;
+}
 export interface RuleDetail {
   key: string;
   rule: Rule;
+  /** `written`: Vardahei's own words stand in place of the standard ones. */
+  client: {
+    text: ClientWords | null;
+    standard: ClientWords | null;
+    written: { at: string; by: string } | null;
+  };
   choices: Choice[];
   locked: boolean;
   countsAnswers: boolean;

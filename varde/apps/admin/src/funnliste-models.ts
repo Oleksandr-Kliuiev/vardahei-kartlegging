@@ -18,6 +18,10 @@ export interface FindingRow {
   title: string;
   /** What a measure starts from; empty when somebody has to write it. */
   advice: string;
+  /** What the client reads under it (2.41); empty when there are no words, or somebody has written some. */
+  why: string;
+  /** To Vardahei: how it is done. */
+  note: string;
   place: string;
   detail: string;
   source: { id: string | null; name: string; day: string | null };
@@ -28,6 +32,10 @@ export interface FindingRow {
   rule?: string;
   /** What somebody wrote for it in the report; null: nothing would be lost with it. */
   saved: { version: string; fields: string } | null;
+  /** It was in a report that is ended: what was written for it is kept there. */
+  ended?: boolean;
+  /** Of an earlier round or conversation: it is on the list because it is in the report. */
+  older?: boolean;
   /** The day a measure made now is due. */
   due_on: string;
   score?: { zone: number; mean: number; critical: number | null };
@@ -45,6 +53,13 @@ export interface Findings {
   interview: { id: string; held_on: string | null; round: string; counts: Counts } | null;
   interview_pending: { name: string } | null;
   documents: number;
+  /** The client report in short (2.41); `settled`: it stands as it was saved or sent. */
+  report: {
+    number: number;
+    included: number;
+    versions: number;
+    settled: { at: string; sent: boolean } | null;
+  };
   rows: FindingRow[];
 }
 
@@ -75,6 +90,7 @@ export const takeOn = (client: string, items: readonly { row: FindingRow; text: 
       title: row.title,
       level: row.level,
       advice: row.advice,
+      why: row.why,
       text,
     })),
   });
@@ -91,21 +107,30 @@ export const DONE = 'done';
 export const isOpen = (r: FindingRow) => !r.in_report && !r.plan;
 /** How many findings ask for a decision: those that must be followed up; and all of them while nobody has
  * chosen anything. What is less serious may be left without the client waiting on it for ever. */
-export function asking(rows: readonly FindingRow[]): number {
-  const { main } = parts(rows);
+export function asking(rows: readonly FindingRow[], finished = false): number {
+  const { main } = parts(rows, finished);
   const must = main.filter((r) => r.level === 'kritisk' && isOpen(r)).length;
   return must || (main.every(isOpen) ? main.length : 0);
 }
 
-/** The list in its three parts: what is to be put right, what was put right, and what is in order — with the
- * themes of the survey, which say how it stands and not what was found. */
-export function parts(rows: readonly FindingRow[]) {
+/** The list in its parts: what is to be put right, what was put right, and what is in order — with the themes of
+ * the survey, which say how it stands and not what was found. `past`: what a finished report (2.41) was about and
+ * has been measured again since; while the report is being changed it stands among the rest. */
+export function parts(rows: readonly FindingRow[], finished = false) {
   const main: FindingRow[] = [],
     done: FindingRow[] = [],
-    good: FindingRow[] = [];
+    good: FindingRow[] = [],
+    past: FindingRow[] = [];
   for (const r of rows)
-    (r.kind === 'theme' || r.level === 'ok' ? good : r.plan?.status === DONE ? done : main).push(r);
-  return { main, done, good };
+    (finished && r.older
+      ? past
+      : r.kind === 'theme' || r.level === 'ok'
+        ? good
+        : r.plan?.status === DONE
+          ? done
+          : main
+    ).push(r);
+  return { main, done, good, past };
 }
 
 /** The page of the source, for «kvar kjem dette frå». */

@@ -73,7 +73,7 @@ const UTE: Record<string, string> = { dropped: 'Ikkje i planen', accepted: 'Akse
 
 /** A mark that is taken out of the report stays with what was written for it, until somebody deletes it. */
 function Slett({ row, onDelete }: { row: FindingRow; onDelete: (row: FindingRow) => void }) {
-  if (!row.highlight || row.in_report || row.plan) return null;
+  if (!row.highlight || row.in_report || row.plan || row.ended) return null;
   return (
     <button
       type="button"

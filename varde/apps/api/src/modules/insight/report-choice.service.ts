@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import { MarkInput } from './insight-input.js';
 import { type Actor, edits, InsightService } from './insight.service.js';
-import { GONE, ReportStore } from './report-store.js';
+import { again, GONE, ReportStore } from './report-store.js';
 
 export const ChoiceInput = z.union([
   z.strictObject({ on: z.boolean(), highlight: z.uuid() }),
@@ -31,12 +31,16 @@ export class ReportChoice {
       'mark' in input
         ? (await this.insight.mark(client.id, input.mark, actor)).id
         : input.highlight;
-    // Reading the report gives every highlight its item.
-    const { report, rows } = await this.store.load(client);
-    const row = rows.find((r) => r.highlight_id === highlight);
+    // Reading the report gives every highlight its item; one of an earlier report (2.41) is out of this one.
+    const { report } = await this.store.load(client);
+    const row = await this.prisma.clientReportItem.findFirst({
+      where: { highlight_id: highlight, report_id: report.id },
+      include: { highlight: true },
+    });
     if (!row) throw new NotFoundException('Funnet er ikkje med i rapporten.');
+    if (!input.on && row.closed_in !== null) return { on: false };
     if (input.on) {
-      if (row.included) return { on: true };
+      if (row.included && row.closed_in === null) return { on: true };
       const source = await this.store.sources.reader(client).resolve(row.highlight);
       if (!source.available) throw new BadRequestException(GONE);
     }
@@ -55,10 +59,14 @@ export class ReportChoice {
             details: { highlight, kind: row.highlight.kind },
           },
         });
-      } else if (now.included !== input.on)
+      } else if (now.included !== input.on || now.closed_in !== null)
         await tx.clientReportItem.update({
           where: { id: row.id },
-          data: { included: input.on, updated_by: actor.name, updated_at: new Date() },
+          data: {
+            ...(input.on ? again(now) : { included: false }),
+            updated_by: actor.name,
+            updated_at: new Date(),
+          },
         });
       await this.store.touch(tx, report.id, actor, true);
       return true;

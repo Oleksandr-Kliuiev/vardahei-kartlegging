@@ -15,9 +15,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import { type Level, LEVELS, MarkInput } from '../insight/insight-input.js';
 import { type Actor, InsightService } from '../insight/insight.service.js';
-import { adviceLine } from '../insight/report-draft.js';
+import { adviceLine, saidOf } from '../insight/report-draft.js';
 import type { Resolved } from '../insight/report-sources.js';
-import { type Client, GONE, ReportStore } from '../insight/report-store.js';
+import { again, type Client, GONE, ReportStore } from '../insight/report-store.js';
 import { PRIORITY } from './findings.service.js';
 import { DUE_OF, dueDay } from './plan-input.js';
 import { foundOn, knownMeasures } from './plan-known.js';
@@ -34,6 +34,8 @@ const Measure = z.strictObject({
   title: z.string().max(LONG),
   level: z.enum(LEVELS),
   advice: text(LONG),
+  /** What the client reads under the finding, as the screen showed it (2.41): approved with the measure. */
+  why: text(LONG).optional(),
   text: text(LONG).refine((t) => t.trim().length > 0),
 });
 export const MeasuresInput = z.strictObject({
@@ -55,6 +57,10 @@ interface Target {
   title: string;
   level: Level;
   text: string;
+  /** What it means, for the client; empty when the portal has no words for it. */
+  why: string;
+  /** Vardahei's own note on it: how we do it. */
+  note: string;
   /** The day it was found: a measure done before it is another one. */
   day: string | null;
 }
@@ -87,11 +93,15 @@ export class MeasuresService {
       const item = highlight?.item ?? null;
       const title = (item?.title?.trim() || source.title || '').trim();
       const action = item?.action.trim();
+      const words = saidOf(source);
+      // What somebody has written under it stands: the portal's own words are for an empty comment.
+      const said = item?.comment.trim() ? { ...words, why: '' } : words;
       if (
         title !== i.title.trim() ||
         (highlight?.level ?? mark!.level) !== i.level ||
         // Words somebody wrote in the report since the list was read are not written over unseen.
-        (action && action !== i.advice.trim())
+        (action && action !== i.advice.trim()) ||
+        (i.why !== undefined && i.why.trim() !== said.why)
       )
         throw new ConflictException(STALE);
       out.push({
@@ -102,6 +112,8 @@ export class MeasuresService {
         title,
         level: i.level,
         text: i.text.trim(),
+        why: i.why?.trim() ?? '',
+        note: said.note,
         day: await foundOn(reader, source),
       });
     }
@@ -140,16 +152,25 @@ export class MeasuresService {
     const ids = targets.map((t) => t.highlight ?? made[next++]!);
     const { rows } = await this.reports.load(client, tx);
     const itemOf = new Map(rows.map((r) => [r.highlight_id, r]));
+    // One of an earlier report comes into this one with the words it had (2.41).
+    const ended = await tx.clientReportItem.findMany({
+      where: { report_id: report, highlight_id: { in: ids }, closed_in: { not: null } },
+      include: { highlight: true },
+    });
+    // As it will be here; what is written goes from the row itself, so its old approval is taken back.
+    for (const r of ended) itemOf.set(r.highlight_id, { ...r, ...again(r) });
+    const formerly = new Map(ended.map((r) => [r.id, r]));
     const known = await knownMeasures(tx, this.reports.sources, client.id);
     const subjects = await this.reports.sources.subjects(
       client.id,
-      rows.map((r) => r.highlight),
+      [...itemOf.values()].map((r) => r.highlight),
     );
     const now = today();
     const at = new Date();
     // What this very request has taken on: the same thing under two highlights is one measure.
     const taken = new Set<string>();
     let added = 0,
+      approved = 0,
       unread = 0;
     for (const [n, t] of targets.entries()) {
       const highlight = ids[n]!;
@@ -162,11 +183,19 @@ export class MeasuresService {
       const has = finding
         ? known.tech(finding, finding.review.held_on)
         : known.of({ highlight, subject, title: t.title, day: t.day });
-      if (has || taken.has(subject ?? highlight)) {
-        if (!item.included)
+      const former = formerly.get(item.id);
+      // The same thing twice in one request is one measure; and what this report already says of an agreed one
+      // stands. In the next report (2.41) the words read here are that report's.
+      if (taken.has(subject ?? highlight) || (has && item.comment.trim() && !former)) {
+        if (former && item.comment.trim()) unread++;
+        if (!item.included || former)
           await tx.clientReportItem.update({
             where: { id: item.id },
-            data: { included: true, updated_by: actor.name, updated_at: at },
+            data: {
+              ...(former ? again(former) : { included: true }),
+              updated_by: actor.name,
+              updated_at: at,
+            },
           });
         continue;
       }
@@ -178,17 +207,19 @@ export class MeasuresService {
         where: { id: item.id },
         data: {
           included: true,
+          closed_in: null,
           action: line,
+          ...(item.note.trim() ? {} : { note: t.note }),
           ...(!item.comment.trim()
             ? {
-                comment: t.text,
+                comment: t.why || t.text,
                 origin: 'eige',
                 comment_status: 'godkjend',
                 approved_by: actor.name,
                 approved_at: at,
                 approved_mark: t.source.mark,
               }
-            : same
+            : same && item.comment_status === 'godkjend'
               ? {}
               : {
                   comment_status: 'utkast',
@@ -200,6 +231,9 @@ export class MeasuresService {
           updated_at: at,
         },
       });
+      if (!item.comment.trim()) approved++;
+      // The measure that was agreed stands.
+      if (has) continue;
       const priority = (finding?.priority as Priority) ?? PRIORITY[t.level];
       const title = measureTitle(t.text);
       await tx.planAction.create({
@@ -208,6 +242,7 @@ export class MeasuresService {
           ...(finding ? { finding_id: finding.id } : { highlight_id: highlight }),
           title,
           detail: t.text.replace(/[.;:]$/, '') === title ? '' : t.text,
+          note: t.note,
           reason: (finding?.place ? `${t.title} (${finding.place})` : t.title).slice(0, 1000),
           priority,
           area: item.area,
@@ -229,7 +264,7 @@ export class MeasuresService {
         details: {
           report,
           items: ids.map((h) => itemOf.get(h)!.id),
-          approved: added - unread,
+          approved,
           actions: added,
         },
       },

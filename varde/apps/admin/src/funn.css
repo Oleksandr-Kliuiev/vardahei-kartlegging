@@ -6,8 +6,10 @@
 .funn-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; }
 .funn-flate { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .funn-arbeid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; min-width: 0; }
-.funn-arbeid > .funn-redigering, .funn-arbeid > .funn-historikk { grid-column: 1; min-width: 0; }
-.funn-arbeid > .funn-forhand { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; min-width: 0; }
+.funn-arbeid > :is(.funn-redigering, .funn-kundetekst, .funn-historikk) { grid-column: 1; min-width: 0; }
+.funn-kundetekst .field > span { font-size: 13px; }
+.funn-kundetekst .handlingar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.funn-arbeid > .funn-forhand { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 16px; min-width: 0; }
 .kjeldebrikke { display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--bg-sunken); color: var(--ink); border: 1px solid var(--line); white-space: nowrap; }
 
 /* Lista: éin rad per regel, den valde er merkt med aksentflata */

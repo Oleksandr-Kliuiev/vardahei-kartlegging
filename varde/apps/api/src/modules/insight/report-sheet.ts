@@ -20,6 +20,7 @@ import {
   type Status,
 } from './report-input.js';
 import { listText } from './report-draft.js';
+import type { SinceView } from './report-since.js';
 import { byGroup, lastSeen, type Point } from '../plans/tech-checks.js';
 import {
   type DocSprak,
@@ -51,7 +52,14 @@ export interface SheetItem {
   /** Internal grouping key only. No document metadata is printed. */
   document?: string | null;
   /** The technical review a finding is of (2.30), with its control points. */
-  review?: { id: string; held_on: string | null; points: readonly Point[] } | null;
+  review?: {
+    id: string;
+    held_on: string | null;
+    points: readonly Point[];
+    /** What the review says is in order, and what nobody could check: a line each. */
+    in_order?: string;
+    unchecked?: string;
+  } | null;
 }
 export interface SheetRound {
   id: string;
@@ -75,6 +83,10 @@ export interface SheetInput {
   print: boolean;
   /** The portal's words and what the client gets (Innstillingar). */
   sprak: DocSprak;
+  /** Vardahei's own words first on the sheet (2.41). */
+  intro?: string;
+  /** What became of the report before; null when there is none. */
+  since?: SinceView | null;
 }
 export interface SheetBlock {
   item: string;
@@ -121,6 +133,17 @@ function monthOf(now: Date) {
 const byLevel = (a: SheetItem, b: SheetItem) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level);
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const EMPTY = 'Ingen funn er med i rapporten enno.';
+/** The lines of a text somebody wrote as a list, each once. */
+const linesOf = (texts: readonly (string | undefined)[]) => [
+  ...new Set(
+    texts.flatMap((t) =>
+      (t ?? '')
+        .split('\n')
+        .map((l) => l.replace(/^\s*(?:[-*•☐□▢]\s+|\d+[.)]\s+)?/u, '').trim())
+        .filter(Boolean),
+    ),
+  ),
+];
 
 /** The concept's `aktive()`: in the report, and its section ticked. In print, approved only. */
 export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'print'>) {
@@ -221,6 +244,7 @@ export function composeSheet(input: SheetInput) {
         sources.length ? `Rapporten byggjer på ${listText(sources)}.` : '',
         countsText(count, ordsett),
         first ? `Det viktigaste først: ${first.title.replace(/[.!?]$/, '')}.` : '',
+        (input.sections.endring && input.since?.good) || '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -317,15 +341,24 @@ export function composeSheet(input: SheetInput) {
       : EMPTY;
   }
 
+  // The keys of 2.41 are there only when they have something to say: a sheet without them has the fingerprint it
+  // had before.
+  const orden = input.sections.bra ? linesOf(reviews.map((r) => r.in_order)) : [];
+  const uvisst = input.sections.uvisst ? linesOf(reviews.map((r) => r.unchecked)) : [];
+  const intro = input.intro?.trim();
   return {
     title: `IT-status for ${input.client}`,
     meta: [input.client, monthOf(input.now), ...(input.print ? [] : ['Utkast'])].join(' · '),
+    ...(intro ? { intro } : {}),
     samandrag,
     tal,
     ...(kontroll ? { kontroll } : {}),
+    ...(input.sections.endring && input.since ? { endring: input.since } : {}),
     tiltak: tiltak.length ? tiltak : null,
     funn: groups.length ? groups : null,
     bra: input.sections.bra && bra.length ? bra.map(block) : null,
+    ...(orden.length ? { orden } : {}),
+    ...(uvisst.length ? { uvisst } : {}),
     grunnlag,
     footer: ['Vardahei IT', `IT-status · ${input.client}`] as const,
     print: input.print,

@@ -7,11 +7,14 @@ export function TextPair({
   legend,
   hint,
   value,
+  optional = false,
   onChange,
 }: {
   legend: string;
   hint?: string;
   value: Texts;
+  /** It may be empty. */
+  optional?: boolean;
   onChange: (value: Texts) => void;
 }) {
   return (
@@ -26,7 +29,7 @@ export function TextPair({
               className="input"
               rows={3}
               aria-label={`${legend}, ${lang === 'nn' ? 'nynorsk' : 'engelsk'}`}
-              aria-invalid={!value[lang].trim()}
+              aria-invalid={(!optional && !value[lang].trim()) || undefined}
               value={value[lang]}
               onChange={(e) => onChange({ ...value, [lang]: e.target.value })}
             />

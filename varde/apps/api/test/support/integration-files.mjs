@@ -95,4 +95,6 @@ export const INTEGRATION_FILES = [
   'test/insight/report-samtale.test.ts',
   'test/insight/report-retention.test.ts',
   'test/insight/report-stale.test.ts',
+  'test/insight/report-period.test.ts',
+  'test/insight/report-since-sources.test.ts',
 ];

@@ -11,6 +11,8 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type DraftResult, InterviewDraft } from '../interviews/interview-draft.js';
 import { InterviewInsight } from '../interviews/interview-insight.js';
+import { clientTexts } from '../findings/client-text.js';
+import { areaOf } from '../plans/tech-import.js';
 import {
   type InsightFinding,
   type InsightTheme,
@@ -62,7 +64,18 @@ export type Resolved = (
 
 /** A finding of a done technical review (2.30) with the review it is of. */
 export type TechSource = Prisma.TechFindingGetPayload<{
-  include: { review: { select: { id: true; name: true; held_on: true; points: true } } };
+  include: {
+    review: {
+      select: {
+        id: true;
+        name: true;
+        held_on: true;
+        points: true;
+        in_order: true;
+        unchecked: true;
+      };
+    };
+  };
 }>;
 
 const markOf = (...said: (string | number | null)[]) =>
@@ -179,7 +192,18 @@ export class ReportSources {
   techFinding(client: string, id: string): Promise<TechSource | null> {
     return this.prisma.techFinding.findFirst({
       where: { id, kind: 'funn', review: { client_id: client, status: 'done' } },
-      include: { review: { select: { id: true, name: true, held_on: true, points: true } } },
+      include: {
+        review: {
+          select: {
+            id: true,
+            name: true,
+            held_on: true,
+            points: true,
+            in_order: true,
+            unchecked: true,
+          },
+        },
+      },
     });
   }
 
@@ -206,6 +230,41 @@ export class ReportSources {
     return out;
   }
 
+  /** Where a new item belongs in the report (2.41), by the id given with each: what the words for the client say of
+   * the rule, for a theme of the rule about the same question; for a question of a conversation a guess from its
+   * own words. The admin moves it when it is wrong; what is not known is «Anna». */
+  async areas(
+    client: Client,
+    marks: readonly (Highlighted & { id: string })[],
+  ): Promise<Map<string, string>> {
+    const ref = (m: Highlighted) => (m.ref ?? {}) as Record<string, string>;
+    const rules = await this.rounds.rulesOf(
+      client.id,
+      marks.flatMap((m) => (m.kind === 'finding' && ref(m).finding ? [ref(m).finding!] : [])),
+    );
+    const surveys = new Map<string, string | null>();
+    const about = new Map<string, string>();
+    for (const m of marks) {
+      const r = ref(m);
+      if (m.kind === 'finding' && rules.has(r.finding!)) about.set(m.id, rules.get(r.finding!)!);
+      if (m.kind !== 'theme' || !r.round || !r.theme) continue;
+      if (!surveys.has(r.round)) surveys.set(r.round, await this.rounds.surveyOf(r.round));
+      const survey = surveys.get(r.round);
+      if (survey) about.set(m.id, `${survey}.${r.theme.toLowerCase()}`);
+    }
+    const words = await clientTexts(this.prisma, [...new Set(about.values())]);
+    const out = new Map<string, string>();
+    const reader = this.reader(client);
+    for (const m of marks) {
+      const area = words.get(about.get(m.id) ?? '')?.area;
+      if (area) out.set(m.id, area);
+      else if (m.kind === 'interview' || m.kind === 'finding') {
+        out.set(m.id, areaOf((await reader.resolve(m)).title ?? '', ''));
+      }
+    }
+    return out;
+  }
+
   /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */
   async linkedAction(ruleKey: string): Promise<CatalogueAction | null> {
     const link = await this.prisma.findingRuleAction.findUnique({
@@ -213,6 +272,16 @@ export class ReportSources {
       select: { action: { select: { name: true, description: true, seminar_topic: true } } },
     });
     return link?.action ?? null;
+  }
+
+  /** The rating of a question then, and in the latest later conversation on the guide (2.41). */
+  askedAgain(client: string, interview: string, question: string) {
+    return this.interviews.askedAgain(client, interview, question);
+  }
+
+  /** Of these conversations, those with a later finished one on the same guide. */
+  outdated(client: string, interviews: readonly string[]): Promise<Set<string>> {
+    return this.interviews.outdated(client, interviews);
   }
 
   /** The draft material of a marked question (the boundary «samtale → client report»). */

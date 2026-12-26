@@ -9,6 +9,9 @@ import type { Round } from '@prisma/client';
 import type { TemplateContent } from '@varde/schema/template/template';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { cellAt, neverShown } from '../dashboard/aggregate-view.js';
+import { clientTexts } from '../findings/client-text.js';
+import { simpleInput } from '../findings/evaluate.js';
+import { FindingRule } from '../findings/finding-rule.js';
 import {
   findingText,
   osloDay,
@@ -18,6 +21,7 @@ import {
   scoredQuestions,
   scoreStats,
 } from './report-parts.js';
+import { areaOf } from '../plans/tech-import.js';
 import { ReportService, type Side } from './report.service.js';
 
 const CLOSED = ['closed', 'archived'];
@@ -40,8 +44,10 @@ export interface InsightFinding {
   severity: 'risk' | 'opportunity';
   text: string;
   tal: string;
-  /** The rule's own action text, as the client report writes «Kva vi føreslår» (a draft in 2.24). */
+  /** The rule's own action text: a note to Vardahei on what to do. */
   action: string;
+  /** What the client reads about it (2.41): what it means and what we advise; `area` groups it in the report. */
+  client: { area: string; action: string; why: string };
   /** Share of the answers; null for a computed rule (its number is hours, not a share). */
   share: number | null;
 }
@@ -176,6 +182,57 @@ export class RoundInsight {
     return row && row.client_id === client ? row.round_id : null;
   }
 
+  /** Findings of an earlier round, measured in a later one by the version of the rule they were found with — a rule
+   * that was made stricter since proves nothing. `below`: fewer say so than the rule asks for; `few`: as large a
+   * share, of too few people to be a finding. One that nobody asked about again, or that privacy hides, is not in
+   * the answer. Never a number: what is no finding is too little to tell a client about. */
+  async askedAgain(
+    round: string,
+    client: Client,
+    findings: readonly string[],
+  ): Promise<Map<string, 'below' | 'few' | 'medium' | 'high'>> {
+    const out = new Map<string, 'below' | 'few' | 'medium' | 'high'>();
+    if (!findings.length) return out;
+    const r = await this.prisma.round.findUnique({ where: { id: round } });
+    if (!r) return out;
+    const { cells } = await this.reports.side(r, client.slug);
+    const all = cells.filter((c) => c.group === 'all');
+    const rows = await this.prisma.finding.findMany({
+      where: { id: { in: [...findings] }, client_id: client.id },
+      select: { id: true, rule_key: true, rule_version: true },
+    });
+    for (const f of rows) {
+      const row = await this.prisma.findingRule.findUnique({
+        where: { key_version: { key: f.rule_key, version: f.rule_version } },
+      });
+      const rule = row && FindingRule.parse(row.definition);
+      if (!rule || rule.computed) continue;
+      const input = simpleInput(rule, all);
+      if (input.state !== 'visible') continue;
+      const { medium, high } = rule.threshold;
+      out.set(
+        f.id,
+        input.share < medium
+          ? 'below'
+          : input.count < rule.min_count
+            ? 'few'
+            : input.share >= high
+              ? 'high'
+              : 'medium',
+      );
+    }
+    return out;
+  }
+
+  /** The survey a round is of. */
+  async surveyOf(round: string): Promise<string | null> {
+    const r = await this.prisma.round.findUnique({
+      where: { id: round },
+      select: { template_version: { select: { template: { select: { key: true } } } } },
+    });
+    return r?.template_version?.template.key ?? null;
+  }
+
   /** The rule of each saved finding of the client: what it is about, in whatever round it was found. */
   async rulesOf(client: string, findings: readonly string[]): Promise<Map<string, string>> {
     if (!findings.length) return new Map();
@@ -207,21 +264,30 @@ export class RoundInsight {
           };
         })
       : [];
-    const findings = (await this.reports.savedFindings(round.id, client.id, now)).map(
-      ({ id, rule, numbers }): InsightFinding => {
-        const text = findingText(rule, numbers, 'nn', now.cells, content);
-        return {
-          id,
-          key: rule.key,
-          level: numbers.level,
-          severity: rule.severity,
-          text: text.text,
-          tal: text.tal,
-          action: text.action,
-          share: rule.computed ? null : numbers.n ? numbers.count / numbers.n : null,
-        };
-      },
+    const saved = await this.reports.savedFindings(round.id, client.id, now);
+    const words = await clientTexts(
+      this.prisma,
+      saved.map((s) => s.rule.key),
     );
+    const findings = saved.map(({ id, rule, numbers }): InsightFinding => {
+      const text = findingText(rule, numbers, 'nn', now.cells, content);
+      const said = words.get(rule.key);
+      return {
+        id,
+        key: rule.key,
+        level: numbers.level,
+        severity: rule.severity,
+        text: text.text,
+        tal: text.tal,
+        action: text.action,
+        client: {
+          area: said?.area ?? areaOf(text.text, text.action),
+          action: said?.action.nn ?? text.action,
+          why: said?.why.nn ?? '',
+        },
+        share: rule.computed ? null : numbers.n ? numbers.count / numbers.n : null,
+      };
+    });
     return {
       id: round.id,
       name: round.name,

@@ -6,7 +6,17 @@ import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import { LEVELS } from './insight-input.js';
 
-export const SECTIONS = ['samandrag', 'tal', 'tiltak', 'funn', 'bra', 'grunnlag'] as const;
+/** «endring» is «Sidan førre rapport», «uvisst» «Ikkje kontrollert og opne spørsmål» (2.41). */
+export const SECTIONS = [
+  'samandrag',
+  'tal',
+  'endring',
+  'tiltak',
+  'funn',
+  'bra',
+  'uvisst',
+  'grunnlag',
+] as const;
 export type Section = (typeof SECTIONS)[number];
 export const TONES = ['kort', 'lang'] as const;
 export type Tone = (typeof TONES)[number];
@@ -53,6 +63,7 @@ export type Status = 'tom' | 'utkast' | 'godkjend';
 const LONG = 4000;
 const LINE = 300;
 const text = (max: number) => z.string().max(max);
+const INTRO = 2000;
 
 const flag = z.boolean();
 export const ReportFieldInput = z.union([
@@ -66,6 +77,7 @@ export const ReportFieldInput = z.union([
     seen: z.string().max(64).optional(),
   }),
   z.strictObject({ field: z.literal('tone'), value: z.enum(TONES), expect: z.enum(TONES) }),
+  z.strictObject({ field: z.literal('intro'), value: text(INTRO), expect: text(LONG) }),
 ]);
 export type ReportFieldInput = z.infer<typeof ReportFieldInput>;
 
@@ -117,7 +129,10 @@ function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
 }
 
 export function parseReportField(body: unknown): ReportFieldInput {
-  return parse(ReportFieldInput, body, 'Verdien');
+  const input = parse(ReportFieldInput, body, 'Innleiinga');
+  if (input.field === 'intro' && CONTROL.test(input.value))
+    throw new BadRequestException('Teksten har teikn som ikkje kan lagrast.');
+  return input;
 }
 export function parseItemField(body: unknown): ItemFieldInput {
   const input = parse(ItemFieldInput, body, 'Teksten');

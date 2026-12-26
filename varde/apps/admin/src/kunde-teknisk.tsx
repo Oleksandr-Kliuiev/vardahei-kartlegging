@@ -395,8 +395,8 @@ function Gjennomgang({
       <details className="tg-slett">
         <summary>Slett gjennomgangen</summary>
         <p className="under">
-          Funna og utkasta deira i kunderapporten blir borte. Tiltak som alt er i planen, blir
-          verande.
+          Funna og utkasta deira i kunderapporten blir borte. Tiltak som alt er i planen, og
+          rapportar kunden alt har fått, blir verande.
         </p>
         <HoldButton
           label="Hald for å slette"

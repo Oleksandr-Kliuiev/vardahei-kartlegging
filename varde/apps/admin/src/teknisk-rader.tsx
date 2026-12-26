@@ -100,8 +100,16 @@ export function Rader({
 
 const TEXTS = [
   ['summary', 'Samandrag', 'Det viktigaste i to–tre setningar.'],
-  ['in_order', 'Dette er i orden', 'Det kunden gjer bra. Det skal òg fram.'],
-  ['unchecked', 'Ikkje kontrollert og opne spørsmål', 'Eitt punkt per linje.'],
+  [
+    'in_order',
+    'Dette er i orden',
+    'Det kunden gjer bra, eitt punkt per linje. Står i kunderapporten.',
+  ],
+  [
+    'unchecked',
+    'Ikkje kontrollert og opne spørsmål',
+    'Eitt punkt per linje. Står i kunderapporten.',
+  ],
   ['scope', 'Kva de såg på, og korleis', 'Skanning, samtale, verktøy og dato.'],
 ] as const;
 

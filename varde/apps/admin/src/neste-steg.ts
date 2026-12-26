@@ -111,6 +111,14 @@ export function nextStep(inputs: Inputs): Step | null {
         to: to + '?steg=sending',
       };
   }
+  // Started after a report that was sent (2.41), and nothing chosen for it yet.
+  else if ((report?.report.number ?? 1) > 1)
+    return {
+      title: 'Vel kva kunden skal sjå',
+      detail: 'Den nye kunderapporten er tom enno.',
+      action: 'Vel funn',
+      to: base + '/funn',
+    };
   const talking = talks.find((i) => i.status === 'in_progress');
   if (talking)
     return {

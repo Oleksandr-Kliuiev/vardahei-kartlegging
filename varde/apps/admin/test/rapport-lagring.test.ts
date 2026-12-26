@@ -26,14 +26,14 @@ describe('report drafts when following source links', () => {
     const store = new RapportLagring('synthetic');
     const id = 'report-a';
     const before = { 'r:bra': true, ...initial };
-    store.sync(before, { id, rev: 6 });
+    store.sync(before, { id, rev: 6, number: 1 });
     const send = vi
       .fn()
       .mockResolvedValueOnce(Response.json({ value: false, rev: 7 }))
       .mockResolvedValueOnce(Response.json({ value: true, rev: 8 }));
     vi.stubGlobal('fetch', send);
     // A GET of revision 6 finishes after the PUT of revision 7.
-    const finishRead = () => store.sync(before, { id, rev: 6 });
+    const finishRead = () => store.sync(before, { id, rev: 6, number: 1 });
     store.set('r:bra', false);
     expect(await store.flush()).toBe(true);
     finishRead();
@@ -43,13 +43,13 @@ describe('report drafts when following source links', () => {
     expect(send.mock.calls[1]?.[1]).toMatchObject({
       body: JSON.stringify({ field: 'bra', value: true, expect: false }),
     });
-    store.sync({ 'r:bra': false }, { id, rev: 7 });
+    store.sync({ 'r:bra': false }, { id, rev: 7, number: 1 });
     expect(store.value('r:bra')).toBe(true);
     expect(store.text(field)).toBe('Før');
-    store.sync({ 'r:bra': false }, { id, rev: 9 });
+    store.sync({ 'r:bra': false }, { id, rev: 9, number: 1 });
     expect(store.value('r:bra')).toBe(false);
     expect(store.text(field)).toBe('');
-    store.sync(before, { id: 'report-b', rev: 1 });
+    store.sync(before, { id: 'report-b', rev: 1, number: 1 });
     expect(store.value('r:bra')).toBe(true);
   });
 
@@ -194,5 +194,43 @@ describe('report drafts when following source links', () => {
     expect(later.conflicts.size).toBe(0);
     expect(api.puts).toBe(0);
     expect(drafts.getItem(backup)).toBeNull();
+  });
+
+  it('never lets what waits for an ended report land in the next, and shows the text that was lost', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValue(Response.json({ message: 'Avslutta', ended: true }, { status: 409 }));
+    vi.stubGlobal('fetch', send);
+    const store = new RapportLagring('synthetic');
+    const read = vi.fn();
+    store.onSaved = read;
+    const fields = { 'r:intro': '', ...initial };
+    store.sync(fields, { id: 'r', rev: 1, number: 1 });
+    store.set('r:intro', 'Takk for sist.');
+    expect(await store.flush()).toBe(false);
+    // It says which report it was written in, and the page is read again.
+    expect(send.mock.calls[0]?.[0]).toBe('/api/admin/clients/synthetic/report?report=1');
+    expect(read).toHaveBeenCalled();
+    expect(store.text('r:intro')).toBe('Takk for sist.');
+    store.sync({ 'r:intro': '' }, { id: 'r', rev: 2, number: 2 });
+    expect(store.text('r:intro')).toBe('');
+    expect(store.lost).toEqual(['Takk for sist.']);
+    expect(await store.flush()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    store.seen();
+    expect(store.lost).toEqual([]);
+  });
+
+  it('shows a text kept from an earlier visit when its report is ended by now', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const store = new RapportLagring('synthetic');
+    store.sync(initial, { id: 'r', rev: 1, number: 1 });
+    store.set(field, 'Skrive utan nett');
+    await store.flush();
+    store.dispose();
+    const later = new RapportLagring('synthetic');
+    later.sync(initial, { id: 'r', rev: 5, number: 2 });
+    expect(later.text(field)).toBe('Før');
+    expect(later.lost).toEqual(['Skrive utan nett']);
   });
 });

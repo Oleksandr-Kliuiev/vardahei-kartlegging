@@ -39,8 +39,9 @@ export function roundView(b: RoundBlock) {
       key: f.key,
       text: f.text,
       tal: f.tal,
-      /** The rule's own advice: what a measure starts from (2.34). */
+      /** The rule's own advice: a note to Vardahei; and what the client reads (2.41), what a measure starts from. */
       action: f.action,
+      client: f.client,
       share: f.share,
       level: FINDING_LEVEL[f.level],
       severity: f.severity,

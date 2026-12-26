@@ -20,9 +20,12 @@ import { KundeSamtaleTiltak } from './kunde-samtale-tiltak.js';
 import type { Round } from './models.js';
 import { follow, goTo, replaceTo } from './nav.js';
 import { listText } from './norsk.js';
+import { longDate } from './overview.js';
 import { useNew, useToast } from './shell.js';
 import { Oppfolging, useFollowUp, Utfalne } from './oppfolging.js';
+import { type Choice, RapportSporsmal } from './ny-rapport.js';
 import { ErrorMessage } from './queries.js';
+import { startReport } from './rapport-models.js';
 import { rapportStore } from './rapport-lagring.js';
 import { Dialog } from './samtale-start.js';
 import type { Seminar } from './seminar-models.js';
@@ -62,6 +65,8 @@ export function KundeFunnliste({
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const queue = useRef(Promise.resolve());
   const [deleting, setDeleting] = useState<FindingRow | null>(null);
+  /** Waits for «ny rapport, eller den som er send?». */
+  const [asking, setAsking] = useState<((c: Choice) => void) | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const data = query.data;
   const follows = useFollowUp(client, (data?.rounds ?? []).map((r) => r.id).join(' '));
@@ -75,16 +80,19 @@ export function KundeFunnliste({
   if (!data)
     return query.error ? <ErrorMessage error={query.error} /> : <p role="status">Hentar funna …</p>;
   const refresh = () => queries.invalidateQueries({ queryKey: innsiktKey(client) });
-  const { main, done, good } = parts(data.rows);
+  const { main, done, good, past } = parts(data.rows, !!data.report.settled);
   const of = (f: Filter) =>
     main.filter((r) => f === 'alle' || (f === 'opne' ? isOpen(r) : r.kind === f));
   const kinds = (Object.keys(KJELDE) as (keyof typeof KJELDE)[]).filter((k) => of(k).length > 0);
   const shown = of(filter);
-  const urgent = main.filter((r) => r.level === 'kritisk' && !r.plan);
+  const { number, settled, included } = data.report;
+  // A new report starts with everything that is urgent, also what the plan has from before.
+  const next = !!settled || (number > 1 && !included);
+  const urgent = main.filter((r) => r.level === 'kritisk' && (!r.plan || next));
   const byKey = new Map(data.rows.map((r) => [r.key, r]));
   const picked = [...chosen].flatMap((k) => byKey.get(k) ?? []);
-  const toPlan = picked.filter((r) => !r.plan);
-  const toReport = picked.filter((r) => !r.in_report);
+  const toPlan = picked.filter((r) => !r.plan || next);
+  const toReport = picked.filter((r) => !r.in_report || settled);
   // By the rule in its round: the status may have been given at an older release of the same round.
   const statuses = new Map((follows.data?.rows ?? []).map((r) => [`${r.round}:${r.rule_key}`, r]));
   const dropped = (follows.data?.rows ?? []).filter(
@@ -112,12 +120,27 @@ export function KundeFunnliste({
       }
     });
   }
-  const report = (row: FindingRow) => act(row.key, () => setInReport(client, row, !row.in_report));
+  /** Into the report: a finished one asks first whether this is the next (2.41). */
+  function into(key: string, work: (fresh: boolean) => Promise<unknown>) {
+    if (!settled) return act(key, () => work(false));
+    setAsking(() => (c: Choice) => {
+      setAsking(null);
+      act(key, async () => {
+        if (c === 'ny') await startReport(client, number);
+        await work(c === 'ny');
+      });
+    });
+  }
+  const report = (row: FindingRow) =>
+    row.in_report
+      ? act(row.key, () => setInReport(client, row, false))
+      : into(row.key, () => setInReport(client, row, true));
   const allToReport = () =>
-    act('alle', async () => {
-      for (const row of toReport) await setInReport(client, row, true);
+    into('alle', async (fresh) => {
+      const list = fresh ? picked : picked.filter((r) => !r.in_report);
+      for (const row of list) await setInReport(client, row, true);
       setChosen(new Set());
-      toast(`${plural(toReport.length, 'funn er', 'funn er')} med i rapporten.`);
+      toast(`${plural(list.length, 'funn er', 'funn er')} med i rapporten.`);
     });
   const handling = { client, busy, onReport: report, onDelete: setDeleting };
   // The latest of each survey is what the list is about; an older round can stand in its place.
@@ -259,6 +282,23 @@ export function KundeFunnliste({
           <Utfalne rows={dropped} seminars={seminars} />
         </section>
       )}
+      {past.length > 0 && settled && (
+        <details className="funn-meir">
+          <summary>
+            I rapporten som {settled.sent ? 'vart send' : 'vart lagra'}{' '}
+            {longDate(new Date(settled.at))} ({past.length})
+          </summary>
+          <p className="under">
+            Frå tidlegare undersøkingar og samtalar. Ein ny rapport viser kva som er blitt betre, og
+            kva som står att.
+          </p>
+          <ul className="kort funn-liste-alle">
+            {past.map((r) => (
+              <RolegRad key={r.key} row={r} {...handling} />
+            ))}
+          </ul>
+        </details>
+      )}
       {done.length > 0 && (
         <details className="funn-meir">
           <summary>Retta ({done.length})</summary>
@@ -296,6 +336,7 @@ export function KundeFunnliste({
           client={client}
           name={name}
           rows={taking.flatMap((k) => byKey.get(k) ?? [])}
+          report={data.report}
           texts={texts}
           onText={(key, said) => setTexts(new Map(texts).set(key, said))}
           onClose={() => setTaking(null)}
@@ -313,6 +354,9 @@ export function KundeFunnliste({
             });
           }}
         />
+      )}
+      {asking && settled && (
+        <RapportSporsmal settled={settled} onAnswer={asking} onClose={() => setAsking(null)} />
       )}
       {deleting && (
         <SlettFunn

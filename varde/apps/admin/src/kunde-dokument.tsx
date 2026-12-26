@@ -366,7 +366,10 @@ function Confirm({
         {'remove' in d ? (
           <>
             <h2 id="dok-spm">Slette dokumentet?</h2>
-            <p>«{d.remove.name}» og teksten i dokumentet blir sletta for godt.</p>
+            <p>
+              «{d.remove.name}» og teksten i dokumentet blir sletta for godt. Ein rapport kunden alt
+              har fått, blir ståande som han er.
+            </p>
             {d.remove._count.highlights > 0 && (
               <p>
                 {d.remove._count.highlights} funn med tilhøyrande kommentarar blir òg fjerna frå

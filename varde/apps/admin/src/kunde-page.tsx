@@ -15,6 +15,7 @@ import { ArkiverKunde } from './kunde-arkiv.js';
 import { KundeDokument } from './kunde-dokument.js';
 import { KundeFunnliste } from './kunde-funnliste.js';
 import { KundeRapport } from './kunde-rapport.js';
+import { RapportVersjon } from './rapport-versjon.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
 import { SlettKunde } from './kunde-slett.js';
 import { KundeStatus } from './kunde-status.js';
@@ -78,8 +79,12 @@ export function KundePage({
   const insight = useInsight(id, tab === 'dokument');
   const funn = useFindings(id);
   const plan = usePlan(id);
-  // What somebody has chosen for the report: without any there is no report to speak of.
-  const marked = funn.data?.rows.filter((r) => r.highlight).length ?? 0;
+  // What somebody has chosen for the report, or a version saved before (2.41): without any there is no report to
+  // speak of.
+  const marked =
+    funn.data?.rows.filter((r) => r.highlight && !r.ended).length ||
+    funn.data?.report?.versions ||
+    0;
   const documents: DeliveryProps = {
     client: id,
     rounds: mine,
@@ -111,7 +116,7 @@ export function KundePage({
   const own = (seminars.data?.seminars ?? []).filter((s) => s.clients.some((c) => c.id === id));
   const base = `/admin/clients/${client.id}`;
   const parent = UNDER[tab ?? ''];
-  const found = funn.data ? parts(funn.data.rows).main.length : 0;
+  const found = funn.data ? parts(funn.data.rows, !!funn.data.report?.settled).main.length : 0;
   const p = plan.data?.progress;
   const tal = (text: string, n: ReactNode) =>
     n ? (
@@ -248,6 +253,12 @@ export function KundePage({
               r.round_clients.some((c) => c.client_id === id && c.released),
           )}
           seminars={own}
+        />
+      ) : tab === 'rapport' && Number(params.get('versjon')) > 0 ? (
+        <RapportVersjon
+          key={`${client.id}-${params.get('versjon')}`}
+          client={client.id}
+          version={Number(params.get('versjon'))}
         />
       ) : tab === 'rapport' ? (
         <KundeRapport

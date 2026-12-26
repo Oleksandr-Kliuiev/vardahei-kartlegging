@@ -458,7 +458,7 @@ function SlettSamtale({
       <p className="sm-dlg-tekst">
         {planned
           ? 'Samtalen er ikkje starta, så det er ingenting skrive i han. Kunden blir teken ut av runden, og du kan leggje han til att seinare.'
-          : `${row.status === 'done' ? 'Samtalen er fullført.' : 'Samtalen er i gang.'} Svara, vurderingane, tiltaka, notata og referatet blir sletta for godt, og samtalen forsvinn frå oversikta og kundesida. Det kan ikkje angrast.`}
+          : `${row.status === 'done' ? 'Samtalen er fullført.' : 'Samtalen er i gang.'} Svara, vurderingane, tiltaka, notata og referatet blir sletta for godt, og samtalen forsvinn frå oversikta og kundesida. Ein rapport kunden alt har fått, blir ståande som han er. Det kan ikkje angrast.`}
       </p>
       <ErrorMessage error={error} />
     </Dialog>

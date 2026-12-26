@@ -13,7 +13,7 @@ import { analyseRows, analyseCsv } from '../exports/analyse.js';
 import { csv } from '../exports/csv.js';
 import { handoverDocuments } from '../insight/documents-retention.js';
 import { highlightsCsv } from '../insight/insight-retention.js';
-import { reportCsv } from '../insight/report-retention.js';
+import { reportCsv, sentReportsCsv } from '../insight/report-retention.js';
 import { activitiesCsv, planCsv, techCsv } from '../plans/plan-retention.js';
 import { interviewsCsv } from '../interviews/interview-retention.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -102,6 +102,8 @@ export class HandoverService implements OnModuleDestroy {
       'hogdepunkt.csv': await highlightsCsv(this.prisma, client),
       // The report built from them (2.24): the approved comments only, never drafts or «Til oss».
       'rapport.csv': await reportCsv(this.prisma, client),
+      // The reports the client was sent (2.41), as they were given.
+      'sende-rapportar.csv': await sentReportsCsv(this.prisma, client),
       // The done technical reviews (2.30) and the action plan (2.31), without Vardahei's own notes.
       'teknisk.csv': await techCsv(this.prisma, client),
       'tiltaksplan.csv': await planCsv(this.prisma, client),
@@ -147,7 +149,7 @@ export class HandoverService implements OnModuleDestroy {
       new TextReader(
         'Data frå Vardahei IT til ' +
           client.name +
-          '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nKommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv.\r\nFunna og kontrollpunkta frå ferdige tekniske gjennomgangar er i teknisk.csv, og tiltaksplanen er i tiltaksplan.csv. Det som er planlagt for dykk, er i opplegg.csv.\r\n' +
+          '.\r\nSvar frå alle rundar er i svar.csv; svar frå leiarane er i leiar.csv. Initialar er tomme i anonyme rundar.\r\nInnsending utan svar tyder at ingen spørsmålsvar vart sende inn.\r\nSamtalar med nøkkelpersonar, med vurderingane og notata til Vardahei IT, er i samtalar.csv.\r\nDet Vardahei IT har merkt som høgdepunkt, er i hogdepunkt.csv.\r\nKommentarane Vardahei IT har godkjent til rapporten, er i rapport.csv. Rapportane de har fått, er i sende-rapportar.csv.\r\nFunna og kontrollpunkta frå ferdige tekniske gjennomgangar er i teknisk.csv, og tiltaksplanen er i tiltaksplan.csv. Det som er planlagt for dykk, er i opplegg.csv.\r\n' +
           (documents
             ? 'Rapportane og dokumenta Vardahei IT har lagra for dykk, ligg i mappa dokument, kvart som original og som rein tekst. Filnamna står i dokument.csv.\r\n'
             : '') +

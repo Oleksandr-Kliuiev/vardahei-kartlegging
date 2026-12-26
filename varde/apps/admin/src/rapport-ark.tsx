@@ -6,11 +6,30 @@ import { useEffect, useRef } from 'react';
 import { reduced } from '@varde/ui/motion';
 import logo from './logo.png';
 import type { Sheet, SheetBlock, Shown } from './rapport-models.js';
+import { Linjer, Sidan } from './rapport-sidan.js';
 
-function Blokk({ b, shown, focus }: { b: SheetBlock; shown: Shown | undefined; focus: boolean }) {
+const plain = (t: string) =>
+  t
+    .trim()
+    .replace(/[.\s]+$/, '')
+    .toLowerCase();
+
+function Blokk({
+  b,
+  shown,
+  focus,
+  said,
+}: {
+  b: SheetBlock;
+  shown: Shown | undefined;
+  focus: boolean;
+  /** Its line under «Prioriterte tiltak»: a comment that says the same is not said once more. */
+  said: string | undefined;
+}) {
   const title = shown?.title.trim() || b.title;
   const comment = shown ? shown.comment : (b.comment ?? '');
   const draft = shown ? shown.shown !== 'godkjend' : b.draft;
+  const twice = !!said && !draft && plain(comment) === plain(said);
   return (
     <div className={`a-funn${focus ? ' vis' : ''}`} id={`a-${b.item}`}>
       <p className="a-ft">
@@ -18,16 +37,18 @@ function Blokk({ b, shown, focus }: { b: SheetBlock; shown: Shown | undefined; f
         <b>{title}</b>
       </p>
       <p className="a-kjelde">{b.source}</p>
-      <p className="a-kom">
-        {!comment.trim() ? (
-          <span className="a-mangel">Kommentar manglar</span>
-        ) : (
-          <>
-            {draft && <span className="a-utkast">Utkast</span>}
-            {comment}
-          </>
-        )}
-      </p>
+      {!twice && (
+        <p className="a-kom">
+          {!comment.trim() ? (
+            <span className="a-mangel">Kommentar manglar</span>
+          ) : (
+            <>
+              {draft && <span className="a-utkast">Utkast</span>}
+              {comment}
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -35,9 +56,12 @@ function Blokk({ b, shown, focus }: { b: SheetBlock; shown: Shown | undefined; f
 export function RapportArk({
   sheet,
   shown,
+  intro,
   focus = null,
 }: {
   sheet: Sheet;
+  /** The introduction as it is being typed. */
+  intro?: string;
   shown?: ReadonlyMap<string, Shown>;
   focus?: string | null;
 }) {
@@ -53,8 +77,18 @@ export function RapportArk({
       behavior: still ? 'auto' : 'smooth',
     });
   }, [focus]);
+  const line = (item: string) => {
+    const action = sheet.tiltak?.find((t) => t.item === item)?.action;
+    return action && (shown?.get(item)?.action.trim() || action);
+  };
   const block = (b: SheetBlock) => (
-    <Blokk key={b.item} b={b} shown={shown?.get(b.item)} focus={focus === b.item} />
+    <Blokk
+      key={b.item}
+      b={b}
+      shown={shown?.get(b.item)}
+      focus={focus === b.item}
+      said={line(b.item)}
+    />
   );
   return (
     <div className="kr-ark" ref={ref}>
@@ -65,6 +99,9 @@ export function RapportArk({
         <h2>{sheet.title}</h2>
         <p className="a-meta">{sheet.meta}</p>
       </div>
+      {(intro ?? sheet.intro)?.trim() && (
+        <p className="a-intro">{(intro ?? sheet.intro)!.trim()}</p>
+      )}
       {sheet.samandrag !== null && (
         <div>
           <h3>Samandrag</h3>
@@ -121,6 +158,7 @@ export function RapportArk({
           </div>
         </div>
       )}
+      {sheet.endring && <Sidan e={sheet.endring} />}
       {sheet.tiltak && (
         <div>
           <h3>Prioriterte tiltak</h3>
@@ -157,10 +195,17 @@ export function RapportArk({
           ))}
         </div>
       )}
-      {sheet.bra && (
+      {(sheet.bra || sheet.orden) && (
         <div>
           <h3>Dette fungerer bra</h3>
-          {sheet.bra.map(block)}
+          {sheet.bra?.map(block)}
+          {sheet.orden && <Linjer list={sheet.orden} />}
+        </div>
+      )}
+      {sheet.uvisst && (
+        <div>
+          <h3>Ikkje kontrollert og opne spørsmål</h3>
+          <Linjer list={sheet.uvisst} />
         </div>
       )}
       {sheet.grunnlag !== null && (

@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -14,6 +16,7 @@ import { z } from 'zod';
 import { AdminSessionGuard, type AdminRequest } from '../auth/admin-session.guard.js';
 import { auditWho } from '../auth/audit-who.js';
 import { parseInput } from '../dashboard/dashboard.controller.js';
+import { ClientTextInput, ClientTexts } from './client-text.js';
 import { RulePreview } from './rule-preview.service.js';
 import { RuleVersions } from './rule-versions.service.js';
 
@@ -46,6 +49,7 @@ export class RuleEditorController {
   constructor(
     private readonly versions: RuleVersions,
     private readonly previews: RulePreview,
+    private readonly texts: ClientTexts,
   ) {}
   @Get()
   list(@Query() query: unknown) {
@@ -53,8 +57,23 @@ export class RuleEditorController {
     return this.versions.list(q.family, q.channel);
   }
   @Get(':key')
-  history(@Param('key') key: string) {
-    return this.versions.history(ruleKey(key));
+  async history(@Param('key') key: string) {
+    const history = await this.versions.history(ruleKey(key));
+    return { ...history, client: await this.texts.view(key) };
+  }
+  /** What the client reads about the finding (2.41): beside the versions, for every report from now on. */
+  @Put(':key/client-text')
+  clientText(@Param('key') key: string, @Body() body: unknown, @Req() r: AdminRequest) {
+    return this.texts.save(
+      ruleKey(key),
+      parseInput(ClientTextInput, body),
+      auditWho(r.adminSession),
+    );
+  }
+  @Delete(':key/client-text')
+  standardText(@Param('key') key: string, @Query() query: unknown, @Req() r: AdminRequest) {
+    const { expect } = parseInput(z.strictObject({ expect: z.string().max(40) }), query);
+    return this.texts.save(ruleKey(key), { expect, reset: true }, auditWho(r.adminSession));
   }
   @Post(':key/versions')
   create(@Param('key') key: string, @Body() body: unknown, @Req() r: AdminRequest) {

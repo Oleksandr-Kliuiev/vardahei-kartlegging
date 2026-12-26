@@ -83,6 +83,7 @@ it('AES-256 ZIP contains all client common and leader rows, including anonymous 
     'rapport.csv',
     'samla.csv',
     'samtalar.csv',
+    'sende-rapportar.csv',
     'svar.csv',
     'teknisk.csv',
     'tiltaksplan.csv',
@@ -93,6 +94,8 @@ it('AES-256 ZIP contains all client common and leader rows, including anonymous 
   // 2.24: nor a report.
   expect(files['rapport.csv']).toMatch(/^\uFEFFHøgdepunkt;Nivå;Med;Område;Når;Tittel;/);
   expect(files['rapport.csv']!.trim().split('\r\n')).toHaveLength(1);
+  // 2.41: nor one that was sent.
+  expect(files['sende-rapportar.csv']).toBe('\uFEFFVersjon;Lagra;Sendt;Del;Tittel;Tekst\r\n');
   expect(files['svar.csv']).toMatch(/^\uFEFFInitialar;Kunde;/);
   expect(files['svar.csv']).toContain('2026-01-');
   expect(files['svar.csv']).toContain('Innsending utan svar');

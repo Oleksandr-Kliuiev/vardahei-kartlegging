@@ -627,6 +627,20 @@ model FindingRuleAction {
   @@map("finding_rule_action")
 }
 
+/// What the client reads about the finding of a rule (2.41), beside the immutable rule versions: a row stands in
+/// place of the standard words (findings/client-text.ts). `action` and `why` are {nn, en}; `area` one of the
+/// report's or a name of its own.
+model FindingClientText {
+  rule_key   String   @id
+  area       String
+  action     Json
+  why        Json
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String
+
+  @@map("finding_client_text")
+}
+
 /// Working status of a finding (3.1, ARCHITECTURE §4); no row means `open`. `status` ∈ {open,
 /// in_seminar, closed}; `in_seminar` needs a seminar and `open` has none (CHECKs). Finding rows
 /// never change (2.5), so the status lives here; every change is also written to AuditLog.
@@ -727,20 +741,20 @@ model InterviewAction {
 /// Client report bank (2.25). An original and its extracted text are kept
 /// together, and a highlight references offsets rather than copying the text.
 model ClientDocument {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  client_id  String    @db.Uuid
-  client     Client    @relation(fields: [client_id], references: [id], onDelete: Cascade)
-  name       String
-  format     String
-  bytes      Bytes
-  size       Int
-  digest     String
-  text       String
-  ocr_pages  Int[]     @default([])
-  empty_pages Int[]    @default([])
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
-  created_by String
-  highlights ClientHighlight[]
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id    String            @db.Uuid
+  client       Client            @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  name         String
+  format       String
+  bytes        Bytes
+  size         Int
+  digest       String
+  text         String
+  ocr_pages    Int[]             @default([])
+  empty_pages  Int[]             @default([])
+  created_at   DateTime          @default(now()) @db.Timestamptz(6)
+  created_by   String
+  highlights   ClientHighlight[]
   tech_reviews TechReview[]
 
   @@unique([client_id, digest])
@@ -756,19 +770,19 @@ model ClientDocument {
 /// `source` is the canonical key of `ref`, so a fact is marked once per client. A report item (2.24)
 /// will point at a highlight.
 model ClientHighlight {
-  document_id String? @db.Uuid
-  document ClientDocument? @relation(fields:[document_id,client_id],references:[id,client_id],onDelete:Cascade)
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  client_id  String   @db.Uuid
-  client     Client   @relation(fields: [client_id], references: [id], onDelete: Cascade)
-  kind       String
-  source     String
-  ref        Json     @db.JsonB
-  level      String
-  created_by String
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  item       ClientReportItem?
-  action     PlanAction?
+  document_id String?           @db.Uuid
+  document    ClientDocument?   @relation(fields: [document_id, client_id], references: [id, client_id], onDelete: Cascade)
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id   String            @db.Uuid
+  client      Client            @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  kind        String
+  source      String
+  ref         Json              @db.JsonB
+  level       String
+  created_by  String
+  created_at  DateTime          @default(now()) @db.Timestamptz(6)
+  item        ClientReportItem?
+  action      PlanAction?
 
   @@unique([client_id, kind, source])
   @@map("client_highlight")
@@ -778,42 +792,55 @@ model ClientHighlight {
 /// the length of the drafts, the read-through mark and the last export. One per client; the items are its
 /// highlights. Each field is saved against the value it replaces (409), as conversations are.
 model ClientReport {
-  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  client_id   String             @unique @db.Uuid
-  client      Client             @relation(fields: [client_id], references: [id], onDelete: Cascade)
-  samandrag   Boolean            @default(true)
-  tal         Boolean            @default(true)
-  tiltak      Boolean            @default(true)
-  funn        Boolean            @default(true)
-  bra         Boolean            @default(true)
-  grunnlag    Boolean            @default(true)
-  tone        String             @default("kort")
-  read_by     String?
-  read_at     DateTime?          @db.Timestamptz(6)
+  id            String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id     String               @unique @db.Uuid
+  client        Client               @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  samandrag     Boolean              @default(true)
+  tal           Boolean              @default(true)
+  tiltak        Boolean              @default(true)
+  funn          Boolean              @default(true)
+  bra           Boolean              @default(true)
+  grunnlag      Boolean              @default(true)
+  /// «Sidan førre rapport» and «Ikkje kontrollert» (2.41).
+  endring       Boolean              @default(true)
+  uvisst        Boolean              @default(true)
+  /// Which report of the client is being worked on (2.41): the ones before it are ended.
+  number        Int                  @default(1)
+  /// Vardahei's own words first on the sheet; `former_intro` is that of the report before, for «Angre».
+  intro         String               @default("")
+  former_intro  String               @default("")
+  tone          String               @default("kort")
+  read_by       String?
+  read_at       DateTime?            @db.Timestamptz(6)
   /// Fingerprint of the print sheet that was read through: the export prints that sheet or nothing.
-  read_mark   String?
+  read_mark     String?
   /// Fingerprints of the exact sheets confirmed saved and sent. Null on legacy history.
   exported_mark String?
-  sent_mark String?
-  exported_by String?
-  exported_at DateTime?          @db.Timestamptz(6)
+  sent_mark     String?
+  exported_by   String?
+  exported_at   DateTime?            @db.Timestamptz(6)
   /// Marked as sent to the client by hand (2.29), after an export: Varde sends nothing itself.
-  sent_by     String?
-  sent_at     DateTime?          @db.Timestamptz(6)
-  rev         Int                @default(0)
-  updated_by  String?
-  updated_at  DateTime           @default(now()) @db.Timestamptz(6)
-  items       ClientReportItem[]
-  exports     ClientReportExport[]
+  sent_by       String?
+  sent_at       DateTime?            @db.Timestamptz(6)
+  rev           Int                  @default(0)
+  updated_by    String?
+  updated_at    DateTime             @default(now()) @db.Timestamptz(6)
+  items         ClientReportItem[]
+  exports       ClientReportExport[]
 
   @@map("client_report")
 }
 
-/// No PDF or customer text is archived. Version zero is a pre-history export without a fingerprint.
+/// A version saved as PDF. Version zero is a pre-history export without a fingerprint. `sheet` is what the client
+/// was given (2.41, decision of 24.12; report-versions.ts `Kept`): every version that is sent and the last of
+/// each report; null for one that was replaced before it was sent, and for those saved before 24.12.
 model ClientReportExport {
   report_id   String       @db.Uuid
   report      ClientReport @relation(fields: [report_id], references: [id], onDelete: Cascade)
   version     Int
+  /// The report it is a version of.
+  number      Int          @default(1)
+  sheet       Json?
   mark        String?
   parts       Json
   exported_at DateTime     @db.Timestamptz(6)
@@ -849,6 +876,8 @@ model ClientReportItem {
   /// Fingerprint of what the source said when the comment was approved: a source that says
   /// something else since makes the comment a draft again.
   approved_mark  String?
+  /// The number of the report it was in when that was ended (2.41); null: the one being worked on.
+  closed_in      Int?
   updated_by     String?
   updated_at     DateTime        @default(now()) @db.Timestamptz(6)
 
@@ -862,25 +891,25 @@ model ClientReportItem {
 /// {draft, done} (CHECK): only a done review reaches the client report and the action plan. `document_id`: the
 /// report it was read from.
 model TechReview {
-  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  client_id   String          @db.Uuid
-  client      Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
-  document_id String?         @db.Uuid
-  document    ClientDocument? @relation(fields: [document_id], references: [id], onDelete: SetNull)
-  name        String
-  held_on     DateTime?       @db.Date
-  status      String          @default("draft")
-  scope       String          @default("")
-  summary     String          @default("")
-  in_order    String          @default("")
-  unchecked   String          @default("")
-  points      Json            @default("[]") @db.JsonB
-  done_at     DateTime?       @db.Timestamptz(6)
-  done_by     String?
-  created_at  DateTime        @default(now()) @db.Timestamptz(6)
-  created_by  String
-  updated_at  DateTime        @default(now()) @db.Timestamptz(6)
-  updated_by  String?
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id     String          @db.Uuid
+  client        Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  document_id   String?         @db.Uuid
+  document      ClientDocument? @relation(fields: [document_id], references: [id], onDelete: SetNull)
+  name          String
+  held_on       DateTime?       @db.Date
+  status        String          @default("draft")
+  scope         String          @default("")
+  summary       String          @default("")
+  in_order      String          @default("")
+  unchecked     String          @default("")
+  points        Json            @default("[]") @db.JsonB
+  done_at       DateTime?       @db.Timestamptz(6)
+  done_by       String?
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  created_by    String
+  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_by    String?
   tech_findings TechFinding[]
 
   @@index([client_id])

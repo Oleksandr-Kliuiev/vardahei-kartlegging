@@ -15,7 +15,7 @@ it('compares client-visible sections between versions and the current sheet with
       { version: 0, parts: {}, sent: null, ...author },
     ],
   } as unknown as Report['report'];
-  const { div, close } = mount(<Historikk report={report} pending={false} />);
+  const { div, close } = mount(<Historikk client="c" report={report} pending={false} />);
   try {
     const list = () => div.querySelector('.versjon-skilnad')?.textContent;
     expect(list()).toContain('Dette fungerer braLagt til');

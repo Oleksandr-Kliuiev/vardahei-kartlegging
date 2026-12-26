@@ -151,15 +151,23 @@ describe('findingDraft', () => {
     tal: '6 av 14',
     text: 'brukar same passord fleire stader',
     action: 'Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt',
+    client: {
+      area: 'innlogging',
+      action: 'Ta i bruk ein passordhandterar',
+      why: 'Eitt passord på avvegar opnar fleire system',
+    },
   };
   it('does not repeat the finding’s sentence under an item that has it as its title', () => {
-    expect(findingDraft(f, null, 'kort', false, true).comment).toBe(
-      'Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt.',
-    );
+    expect(findingDraft(f, null, 'kort', false, true)).toEqual({
+      comment: 'Eitt passord på avvegar opnar fleire system.',
+      action: 'Ta i bruk ein passordhandterar.',
+      // The rule's own advice is a note to Vardahei: it never stands in what the client reads.
+      note: 'Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt. · Funn-regel F8',
+    });
   });
   it('says the finding where the title is somebody’s own words', () => {
     expect(findingDraft(f, null, 'kort', false).comment).toBe(
-      '6 av 14 brukar same passord fleire stader. Ein passordhandterar gjer det enkelt å ha eit unikt passord overalt.',
+      '6 av 14 brukar same passord fleire stader. Eitt passord på avvegar opnar fleire system.',
     );
   });
 });
@@ -188,7 +196,16 @@ describe('ownShort', () => {
 });
 
 describe('composeSheet', () => {
-  const ALL = { samandrag: true, tal: true, tiltak: true, funn: true, bra: true, grunnlag: true };
+  const ALL = {
+    samandrag: true,
+    tal: true,
+    endring: true,
+    tiltak: true,
+    funn: true,
+    bra: true,
+    uvisst: true,
+    grunnlag: true,
+  };
   const item = (id: string, over: Partial<SheetItem> = {}): SheetItem => ({
     id,
     origin: 'samtale',

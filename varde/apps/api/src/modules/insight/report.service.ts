@@ -26,6 +26,7 @@ import {
 import {
   changed,
   EMPTY,
+  ended,
   GONE,
   NOT_READ,
   NOT_READY,
@@ -69,8 +70,24 @@ export class ReportService {
             : null,
         /** The fingerprint of the sheet as it would be printed now: sent back with «Eg har lese gjennom». */
         mark: print.mark,
-        ...versionView(history, print, this.store.gate(rows, resolved, report).ready),
+        ...versionView(
+          history,
+          report.number,
+          print,
+          this.store.gate(rows, resolved, report).ready,
+        ),
         rev: report.rev,
+        /** Which report of the client it is (2.41), and Vardahei's own words first on it. */
+        number: report.number,
+        intro: report.intro,
+        /** What there is to say in the sections that only some reports have. */
+        has: {
+          endring: (await this.store.past.previous(report)) !== null,
+          uvisst: rows.some((r) => {
+            const s = resolved.get(r.id)!;
+            return r.included && s.kind === 'tech' && !!s.finding?.review.unchecked.trim();
+          }),
+        },
       },
       items: rows.map((r) => {
         const s = resolved.get(r.id)!;
@@ -105,7 +122,7 @@ export class ReportService {
   }
 
   /** A field of the report: a section, the length of the drafts, the read-through mark. */
-  async saveReport(id: string, input: ReportFieldInput, actor: Actor) {
+  async saveReport(id: string, input: ReportFieldInput, actor: Actor, number?: number) {
     const client = await this.store.client(id);
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
@@ -114,6 +131,7 @@ export class ReportService {
     const out = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
+      if (number !== undefined && number !== now.number) throw ended();
       const current = input.field === 'read' ? now.read_at !== null : now[input.field];
       // A mark another screen set for an older sheet is no mark: it may be set again for this one.
       if (current !== input.expect && !(input.field === 'read' && input.value))
@@ -152,7 +170,7 @@ export class ReportService {
         where: { id: report.id },
         data: { [input.field]: input.value },
       });
-      // The length of the drafts changes no text on the sheet; a section does.
+      // The length of the drafts changes no text on the sheet; a section and the introduction do.
       const { rev } = await this.store.touch(tx, report.id, actor, input.field !== 'tone');
       return { value: input.value, rev };
     });
@@ -170,6 +188,7 @@ export class ReportService {
         where: { id: itemId },
         include: { highlight: true },
       });
+      if (row.closed_in !== null) throw ended();
       const current =
         input.field === 'level'
           ? row.highlight.level
@@ -244,6 +263,7 @@ export class ReportService {
     await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id, itemId);
       const row = await tx.clientReportItem.findUniqueOrThrow({ where: { id: itemId } });
+      if (row.closed_in !== null) throw ended();
       if (row.comment !== expect) throw changed(row.comment, row.updated_by, row.updated_at);
       // The title and the action line are approved with the comment: as the screen showed them.
       if (
@@ -285,6 +305,7 @@ export class ReportService {
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
     const resolved = await this.store.resolveAll(reader, rows);
+    const known = confirm ? await this.store.past.known(client) : null;
     const stamped = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
@@ -306,7 +327,9 @@ export class ReportService {
       }
       // Only the manual confirmation of this exact sheet records a version.
       if (confirm && confirm !== print.mark) throw new ConflictException(STALE_READ);
-      const version = confirm ? await recordVersion(tx, report.id, print, actor.name) : null;
+      const version = known
+        ? await recordVersion(tx, report.id, print, actor.name, { number: now.number, ...known })
+        : null;
       await tx.auditLog.create({
         data: {
           who: actor.audit,
@@ -342,7 +365,7 @@ export class ReportService {
     const out = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
       const latest = await latestVersion(tx, report.id);
-      if (!latest?.mark)
+      if (!latest?.mark || latest.number !== report.number)
         throw new ConflictException('Lagre rapporten som PDF før du merkar han som sendt.');
       if (latest.version !== version)
         throw new ConflictException('Det finst ein nyare versjon. Sjekk kva PDF du har sendt.');

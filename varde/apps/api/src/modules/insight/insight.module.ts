@@ -10,6 +10,8 @@ import { InsightService } from './insight.service.js';
 import { ReportChoice } from './report-choice.service.js';
 import { ReportController } from './report.controller.js';
 import { ReportDrafts } from './report-drafts.service.js';
+import { ReportPeriods } from './report-period.service.js';
+import { ReportSince } from './report-since.service.js';
 import { ReportSources } from './report-sources.js';
 import { ReportStore } from './report-store.js';
 import { ReportService } from './report.service.js';
@@ -27,6 +29,8 @@ import { ReportService } from './report.service.js';
     ReportDrafts,
     ReportStore,
     ReportSources,
+    ReportSince,
+    ReportPeriods,
     ReportChoice,
   ],
   controllers: [DocumentsController, InsightController, ReportController],

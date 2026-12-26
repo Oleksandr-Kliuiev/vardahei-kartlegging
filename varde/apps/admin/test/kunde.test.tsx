@@ -43,6 +43,8 @@ const finding = (key: string, over: Partial<FindingRow> = {}): FindingRow => ({
   opportunity: false,
   title: `Funn ${key}`,
   advice: 'Gjer noko med det.',
+  why: '',
+  note: '',
   place: '',
   detail: '',
   source: { id: 'r2', name: 'Runde 2', day: '2026-10-16T10:00:00.000Z' },

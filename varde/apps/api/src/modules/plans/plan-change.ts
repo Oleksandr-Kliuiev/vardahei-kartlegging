@@ -56,6 +56,8 @@ export interface ChangeInput {
   /** Of the control points answered more than once. */
   checks: { count: number; before: number; now: number } | null;
   turned: Turned;
+  /** When the control points were as they stood before; the plan goes back to the first time. */
+  first?: string;
 }
 
 const named = (points: Turned['fixed']) => ({
@@ -63,7 +65,7 @@ const named = (points: Turned['fixed']) => ({
   more: Math.max(0, points.length - NAMED),
 });
 
-export function composeChanges({ surveys, sprak, checks, turned }: ChangeInput) {
+export function composeChanges({ surveys, sprak, checks, turned, first }: ChangeInput) {
   const asked = surveys.flatMap((s) => surveyRow(s, sprak));
   const rows = [
     ...(checks?.count
@@ -72,7 +74,7 @@ export function composeChanges({ surveys, sprak, checks, turned }: ChangeInput) 
             key: 'kontroll',
             what: 'Kontrollpunkt vi har sett på fleire gonger',
             before: `${checks.before} av ${checks.count} i orden`,
-            before_when: 'Første gong',
+            before_when: first ?? 'Første gong',
             now: `${checks.now} av ${checks.count} i orden`,
             now_when: 'Sist',
             turn: turnOf(checks.before, checks.now),

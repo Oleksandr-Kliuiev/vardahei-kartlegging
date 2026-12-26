@@ -55,7 +55,7 @@ export function KundeStatus({
           client={client.id}
           rounds={rounds}
           documents={documents}
-          open={funn.data ? asking(funn.data.rows) : undefined}
+          open={funn.data ? asking(funn.data.rows, !!funn.data.report?.settled) : undefined}
         />
       )}
       <Kort client={client.id} funn={funn.data} error={funn.error} />
@@ -184,7 +184,7 @@ function Kort({
   const s = useSprak();
   const plan = usePlan(client);
   const base = `/admin/clients/${client}`;
-  const { main } = parts(funn?.rows ?? []);
+  const { main } = parts(funn?.rows ?? [], !!funn?.report?.settled);
   const must = main.filter((r) => r.level === 'kritisk').length;
   const open = main.filter(isOpen).length;
   // A survey without a score says nothing of how it stands: the latest that has one does.
@@ -309,7 +309,7 @@ function Skala({ now, before }: { now: number; before: number | null }) {
 
 function Viktigast({ client, funn }: { client: string; funn: Findings | undefined }) {
   if (!funn) return null;
-  const top = parts(funn.rows)
+  const top = parts(funn.rows, !!funn.report?.settled)
     .main.filter((r) => r.level === 'kritisk' && !r.plan)
     .slice(0, 3);
   const to = `/admin/clients/${client}/funn`;

@@ -40,7 +40,12 @@ interface Detail {
   choices: { id: string }[];
   versions: { version: number; changed: string[] }[];
 }
-const call = (method: 'GET' | 'POST', url: string, payload?: object, auth = true) =>
+const call = (
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  url: string,
+  payload?: object,
+  auth = true,
+) =>
   f.app
     .getHttpAdapter()
     .getInstance()
@@ -454,5 +459,80 @@ describe('2.5 seed and database guards', () => {
       ['DELETE FROM finding_set', /finding_immutable/],
     ] as const)
       await expect(withPg((c) => c.query(sql))).rejects.toThrow(error);
+  });
+});
+
+describe('2.41 what a client reads about a finding', () => {
+  interface Words {
+    area: string;
+    action: { nn: string; en: string };
+    why: { nn: string; en: string };
+  }
+  interface Client {
+    text: Words | null;
+    standard: Words | null;
+    written: { at: string; by: string } | null;
+  }
+  const words = async (key: string) =>
+    (await call('GET', `/api/admin/finding-rules/${key}`)).json<{ client: Client }>().client;
+  const url = (key: string) => `/api/admin/finding-rules/${key}/client-text`;
+  const own = {
+    area: 'Kasse og booking',
+    action: { nn: 'Lag ein regel.', en: 'Make a rule.' },
+    why: { nn: '', en: '' },
+  };
+
+  it('has standard words, takes Vardahei’s own in their place, and gives the standard back', async () => {
+    const key = 'tryggleik.f14';
+    const first = await words(key);
+    expect(first.written).toBeNull();
+    expect(first.text).toEqual(first.standard);
+    const before = await versionsOf(key);
+    expect((await call('PUT', url(key), { ...own, expect: null }, false)).statusCode).toBe(401);
+    const saved = await call('PUT', url(key), { ...own, expect: null });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const now = await words(key);
+    expect(now).toMatchObject({ text: own, standard: first.standard });
+    // It is no version of the rule: what is counted is the same.
+    expect(await versionsOf(key)).toBe(before);
+    expect(await audits('findings.client_text', `rule:${key}`)).toBe(1);
+    // Another screen still shows the standard words.
+    expect((await call('PUT', url(key), { ...own, expect: null })).statusCode).toBe(409);
+    expect((await call('DELETE', `${url(key)}?expect=x`)).statusCode).toBe(409);
+    const back = await call('DELETE', `${url(key)}?expect=${encodeURIComponent(now.written!.at)}`);
+    expect(back.statusCode, back.body).toBe(200);
+    expect((await words(key)).text).toEqual(first.standard);
+  });
+
+  it('refuses what no client can read', async () => {
+    const put = (key: string, body: object) =>
+      call('PUT', url(key), { ...own, expect: null, ...body });
+    for (const body of [
+      { action: { nn: '', en: 'x' } },
+      { action: { nn: 'a\nb', en: 'x' } },
+      { action: { nn: 'x'.repeat(301), en: 'x' } },
+      { area: ' ' },
+      { more: 1 },
+    ])
+      expect((await put('tryggleik.f14', body)).statusCode, JSON.stringify(body)).toBe(400);
+    // What a leader answered never goes into a report.
+    expect((await put('tryggleik.leader_b7', {})).statusCode).toBe(400);
+    expect((await put('tryggleik.f999', {})).statusCode).toBe(404);
+  });
+
+  it('reaches the report of a round in its language', async () => {
+    const rc = await f.prisma.roundClient.findFirstOrThrow({
+      where: { round_id: f.tryggleik, client: { slug: 'daco' } },
+    });
+    const report = async (lang: string) =>
+      (await call('GET', `/api/admin/round-clients/${rc.id}/report?lang=${lang}`)).json<{
+        findings: { key: string; action: string }[];
+      }>().findings;
+    const [finding] = await report('nn');
+    const { standard } = await words(finding!.key);
+    expect(finding!.action).toBe(standard!.action.nn);
+    expect((await report('en'))[0]!.action).toBe(standard!.action.en);
+    await call('PUT', url(finding!.key), { ...own, expect: null });
+    expect((await report('nn'))[0]!.action).toBe('Lag ein regel.');
   });
 });

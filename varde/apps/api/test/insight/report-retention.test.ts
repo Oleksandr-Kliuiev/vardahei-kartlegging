@@ -3,7 +3,7 @@
 // again, a handover lists the approved comments in rapport.csv (no draft, no note «Til oss»), and another
 // client's report is never touched.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reportCsv } from '../../src/modules/insight/report-retention.js';
+import { reportCsv, sentReportsCsv } from '../../src/modules/insight/report-retention.js';
 import { DeletionLedger } from '../../src/modules/retention/ledger.js';
 import { makeClients, seminarApp, type SeminarApp } from '../support/seminars.js';
 import { type ReportView } from './report-support.js';
@@ -101,6 +101,35 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
     expect(text).not.toContain('Kommentar B');
   });
 
+  it('a sent version is handed over as it was given; one that was only saved is not (2.41)', async () => {
+    const url = (rest = '') => `/api/admin/clients/${clientB}/report${rest}`;
+    const ok = async (...args: Parameters<Call>) => {
+      const r = await call(...args);
+      expect(r.statusCode, r.body).toBeLessThan(300);
+      return r;
+    };
+    for (const i of (await get(clientB)).items)
+      await ok('POST', url(`/items/${i.id}/approve`), { expect: i.comment });
+    const { mark } = (await get(clientB)).report;
+    await ok('PUT', url(), { field: 'read', value: true, expect: false, seen: mark });
+    await ok('POST', url('/export'), { confirm: mark });
+    const header = '\uFEFFVersjon;Lagra;Sendt;Del;Tittel;Tekst\r\n';
+    expect(await sentReportsCsv(t.prisma, clientB)).toBe(header);
+    await ok('PUT', url('/versions/1/sent'), { sent: true });
+    const text = await sentReportsCsv(t.prisma, clientB);
+    for (const i of (await get(clientB)).items) expect(text).toContain(i.comment);
+    expect(text).toContain('Grunnlaget for rapporten');
+    // Vardahei's notes, who sat in the conversation and what was said there are in no copy of the report.
+    const kept = JSON.stringify(
+      await t.prisma.clientReportExport.findMany({ where: { report: { client_id: clientB } } }),
+    );
+    for (const secret of ['Til oss', 'Kari Syntetisk', 'dagleg leiar']) {
+      expect(text).not.toContain(secret);
+      expect(kept).not.toContain(secret);
+    }
+    expect(await sentReportsCsv(t.prisma, clientA)).toBe(header);
+  });
+
   it('forget by client: a dry run counts, the real run deletes the report with counts in AuditLog, the ledger deletes a restored copy again', async () => {
     const forget = (dry_run: boolean, preview_id?: string) =>
       call('POST', '/api/admin/retention/forget', {
@@ -128,7 +157,13 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
     });
     expect(await t.prisma.clientReport.count({ where: { client_id: clientA } })).toBe(1);
     const kept = await t.prisma.clientReport.findUniqueOrThrow({ where: { client_id: clientA } });
-    const old = { report_id: kept.id, version: 0, parts: {}, exported_at: new Date() };
+    const old = {
+      report_id: kept.id,
+      version: 0,
+      parts: {},
+      exported_at: new Date(),
+      sheet: { format: 1, sheet: { title: 'Lagra ark' }, rounds: [], reviews: [] },
+    };
     const versions = () => t.prisma.clientReportExport.count({ where: { report_id: kept.id } });
     await t.prisma.clientReportExport.create({ data: old });
     expect(
@@ -178,7 +213,8 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
     expect(await t.prisma.clientReport.count({ where: { id: kept.id } })).toBe(0);
     // The other client's report is untouched.
     expect((await get(clientB)).items).toHaveLength(2);
-    // Nothing of B is approved: its handover file has the header only.
-    expect((await reportCsv(t.prisma, clientB)).trim().split('\r\n')).toHaveLength(1);
+    // And so is the version it was sent.
+    expect((await reportCsv(t.prisma, clientB)).trim().split('\r\n')).toHaveLength(3);
+    expect(await sentReportsCsv(t.prisma, clientB)).toContain('Kommentar B');
   });
 });

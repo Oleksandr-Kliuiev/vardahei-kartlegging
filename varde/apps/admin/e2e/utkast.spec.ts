@@ -92,7 +92,7 @@ test('on a phone, documents and the client report are reachable with the client 
   await page.screenshot({ path: info.outputPath('dokument-telefon.png'), animations: 'disabled' });
   // Nothing is chosen for the client report yet: its line leads to the findings.
   await page
-    .getByRole('link', { name: /^(Vel funn|Skriv og les|Opne): samla kunderapport/ })
+    .getByRole('link', { name: /^(Vel funn|Skriv og les|Opne): samla kunderapport, / })
     .click();
   await expect(page.locator('.rapport-bygg, .funn-side').first()).toBeVisible();
   await expect(page.getByRole('group', { name: 'Meir om kunden' })).toHaveCount(0);

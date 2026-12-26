@@ -14,7 +14,7 @@ import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
 import { progressQuery } from './progress-page.js';
-import { useReport } from './rapport-models.js';
+import { type Report, useReport } from './rapport-models.js';
 import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
 import { useOpplegg } from './opplegg-models.js';
 import { usePlan, useReviews } from './tiltak-models.js';
@@ -98,6 +98,28 @@ function referatDocs(list: readonly MedReferat[]): Dok[] {
     }));
 }
 
+/** The client reports from before the one being worked on (2.41): what was sent, and the last of a report that
+ * nobody has marked. */
+function formerDocs(report: Report['report'] | undefined, client: string): Dok[] {
+  const history = report?.history ?? [];
+  const last = new Map([...history].reverse().map((v) => [v.number, v.version]));
+  return history
+    .filter(
+      (v) =>
+        v.version !== report!.version &&
+        (v.sent || (v.number < report!.number && last.get(v.number) === v.version)),
+    )
+    .map((v) => ({
+      key: `kunderapport-${v.version}`,
+      title: `Samla kunderapport frå ${longDate(new Date(v.at))}`,
+      under: v.version ? `Versjon ${v.version}` : 'Lagra før innhaldet blei teke vare på',
+      day: localDay(new Date(v.at)),
+      sent: v.sent?.at ?? null,
+      quiet: v.sent ? undefined : 'Ikkje merkt',
+      to: `/admin/clients/${client}/rapport${v.kept ? `?versjon=${v.version}` : ''}`,
+    }));
+}
+
 const newestFirst = (a: Dok, b: Dok) => b.day.localeCompare(a.day);
 
 function Rad({
@@ -162,7 +184,8 @@ function useDelivery({ client, rounds, highlights, sourceError, ready }: Deliver
   // The builder's own query: read only when there is a report to speak of (a read makes its row).
   const report = useReport(client, highlights > 0);
   const list = Array.isArray(talks.data) ? (talks.data as MedReferat[]) : [];
-  const docs = [...roundDocs(rounds, client), ...referatDocs(list)];
+  const former = highlights > 0 ? formerDocs(report.data?.report, client) : [];
+  const docs = [...roundDocs(rounds, client), ...referatDocs(list), ...former];
   const unsent = docs.filter((d) => !d.sent && !d.quiet).sort(newestFirst);
   const error = sourceError ?? talks.error ?? (highlights > 0 ? report.error : null);
   const complete = ready && talks.isSuccess && (!highlights || report.isSuccess);
@@ -293,14 +316,18 @@ export function TilKunden(props: DeliveryProps) {
           <Rad
             title="Samla kunderapport"
             under={
-              samla
+              samla && included
                 ? `${included} funn ${included === 1 ? 'er valt' : 'er valde'} under «Funn»`
-                : 'Ingen funn er valde enno'
+                : (samla?.number ?? 1) > 1
+                  ? 'Ny rapport · ingen funn er valde enno'
+                  : 'Ingen funn er valde enno'
             }
             chip={samla?.sent ? 'chip ok' : 'chip'}
             word={samla?.sent ? sentText(samla.sent.at) : samlaVentar ? 'Ikkje sendt' : null}
-            open={!samla ? 'Vel funn' : samla.sent || samlaVentar ? 'Opne' : 'Skriv og les'}
-            to={samla ? `${base}/rapport` : `${base}/funn`}
+            open={
+              !samla || !included ? 'Vel funn' : samla.sent || samlaVentar ? 'Opne' : 'Skriv og les'
+            }
+            to={samla && included ? `${base}/rapport` : `${base}/funn`}
           />
         )}
         {/* A status, not a letter: made anew each time and marked by nobody, so it never waits. */}
@@ -331,11 +358,6 @@ export function TilKunden(props: DeliveryProps) {
         <p className="under">
           Rapporten frå ein runde kjem når runden er avslutta, og referatet når samtalen er
           fullført.
-        </p>
-      )}
-      {samla?.previous_sent_at && (
-        <p className="under">
-          Førre versjon av kunderapporten send {longDate(new Date(samla.previous_sent_at))}.
         </p>
       )}
     </section>

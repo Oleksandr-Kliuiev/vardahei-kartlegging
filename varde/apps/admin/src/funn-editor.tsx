@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
 import { api, ApiError, mutate } from './api.js';
 import { Answers, Limits, TextPair } from './funn-fields.js';
+import { Kundetekst } from './funn-kundetekst.js';
 import {
   FIELD_NAMES,
   problems,
@@ -174,7 +175,7 @@ function EditorForm({
           />
           <TextPair
             legend="Kva vi gjer"
-            hint="Står som «Forslag» under funnet."
+            hint="Til oss. Står som «Forslag» under funnet i resultatet, og aldri i ein rapport til kunden."
             value={draft.action_text}
             onChange={(action_text) => set({ action_text })}
           />
@@ -246,6 +247,7 @@ function EditorForm({
           </p>
         </div>
       </FindingPreview>
+      {rule.channel === 'aggregate' && detail.client && <Kundetekst detail={detail} />}
       <section className="kort funn-historikk" aria-labelledby="versjonar-tittel">
         <div className="kort-hovud">
           <h2 id="versjonar-tittel">Versjonar</h2>

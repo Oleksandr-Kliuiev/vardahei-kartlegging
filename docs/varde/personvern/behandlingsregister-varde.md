@@ -65,6 +65,14 @@ Til protokollen til Vardahei, som eiga oppføring (utkast 14.12.2026, ikkje godk
 > - **Sletting:** Så lenge kunden er hos Vardahei IT, eller til kunden ber om sletting. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
 > - **Overføring til tredjeland:** Nei.
 
+> **Rapportar kunden har fått** (utkast 24.12)
+>
+> - **Føremål:** Kunne vise kva kunden har fått, lagre det på nytt, og samanlikne med neste rapport.
+> - **Kva opplysningar:** Rapporten slik kunden fekk han: samla tal for grupper på minst tre, funn, vurderingar og tilrådingar. Ingen namn eller roller frå samtalane, ingen ordrette svar og ingen notat «Til oss».
+> - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging, og kunden som fekk rapporten.
+> - **Sletting:** Saman med alt anna om kunden, når kunden ber om det. Blir ein samtale eller eit dokument sletta, står rapporten som alt er send, uendra. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
+> - **Overføring til tredjeland:** Nei.
+
 ## Пометки для Oleksandr
 
 - Черновик, не утверждён. Каждый факт об Anthropic — из чек-листа 0.13 (`docs/varde/evidence/stage-0/0.13-anthropic-checklist.md`, ссылки проверены 16.10.2026); пока там `pending`, запись не вносится в протокол.

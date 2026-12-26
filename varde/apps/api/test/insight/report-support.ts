@@ -63,6 +63,16 @@ export interface SheetView {
   tiltak: { item: string; due: string; area: string; action: string }[] | null;
   funn: { area: string; title: string; blocks: SheetBlockView[] }[] | null;
   bra: SheetBlockView[] | null;
+  intro?: string;
+  endring?: {
+    line: string;
+    good: string | null;
+    rows: { what: string; before: string; now: string; before_when: string; word: string }[];
+    points: { title: string; became: string; now: string; word: string }[];
+    note: string | null;
+  };
+  orden?: string[];
+  uvisst?: string[];
   grunnlag: string | null;
   footer: string[];
   print: boolean;
@@ -79,6 +89,8 @@ export interface ReportView {
     version: number | null;
     history: {
       version: number;
+      number: number;
+      kept: boolean;
       sent: { by: string } | null;
       parts: Record<string, number | null>;
     }[];
@@ -86,6 +98,9 @@ export interface ReportView {
     exported: { by: string; at: string } | null;
     sent: { by: string; at: string } | null;
     rev: number;
+    number: number;
+    intro: string;
+    has: { endring: boolean; uvisst: boolean };
   };
   items: ReportItemView[];
   sheet: SheetView;

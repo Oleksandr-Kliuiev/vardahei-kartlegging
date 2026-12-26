@@ -20,6 +20,7 @@ import type { Resolved } from './report-sources.js';
 import {
   changed,
   type Client,
+  ended,
   GONE,
   sectionsOf,
   ReportStore,
@@ -117,6 +118,7 @@ export class ReportDrafts {
         where: { id: itemId },
         include: { highlight: true },
       });
+      if (now.closed_in !== null) throw ended();
       if (now.comment !== expect) throw changed(now.comment, now.updated_by, now.updated_at);
       await this.write(tx, now, d, length, actor);
       await this.store.touch(tx, report.id, actor, true);
@@ -175,6 +177,7 @@ export class ReportDrafts {
         // Written meanwhile on another screen: that text stays.
         if (
           !now?.included ||
+          now.closed_in !== null ||
           now.comment.trim() ||
           !(now.highlight.level === 'ok' ? current.bra : current.funn)
         )
