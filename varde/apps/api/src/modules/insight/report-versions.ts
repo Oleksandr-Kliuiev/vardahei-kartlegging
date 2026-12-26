@@ -1,49 +1,23 @@
 import { createHash } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { type ClientReportExport, Prisma } from '@prisma/client';
+import { canonical, type DocNode, keyOf, partOf } from '@varde/schema/report-doc';
 import { SECTIONS } from './report-input.js';
 import type { Sheet } from './report-sheet.js';
 
-/** `kept`: the sheet is the one that was saved, though the world around it has moved on (`stands`). */
-type Print = { mark: string; sheet: Sheet; kept?: boolean };
+type Print = { mark: string; sheet: Sheet & { doc: DocNode } };
 
 /** What is kept of a saved version (2.41, decision of 24.12): the sheet the client was given, and what was known
  * by then, for the next report to compare with. `format` is for a sheet that will look otherwise some day. */
 export interface Kept {
   format: 1;
-  sheet: Sheet;
+  /** `doc`: the report as it was printed (2.43); a version from before it was a document has the sheet alone. */
+  sheet: Sheet & { doc?: DocNode };
   /** The latest round of each survey, and the done technical reviews. */
   rounds: string[];
   reviews: string[];
 }
 export const keptOf = (json: Prisma.JsonValue | null): Kept | null =>
   (json as { format?: unknown } | null)?.format === 1 ? (json as unknown as Kept) : null;
-
-/** What a sheet says of the world around the report, which goes on after it is saved: what became of the report
- * before, and what comes next. */
-export const around = ({ samandrag, tal, endring, vidare }: Sheet) => ({
-  samandrag,
-  tal,
-  endring,
-  vidare,
-});
-/** The rest of it: what somebody chose and wrote, and what the sources say. */
-function chosen(sheet: Sheet) {
-  const { endring, vidare, tal, samandrag, ...rest } = JSON.parse(JSON.stringify(sheet)) as Sheet;
-  const good = endring?.good;
-  return {
-    ...rest,
-    // Whether the section is there is a choice.
-    endring: !!endring,
-    vidare: !!vidare,
-    tal: tal && { ...tal, zone_before: null },
-    samandrag:
-      good && samandrag?.endsWith(good) ? samandrag.slice(0, -good.length).trim() : samandrag,
-  };
-}
-/** Nobody has changed the report since it was saved: a measure that is done since, a later round or a new date in
- * the plan is news for the next report, and does not make this one another than the PDF the client has. */
-export const stands = (now: Sheet, saved: Sheet) => isDeepStrictEqual(chosen(now), chosen(saved));
 
 /** Of a version saved before sheets were kept: the points to follow up that were in it, written down when the
  * report was ended. Enough to say what became of them; not a sheet to open. */
@@ -54,35 +28,40 @@ export interface Noted {
 export const notedOf = (json: Prisma.JsonValue | null): Noted | null =>
   (json as { format?: unknown } | null)?.format === 0 ? (json as unknown as Noted) : null;
 
-function fingerprints(sheet: Sheet) {
-  const digest = (value: unknown) =>
-    createHash('sha256').update(JSON.stringify(value)).digest('hex');
-  const { title, meta, footer, sprak } = sheet;
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+/** The fingerprint a report had before it was a document: of the sheet as it was composed. */
+export const legacyMark = (sheet: Sheet) => digest(sheet).slice(0, 32);
+
+/** What the parts of the report say, so two versions can be compared part by part. `format`: one from before 24.12
+ * was counted in another way, and is not compared with these. */
+const PARTS = 2;
+function fingerprints(doc: DocNode) {
+  const known = new Set<string>(['ramme', ...SECTIONS]);
+  const parts = new Map<string, string[]>();
+  const order: string[] = [];
+  for (const n of doc.content ?? []) {
+    const part = partOf(keyOf(n) ?? '');
+    const name = known.has(part) ? part : 'eige';
+    parts.set(name, [...(parts.get(name) ?? []), canonical(n)]);
+    if (name !== 'eige' && order.at(-1) !== name) order.push(name);
+  }
   return {
-    ramme: digest({ title, meta, footer, sprak }),
-    ...(sheet.intro ? { intro: digest(sheet.intro) } : {}),
-    ...Object.fromEntries(
-      SECTIONS.flatMap((k) => (sheet[k] == null ? [] : [[k, digest(sheet[k])]])),
-    ),
-    ...(sheet.orden ? { bra: digest([sheet.bra, sheet.orden]) } : {}),
-    // The control points (2.30) stand under «Nøkkeltal»: a change of them is a change there.
-    ...(sheet.kontroll ? { tal: digest([sheet.tal, sheet.kontroll]) } : {}),
+    format: PARTS,
+    ...Object.fromEntries([...parts].map(([k, said]) => [k, digest(said)])),
+    rekkje: digest(order),
   };
 }
 
 // Compare any two versions in the UI with equality labels valid for this one response.
 // Neither the historic section hashes nor the material they describe leave the server.
-export function versionView(
-  history: ClientReportExport[],
-  number: number,
-  print: Print,
-  approved: boolean,
-) {
+export function versionView(history: ClientReportExport[], number: number, print: Print) {
   const labels = new Map<string, number>();
   function parts(json: Prisma.JsonValue) {
-    if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+    const { format, ...rest } = json;
+    if (format !== PARTS) return null;
     return Object.fromEntries(
-      Object.entries(json).map(([part, hash]) => {
+      Object.entries(rest).map(([part, hash]) => {
         if (typeof hash !== 'string') return [part, null];
         if (!labels.has(hash)) labels.set(hash, labels.size + 1);
         return [part, labels.get(hash)];
@@ -91,13 +70,13 @@ export function versionView(
   }
   // Of the report being worked on: the last version of an ended one is not a version of this.
   const own = history.filter((v) => v.number === number);
-  const current = approved && own[0]?.mark === print.mark ? own[0] : null;
+  const current = own[0]?.mark === print.mark ? own[0] : null;
   return {
     version: current?.version ?? null,
     previous_sent_at: current?.sent_at ? null : (own.find((v) => v.sent_at)?.sent_at ?? null),
     exported: current ? { by: current.exported_by, at: current.exported_at } : null,
     sent: current?.sent_at ? { by: current.sent_by, at: current.sent_at } : null,
-    parts: parts(print.kept && own[0] ? own[0].parts : fingerprints(print.sheet)),
+    parts: parts(fingerprints(print.sheet.doc)),
     history: history.map((v) => ({
       version: v.version,
       number: v.number,
@@ -156,7 +135,7 @@ export async function recordVersion(
       number,
       sheet,
       mark: print.mark,
-      parts: fingerprints(print.sheet),
+      parts: fingerprints(print.sheet.doc),
     },
   });
 }

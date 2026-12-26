@@ -2,17 +2,17 @@
 // highlights. Each highlight is an item of the report, created the first time the report is read (or
 // with its highlight, whichever comes first) and gone with it. Every field is saved against the value
 // the screen last saw (409 with the current value when another screen changed it), as conversations
-// are. Editing what the client reads (comment, title, action line) after approval makes the item a
-// draft again; every change to what the sheet shows takes the read-through mark away. The sheet itself
-// is composed here (report-sheet.ts), and the export checks the gate on the server before the browser
-// prints: every included item approved and the read-through mark set for exactly the sheet that is
-// printed (its fingerprint; an approval likewise holds for the source as it said then). AuditLog has ids
-// and counts.
+// are. What the client reads is a document (2.43, report-document.service.ts); every change to it takes the
+// read-through mark away. «Eg har lese gjennom» is the one approval: it holds for exactly the document that is
+// printed (its fingerprint), and approves the comments in it. AuditLog has ids and counts.
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
-import { around, latestVersion, recordVersion, versionView } from './report-versions.js';
+import { type Current, ReportDocuments } from './report-document.service.js';
+import { stateFor } from './report-doc.js';
+import { saidOf } from './report-doc-compose.js';
+import { latestVersion, recordVersion, versionView } from './report-versions.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import {
@@ -20,7 +20,6 @@ import {
   type ItemFieldInput,
   type ReportFieldInput,
   type SentInput,
-  type ApproveInput,
   type Tone,
 } from './report-input.js';
 import {
@@ -29,19 +28,32 @@ import {
   ended,
   GONE,
   NOT_READ,
-  NOT_READY,
   ORIGIN,
   ReportStore,
+  type Row,
   sectionsOf,
   STALE,
   STALE_READ,
+  type Tx,
 } from './report-store.js';
+import type { Resolved } from './report-sources.js';
+import { plain } from '@varde/schema/report-doc';
+
+/** The sheet is composed again inside these: a busy database gets the time it takes. */
+const SLOW = { timeout: 20_000 };
+
+/** Nothing on it but its own heading: nobody means to send that. */
+const blank = ({ doc }: Current) =>
+  !(doc.content ?? []).some(
+    (n) => !String(n.attrs?.key).startsWith('ramme/') && (plain(n).trim() || n.type === 'bilete'),
+  );
 
 @Injectable()
 export class ReportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly store: ReportStore,
+    private readonly documents: ReportDocuments,
     private readonly events: EventsService,
   ) {}
 
@@ -51,7 +63,11 @@ export class ReportService {
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
     const resolved = await this.store.resolveAll(reader, rows);
-    const print = await this.store.print(client, reader, report, rows, resolved);
+    const print = await this.documents.current(client, reader, report, rows, resolved);
+    const about = await this.store.sources.twins(
+      client.id,
+      rows.map((r) => r.highlight),
+    );
     const history = await this.prisma.clientReportExport.findMany({
       where: { report_id: report.id },
       orderBy: { version: 'desc' },
@@ -65,21 +81,15 @@ export class ReportService {
         // The mark holds for the sheet that was read: a source that says something else since
         // (a new round released, a rating changed) takes it away here and at the export.
         read:
-          report.read_at && report.read_mark === print.mark
+          report.read_at && report.read_mark === print.mark && (print.saved || !print.stale)
             ? { by: report.read_by, at: report.read_at }
             : null,
         /** The fingerprint of the sheet as it would be printed now: sent back with «Eg har lese gjennom». */
         mark: print.mark,
-        ...versionView(
-          history,
-          report.number,
-          print,
-          this.store.gate(rows, resolved, report).ready,
-        ),
+        ...versionView(history, report.number, print),
         rev: report.rev,
-        /** Which report of the client it is (2.41), and Vardahei's own words first on it. */
+        /** Which report of the client it is (2.41). */
         number: report.number,
-        intro: report.intro,
         /** What there is to say in the sections that only some reports have. */
         has: {
           endring: (await this.store.past.previous(report)) !== null,
@@ -95,6 +105,8 @@ export class ReportService {
           id: r.id,
           highlight: r.highlight_id,
           kind: r.highlight.kind,
+          /** What it is about: two of one report with the same say the same thing twice. */
+          about: about.get(r.highlight_id) ?? null,
           origin: ORIGIN[r.highlight.kind as keyof typeof ORIGIN] ?? 'dok',
           level: r.highlight.level as Level,
           included: r.included,
@@ -117,10 +129,8 @@ export class ReportService {
           updated_at: r.updated_at,
         };
       }),
-      sheet: {
-        ...(await this.store.sheet(client, reader, report, rows, resolved, false, print.at)),
-        ...(print.kept ? around(print.sheet) : {}),
-      },
+      sheet: print.sheet,
+      document: this.documents.facts(print),
     };
   }
 
@@ -145,18 +155,22 @@ export class ReportService {
           const fresh = await this.store.rows(tx, report.id);
           // An item made meanwhile (a new highlight) has no source read here: read the page again.
           if (fresh.some((r) => !resolved!.has(r.id))) throw new ConflictException(STALE);
-          const g = this.store.gate(fresh, resolved!, now);
-          if (!g.count) throw new ConflictException(EMPTY);
-          if (!g.ready) throw new ConflictException(NOT_READY);
           // The sheet the person read is the one the screen showed: anything newer is read again.
-          mark = (await this.store.print(client, reader, now, fresh, resolved!)).mark;
+          const read = await this.documents.current(client, reader, now, fresh, resolved!);
+          if (blank(read)) throw new ConflictException(EMPTY);
+          mark = read.mark;
           if (input.seen !== mark) throw new ConflictException(STALE_READ);
+          await this.approve(tx, fresh, resolved!, read, actor);
         }
         await tx.clientReport.update({
           where: { id: report.id },
           data: input.value
             ? { read_by: actor.name, read_at: new Date(), read_mark: mark }
-            : { read_by: null, read_at: null, read_mark: null },
+            : {
+                ...{ read_by: null, read_at: null },
+                // A saved report is still that PDF when the tick is taken away: nobody has changed it.
+                ...(now.read_mark === now.exported_mark ? {} : { read_mark: null }),
+              },
         });
         if (input.value)
           await tx.auditLog.create({
@@ -176,7 +190,7 @@ export class ReportService {
       // The length of the drafts changes no text on the sheet; a section and the introduction do.
       const { rev } = await this.store.touch(tx, report.id, actor, input.field !== 'tone');
       return { value: input.value, rev };
-    });
+    }, SLOW);
     this.events.changed('innsikt');
     return out;
   }
@@ -258,47 +272,28 @@ export class ReportService {
     return out;
   }
 
-  /** The order of the points (2.42): what comes first is what the summary calls the most important. The sheet still
-   * puts the more serious before the less; among equals this decides. */
-  async order(id: string, items: readonly string[], actor: Actor) {
-    const client = await this.store.client(id);
-    const { report } = await this.store.load(client);
-    await this.prisma.$transaction(async (tx) => {
-      await this.store.lock(tx, report.id);
-      const rows = await this.store.rows(tx, report.id);
-      const known = new Set(rows.map((r) => r.id));
-      if (new Set(items).size !== items.length || items.some((i) => !known.has(i)))
-        throw new ConflictException(STALE);
-      const rest = rows.filter((r) => !items.includes(r.id)).map((r) => r.id);
-      for (const [position, item] of [...items, ...rest].entries())
-        await tx.clientReportItem.update({ where: { id: item }, data: { position } });
-      await this.store.touch(tx, report.id, actor, true);
-    });
-    this.events.changed('innsikt');
-    return { items };
-  }
-
-  /** «Godkjenn»: the comment the screen shows is the one the client reads. */
-  async approve(id: string, itemId: string, input: ApproveInput, actor: Actor) {
-    const expect = input.expect;
-    const client = await this.store.client(id);
-    const { report, source } = await this.store.item(client, itemId);
-    await this.prisma.$transaction(async (tx) => {
-      await this.store.lock(tx, report.id, itemId);
-      const row = await tx.clientReportItem.findUniqueOrThrow({ where: { id: itemId } });
-      if (row.closed_in !== null) throw ended();
-      if (row.comment !== expect) throw changed(row.comment, row.updated_by, row.updated_at);
-      // The title and the action line are approved with the comment: as the screen showed them.
+  /** Whoever has read the report through, has read every comment that stands in it: they are approved for the source as
+   * it says now, and the client is handed them (`rapport.csv`). One that is not on the sheet has been read by nobody. */
+  private async approve(
+    tx: Tx,
+    rows: readonly Row[],
+    resolved: ReadonlyMap<string, Resolved>,
+    { doc, auto }: Pick<Current, 'doc' | 'auto'>,
+    actor: Actor,
+  ) {
+    const [read, written] = [saidOf(doc), saidOf(auto)];
+    for (const r of rows) {
+      const source = resolved.get(r.id)!;
+      if (!r.included || !source.available || !r.comment.trim()) continue;
+      const said = read.get(r.id)?.comment ?? null;
       if (
-        (input.title !== undefined && input.title !== (row.title ?? source.title ?? '')) ||
-        (input.action !== undefined && input.action !== row.action)
+        said === null ||
+        (said !== written.get(r.id)?.comment && said.trim() !== r.comment.trim())
       )
-        throw new ConflictException(STALE);
-      if (!row.comment.trim()) throw new ConflictException('Skriv kommentaren før du godkjenner.');
-      if (!source.available) throw new BadRequestException(GONE);
-      if (row.comment_status === 'godkjend' && row.approved_mark === source.mark) return;
+        continue;
+      if (this.store.statusOf(r, source) === 'godkjend') continue;
       await tx.clientReportItem.update({
-        where: { id: itemId },
+        where: { id: r.id },
         data: {
           comment_status: 'godkjend',
           approved_by: actor.name,
@@ -306,23 +301,10 @@ export class ReportService {
           approved_mark: source.mark,
         },
       });
-      // The print sheet has one more comment: it is read through after the last approval.
-      await this.store.touch(tx, report.id, actor, true);
-      await tx.auditLog.create({
-        data: {
-          who: actor.audit,
-          what: 'insight.report.approve',
-          target: `client:${client.id}`,
-          details: { report: report.id, item: itemId, highlight: row.highlight_id },
-        },
-      });
-    });
-    this.events.changed('innsikt');
-    return { id: itemId, status: 'godkjend' as const };
+    }
   }
 
-  /** «Lagre som PDF»: the gate on the server, the export stamped and logged, and the sheet to print —
-   * approved items only, no draft marks. */
+  /** «Lagre som PDF»: read through, or not printed; the export stamped and logged, and the sheet to print. */
   async export(id: string, actor: Actor, confirm?: string) {
     const client = await this.store.client(id);
     const { report, rows } = await this.store.load(client);
@@ -334,14 +316,11 @@ export class ReportService {
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
       const fresh = await this.store.rows(tx, report.id);
       if (fresh.some((r) => !resolved.has(r.id))) throw new ConflictException(STALE);
-      const g = this.store.gate(fresh, resolved, now);
-      if (!g.count) throw new ConflictException(EMPTY);
-      if (!g.ready) throw new ConflictException(NOT_READY);
       if (!now.read_at) throw new ConflictException(NOT_READ);
       // Only the sheet that was read through is printed. A source that says something else since (a
       // new round released, a highlight taken away) takes the mark away instead.
-      const print = await this.store.print(client, reader, now, fresh, resolved);
-      if (print.mark !== now.read_mark) {
+      const print = await this.documents.current(client, reader, now, fresh, resolved);
+      if (print.mark !== now.read_mark || (print.stale && !print.saved)) {
         await tx.clientReport.update({
           where: { id: report.id },
           data: { read_by: null, read_at: null, read_mark: null },
@@ -353,6 +332,14 @@ export class ReportService {
       const version = known
         ? await recordVersion(tx, report.id, print, actor.name, { number: now.number, ...known })
         : null;
+      // What is edited after this is a change of this version: what the server wrote in it is what it is measured by.
+      if (version && !print.saved) {
+        const state = stateFor(print.doc, print.auto, print.state, print.doc, print.all);
+        await tx.clientReport.update({
+          where: { id: report.id },
+          data: { doc: state ? (state as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
+        });
+      }
       await tx.auditLog.create({
         data: {
           who: actor.audit,
@@ -361,7 +348,7 @@ export class ReportService {
           details: {
             report: report.id,
             rev: now.rev,
-            items: g.count,
+            items: fresh.filter((r) => r.included).length,
             version: version?.version ?? null,
           },
         },
@@ -372,7 +359,7 @@ export class ReportService {
         sheet: print.sheet,
         mark: print.mark,
       };
-    });
+    }, SLOW);
     this.events.changed('innsikt');
     if (!stamped) throw new ConflictException(STALE_READ);
     return stamped;
@@ -395,11 +382,8 @@ export class ReportService {
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
       const fresh = await this.store.rows(tx, report.id);
       if (fresh.some((r) => !resolved.has(r.id))) throw new ConflictException(STALE);
-      const gate = this.store.gate(fresh, resolved, now);
-      const print = await this.store.print(client, reader, now, fresh, resolved);
+      const print = await this.documents.current(client, reader, now, fresh, resolved);
       if (
-        !gate.ready ||
-        !gate.count ||
         print.mark !== latest.mark ||
         seen !== print.mark ||
         now.exported_mark !== print.mark ||
@@ -429,7 +413,7 @@ export class ReportService {
         },
       });
       return { sent: at ? { by: actor.name, at } : null };
-    });
+    }, SLOW);
     this.events.changed('innsikt');
     return out;
   }

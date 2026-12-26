@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
 import { applyDocumentLedger } from '../insight/documents-retention.js';
 import { applyHighlightLedger } from '../insight/insight-retention.js';
+import { dropFindings } from '../insight/report-doc-tidy.js';
 import { applyReportLedger } from '../insight/report-retention.js';
 import { applyPlanLedger } from '../plans/plan-retention.js';
 import { applyInterviewLedger } from '../interviews/interview-retention.js';
@@ -22,8 +23,12 @@ export class DeletionLedger {
     });
   }
   /** Responses, (3.1) seminar contacts, (2.20) conversations, (2.23) highlights, (2.24) reports
-   * and (2.30) technical reviews and plans deleted on request; returns how many rows went. */
-  async applyToDatabase(tx: Prisma.TransactionClient) {
+   * and (2.30) technical reviews and plans deleted on request, with what the edited reports say of them (2.43);
+   * returns how many rows went. */
+  applyToDatabase(tx: Prisma.TransactionClient) {
+    return dropFindings(tx, null, () => this.replay(tx));
+  }
+  private async replay(tx: Prisma.TransactionClient) {
     return (
       (await this.privacy.store.applyLedger(tx)) +
       (await this.privacy.participants.applyLedger(tx)) +

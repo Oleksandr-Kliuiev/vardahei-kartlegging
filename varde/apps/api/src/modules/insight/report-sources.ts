@@ -59,6 +59,8 @@ export type Resolved = (
     }
   | { kind: 'document'; available: true; title: string; excerpt: string }
   | { kind: 'tech'; available: boolean; title: string | null; finding: TechSource | null }
+  /** A point somebody has written (2.43): there is nothing behind it that can change. */
+  | { kind: 'manual'; available: true; title: string }
   | { kind: 'other'; available: false; title: null }
 ) & { mark: string | null; former?: string | null };
 
@@ -182,6 +184,8 @@ export class ReportSources {
           mark: f ? markOf('tech', f.title, f.priority, f.place, f.detail, f.advice) : null,
         };
       }
+      if (h.kind === 'manual')
+        return { kind: 'manual', available: true, title: 'Eige punkt', mark: 'manual' };
       return { kind: 'other', available: false, title: null, mark: null };
     };
     return { block, resolve, latest: () => (newest ??= this.rounds.latest(client)), sprak };
@@ -230,6 +234,31 @@ export class ReportSources {
     return out;
   }
 
+  /** The question of the survey a finding or a theme is about, as the key of its rule: a theme and a finding with the
+   * same one say the same thing twice (2.43). */
+  private async about(
+    rules: ReadonlyMap<string, string>,
+    marks: readonly (Highlighted & { id: string })[],
+  ): Promise<Map<string, string>> {
+    const surveys = new Map<string, string | null>();
+    const about = new Map<string, string>();
+    for (const m of marks) {
+      const r = (m.ref ?? {}) as Record<string, string>;
+      if (m.kind === 'finding' && rules.has(r.finding!)) about.set(m.id, rules.get(r.finding!)!);
+      if (m.kind !== 'theme' || !r.round || !r.theme) continue;
+      if (!surveys.has(r.round)) surveys.set(r.round, await this.rounds.surveyOf(r.round));
+      const survey = surveys.get(r.round);
+      if (survey) about.set(m.id, `${survey}.${r.theme.toLowerCase()}`);
+    }
+    return about;
+  }
+  async twins(client: string, marks: readonly (Highlighted & { id: string })[]) {
+    const found = marks.flatMap((m) =>
+      m.kind === 'finding' ? [(m.ref as { finding: string }).finding] : [],
+    );
+    return this.about(await this.rounds.rulesOf(client, found), marks);
+  }
+
   /** Where a new item belongs in the report (2.41), by the id given with each: what the words for the client say of
    * the rule, for a theme of the rule about the same question; for a question of a conversation a guess from its
    * own words. The admin moves it when it is wrong; what is not known is «Anna». */
@@ -242,16 +271,7 @@ export class ReportSources {
       client.id,
       marks.flatMap((m) => (m.kind === 'finding' && ref(m).finding ? [ref(m).finding!] : [])),
     );
-    const surveys = new Map<string, string | null>();
-    const about = new Map<string, string>();
-    for (const m of marks) {
-      const r = ref(m);
-      if (m.kind === 'finding' && rules.has(r.finding!)) about.set(m.id, rules.get(r.finding!)!);
-      if (m.kind !== 'theme' || !r.round || !r.theme) continue;
-      if (!surveys.has(r.round)) surveys.set(r.round, await this.rounds.surveyOf(r.round));
-      const survey = surveys.get(r.round);
-      if (survey) about.set(m.id, `${survey}.${r.theme.toLowerCase()}`);
-    }
+    const about = await this.about(rules, marks);
     const words = await clientTexts(this.prisma, [...new Set(about.values())]);
     const out = new Map<string, string>();
     const reader = this.reader(client);

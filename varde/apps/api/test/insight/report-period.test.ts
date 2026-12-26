@@ -3,6 +3,7 @@
 // can be taken up again while nothing is chosen. The new report says what became of each point of the first, from
 // the released result of the later round, the action plan and the reviews, and nothing that is not known.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { plain } from '@varde/schema/report-doc';
 import { RoundInsight, type RoundBlock } from '../../src/modules/reports/round-insight.js';
 import { dashboardFixture, type DashboardFixture } from '../dashboard/fixture.js';
 import { cleanPlans, plan, type PlanView, tech, type TechView } from '../plans/plans-support.js';
@@ -45,13 +46,6 @@ const choose = (body: object) => ok('PUT', `/api/admin/clients/${client.id}/find
 /** Written, approved, read, saved as PDF and (when asked) sent, as a person does it. */
 async function finish(sent: boolean) {
   await ok('POST', base('/draft'));
-  for (const i of (await get()).items)
-    if (i.included && i.status !== 'godkjend')
-      await ok('POST', base(`/items/${i.id}/approve`), {
-        expect: i.comment,
-        title: i.title,
-        action: i.action,
-      });
   const { mark } = (await get()).report;
   await ok('PUT', base(), { field: 'read', value: true, expect: false, seen: mark });
   const out = await ok<{ version: number; sheet: SheetView }>('POST', base('/export'), {
@@ -123,12 +117,17 @@ describe('one report after the other (2.41)', () => {
     for (const x of first.findings)
       await choose({ on: true, mark: { kind: 'finding', ref: { finding: x.id } } });
     await choose({ on: true, mark: { kind: 'tech', ref: { tech: techId } } });
-    await ok('PUT', base(), { field: 'intro', value: 'Takk for sist.', expect: '' });
+    const { document } = await get();
+    const words = { type: 'paragraph', content: [{ type: 'text', text: 'Takk for sist.' }] };
+    await ok('PUT', base('/document'), {
+      from: document.hash,
+      doc: { ...document.doc, content: [words, ...document.doc.content!] },
+    });
     const out = await finish(true);
     given = out.sheet;
     expect(out.version).toBe(1);
+    expect(plain(given.doc)).toContain('Takk for sist.');
     expect(given).toMatchObject({
-      intro: 'Takk for sist.',
       orden: ['Kopien er testa', 'Brannmuren er oppdatert'],
       uvisst: ['Skrivaren i andre etasje'],
     });
@@ -161,9 +160,9 @@ describe('one report after the other (2.41)', () => {
     expect((await call('POST', base('/new'), { number: 2 })).statusCode).toBe(409);
     const empty = await get();
     expect(empty.items).toEqual([]);
+    expect(plain(empty.document.doc)).not.toContain('Takk for sist.');
     expect(empty.report).toMatchObject({
       number: 2,
-      intro: '',
       version: null,
       exported: null,
       sent: null,
@@ -184,11 +183,11 @@ describe('one report after the other (2.41)', () => {
     expect(back.items).toHaveLength(first.findings.length + 1);
     expect(back.report).toMatchObject({
       number: 1,
-      intro: 'Takk for sist.',
       version: 1,
       sent: { by: 'Syntetisk admin' },
     });
     expect(back.report.read).not.toBeNull();
+    expect(plain(back.document.doc)).toContain('Takk for sist.');
     await ok('POST', base('/new'), { number: 1 });
   });
 

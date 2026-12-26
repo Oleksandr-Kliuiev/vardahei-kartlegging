@@ -2,6 +2,7 @@
 // cleanup of the fixture clients' reports, highlights and their AuditLog, and the portal's «Eitt språk»
 // setting put back after a test that changes it (2.29).
 import type { Prisma } from '@prisma/client';
+import type { DocNode } from '@varde/schema/report-doc';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { clients } from '../support/fixtures.js';
 
@@ -63,7 +64,6 @@ export interface SheetView {
   tiltak: { item: string; due: string; area: string; action: string }[] | null;
   funn: { area: string; title: string; blocks: SheetBlockView[] }[] | null;
   bra: SheetBlockView[] | null;
-  intro?: string;
   endring?: {
     line: string;
     good: string | null;
@@ -78,6 +78,8 @@ export interface SheetView {
   footer: string[];
   print: boolean;
   sprak: { ordsett: string; kunde: string };
+  /** The report as somebody has it (2.43). */
+  doc: DocNode;
 }
 export interface ReportView {
   client: { id: string; name: string };
@@ -100,11 +102,18 @@ export interface ReportView {
     sent: { by: string; at: string } | null;
     rev: number;
     number: number;
-    intro: string;
     has: { endring: boolean; uvisst: boolean };
   };
   items: ReportItemView[];
   sheet: SheetView;
+  document: {
+    doc: DocNode;
+    hash: string;
+    own: string[];
+    moved: string[];
+    gone: string[];
+    news: boolean;
+  };
 }
 
 /** «3», «6», «1,9»: every number a text writes. */

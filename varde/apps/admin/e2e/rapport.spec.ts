@@ -1,12 +1,11 @@
-// 2.24 «Rapport» end to end: the fixture client (e2e/server.cjs «kunde», one closed round with findings)
-// gets a finished conversation; on «Innsikt» a theme, a finding and a rated answer are marked; the tab
-// «Rapport» shows them as cards; «Skriv forslag til alle» drafts every comment, one is edited, all are
-// approved, the read-through is ticked and «Lagre som PDF» prints only the sheet the export returned
-// (print media: no menu, no builder, no draft marks, nothing of the conversation but «ein samtale med
-// leiinga»). Last, a highlight with a comment asks before it is taken away on «Innsikt».
+// 2.24 «Rapport» end to end, written in as a document since 2.43: the fixture client (e2e/server.cjs «kunde», one
+// closed round with findings) gets a finished conversation; on «Funn» a theme, a finding and a rated answer are marked;
+// they stand on the sheet with a suggestion each; one is written on, the report is read through and «Lagre som PDF»
+// prints only the sheet the export returned (print media: no menu, no editor, nothing of the conversation but «ein
+// samtale med leiinga»). Last, a highlight with a comment asks before it is taken away on «Funn».
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { login, state } from './support.js';
+import { ark, funn, lagra, login, state } from './support.js';
 
 const EVIDENCE = fileURLToPath(
   new URL('../../../../docs/varde/evidence/stage-2/2e/', import.meta.url),
@@ -36,7 +35,7 @@ async function publishedGuide(page: Page, title: string) {
   return guide;
 }
 
-test('builds the report from three highlights, approves it and prints only the sheet', async ({
+test('writes the report of three findings, reads it through and prints only the sheet', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -102,62 +101,55 @@ test('builds the report from three highlights, approves it and prints only the s
   }
   const tabs = page.getByRole('navigation', { name: 'Kundesider' });
 
-  // «Til kunden» leads to the builder.
+  // «Til kunden» leads to the report.
   await tabs.getByRole('link', { name: /^Til kunden/ }).click();
   await expect(page.locator('.til-kunden-liste li').first()).toContainText('3 funn er valde');
   await page.getByRole('link', { name: /^Skriv og les: samla kunderapport/ }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/clients/${kunde.client}/rapport$`));
-  const cards = page.locator('article.bk');
-  await expect(cards).toHaveCount(3);
+  const sheet = ark(page);
   const klar = page.getByRole('region', { name: 'Klar til sending' });
   const pdf = klar.getByRole('button', { name: 'Lagre som PDF' });
-  await expect(klar).toContainText('3 manglar kommentar');
+  const read = klar.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' });
+  await expect(page.getByRole('heading', { name: 'Med i rapporten (3)' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: /^IT-status for/ })).toBeVisible();
   await expect(pdf).toBeDisabled();
 
+  // On a phone the sheet and what is beside it take turns.
   await page.setViewportSize({ width: 390, height: 844 });
-  const viewSwitch = page.getByRole('group', { name: 'Vising av kunderapporten' });
-  const preview = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
+  const views = page.getByRole('group', { name: 'Vising av kunderapporten' });
   await expect(page.getByRole('button', { name: 'Slett kunden' })).toBeHidden();
-  await expect(viewSwitch.getByRole('button', { name: 'Førehandsvis' })).toBeInViewport();
-  await viewSwitch.getByRole('button', { name: 'Førehandsvis' }).click();
-  await expect(preview.getByRole('heading', { name: /IT-status for/ })).toBeInViewport();
+  await expect(views.getByRole('button', { name: 'Rapporten' })).toBeInViewport();
+  await expect(sheet).toBeVisible();
+  await expect(klar).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('kunderapport-mobil.png') });
-  await klar.getByRole('button', { name: 'Gå til den første kommentaren som manglar' }).click();
-  await expect(
-    page.getByRole('textbox', { name: /^Kommentar til kunden:/ }).and(page.locator(':focus')),
-  ).toHaveCount(1);
-  const findings = page.getByRole('checkbox', { name: 'Funn og kommentarar', exact: true });
-  const positives = page.getByRole('checkbox', { name: 'Dette fungerer bra', exact: true });
+  await views.getByRole('button', { name: /^Innhald og sending/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(klar).toBeVisible();
+  // A part that is taken away is gone from the sheet, and comes back with what it had.
+  const findings = page.getByRole('checkbox', { name: /^Funn og kommentarar/ });
   await findings.uncheck();
-  await positives.uncheck();
-  await expect(klar).not.toContainText('Alle har kommentar');
-  await klar.getByRole('button', { name: 'Vel minst eitt funn' }).click();
-  await expect(page.locator('input[id^="seksjon-"]:focus')).toHaveCount(1);
+  await lagra(page).catch(() => undefined);
+  await expect(sheet.locator('.a-funn[data-key^="funn/"]')).toHaveCount(0);
   await findings.check();
-  await positives.check();
+  await expect(sheet.locator('.a-funn[data-key^="funn/"]')).not.toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 960 });
 
-  await page.getByRole('button', { name: 'Skriv forslag til alle (3)' }).click();
-  await expect(page.getByRole('button', { name: 'Skriv forslag til alle (0)' })).toBeDisabled();
-  await expect(klar).toContainText('3 utkast er ikkje godkjende');
-  const sheet = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
+  // Every finding came with a suggestion; what somebody writes on it is the report's text from then on.
+  await expect(sheet.locator('.a-funn')).toHaveCount(3);
   await expect(sheet).toContainText('ein samtale med leiinga');
-
-  // Edit one comment as a person would; then approve every card.
-  const comment = cards.first().getByRole('textbox', { name: /^Kommentar til kunden: / });
-  await comment.fill(`${await comment.inputValue()} Vi tek dette opp på neste møte.`);
+  const comment = funn(page, 'brukar ikkje MFA').locator('[data-del="kom"] p').last();
+  await comment.click();
+  await page.keyboard.press('ControlOrMeta+ArrowRight');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Vi tek dette opp på neste møte.');
   await expect(sheet).toContainText('Vi tek dette opp på neste møte.');
-  for (let i = 0; i < 3; i += 1) {
-    await page.getByRole('button', { name: 'Godkjenn' }).first().click();
-    await expect(page.getByRole('button', { name: 'Godkjenn' })).toHaveCount(2 - i);
-  }
-  await expect(klar).toContainText('Ingen utkast ventar');
+  await lagra(page);
   await expect(pdf).toBeDisabled();
   // From the top of a long report, where the card stands at the foot of the window: a press on the tick itself
   // must not move the card away under the pointer, and the question after the print is on the screen.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(klar).toBeInViewport();
-  await klar.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
+  await read.check();
   await expect(pdf).toBeEnabled();
 
   // Nothing of the conversation but «ein samtale med leiinga» and its date.
@@ -170,7 +162,7 @@ test('builds the report from three highlights, approves it and prints only the s
     .toBe(1);
   const printed = page.locator('.rapport-utskrift');
   await expect(printed).toContainText(`IT-status for`);
-  await expect(printed).not.toContainText('Utkast');
+  await expect(printed.locator('[contenteditable]')).toHaveCount(0);
   await expect(printed).toContainText('Vi tek dette opp på neste møte.');
 
   await page.emulateMedia({ media: 'print' });
@@ -198,28 +190,33 @@ test('builds the report from three highlights, approves it and prints only the s
   await expect(klar.getByRole('button', { name: 'Angre at rapporten er sendt' })).toBeVisible();
 
   // A change after the export takes the read-through away again.
-  await comment.fill(`${await comment.inputValue()} Endra etter lagring.`);
-  await expect(klar).toContainText('1 utkast er ikkje godkjent');
+  await comment.click();
+  await page.keyboard.type('Endra etter lagring. ');
+  await lagra(page);
+  await expect(read).not.toBeChecked();
   await expect(pdf).toBeDisabled();
 
-  await expect(page.getByText(/Førre versjon send/)).toBeVisible();
+  await expect(page.getByText(/^Kunden har versjonen du sende /)).toBeVisible();
   await expect(klar.locator('.klar-sendt')).toHaveCount(0);
 
-  // Taken out of the report, what is written stays, until somebody deletes it; «Behald» keeps it.
+  // Taken out of the report, what somebody wrote stays until it is deleted; «Behald» keeps it. A suggestion nobody
+  // has touched is nothing to delete.
   await tabs.getByRole('link', { name: /^Funn/ }).click();
   await calm.locator('summary').click();
   for (const [n, b] of toggles.entries()) {
     await b.click();
     await expect(b).toHaveAttribute('aria-pressed', 'false');
     const remove = b.locator('xpath=ancestor::li').getByRole('button', { name: /^Slett: / });
+    if (n !== 1) {
+      await expect(remove).toHaveCount(0);
+      continue;
+    }
     const dialog = page.getByRole('dialog', { name: 'Slette punktet?' });
     await remove.click();
     await expect(dialog).toContainText('kommentar');
-    if (n === 0) {
-      await dialog.getByRole('button', { name: 'Behald' }).click();
-      await expect(remove).toBeVisible();
-      await remove.click();
-    }
+    await dialog.getByRole('button', { name: 'Behald' }).click();
+    await expect(remove).toBeVisible();
+    await remove.click();
     await dialog.getByRole('button', { name: 'Slett' }).click();
     await expect(remove).toHaveCount(0);
   }

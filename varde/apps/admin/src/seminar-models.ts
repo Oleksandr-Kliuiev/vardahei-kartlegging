@@ -1,4 +1,5 @@
 // Shapes of the seminar admin API (3a) and small helpers of the seminar pages.
+import { CMD } from './tast.js';
 import type { MouseEvent } from 'react';
 import { follow, goTo } from './nav.js';
 
@@ -137,11 +138,11 @@ export function go(event: MouseEvent<HTMLAnchorElement> | null, href: string) {
 /** Copies to the clipboard and says so; without a clipboard it says how to copy by hand. */
 export function copy(text: string, toast: (m: string) => void, done: string) {
   if (!navigator.clipboard) {
-    toast('Kopier for hand: merk teksten og bruk Ctrl+C.');
+    toast(`Kopier for hand: merk teksten og bruk ${CMD}C.`);
     return;
   }
   void navigator.clipboard
     .writeText(text)
     .then(() => toast(done))
-    .catch(() => toast('Kopier for hand: merk teksten og bruk Ctrl+C.'));
+    .catch(() => toast(`Kopier for hand: merk teksten og bruk ${CMD}C.`));
 }

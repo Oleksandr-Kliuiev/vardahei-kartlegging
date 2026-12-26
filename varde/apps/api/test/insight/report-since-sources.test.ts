@@ -34,9 +34,6 @@ const points = async (client: string) => (await get(client)).sheet.endring!.poin
 const start = (client: string, number: number) => ok('POST', url(client, '/new'), { number });
 async function finish(client: string) {
   await ok('POST', url(client, '/draft'));
-  for (const i of (await get(client)).items)
-    if (i.included && i.status !== 'godkjend')
-      await ok('POST', url(client, `/items/${i.id}/approve`), { expect: i.comment });
   const { mark } = (await get(client)).report;
   await ok('PUT', url(client), { field: 'read', value: true, expect: false, seen: mark });
   await ok('POST', url(client, '/export'), { confirm: mark });
@@ -165,12 +162,11 @@ describe('between two reports of technical reviews', () => {
     });
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ ended: true });
-    const body = { field: 'intro', value: 'Til den førre.', expect: '' };
-    expect((await call('PUT', url(reviews, '?report=1'), body)).json()).toMatchObject({
-      ended: true,
-    });
-    expect((await get(reviews)).report.intro).toBe('');
-    expect((await call('PUT', url(reviews, '?report=2'), body)).statusCode).toBe(200);
+    const { document } = await get(reviews);
+    const body = { from: document.hash, doc: document.doc };
+    const save = (report: number) => call('PUT', url(reviews, '/document'), { ...body, report });
+    expect((await save(1)).json()).toMatchObject({ ended: true });
+    expect((await save(2)).statusCode).toBe(200);
     // There is no sheet of it to open.
     expect((await get(reviews)).report.history).toMatchObject([{ version: 1, kept: false }]);
     expect((await call('GET', url(reviews, '/versions/1'))).statusCode).toBe(404);

@@ -3,7 +3,7 @@
 // what the latest released round and the conversations of the included items may say, and gives the
 // texts of every ticked section. The note «Til oss» is never an input. From a conversation the sheet says
 // at most «ein samtale med leiinga» and its day: no role, no name, no counts of its ratings (decision of
-// 08.12). For print (`print`) only items with an approved comment are in, and nothing says «Utkast».
+// 08.12). It is written as a document in report-doc-compose.ts; what somebody changes there is theirs (2.43).
 // Eitt språk (2.29): the levels and the zone in the words of the portal's set, and the round's number as
 // the client gets it (points, or the share of answers with high risk). The setting is on the sheet, so the
 // fingerprint of the print sheet (the read-through mark) changes with it.
@@ -15,6 +15,7 @@ import {
   type Due,
   KJELDE,
   NAAR,
+  NO_DUE,
   sortAreas,
   type Section,
   type Status,
@@ -81,11 +82,10 @@ export interface SheetInput {
   latest: SheetRound | null;
   rounds: ReadonlyMap<string, SheetRound>;
   k: number;
-  print: boolean;
+  /** As it was before the report was a document (2.43): the fingerprint of one that is out holds. */
+  legacy?: boolean;
   /** The portal's words and what the client gets (Innstillingar). */
   sprak: DocSprak;
-  /** Vardahei's own words first on the sheet (2.41). */
-  intro?: string;
   /** What became of the report before; null when there is none. */
   since?: SinceView | null;
   /** What comes after the report (2.42). */
@@ -96,9 +96,10 @@ export interface SheetBlock {
   title: string;
   source: string;
   level: Level;
-  /** Null: «Kommentar manglar». */
+  /** Null: there is none yet. */
   comment: string | null;
-  draft: boolean;
+  /** Always false; it is in the fingerprint of the reports that are out. */
+  draft: false;
 }
 
 const MONTHS = [
@@ -148,13 +149,16 @@ const linesOf = (texts: readonly (string | undefined)[]) => [
   ),
 ];
 
-/** The concept's `aktive()`: in the report, and its section ticked. In print, approved only. */
-export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'print'>) {
+/** What the report is about: every finding that is in it. A report that was saved before it could be edited (2.43)
+ * was the approved ones of the ticked sections; it stays that sheet. */
+export function activeItems(input: Pick<SheetInput, 'items' | 'sections' | 'legacy'>) {
   return input.items.filter(
     (h) =>
       h.active &&
-      (h.level === 'ok' ? input.sections.bra : input.sections.funn) &&
-      (!input.print || (h.status === 'godkjend' && h.comment.trim() !== '')),
+      (!input.legacy ||
+        ((h.level === 'ok' ? input.sections.bra : input.sections.funn) &&
+          h.status === 'godkjend' &&
+          h.comment.trim() !== '')),
   );
 }
 
@@ -187,7 +191,7 @@ export function composeSheet(input: SheetInput) {
     source: `${KJELDE[h.origin]} · ${levelWord(h.level, ordsett)}`,
     level: h.level,
     comment: h.comment.trim() ? h.comment : null,
-    draft: h.status !== 'godkjend' && h.comment.trim() !== '',
+    draft: false,
   });
   // The rounds and conversations the included items are of, oldest first.
   const roundIds = [
@@ -222,7 +226,7 @@ export function composeSheet(input: SheetInput) {
 
   let samandrag: string | null = null;
   if (input.sections.samandrag) {
-    if (!a.length) samandrag = EMPTY;
+    if (!a.length) samandrag = input.legacy ? EMPTY : null;
     else {
       const sources = [
         ...(rounds.length === 1 && rounds[0]!.respondents !== null
@@ -290,7 +294,7 @@ export function composeSheet(input: SheetInput) {
           .sort(byLevel)
           .map((h) => ({
             item: h.id,
-            due: due ? NAAR[due] : 'Utan frist',
+            due: due ? NAAR[due] : NO_DUE,
             area: areaName(h.area),
             action: h.action.trim(),
           })),
@@ -347,14 +351,15 @@ export function composeSheet(input: SheetInput) {
               ]
             : []),
         ].join(' ')
-      : EMPTY;
+      : input.legacy
+        ? EMPTY
+        : null;
   }
 
   // The keys of 2.41 are there only when they have something to say: a sheet without them has the fingerprint it
   // had before.
   const orden = input.sections.bra ? linesOf(reviews.map((r) => r.in_order)) : [];
   const uvisst = input.sections.uvisst ? linesOf(reviews.map((r) => r.unchecked)) : [];
-  const intro = input.intro?.trim();
   const { next } = input;
   const vidare =
     input.sections.vidare && next && a.length
@@ -374,8 +379,7 @@ export function composeSheet(input: SheetInput) {
       : null;
   return {
     title: `IT-status for ${input.client}`,
-    meta: [input.client, monthOf(input.now), ...(input.print ? [] : ['Utkast'])].join(' · '),
-    ...(intro ? { intro } : {}),
+    meta: [input.client, monthOf(input.now)].join(' · '),
     samandrag,
     tal,
     ...(kontroll ? { kontroll } : {}),
@@ -388,7 +392,7 @@ export function composeSheet(input: SheetInput) {
     ...(vidare ? { vidare } : {}),
     grunnlag,
     footer: ['Vardahei IT', `IT-status · ${input.client}`] as const,
-    print: input.print,
+    print: true,
     sprak: { ordsett, kunde },
   };
 }

@@ -1,7 +1,7 @@
 // A page whose files did not arrive (14.12): the failure does not stay when the connection is back.
 import { act, StrictMode, Suspense } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { pageOnDemand } from '../src/routes.js';
+import { pageOnDemand } from '../src/on-demand.js';
 import { button, mount, settle } from './support.js';
 
 let view: ReturnType<typeof mount> | undefined;

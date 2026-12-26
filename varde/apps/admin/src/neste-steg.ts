@@ -64,22 +64,19 @@ export function nextStep(inputs: Inputs): Step | null {
     const included = report.items.filter(
       (i) => i.included && i.available && (i.level === 'ok' ? r.sections.bra : r.sections.funn),
     );
+    // Read through with something missing is a choice that somebody made (2.43): then it is not asked about again.
     const missing = included.find((i) => !i.comment.trim());
-    const point = missing ?? included.find((i) => i.status !== 'godkjend');
+    const point = r.read || r.exported ? undefined : (missing ?? included.find((i) => i.stale));
     if (point)
       return {
-        title: missing
-          ? 'Skriv ein kommentar til kunden'
-          : point.stale
-            ? 'Kjelda har endra seg'
-            : 'Les gjennom utkastet',
+        title: missing ? 'Skriv ein kommentar til kunden' : 'Kjelda har endra seg',
         detail: missing
           ? 'Eit funn i rapporten manglar ein kommentar.'
-          : 'Sjekk teksten mot kjelda før du godkjenner han.',
-        action: missing ? 'Skriv kommentar' : 'Sjekk utkastet',
+          : 'Sjekk teksten i rapporten mot kjelda.',
+        action: missing ? 'Skriv kommentar' : 'Sjekk teksten',
         to: to + '?punkt=' + encodeURIComponent(point.highlight),
       };
-    if (!included.length)
+    if (!included.length && !r.read && !r.exported)
       return {
         title: 'Vel kva kunden skal sjå',
         detail: 'Ingen funn er med i rapporten enno.',
@@ -99,7 +96,7 @@ export function nextStep(inputs: Inputs): Step | null {
     if (!r.sent && !r.read)
       return {
         title: 'Les gjennom kunderapporten',
-        detail: 'Alle valde kommentarar er godkjende. Sjekk førehandsvisinga før du lagrar PDF-en.',
+        detail: 'Alle funna har kommentar. Les rapporten før du lagrar PDF-en.',
         action: 'Les rapporten',
         to: to + '?steg=les',
       };

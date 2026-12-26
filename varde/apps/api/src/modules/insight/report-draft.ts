@@ -54,7 +54,7 @@ export function saidOf(
   s:
     | { kind: 'finding'; finding: Pick<InsightFinding, 'action' | 'client'> | null }
     | { kind: 'tech'; finding: { place: string; detail: string } | null }
-    | { kind: 'theme' | 'interview' | 'document' | 'other' },
+    | { kind: 'theme' | 'interview' | 'document' | 'manual' | 'other' },
 ): { why: string; note: string } {
   if (s.kind === 'finding' && s.finding)
     return { why: s.finding.client.why, note: sentence(s.finding.action) };
@@ -185,9 +185,10 @@ export function techDraft(
 ): Draft {
   const line = adviceLine(f.advice);
   const more = tone === 'lang' || line.length < sentence(f.advice).length;
-  const said = join(f.detail || f.title, f.place ? `Dette gjeld: ${f.place}` : '');
+  // The title stands over it already: with nothing more to say of what was seen, it says what we advise.
+  const said = join(f.detail, f.place ? `Dette gjeld: ${f.place}` : '');
   return {
-    comment: more ? join(said, f.advice) : said,
+    comment: more ? join(said, f.advice) : said || line,
     action: ok ? '' : line,
     note: source,
   };

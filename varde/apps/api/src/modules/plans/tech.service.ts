@@ -41,6 +41,7 @@ import {
   toDay,
   today,
 } from './tech-input.js';
+import { dropFindings } from '../insight/report-doc-tidy.js';
 
 type Tx = Prisma.TransactionClient;
 type Full = TechReview & {
@@ -338,9 +339,11 @@ export class TechService {
    * an agreement of its own and stays. */
   private async dropMarks(tx: Tx, client: string, findings: readonly string[]) {
     if (findings.length)
-      await tx.clientHighlight.deleteMany({
-        where: { client_id: client, kind: 'tech', source: { in: [...findings] } },
-      });
+      await dropFindings(tx, [client], () =>
+        tx.clientHighlight.deleteMany({
+          where: { client_id: client, kind: 'tech', source: { in: [...findings] } },
+        }),
+      );
   }
 
   async remove(client: string, id: string, version: string, actor: Actor) {

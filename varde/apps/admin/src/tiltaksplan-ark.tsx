@@ -1,5 +1,5 @@
 // The A4 sheet of the action plan for the client (2.31): what the server composed, drawn as the client report
-// is (kunde-rapport.css, `.kr-ark`). «Lagre som PDF» asks the server for the sheet once more, prints that and
+// is (rapport-dokument.css, `.kr-ark`). «Lagre som PDF» asks the server for the sheet once more, prints that and
 // nothing else, and leaves a line in the journal. Varde sends nothing.
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -17,7 +17,7 @@ import {
   PRIORITY,
   usePlanSheet,
 } from './tiltak-models.js';
-import './kunde-rapport.css';
+import './rapport-dokument.css';
 import './tiltak.css';
 
 /** «24. oktober» stays on one line. */

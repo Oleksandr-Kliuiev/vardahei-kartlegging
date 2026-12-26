@@ -44,6 +44,19 @@ export async function profil(page: Page) {
   await expect(group).toBeVisible();
   return group;
 }
+/** The report as it is written in (2.43), a finding on it, and the word that all of it is on the server. */
+export const ark = (page: Page) => page.locator('.kr-ark[contenteditable]');
+export const funn = (page: Page, title: string) =>
+  ark(page).locator('.a-funn').filter({ hasText: title });
+export const lagra = (page: Page) =>
+  expect(page.locator('.vt-lagra:visible')).toHaveText('Lagra', { timeout: 10_000 });
+/** Writes over the comment of a finding, or its title, as somebody does who marks it all and types. */
+export async function skriv(field: Locator, text: string) {
+  await field.click();
+  await field.click({ clickCount: 3 });
+  await field.page().keyboard.type(text);
+}
+
 /** A place in the main menu (2.36: I dag · Kundar · Rundar · Seminar · Skjema og lister · Personvern · Innstillingar). */
 export async function menu(page: Page, label: string) {
   await page

@@ -160,6 +160,42 @@ const P = {
     <rect key="b" x="3" y="13" width="18" height="7" rx="2" />,
     <path key="c" d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />,
   ],
+  liste: [<path key="a" d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />],
+  nummer: [
+    <path key="a" d="M10 6h10M10 12h10M10 18h10" />,
+    <path key="b" d="M4 4.5l1.5-.8V9M4 14.6c.4-1.3 2.6-1.2 2.6.2 0 1-1.6 1.8-2.6 3.2h2.8" />,
+  ],
+  venstre: [<path key="a" d="M4 6h16M4 12h10M4 18h13" />],
+  midt: [<path key="a" d="M4 6h16M7 12h10M5.5 18h13" />],
+  hogre: [<path key="a" d="M4 6h16M10 12h10M7 18h13" />],
+  kjede: [
+    <path key="a" d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" />,
+    <path key="b" d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />,
+  ],
+  bilete: [
+    <rect key="a" x="3.5" y="5" width="17" height="14" rx="2.5" />,
+    <path key="b" d="M4 17l5-5 4 4 2.5-2.5L20 18M15.5 9.5h.01" />,
+  ],
+  tabell: [
+    <rect key="a" x="3.5" y="4.5" width="17" height="15" rx="2" />,
+    <path key="b" d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15" />,
+  ],
+  boks: [
+    <rect key="a" x="3.5" y="5.5" width="17" height="13" rx="2.5" />,
+    <path key="b" d="M7.5 10h9M7.5 14h6" />,
+  ],
+  kolonnar: [
+    <rect key="a" x="3.5" y="5" width="10" height="14" rx="2" />,
+    <rect key="b" x="16" y="5" width="4.5" height="14" rx="1.5" />,
+  ],
+  strek: [<path key="a" d="M4 12h16" />],
+  sideskift: [<path key="a" d="M6 3v5h12V3M6 21v-5h12v5M3 12h3M9 12h2M13 12h2M18 12h3" />],
+  tal: [<path key="a" d="M9 4L7 20M17 4l-2 16M4 9h16M4 15h16" />],
+  skriftfarge: [<path key="a" d="M7 15l5-11 5 11M8.8 11h6.4" />],
+  marker: [<path key="a" d="M9 14l-3 3h5l1-1M9 14l8-9 3 3-8 9M9 14l3 3" />],
+  overskrift: [<path key="a" d="M6 5v14M18 5v14M6 12h12" />],
+  oppover: [<path key="a" d="M12 19V5M6 11l6-6 6 6" />],
+  nedover: [<path key="a" d="M12 5v14M6 13l6 6 6-6" />],
   t_single: [
     <circle key="a" cx="12" cy="12" r="8.5" />,
     <circle key="b" cx="12" cy="12" r="3.2" />,

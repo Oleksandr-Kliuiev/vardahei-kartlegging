@@ -10,6 +10,7 @@ import { ErrorMessage } from './queries.js';
 import { formerReport, startReport } from './rapport-models.js';
 import { Dialog } from './samtale-start.js';
 import { useToast } from './shell.js';
+import './ny-rapport.css';
 
 /** The report as it was saved or sent, when nothing has changed in it since. */
 export interface Settled {

@@ -65,7 +65,7 @@ const KIND: Record<string, string> = {
   finding: 'Funn i ein runde',
   interview: 'Spørsmål i ein samtale',
   document: 'Utdrag frå eit dokument',
-  manual: 'Eige høgdepunkt',
+  manual: 'Eige punkt i rapporten',
   tech: 'Funn i ein teknisk gjennomgang',
 };
 const LEVEL: Record<string, string> = {

@@ -4,7 +4,7 @@
 // and in the action plan. Pure: the service reads, this puts together.
 import type { Level } from '../insight/insight-input.js';
 
-export type RowKind = 'finding' | 'interview' | 'tech' | 'document' | 'theme';
+export type RowKind = 'finding' | 'interview' | 'tech' | 'document' | 'manual' | 'theme';
 export interface RowPlan {
   id: string;
   status: string;
@@ -63,7 +63,14 @@ export interface Marked {
 export type Found = Omit<FindingRow, 'highlight' | 'in_report' | 'saved' | 'ended' | 'older'>;
 
 const RANK: Record<Level, number> = { kritisk: 0, bor: 1, ok: 2 };
-const ORDER: Record<RowKind, number> = { finding: 0, tech: 1, interview: 2, document: 3, theme: 4 };
+const ORDER: Record<RowKind, number> = {
+  finding: 0,
+  tech: 1,
+  interview: 2,
+  document: 3,
+  manual: 4,
+  theme: 5,
+};
 
 /** Puts the highlights on what was found; one whose source is not among it (an older round, a document) gets a
  * row of its own, so nothing that is in the report is missing from the list. Most urgent first. */
@@ -99,7 +106,7 @@ export function findingRows(
     rows.push({
       key,
       kind: m.kind as RowKind,
-      ref: m.kind === 'document' ? null : m.ref,
+      ref: m.kind === 'document' || m.kind === 'manual' ? null : m.ref,
       level: m.level,
       opportunity: false,
       title: m.item?.title?.trim() || m.title || 'Kjelda er ikkje tilgjengeleg lenger',

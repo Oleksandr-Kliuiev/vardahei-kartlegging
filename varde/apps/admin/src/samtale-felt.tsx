@@ -21,12 +21,11 @@ import {
 import { useVurdering } from './samtale-sprak.js';
 import { lita, URGENT } from './samtale-tal.js';
 import { TilsetteLinjer } from './samtale-tilsette.js';
+import { ALT } from './tast.js';
 import { KatalogTiltak } from './samtale-tiltak.js';
 
 /** The server takes up to 20 000 characters in a field; the box stops there instead of a refusal. */
 export const MAX = 20_000;
-
-export const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌥' : 'Alt+';
 
 /** A rating as a glyph in a disc; an empty ring when unrated, with a dot when something is written. */
 export function Mark({ rating, written = false }: { rating: Rating | null; written?: boolean }) {
@@ -396,7 +395,7 @@ export function Sporsmalskort(p: {
                 {criterion && <small id={`${id}-val-${r}-kriterium`}>{criterion}</small>}
               </span>
               <kbd>
-                {MOD}
+                {ALT}
                 {RATING[r].key}
               </kbd>
             </button>
@@ -414,7 +413,7 @@ export function Sporsmalskort(p: {
           Ikkje aktuelt
         </button>
         <span>
-          Tel ikkje med i oversikta<span className="sm-tast"> · {MOD}0</span>
+          Tel ikkje med i oversikta<span className="sm-tast"> · {ALT}0</span>
         </span>
       </div>
       <Konflikt store={store} field={key('rating')} />
@@ -475,8 +474,8 @@ export function Sporsmalskort(p: {
           Førre
         </button>
         <span className="sm-snarveg">
-          <kbd>{MOD}↑</kbd>
-          <kbd>{MOD}↓</kbd> førre og neste
+          <kbd>{ALT}↑</kbd>
+          <kbd>{ALT}↓</kbd> førre og neste
         </span>
         <button type="button" className="btn primary" onClick={p.onNext}>
           {last ? 'Til oppsummeringa' : 'Neste'}

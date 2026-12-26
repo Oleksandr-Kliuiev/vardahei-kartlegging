@@ -65,6 +65,11 @@ interface Target {
   day: string | null;
 }
 
+/** Words somebody has written, or asked for. Those the portal put in when the finding was chosen (2.43) give way to what
+ * is read here. */
+const written = (i: { comment: string; origin: string; updated_by: string | null }) =>
+  !!i.comment.trim() && !(i.origin === 'mal' && !i.updated_by);
+
 @Injectable()
 export class MeasuresService {
   constructor(
@@ -186,8 +191,8 @@ export class MeasuresService {
       const former = formerly.get(item.id);
       // The same thing twice in one request is one measure; and what this report already says of an agreed one
       // stands. In the next report (2.41) the words read here are that report's.
-      if (taken.has(subject ?? highlight) || (has && item.comment.trim() && !former)) {
-        if (former && item.comment.trim()) unread++;
+      if (taken.has(subject ?? highlight) || (has && written(item) && !former)) {
+        if (former && written(item)) unread++;
         if (!item.included || former)
           await tx.clientReportItem.update({
             where: { id: item.id },
@@ -202,7 +207,7 @@ export class MeasuresService {
       taken.add(subject ?? highlight);
       const line = adviceLine(t.text);
       const same = item.action === line;
-      if (item.comment.trim() && !(same && item.comment_status === 'godkjend')) unread++;
+      if (written(item) && !(same && item.comment_status === 'godkjend')) unread++;
       await tx.clientReportItem.update({
         where: { id: item.id },
         data: {
@@ -210,7 +215,7 @@ export class MeasuresService {
           closed_in: null,
           action: line,
           ...(item.note.trim() ? {} : { note: t.note }),
-          ...(!item.comment.trim()
+          ...(!written(item)
             ? {
                 comment: t.why || t.text,
                 origin: 'eige',
@@ -231,7 +236,7 @@ export class MeasuresService {
           updated_at: at,
         },
       });
-      if (!item.comment.trim()) approved++;
+      if (!written(item)) approved++;
       // The measure that was agreed stands.
       if (has) continue;
       const priority = (finding?.priority as Priority) ?? PRIORITY[t.level];

@@ -1,10 +1,10 @@
-// «Rapport» on the client page (2.24, Kundeinnsikt): the shape GET /report gives (the builder's state and
-// the sheet the server composed), the words of the concept (`OMR`, `NAAR`, `STATUS`), and the concept's
-// `teiknKlar` over what the screen shows — the server checks the same gate again before any PDF.
+// «Rapport» on the client page (2.24, Kundeinnsikt; a document since 2.43): the shape GET /report gives, the words of
+// the concept (`OMR`, `NAAR`), and what somebody should look at before the report is sent.
 import { useQuery } from '@tanstack/react-query';
+import type { DocNode } from '@varde/schema/report-doc';
 import { api, mutate } from './api.js';
 import type { Level, Origin } from './innsikt-models.js';
-import type { Ordsett, Visning } from './sprak.js';
+import type { Dokument } from './rapport-dok-lagring.js';
 
 /** `endring` and `uvisst` (2.41) are only offered when there is something to say (`Report.has`). */
 export type Section =
@@ -49,34 +49,24 @@ export const NAAR = {
 export type Due = keyof typeof NAAR;
 export const DUES = Object.keys(NAAR) as Due[];
 
-/** The chip of a card (`STATUS` of the concept); «skriv» while a draft is on its way. */
-export const STATUS: Record<Status | 'skriv', [cls: string, word: string]> = {
-  tom: ['warn', 'Manglar kommentar'],
-  skriv: ['ai', 'Skriv …'],
-  utkast: ['ai', 'Utkast'],
-  godkjend: ['ok', 'Godkjend'],
-};
-
 export const SECTIONS: readonly [Section, string, string][] = [
-  ['samandrag', 'Samandrag', 'Blir skrive ut frå det du har valt under.'],
-  ['tal', 'Nøkkeltal', 'Sone, svar og talet på punkt å følgje opp.'],
+  ['samandrag', 'Samandrag', 'Kor mange punkt det er, og det viktigaste først.'],
+  ['tal', 'Nøkkeltal', 'Vurderinga, talet på svar og punkt å følgje opp.'],
+  ['tiltak', 'Prioriterte tiltak', 'Kva som bør gjerast, etter kor mykje det hastar.'],
   ['endring', 'Sidan førre rapport', 'Kva som er blitt betre, og kva som står att.'],
-  ['tiltak', 'Prioriterte tiltak', ''],
-  ['funn', 'Funn og kommentarar', 'Det som må følgjast opp eller bør rettast, samla per område.'],
+  ['funn', 'Funn og kommentarar', 'Det som må følgjast opp eller bør rettast, per område.'],
   ['bra', 'Dette fungerer bra', 'Det som er i orden. Kunden skal sjå det òg.'],
-  [
-    'uvisst',
-    'Ikkje kontrollert',
-    'Opne spørsmål frå den tekniske gjennomgangen. Du endrar dei der.',
-  ],
-  ['vidare', 'Vegen vidare', 'Neste statusmøte frå tiltaksplanen, og kven kunden kan kontakte.'],
-  ['grunnlag', 'Grunnlaget for rapporten', 'Kva rapporten byggjer på, og kva som ikkje er med.'],
+  ['uvisst', 'Ikkje kontrollert', 'Opne spørsmål frå den tekniske gjennomgangen.'],
+  ['vidare', 'Vegen vidare', 'Neste statusmøte, og kven kunden kan kontakte.'],
+  ['grunnlag', 'Grunnlaget for rapporten', 'Kva rapporten byggjer på.'],
 ];
 
 export interface ReportItem {
   id: string;
   highlight: string;
   kind: string;
+  /** What it is about: two with the same say the same thing twice (2.43). */
+  about: string | null;
   origin: Origin;
   level: Level;
   included: boolean;
@@ -97,73 +87,12 @@ export interface ReportItem {
   length: Tone | null;
   approved: { by: string | null; at: string } | null;
 }
-export interface SheetBlock {
-  item: string;
-  title: string;
-  source: string;
-  level: Level;
-  comment: string | null;
-  draft: boolean;
-}
+/** A report as it is printed or kept. The server keeps what it was composed of beside it. */
 export interface Sheet {
-  title: string;
-  meta: string;
-  /** Vardahei's own words first (2.41). */
-  intro?: string;
-  samandrag: string | null;
-  tal: {
-    zone: number | null;
-    /** «Samla vurdering i kartlegginga», or «Sone i kartlegginga» with «Farge» (2.29). */
-    zone_label: string;
-    zone_word: string;
-    /** Under the word, as the client gets it: «59 av 100 poeng» or «37 % av svara har høg risiko». */
-    zone_note: string | null;
-    respondents: number | null;
-    /** The same in the round before, when the client has had a report since (2.42). */
-    zone_before?: { text: string; when: string };
-    follow: number;
-  } | null;
-  /** What was looked at in the technical review the report uses, by area (2.30); absent without one. */
-  kontroll?: { area: string; ok: number; avvik: number; ukjent: number; total: number }[];
-  /** What became of the report before (2.41); absent in a first report. */
-  endring?: {
-    line: string;
-    rows: {
-      key: string;
-      what: string;
-      before: string;
-      before_when: string;
-      now: string;
-      now_when: string;
-      turn: 'betre' | 'svakare' | 'likt';
-      word: string;
-    }[];
-    points: {
-      title: string;
-      became: 'betre' | 'retta' | 'att' | 'uvisst' | 'ukjent';
-      now: string;
-      turn?: 'betre' | 'svakare';
-      /** The round or review that says so (2.42). */
-      where?: string;
-      word: string;
-    }[];
-    note: string | null;
-  };
-  tiltak: { item: string; due: string; area: string; action: string }[] | null;
-  funn: { area: Area; title: string; blocks: SheetBlock[] }[] | null;
-  bra: SheetBlock[] | null;
-  /** Lines of the technical review: what is in order, and what nobody could check (2.41). */
-  orden?: string[];
-  uvisst?: string[];
-  /** What comes next, and whom to ask (2.42). */
-  vidare?: { text: string; contact: { name: string; phone: string; email: string } };
-  grunnlag: string | null;
-  footer: readonly [string, string];
-  print: boolean;
-  /** The portal's words and what the client gets, as the server composed the sheet (2.29). */
-  sprak?: { ordsett: Ordsett; kunde: Visning };
+  doc: DocNode;
 }
-export type ReportParts = Partial<Record<Section | 'ramme' | 'intro', number | null>>;
+/** `eige`: what somebody has written between the parts; `rekkje`: the order of them. */
+export type ReportParts = Partial<Record<Section | 'ramme' | 'eige' | 'rekkje', number | null>>;
 export interface ReportVersion {
   version: number;
   /** Which report of the client it is a version of (2.41). */
@@ -173,7 +102,8 @@ export interface ReportVersion {
   at: string;
   by: string | null;
   sent: { at: string; by: string | null } | null;
-  parts: ReportParts;
+  /** Null: from before 24.12, counted in another way. */
+  parts: ReportParts | null;
 }
 export interface Report {
   client: { id: string; name: string };
@@ -192,14 +122,13 @@ export interface Report {
     previous_sent_at?: string | null;
     sent?: { by: string | null; at: string } | null;
     rev: number;
-    /** Which report of the client is being worked on (2.41), Vardahei's own words first on it, and which of the
-     * sections that only some reports have there is something to say in. */
+    /** Which report of the client is being worked on (2.41), and which of the sections that only some reports have
+     * there is something to say in. */
     number: number;
-    intro: string;
     has: { endring: boolean; uvisst: boolean };
   };
   items: ReportItem[];
-  sheet: Sheet;
+  document: Dokument;
 }
 
 export const rapportKey = (client: string) => ['innsikt', client, 'rapport'] as const;
@@ -233,24 +162,67 @@ export const formerReport = (client: string, number: number) => period(client, '
 export const markVersion = (client: string, version: number, sent: boolean) =>
   mutate(`/api/admin/clients/${client}/report/versions/${version}/sent`, 'PUT', { sent });
 
-/** An item as the screen has it now: the texts being typed, and the state they give. */
-export interface Shown extends ReportItem {
-  /** What the chip and the gate count: a comment typed into an empty item is a draft, an approved one
-   * edited is a draft again, as soon as it is typed. */
-  shown: Status;
+/** What is worth a look before the report is sent (2.43). None of it stops anybody: whoever sends it decides. */
+export interface Merknad {
+  key: string;
+  text: string;
+  /** The findings it is about: the first is shown on the sheet. */
+  items: string[];
 }
-
-/** The concept's `aktive()`: in the report and its section ticked. */
-export function active(items: readonly Shown[], sections: Record<Section, boolean>) {
-  return items.filter(
-    (h) => h.included && h.available && (h.level === 'ok' ? sections.bra : sections.funn),
+const many = (n: number, one: string, more: string) => (n === 1 ? one : `${n} ${more}`);
+export function sjekk(
+  items: readonly ReportItem[],
+  /** What the portal calls a level. */
+  ord: (level: Level) => string,
+): Merknad[] {
+  const on = items.filter((i) => i.included && i.available);
+  const out: Merknad[] = [];
+  const say = (key: string, list: readonly ReportItem[], text: (n: number) => string) => {
+    if (list.length) out.push({ key, text: text(list.length), items: list.map((i) => i.id) });
+  };
+  say(
+    'borte',
+    items.filter((i) => i.included && !i.available),
+    (n) => `${many(n, 'Eitt funn', 'funn')} er ikkje med lenger: kjelda er ikkje tilgjengeleg.`,
   );
-}
-
-/** The concept's `teiknKlar`: how many are in, how many lack a comment, how many drafts wait. */
-export function klar(items: readonly Shown[], sections: Record<Section, boolean>) {
-  const a = active(items, sections);
-  const missing = a.filter((h) => !h.comment.trim()).length;
-  const drafts = a.filter((h) => h.comment.trim() && h.shown !== 'godkjend').length;
-  return { count: a.length, missing, drafts, ready: a.length > 0 && !missing && !drafts };
+  say(
+    'kommentar',
+    on.filter((i) => !i.comment.trim()),
+    (n) => `${many(n, 'Eitt funn', 'funn')} manglar kommentar.`,
+  );
+  say(
+    'tiltak',
+    on.filter((i) => i.level !== 'ok' && !i.action.trim()),
+    (n) =>
+      `${many(n, 'Eitt funn', 'funn')} har ikkje tiltak, og står ikkje under «Prioriterte tiltak».`,
+  );
+  say(
+    'endra',
+    on.filter((i) => i.stale),
+    (n) => `Kjelda er endra for ${many(n, 'eitt funn', 'funn')} sidan du las rapporten.`,
+  );
+  // The level is lowered, and the text still says the old one: the client reads both.
+  const levels: Level[] = ['kritisk', 'bor', 'ok'];
+  for (const i of on) {
+    const other = levels.find((l) => l !== i.level && i.comment.includes(`«${ord(l)}»`));
+    if (other)
+      out.push({
+        key: `ord:${i.id}`,
+        text: `«${i.title}» står som «${ord(i.level)}», men teksten seier «${ord(other)}».`,
+        items: [i.id],
+      });
+  }
+  const about = new Map<string, ReportItem[]>();
+  for (const i of on) if (i.about) about.set(i.about, [...(about.get(i.about) ?? []), i]);
+  for (const [key, twins] of about) {
+    // The theme says how it stands, the finding says what was found: the theme is the one to take out.
+    const last = [...twins].sort((a, b) => Number(b.kind === 'theme') - Number(a.kind === 'theme'));
+    if (last.length > 1)
+      out.push({
+        key: `likt:${key}`,
+        text: `«${last[0]!.title}» og «${last[1]!.title}» handlar om det same.`,
+        items: last.map((i) => i.id),
+      });
+  }
+  return out;
 }

@@ -4,7 +4,7 @@
 // and printed as the client was given it. All content is synthetic, and the client is this test's own.
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './support.js';
+import { ark, funn, lagra, login, skriv } from './support.js';
 
 const FLAT = 'Eitt flatt nett';
 const OLD = 'Gamal skrivar';
@@ -56,7 +56,6 @@ test('a second report starts empty, compares with the first, and the first stays
   await panel.getByRole('button', { name: 'Legg til 2 i rapport og plan' }).click();
   await expect(panel).toBeHidden();
   await page.goto(`/admin/clients/${id}/rapport`);
-  await page.getByRole('textbox', { name: 'Innleiing' }).fill('Takk for ein fin dag hos dykk.');
   const klar = page.getByRole('region', { name: 'Klar til sending' });
   const save = async (p: Page) => {
     await klar.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
@@ -70,17 +69,19 @@ test('a second report starts empty, compares with the first, and the first stays
     await klar.getByRole('button', { name: 'Merk som sendt' }).click();
     await expect(klar.getByRole('button', { name: 'Angre at rapporten er sendt' })).toBeVisible();
   };
-  const sheet = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
-  await expect(sheet).toContainText('Takk for ein fin dag hos dykk.');
+  const sheet = ark(page);
+  // The title and the first words are written over, like everything else on the sheet.
+  await skriv(sheet.locator('[data-key="samandrag/1"]'), 'Takk for ein fin dag hos dykk.');
   await expect(sheet).not.toContainText('Sidan førre rapport');
   // Two measures as urgent and as serious: which of them comes first is ours to say (2.42).
-  const first = sheet.locator('.a-gjer tbody tr').nth(1);
+  const first = sheet.locator('.a-rad[data-key^="tiltak/"]').first();
   await expect(first).toContainText('Del nettet i VLAN.');
-  await page.getByRole('button', { name: `Flytt opp: ${OLD}` }).click();
+  await first.locator('p').first().click();
+  await page.getByRole('button', { name: 'Flytt tiltaket ned' }).click();
   await expect(first).toContainText('Byt skrivaren.');
-  await expect(page.getByRole('button', { name: `Flytt ned: ${OLD}` })).toBeFocused();
-  await expect(sheet).toContainText(`Det viktigaste først: ${OLD}`);
+  await expect(sheet).toBeFocused();
   await expect(sheet).toContainText('Vardahei IT · +47 930 94 567 · post@vardahei.no');
+  await lagra(page);
   await save(page);
   await expect(page.getByText(/^Rapporten vart send /)).toBeVisible();
 
@@ -111,14 +112,14 @@ test('a second report starts empty, compares with the first, and the first stays
 
   // Only the new finding is in it, and it says what became of the two others.
   await page.goto(`/admin/clients/${id}/rapport`);
-  await expect(page.locator('article.bk')).toHaveCount(1);
-  await expect(page.getByRole('textbox', { name: 'Innleiing' })).toHaveValue('');
-  const since = sheet.locator('.a-sidan');
-  await expect(since.getByRole('row').filter({ hasText: FLAT })).toContainText(
-    'Retta · 20. november 2026',
-  );
-  await expect(since).toContainText(`Står att (1)${OLD}`);
-  await expect(since).toContainText('1 punkt i denne rapporten er nytt.');
+  await expect(sheet.locator('.a-funn')).toHaveCount(1);
+  await expect(funn(page, NEW)).toBeVisible();
+  await expect(sheet).not.toContainText('Takk for ein fin dag hos dykk.');
+  const since = sheet.locator('[data-key^="endring/"]');
+  await expect(since.filter({ hasText: FLAT })).toContainText('Retta · 20. november 2026');
+  await expect(since.filter({ hasText: 'Står att (1)' })).toBeVisible();
+  await expect(since.filter({ hasText: OLD })).toBeVisible();
+  await expect(since.filter({ hasText: '1 punkt i denne rapporten er nytt.' })).toBeVisible();
 
   // The first one is with the documents for the client, as it was given.
   await page
@@ -181,7 +182,9 @@ test('a new report that was started by mistake is taken back', async ({ page }) 
   await expect(ask).toContainText('ligg uendra under «Til kunden»');
   await ask.getByRole('button', { name: 'Start ny rapport' }).click();
   await expect(page.getByText('Den nye rapporten er tom.')).toBeVisible();
+  // The sheet is the new one too: what is typed now is typed there.
+  await expect(funn(page, FLAT)).toHaveCount(0);
   await page.getByRole('button', { name: 'Gå tilbake til førre rapport' }).click();
-  await expect(page.locator('article.bk')).toHaveCount(1);
+  await expect(funn(page, FLAT)).toBeVisible();
   await expect(page.getByText(/^Rapporten vart lagra som PDF /)).toBeVisible();
 });

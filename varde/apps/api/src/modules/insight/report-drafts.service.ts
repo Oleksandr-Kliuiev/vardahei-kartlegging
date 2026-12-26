@@ -3,6 +3,7 @@
 // the comment as a draft of origin `mal` against the comment the screen showed, and never approved by
 // itself. An action line or a note a human wrote stays; empty ones get the draft's.
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
@@ -15,6 +16,7 @@ import {
   techDraft,
   themeDraft,
 } from './report-draft.js';
+import { rewritten, stateOf } from './report-doc.js';
 import type { Status, Tone } from './report-input.js';
 import type { Resolved } from './report-sources.js';
 import {
@@ -22,7 +24,6 @@ import {
   type Client,
   ended,
   GONE,
-  sectionsOf,
   ReportStore,
   type Row,
   type Tx,
@@ -78,34 +79,55 @@ export class ReportDrafts {
 
   /** Writes a draft into an item: the comment becomes a draft of origin `mal`; an empty action line and
    * an empty note get theirs; nothing a human wrote there is replaced. */
-  private async write(tx: Tx, row: Row, d: Draft, length: Tone, actor: Actor) {
+  private async write(
+    tx: Tx,
+    row: Row,
+    d: Draft,
+    length: Tone,
+    actor: Actor | null,
+    /** Its title and its measure too, whatever stands there. */
+    whole = false,
+  ) {
     await tx.clientReportItem.update({
       where: { id: row.id },
       data: {
         comment: d.comment,
-        comment_status: 'utkast',
+        comment_status: d.comment.trim() ? 'utkast' : 'tom',
         origin: 'mal',
         draft_length: length,
         approved_by: null,
         approved_at: null,
         approved_mark: null,
-        ...(row.action.trim() ? {} : { action: d.action }),
+        ...(whole ? { title: null } : {}),
+        ...(row.action.trim() && !(whole && d.action.trim()) ? {} : { action: d.action }),
         ...(row.note.trim() ? {} : { note: d.note }),
-        updated_by: actor.name,
+        updated_by: actor?.name ?? null,
         updated_at: new Date(),
       },
     });
   }
 
-  /** «Skriv forslag» (an empty comment) and «Skriv på nytt» (the other length), for one item. */
-  async draft(id: string, itemId: string, expect: string, actor: Actor) {
+  /** The draft stands on the sheet, also where somebody had written: they asked for it (2.43). */
+  private async show(tx: Tx, report: string, items: readonly string[], whole = false) {
+    const { doc } = await tx.clientReport.findUniqueOrThrow({ where: { id: report } });
+    const state = stateOf(doc);
+    if (!state) return;
+    const next = rewritten(state, new Set(items), whole) as unknown as Prisma.InputJsonValue;
+    await tx.clientReport.update({ where: { id: report }, data: { doc: next } });
+  }
+
+  /** «Skriv forslag» for a finding without a comment; «Hent opphavleg tekst» (`whole`): the finding as Varde writes it,
+   * in the length that is chosen now. */
+  async draft(id: string, itemId: string, expect: string, actor: Actor, whole = false) {
     const client = await this.store.client(id);
     const { report, row, source, reader } = await this.store.item(client, itemId);
     if (row.comment !== expect) throw changed(row.comment, row.updated_by, row.updated_at);
-    const length = lengthOf(row.comment, row.draft_length, report.tone as Tone);
-    if (source.kind === 'document')
-      throw new BadRequestException('Skriv sjølv ein kommentar til utdraget.');
-    const d = await this.draftOf(client, row, source, length, await reader.sprak());
+    const tone = report.tone as Tone;
+    const length = whole ? tone : lengthOf(row.comment, row.draft_length, tone);
+    if (source.kind === 'document' || source.kind === 'manual')
+      throw new BadRequestException('Dette punktet må du skrive sjølv.');
+    const plain = whole ? { ...row, title: null } : row;
+    const d = await this.draftOf(client, plain, source, length, await reader.sprak());
     if (!d)
       throw new BadRequestException(
         source.kind === 'theme' && !source.available
@@ -120,7 +142,8 @@ export class ReportDrafts {
       });
       if (now.closed_in !== null) throw ended();
       if (now.comment !== expect) throw changed(now.comment, now.updated_by, now.updated_at);
-      await this.write(tx, now, d, length, actor);
+      await this.write(tx, now, d, length, actor, whole);
+      await this.show(tx, report.id, [itemId], whole);
       await this.store.touch(tx, report.id, actor, true);
       await tx.auditLog.create({
         data: {
@@ -143,6 +166,25 @@ export class ReportDrafts {
     };
   }
 
+  /** A finding that is chosen has something to say at once (2.43): the portal's own words, until somebody writes
+   * others. Nobody has written them, so nothing is lost when it is taken out again. */
+  async fill(client: Client, itemId: string) {
+    const { report, row, source, reader } = await this.store.item(client, itemId);
+    if (row.comment.trim() || row.updated_by) return;
+    const tone = report.tone as Tone;
+    const d = await this.draftOf(client, row, source, tone, await reader.sprak());
+    if (!d) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.store.lock(tx, report.id, itemId);
+      const now = await tx.clientReportItem.findUniqueOrThrow({
+        where: { id: itemId },
+        include: { highlight: true },
+      });
+      if (now.closed_in !== null || now.comment.trim() || now.updated_by) return;
+      await this.write(tx, now, d, tone, null);
+    });
+  }
+
   /** «Skriv forslag til alle»: every included item without a comment, in the report's length. */
   async draftAll(id: string, actor: Actor) {
     const client = await this.store.client(id);
@@ -151,41 +193,33 @@ export class ReportDrafts {
     const tone = report.tone as Tone;
     const sprak = await reader.sprak();
     const drafts: [Row, Draft][] = [];
-    const sections = sectionsOf(report);
     for (const r of rows) {
       if (
         !r.included ||
         r.highlight.kind === 'document' ||
-        r.comment.trim() ||
-        !(r.highlight.level === 'ok' ? sections.bra : sections.funn)
+        r.highlight.kind === 'manual' ||
+        r.comment.trim()
       )
         continue;
       const d = await this.draftOf(client, r, await reader.resolve(r.highlight), tone, sprak);
       if (d) drafts.push([r, d]);
     }
-    const written = await this.prisma.$transaction(async (tx) => {
+    const count = await this.prisma.$transaction(async (tx) => {
       await this.store.lock(tx, report.id);
-      const current = sectionsOf(
-        await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } }),
-      );
-      let n = 0;
+      const written: string[] = [];
       for (const [r, d] of drafts) {
         const now = await tx.clientReportItem.findUnique({
           where: { id: r.id },
           include: { highlight: true },
         });
         // Written meanwhile on another screen: that text stays.
-        if (
-          !now?.included ||
-          now.closed_in !== null ||
-          now.comment.trim() ||
-          !(now.highlight.level === 'ok' ? current.bra : current.funn)
-        )
-          continue;
+        if (!now?.included || now.closed_in !== null || now.comment.trim()) continue;
         await this.write(tx, now, d, tone, actor);
-        n += 1;
+        written.push(r.id);
       }
+      const n = written.length;
       if (n) {
+        await this.show(tx, report.id, written);
         await this.store.touch(tx, report.id, actor, true);
         await tx.auditLog.create({
           data: {
@@ -198,7 +232,7 @@ export class ReportDrafts {
       }
       return n;
     });
-    if (written) this.events.changed('innsikt');
-    return { written };
+    if (count) this.events.changed('innsikt');
+    return { written: count };
   }
 }

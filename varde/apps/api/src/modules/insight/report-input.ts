@@ -47,6 +47,7 @@ export function sortAreas(used: Iterable<Area>): Area[] {
   return [...known, ...free, ...(own.has('anna') ? ['anna'] : [])];
 }
 
+export const NO_DUE = 'Utan frist';
 export const NAAR = {
   no: 'Så snart som mogleg',
   tre: 'Innan tre månader',
@@ -59,6 +60,7 @@ export const KJELDE = {
   runde: 'Kartlegging blant tilsette',
   samtale: 'Samtale med leiinga',
   dok: 'Teknisk kartlegging',
+  eige: 'Vurdering frå Vardahei IT',
 } as const;
 
 export type Status = 'tom' | 'utkast' | 'godkjend';
@@ -67,7 +69,6 @@ export type Status = 'tom' | 'utkast' | 'godkjend';
 const LONG = 4000;
 const LINE = 300;
 const text = (max: number) => z.string().max(max);
-const INTRO = 2000;
 
 const flag = z.boolean();
 export const ReportFieldInput = z.union([
@@ -81,7 +82,6 @@ export const ReportFieldInput = z.union([
     seen: z.string().max(64).optional(),
   }),
   z.strictObject({ field: z.literal('tone'), value: z.enum(TONES), expect: z.enum(TONES) }),
-  z.strictObject({ field: z.literal('intro'), value: text(INTRO), expect: text(LONG) }),
 ]);
 export type ReportFieldInput = z.infer<typeof ReportFieldInput>;
 
@@ -108,21 +108,15 @@ export const ItemFieldInput = z.discriminatedUnion('field', [
   z.strictObject({ field: z.literal('note'), value: text(LONG), expect: text(LONG) }),
 ]);
 export type ItemFieldInput = z.infer<typeof ItemFieldInput>;
-
-/** The points to follow up in the order somebody wants them (2.42), all of them. */
-export const OrderInput = z.strictObject({ items: z.array(z.uuid()).min(1).max(500) });
+/** A point of one's own (2.43): with no source but whoever writes it. */
+export const OwnInput = z.strictObject({
+  title: z.string().trim().min(1).max(LINE),
+  /** The area of the finding it is made beside. */
+  area: areaField.optional(),
+});
 
 /** «Skriv forslag» names the comment the screen shows, so a stale screen is refused. */
-export const ExpectComment = z.strictObject({ expect: text(LONG) });
-/** «Godkjenn» names every text of the item the client reads as the screen shows it: the comment, and
- * the title and the action line (another screen may have changed those meanwhile). */
-export const ApproveInput = z.strictObject({
-  expect: text(LONG),
-  title: text(LONG).optional(),
-  action: text(LONG).optional(),
-});
-export type ApproveInput = z.infer<typeof ApproveInput>;
-
+export const DraftInput = z.strictObject({ expect: text(LONG), whole: z.boolean().optional() });
 /** Control characters other than line breaks and tabs cannot be stored as text the client reads. */
 const CONTROL = /[^\P{Cc}\n\t]/u;
 
@@ -136,10 +130,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown, what: string): T {
 }
 
 export function parseReportField(body: unknown): ReportFieldInput {
-  const input = parse(ReportFieldInput, body, 'Innleiinga');
-  if (input.field === 'intro' && CONTROL.test(input.value))
-    throw new BadRequestException('Teksten har teikn som ikkje kan lagrast.');
-  return input;
+  return parse(ReportFieldInput, body, 'Feltet');
 }
 export function parseItemField(body: unknown): ItemFieldInput {
   const input = parse(ItemFieldInput, body, 'Teksten');
@@ -152,12 +143,8 @@ export function parseItemField(body: unknown): ItemFieldInput {
   }
   return input;
 }
-export function parseApprove(body: unknown): ApproveInput {
-  return parse(ApproveInput, body, 'Teksten');
-}
-export function parseExpect(body: unknown): string {
-  return parse(ExpectComment, body, 'Teksten').expect;
-}
+/** `whole`: «Hent opphavleg tekst», the title and the measure too. */
+export const parseDraft = (body: unknown) => parse(DraftInput, body, 'Teksten');
 /** «Merk som sendt» or «Angre» (2.29). */
 const fingerprint = z.string().regex(/^[a-f0-9]{32}$/);
 const SentInput = z.strictObject({

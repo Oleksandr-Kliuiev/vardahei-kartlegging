@@ -199,8 +199,13 @@ describe('the way of a finding into the client report', () => {
       action: 'Del nettet i VLAN. Tillat berre naudsynt trafikk.',
       note: 'Frå «Til rapporten»',
     });
-    const comment = d.json<{ comment: string }>().comment;
-    expect((await t.call('POST', `${base}/approve`, { expect: comment })).statusCode).toBe(200);
+    const read_ = await t.call('PUT', `/api/admin/clients/${a}/report`, {
+      field: 'read',
+      value: true,
+      expect: false,
+      seen: (await report()).report.mark,
+    });
+    expect(read_.statusCode, read_.body).toBe(200);
     const sheet = (await report()) as ReportView & {
       sheet: { grunnlag: string; samandrag: string; kontroll?: unknown };
     };

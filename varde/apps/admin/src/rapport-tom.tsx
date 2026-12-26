@@ -33,25 +33,21 @@ export function RapportTom({
     }
   }
   return (
-    <section className="kort">
-      <div className="tom">
-        <p>
-          {next
-            ? 'Den nye rapporten er tom. Vel kva kunden skal lese om denne gongen.'
-            : 'Ingen funn er valde enno.'}
-        </p>
-        <p className="tom-handling">
-          <a className="btn sm primary" href={funn} onClick={(e) => follow(e, funn)}>
-            Gå til funna
-          </a>
-          {next && (
-            <button type="button" className="btn sm" disabled={busy} onClick={() => void back()}>
-              Gå tilbake til førre rapport
-            </button>
-          )}
-        </p>
-        <ErrorMessage error={error} />
-      </div>
-    </section>
+    <div className="rapport-ferdig rapport-tomt">
+      <p>
+        {next
+          ? 'Den nye rapporten er tom. Vel kva kunden skal lese om denne gongen, eller skriv rett på arket.'
+          : 'Ingen funn er valde enno. Legg dei til ved sida av arket, eller skriv rett på det.'}
+      </p>
+      <a className="btn sm" href={funn} onClick={(e) => follow(e, funn)}>
+        Gå til funna
+      </a>
+      {next && (
+        <button type="button" className="btn sm" disabled={busy} onClick={() => void back()}>
+          Gå tilbake til førre rapport
+        </button>
+      )}
+      <ErrorMessage error={error} />
+    </div>
   );
 }

@@ -3,18 +3,26 @@
 // keeps the sheet the client was given: it is read and printed again here, and marked as sent whenever somebody
 // remembers it. AuditLog has ids and numbers.
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
 import { type Actor } from './insight.service.js';
-import { type Client, ReportStore, type Row, STALE, type Tx } from './report-store.js';
+import { SECTIONS, type Section } from './report-input.js';
+import { type Client, ReportStore, type Row, sectionsOf, STALE, type Tx } from './report-store.js';
+import { docOf } from './report-doc-compose.js';
 import { keptOf, type Noted } from './report-versions.js';
 
 /** The number of the report the screen showed: two presses start one report. */
 export const PeriodInput = z.strictObject({ number: z.number().int().positive() });
 export const VersionSentInput = z.strictObject({ sent: z.boolean() });
 const NOT_KEPT = 'Innhaldet i denne versjonen er ikkje lagra.';
+/** What the report before had that was not on its findings: the document, and which parts were in it. */
+interface Former {
+  doc: Prisma.InputJsonValue | null;
+  sections: Record<Section, boolean>;
+  read: { mark: string | null; at: string | null; by: string | null };
+}
 
 @Injectable()
 export class ReportPeriods {
@@ -48,9 +56,14 @@ export class ReportPeriods {
         where: { id: report.id },
         data: {
           number: number + 1,
-          intro: '',
-          former_intro: now.intro,
-          vidare: true,
+          // It starts as the server writes it, with every part; the one before is there for «Gå tilbake».
+          ...Object.fromEntries(SECTIONS.map((s) => [s, true])),
+          doc: Prisma.DbNull,
+          former_doc: {
+            doc: now.doc,
+            sections: sectionsOf(now),
+            read: { mark: now.read_mark, at: now.read_at?.toISOString() ?? null, by: now.read_by },
+          },
           exported_mark: null,
           exported_at: null,
           exported_by: null,
@@ -103,7 +116,7 @@ export class ReportPeriods {
       const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
       if (now.number !== number || number < 2) throw new ConflictException(STALE);
       const where = { report_id: report.id, number };
-      if (rows.length || now.intro.trim() || (await tx.clientReportExport.count({ where })))
+      if (rows.length || now.doc !== null || (await tx.clientReportExport.count({ where })))
         throw new ConflictException('Den nye rapporten har alt innhald.');
       await tx.clientReportItem.updateMany({
         where: { report_id: report.id, closed_in: number - 1 },
@@ -114,22 +127,24 @@ export class ReportPeriods {
         orderBy: { version: 'desc' },
       });
       await this.store.touch(tx, report.id, actor, true);
+      const former = now.former_doc as Former | null;
       await tx.clientReport.update({
         where: { id: report.id },
         data: {
           number: number - 1,
-          intro: now.former_intro,
-          former_intro: '',
+          ...former?.sections,
+          doc: former?.doc ?? Prisma.DbNull,
+          former_doc: Prisma.DbNull,
           exported_mark: last?.mark ?? null,
           exported_at: last?.exported_at ?? null,
           exported_by: last?.exported_by ?? null,
           sent_mark: last?.sent_at ? last.mark : null,
           sent_at: last?.sent_at ?? null,
           sent_by: last?.sent_by ?? null,
-          // Whoever saved it had read it: the mark holds as long as the sheet is that one.
-          read_mark: last?.mark ?? null,
-          read_at: last?.mark ? last.exported_at : null,
-          read_by: last?.mark ? last.exported_by : null,
+          // As it was left: read, or changed since it was saved.
+          read_mark: former?.read.mark ?? null,
+          read_at: former?.read.at ? new Date(former.read.at) : null,
+          read_by: former?.read.by ?? null,
         },
       });
       await tx.auditLog.create({
@@ -166,7 +181,7 @@ export class ReportPeriods {
       number: row.number,
       exported: { by: row.exported_by, at: row.exported_at },
       sent: row.sent_at ? { by: row.sent_by, at: row.sent_at } : null,
-      sheet: kept.sheet,
+      sheet: { ...kept.sheet, doc: kept.sheet.doc ?? docOf(kept.sheet) },
     };
   }
 

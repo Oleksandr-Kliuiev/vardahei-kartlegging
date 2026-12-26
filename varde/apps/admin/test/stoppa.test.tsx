@@ -23,6 +23,12 @@ let me: () => Response;
 let over: boolean;
 let elsewhere: Record<string, unknown>;
 const title = () => view.div.querySelector('h1')?.textContent;
+/** The page is a file of its own: on a busy machine it comes a little later. */
+const rundar = () =>
+  vi.waitFor(async () => {
+    await settle();
+    expect(title()).toBe('Rundar');
+  });
 /** The address of the page, and what the tab does with it. */
 const standAt = (pathname: string, search: string) =>
   vi.stubGlobal('location', {
@@ -138,7 +144,7 @@ it('a tab nobody uses stays signed out, keeps the text and goes on when the pers
 it('another account in another tab: the work stops, the text waits and the account can be chosen', async () => {
   tell({ type: 'in', who: 'kari' });
   await settle();
-  expect(title()).toBe('Rundar');
+  await rundar();
   tell({ type: 'in', who: 'ola' });
   await settle();
   expect(title()).toBe('Ein annan konto er logga inn');
@@ -199,7 +205,7 @@ it('a deletion the owner agreed to is done also where the tab works for another 
   tell({ type: 'out', who: 'ola', asked: true });
   await settle();
   expect(theirs()).toEqual([]);
-  expect(title()).toBe('Rundar');
+  await rundar();
   expect(drafts.getItem(slot)).toBe('Det kunden sa');
 });
 
@@ -267,7 +273,7 @@ it('a page that outlived the session is connected again after the new sign-in', 
   tell({ type: 'in', who: 'kari' });
   await settle();
   expect(open()).toHaveLength(1);
-  expect(title()).toBe('Rundar');
+  await rundar();
   form.close();
 });
 

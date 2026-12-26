@@ -1,7 +1,6 @@
 // The working report of a client (2.24) as the report's services share it: the client, its report with an
 // item for every highlight that is not of an earlier report (2.41: ended with it, `closed_in`) (made the first time the report is read, or found when the highlight is newer),
-// each item's source read now, the sheet composed from them, the row locks, and the gate of the export.
-import { createHash } from 'node:crypto';
+// each item's source read now, the sheet composed from them, and the row locks.
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { ClientHighlight, ClientReport, ClientReportItem, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -9,17 +8,10 @@ import { PrivacyService } from '../privacy/privacy.service.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import { type Due, SECTIONS, type Section, type Status } from './report-input.js';
-import {
-  activeItems,
-  composeSheet,
-  type Sheet,
-  type SheetItem,
-  type SheetRound,
-} from './report-sheet.js';
+import { activeItems, composeSheet, type SheetItem, type SheetRound } from './report-sheet.js';
 import { type Resolved, ReportSources, type TechSource } from './report-sources.js';
 import type { SinceView } from './report-since.js';
 import { ReportSince } from './report-since.service.js';
-import { keptOf, stands } from './report-versions.js';
 import { readPoints } from '../plans/tech-checks.js';
 import { osloDay } from '../reports/report-parts.js';
 
@@ -28,9 +20,8 @@ export type Client = { id: string; slug: string; name: string };
 export type Row = ClientReportItem & { highlight: ClientHighlight };
 export type Reader = ReturnType<ReportSources['reader']>;
 
-export const NOT_READY = 'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.';
 export const NOT_READ = 'Hak av at du har lese gjennom, så kan du lagre.';
-export const EMPTY = 'Ingen funn er med i rapporten enno.';
+export const EMPTY = 'Rapporten er tom. Vel funn, eller skriv noko sjølv.';
 export const GONE = 'Kjelda er ikkje tilgjengeleg lenger, så punktet kan ikkje takast med.';
 export const STALE = 'Rapporten er endra. Last sida på nytt.';
 /** A field written for a report that somebody has ended meanwhile (2.41): it is saved nowhere, and says so. */
@@ -57,7 +48,12 @@ export function changed(current: unknown, by: string | null, at: Date) {
 
 /** The default due of a new item: by its level (the concept: urgent now, the rest within three months). */
 const DEFAULT_DUE: Record<string, Due | null> = { kritisk: 'no', bor: 'tre', ok: null };
-export const ORIGIN = { theme: 'runde', finding: 'runde', interview: 'samtale' } as const;
+export const ORIGIN = {
+  theme: 'runde',
+  finding: 'runde',
+  interview: 'samtale',
+  manual: 'eige',
+} as const;
 /** And of a finding of a technical review by its own priority (2.30). */
 const TECH_DUE: Record<string, Due> = { hog: 'no', middels: 'tre', lag: 'seks' };
 export const sectionsOf = (r: ClientReport) =>
@@ -79,6 +75,18 @@ export const again = (r: Pick<ClientReportItem, 'comment_status'>) => ({
     ? { comment_status: 'utkast', approved_by: null, approved_at: null, approved_mark: null }
     : {}),
 });
+
+/** A row and the one it points to are read one after the other: a finding deleted in between is an item without its
+ * highlight, which Prisma refuses to give. Read again, the item is gone too. */
+export async function whole<T>(read: () => Promise<T>, times = 3): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    const torn = e instanceof Error && e.message.includes('Inconsistent query result');
+    if (!torn || times <= 1) throw e;
+    return whole(read, times - 1);
+  }
+}
 
 @Injectable()
 export class ReportStore {
@@ -134,15 +142,17 @@ export class ReportStore {
   /** The items of the report being worked on, in their one order (as somebody put them, else as they were chosen):
    * the sheet lists items of one level in this order, so every reader of the rows must use it. */
   rows(db: Pick<Tx, 'clientReportItem'>, report: string): Promise<Row[]> {
-    return db.clientReportItem.findMany({
-      where: { report_id: report, closed_in: null },
-      include: { highlight: true },
-      orderBy: [
-        { position: { sort: 'asc', nulls: 'last' } },
-        { highlight: { created_at: 'asc' } },
-        { id: 'asc' },
-      ],
-    });
+    const read = () =>
+      db.clientReportItem.findMany({
+        where: { report_id: report, closed_in: null },
+        include: { highlight: true },
+        orderBy: [
+          { position: { sort: 'asc', nulls: 'last' } },
+          { highlight: { created_at: 'asc' } },
+          { id: 'asc' },
+        ],
+      });
+    return whole(read);
   }
 
   async resolveAll(reader: Reader, rows: readonly Row[]) {
@@ -178,16 +188,17 @@ export class ReportStore {
     };
   }
 
-  /** The sheet as the screen shows it (`print` false) or as it is printed (approved items only). `at`: the
-   * day whose month it carries. */
+  /** What the server says of the report: the texts of every part, from the findings and the numbers of today. `at`:
+   * the day it is made, for the month on it. */
   async sheet(
     client: Client,
     reader: Reader,
     report: ClientReport,
     rows: readonly Row[],
     resolved: ReadonlyMap<string, Resolved>,
-    print: boolean,
-    at = new Date(),
+    at: Date,
+    /** As it was composed before the report was a document (2.43). */
+    legacy = false,
   ) {
     const items = rows.map((r) => this.sheetItem(r, resolved.get(r.id)!));
     const round = (b: {
@@ -211,7 +222,7 @@ export class ReportStore {
       if (b) rounds.set(id, round(b));
     }
     const latest = (await reader.latest()).block;
-    const since = await this.since(client, report, rows, resolved, reader);
+    const since = await this.since(client, report, rows, resolved, reader, legacy);
     return composeSheet({
       client: client.name,
       now: at,
@@ -220,9 +231,8 @@ export class ReportStore {
       latest: latest ? round(latest) : null,
       rounds,
       k: this.privacy.minimumGroupSize,
-      print,
+      legacy,
       sprak: await reader.sprak(),
-      intro: report.intro,
       since,
       next: await this.next(client.id),
     });
@@ -250,12 +260,13 @@ export class ReportStore {
     rows: readonly Row[],
     resolved: ReadonlyMap<string, Resolved>,
     reader: Reader,
+    legacy: boolean,
   ) {
     const known = this.read.get(rows);
     if (known) return known;
     const items = rows.map((r) => this.sheetItem(r, resolved.get(r.id)!));
     const on = new Set(
-      activeItems({ items, sections: sectionsOf(report), print: false }).flatMap((h) =>
+      activeItems({ items, sections: sectionsOf(report), legacy }).flatMap((h) =>
         h.level === 'ok' ? [] : [h.id],
       ),
     );
@@ -267,43 +278,6 @@ export class ReportStore {
     );
     this.read.set(rows, view);
     return view;
-  }
-
-  /** The sheet as it would be printed now, and its fingerprint: «Eg har lese gjennom» holds for exactly
-   * this sheet, and the export prints it only while it still has the fingerprint that was read. The sheet
-   * carries the portal's words and what the client gets, so a change of that setting is a new sheet. The
-   * month on it is not: a report nobody has changed since it was saved as PDF keeps the month of that PDF
-   * (14.12; at every month turn it counted as changed, and could no longer be marked as sent), and what it says of
-   * the report before and of the plan (2.42, `stands`). */
-  async print(
-    client: Client,
-    reader: Reader,
-    report: ClientReport,
-    rows: readonly Row[],
-    resolved: ReadonlyMap<string, Resolved>,
-  ) {
-    const compose = async (
-      at: Date,
-    ): Promise<{ sheet: Sheet; mark: string; at: Date; kept?: boolean }> => {
-      const sheet = await this.sheet(client, reader, report, rows, resolved, true, at);
-      const mark = createHash('sha256').update(JSON.stringify(sheet)).digest('hex').slice(0, 32);
-      return { sheet, mark, at };
-    };
-    if (report.exported_at && report.exported_mark) {
-      const saved = await compose(report.exported_at);
-      if (saved.mark === report.exported_mark) return saved;
-      // Until somebody takes «Eg har lese gjennom» away: then it is read, and saved, as it is today.
-      if (report.read_mark === report.exported_mark) {
-        const version = await this.prisma.clientReportExport.findFirst({
-          where: { report_id: report.id, number: report.number, mark: report.exported_mark },
-          orderBy: { version: 'desc' },
-        });
-        const kept = keptOf(version?.sheet ?? null);
-        if (kept && stands(saved.sheet, kept.sheet))
-          return { ...saved, sheet: kept.sheet, mark: report.exported_mark, kept: true };
-      }
-    }
-    return compose(new Date());
   }
 
   /** Locks the report row (and the item's), so two saves of one report are one after the other. */
@@ -324,15 +298,6 @@ export class ReportStore {
         ...(unread ? { read_by: null, read_at: null, read_mark: null } : {}),
       },
     });
-  }
-
-  /** Whether the report may be printed: the concept's `teiknKlar`, on the server. */
-  gate(rows: readonly Row[], resolved: ReadonlyMap<string, Resolved>, report: ClientReport) {
-    const items = rows.map((r) => this.sheetItem(r, resolved.get(r.id)!));
-    const a = activeItems({ items, sections: sectionsOf(report), print: false });
-    const missing = a.filter((h) => !h.comment.trim()).length;
-    const drafts = a.filter((h) => h.comment.trim() && h.status !== 'godkjend').length;
-    return { count: a.length, missing, drafts, ready: a.length > 0 && !missing && !drafts };
   }
 
   /** One item of the client's report with its source read now. */

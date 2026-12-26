@@ -4,6 +4,7 @@
 // contact and withdraws its consent to invitations → deletion by e-mail on «Personvern › Sletting».
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { ORIGIN } from './global-setup.js';
 import { login, personvern } from './support.js';
 
 test('create → link → register on /s → visible in the list → invitation, ICS and poster → delete by e-mail', async ({
@@ -32,7 +33,7 @@ test('create → link → register on /s → visible in the list → invitation,
   );
   await expect(page.getByTestId('pamelde')).toHaveText('0');
   const link = await page.getByRole('link', { name: 'Opne påmeldingssida' }).getAttribute('href');
-  expect(link).toMatch(/^http:\/\/127\.0\.0\.1:3100\/s\?c=[A-Za-z0-9_-]{22}$/);
+  expect(link).toMatch(new RegExp(`^${ORIGIN}/s\\?c=[A-Za-z0-9_-]{22}$`));
 
   // The public page, as a participant would open it from the invitation.
   const pub = await context.newPage();

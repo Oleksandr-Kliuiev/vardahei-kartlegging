@@ -1,282 +1,209 @@
-/* «Rapport» on the client page (2.24): the builder and the A4 sheet of the concept (`.bygg`, `.bk*`,
-   `.sek*`, `.verktoy`, `.klar*`, `.ark*`, `.a-*`). Scoped under .rapport-bygg so the round report (5.1)
-   keeps its own .sjekk; the sheet is paper: light in both themes. Print: the sheet the export returned. */
+/* «Rapport» on the client page (2.43): the sheet with its tools, and beside it what is in the report and what is not.
+   The sheet itself is in rapport-dokument.css. */
+.rapport-bygg { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; align-items: start; }
+.rapport-visning { display: none; }
+.rapport-ark-kol { min-width: 0; }
+.redaktor { min-width: 0; }
+.ark-plass { position: relative; }
+.ark-feil p { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--warning-line); border-radius: var(--r-md); background: var(--surface); font-size: 13.5px; }
 
-.rapport-bygg { align-items: start; }
-.rapport-bygg .rapport-visning { display: none; }
-.kunde-handlingar > summary { cursor: pointer; list-style: none; }
-.kunde-handlingar > summary::-webkit-details-marker { display: none; }
-/* The chevron says it opens, and turns when it has (09.12). */
-.kunde-handlingar > summary .icon { transition: transform var(--t-base) var(--ease-sti); }
-.kunde-handlingar[open] > summary .icon { transform: rotate(90deg); }
-.kunde-handlingar[open] > .handlingar { margin-top: 8px; }
-.rapport-bygg .bygg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.rapport-bygg .kort-hovud { display: grid; gap: 4px; }
-.rapport-bygg .verktoy { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.rapport-bygg .lengd { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; flex-wrap: wrap; }
-.rapport-bygg .lengd .seg button { min-height: 32px; padding: 5px 12px; font-size: 13.5px; font-weight: 600; border: 0; background: none; border-radius: var(--r-full); color: var(--ink); }
-.rapport-bygg .lengd .seg button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
-.rapport-bygg .hake { display: inline-flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; min-height: 24px; cursor: pointer; }
-.rapport-bygg .hake b { min-width: 0; }
-.rapport-bygg .forklaring { margin: 0 0 12px; }
+/* The tools: they stay in reach on a long report */
+.verktoylinje { position: sticky; top: 0; z-index: 9; margin-bottom: 12px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-2); }
+.vt-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vt-rad.to { min-height: 43px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); gap: 6px; }
+.vt-namn { min-width: 62px; padding-left: 6px; font-size: 13px; color: var(--ink-strong); }
+.er-punkt > select:last-of-type:nth-of-type(n+3) { max-width: 150px; }
+.vt-hint { margin: 0; user-select: none; padding-inline: 6px; font-size: 13.5px; color: var(--ink-muted); }
+.vt-rad.to > select { display: inline-block; width: auto; max-width: 180px; min-height: 0; height: 32px; padding: 0 28px 0 10px; font-size: 13.5px; }
+.vt-rad.to > .btn { min-height: 32px; }
+.vt-lagra { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding-right: 6px; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
+.vt-lagra.offline, .vt-lagra.error { color: var(--warning-fg); font-weight: 650; }
+.vt-gruppe { display: inline-flex; gap: 2px; }
+.vt-gruppe + .vt-gruppe, .vt-stil + .vt-gruppe { padding-left: 8px; border-left: 1px solid var(--line); }
+.vt { display: inline-grid; place-items: center; min-width: 30px; height: 32px; padding: 0 5px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.vt:hover:enabled { background: var(--surface-hover); color: var(--ink-strong); }
+.vt[aria-pressed='true'], .vt[aria-expanded='true'] { background: var(--accent-soft-2); color: var(--accent-text); }
+.vt:disabled { opacity: .4; cursor: default; }
+.vt.vt-ord { display: inline-flex; align-items: center; gap: 6px; padding-inline: 8px 10px; font-weight: 600; font-size: 13.5px; }
+select.vt-stil { display: inline-block; width: 136px; padding: 0 28px 0 10px; border-color: var(--line-strong); background-color: var(--surface); font-size: 13.5px; min-height: 0; }
+.vt-farge { position: relative; display: grid; place-items: center; padding-bottom: 3px; }
+.vt-farge::after { content: ''; position: absolute; left: 1px; right: 1px; bottom: -2px; height: 3px; border-radius: 2px; background: var(--ink); }
+.vt-farge.marker::after { background: #f1c93a; }
+
+.nedtrekk.meny-innhald { position: fixed; top: 0; left: 0; right: auto; z-index: 60; width: max-content; max-width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; }
+.nedtrekk > .btn, .sett-inn > .btn { justify-content: flex-start; min-height: 38px; padding-inline: 12px; gap: 10px; border-color: transparent; background: none; font-weight: 600; box-shadow: none; }
+:is(.nedtrekk, .sett-inn) > .btn:hover:enabled { background: var(--surface-hover); }
+.nedtrekk > .btn.fare { color: var(--danger-fg); }
+.nedtrekk > .btn[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.nedtrekk > .under { margin: 0; padding: 0 12px 6px 42px; max-width: 34ch; }
+.sett-inn { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); gap: 2px; }
+.sett-inn > .btn:first-child { grid-column: 1 / -1; }
+.palett-fargar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px; }
+.nedtrekk .palett-fargar { display: grid; grid-template-columns: repeat(4, 46px); padding: 8px; }
+.nedtrekk .palett-fargar > * { width: auto; height: 36px; min-height: 0; padding: 0; font-size: 13px; }
+.fargeprove { width: 28px; height: 28px; min-height: 0; padding: 0; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 7px; background: #fff; color: #242729; font-weight: 750; cursor: pointer; }
+.fargeprove[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fargeprove.farge[data-farge='graa'] { color: #5f6266; } .fargeprove.farge[data-farge='blaa'] { color: #1b6284; } .fargeprove.farge[data-farge='gron'] { color: #17683f; } .fargeprove.farge[data-farge='gul'] { color: #7a4d08; }
+.fargeprove.farge[data-farge='oransje'] { color: #9a430d; } .fargeprove.farge[data-farge='raud'] { color: #a3262a; } .fargeprove.farge[data-farge='lyng'] { color: #624581; }
+.fargeprove.marker[data-farge='graa'] { background: #e4e6e9; } .fargeprove.marker[data-farge='blaa'] { background: #cfe8f6; } .fargeprove.marker[data-farge='gron'] { background: #cdebd9; } .fargeprove.marker[data-farge='gul'] { background: #fdeeb0; }
+.fargeprove.marker[data-farge='oransje'] { background: #fbd6bd; } .fargeprove.marker[data-farge='raud'] { background: #f7cdc8; } .fargeprove.marker[data-farge='lyng'] { background: #e2d3f6; }
+.vt-lenkje { display: grid; gap: 8px; width: min(300px, calc(100vw - 40px)); padding: 8px; }
+.vt-lenkje label, .vt-alt { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.vt-lenkje input { width: 100%; }
+.vt-lenkje .felt-feil { margin: 0; }
+.vt-lenkje-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-rad .vt-alt { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; flex: 1 1 260px; }
+.vt-alt input { flex: 1; min-width: 0; min-height: 34px; padding: 4px 10px; }
+.vt-rad.to .btn.fare { color: var(--danger-fg); }
+
+/* What the pointer is on can be written in: said before somebody has tried. */
+.redaktor .kr-ark:not(.ProseMirror-focused) > :not(.d-logo):hover { background: #f3f8fb; box-shadow: 0 0 0 5px #f3f8fb; border-radius: 3px; }
+/* The sheet while it is written in: room in the margin for the handle, and signs that are never printed */
+.redaktor .kr-ark { outline: none; }
+.redaktor .kr-ark:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+/* The finding or the measure the tools over the sheet are about */
+.redaktor .er-her { background: #eef6fb; box-shadow: -14px 0 0 #eef6fb, 6px 0 0 #eef6fb, inset 3px 0 0 #eef6fb; border-radius: 3px; }
+.redaktor .kr-ark ::selection { background: #b8def4; }
+.redaktor .er-tom[data-hint]::before { content: attr(data-hint); float: left; height: 0; color: #666b70; font-weight: 400; pointer-events: none; }
+.redaktor .d-bilete.er-tom figcaption::before { content: 'Bilettekst'; color: #666b70; }
+.redaktor .ProseMirror-selectednode { outline: 2px solid var(--blaa-400); outline-offset: 3px; border-radius: 3px; }
+.redaktor .d-sideskift { display: flex; align-items: center; gap: 10px; margin-block: 14px; font-size: 12px; color: #5f6266; cursor: default; }
+.redaktor .d-sideskift::before, .redaktor .d-sideskift::after { content: ''; flex: 1; border-top: 1px dashed #9aa0a5; }
+.redaktor .d-sideskift::before { order: 0; }
+.redaktor .d-sideskift::after { content: 'Ny side'; border: 0; flex: none; }
+.redaktor .d-slepp { background: var(--blaa-500); border-radius: 2px; }
+.redaktor .tableWrapper { overflow-x: auto; }
+.redaktor .tableWrapper table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+.redaktor .tableWrapper :is(th, td) { position: relative; text-align: left; vertical-align: top; padding: 7px 8px; border: 1px solid #e1e4e7; }
+.redaktor .tableWrapper th { font-size: 12px; font-weight: 600; background: #f1f3f4; color: #5f6266; }
+.redaktor .selectedCell { background: #dceffa; }
+.redaktor .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--blaa-400); pointer-events: none; }
+.redaktor .resize-cursor { cursor: col-resize; }
+.redaktor .kr-ark > .vis { animation: punkt-vis 1.6s var(--ease-sti); }
+@keyframes punkt-vis { 0%, 60% { background: #dceffa; box-shadow: 0 0 0 6px #dceffa; } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+.handtak { position: absolute; left: 4px; z-index: 3; display: flex; }
+.handtak-grep { touch-action: none; }
+.handtak-knapp { width: 24px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: #6b7177; cursor: pointer; }
+.handtak-grep .handtak-knapp { cursor: grab; }
+.handtak-knapp:hover, .handtak-knapp[aria-expanded='true'] { background: #e6edf2; color: #15171a; }
+.slepp-line { position: absolute; left: 44px; right: 32px; z-index: 3; height: 3px; border-radius: 2px; background: var(--blaa-500); pointer-events: none; }
+.dreg-blokk, .dreg-blokk * { cursor: grabbing !important; user-select: none; }
+@media (min-width: 901px) { .redaktor .kr-ark { padding-inline: 58px 44px; } }
+@media (max-width: 900px), (pointer: coarse) { .handtak { display: none; } }
+
+/* Beside the sheet. What is in the report scrolls by itself, so it is in reach from every page of the sheet; the way out
+   stands at the foot of the window, also before the page has been scrolled. --fot is its height (kunde-rapport.tsx).
+   The column goes down through the 72 px under the page: there too the two of them fill the window. */
+.rapport-side-kol { align-self: stretch; display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: -72px; }
+.rapport-rull { position: sticky; top: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - var(--fot, 130px) - 12px); padding: 1px 4px 1px 1px; overflow: auto; }
+/* A notice stands over the way out, never on it: the next button to press is often there. */
+@media (min-width: 1261px) { body:has(.rapport-fot) .toasts { bottom: calc(var(--fot, 130px) + 16px); } }
+@media (max-width: 1260px) { body:has(.vis-innhald) .toasts { bottom: calc(var(--fot, 130px) + var(--botn, 0px) + 24px); } }
+/* Reached with Tab, a button is never under the way out. */
+.rapport-rull :is(a, button, input, select, textarea, summary) { scroll-margin-bottom: calc(var(--fot, 130px) + 16px); }
+.rapport-fot { position: sticky; bottom: 0; z-index: 4; display: grid; gap: 12px; margin-top: auto; padding: 0 4px 12px 1px; background: var(--bg); }
+.ri { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.ri h2 { margin: 0; font-size: 15px; }
+.ri-hovud { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; }
+.ri-liste { margin: 0; padding: 0; list-style: none; }
+.ri-rad { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 4px; padding: 0 8px 0 0; border-top: 1px solid var(--line); }
+.ri-tekst { display: grid; justify-items: start; align-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 9px 6px 9px 14px; border: 0; background: none; color: var(--ink-strong); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; }
+button.ri-tekst { cursor: pointer; }
+button.ri-tekst:hover { background: var(--surface-hover); }
+.ri-tekst small { font-size: 12.5px; color: var(--ink-muted); }
+.ri-tekst > span:last-of-type { overflow-wrap: anywhere; }
+.ri-opne .icon { transition: transform var(--t-base) var(--ease-sti); }
+.ri-opne[aria-expanded='true'] .icon { transform: rotate(90deg); }
+.ri-rad.her { background: var(--accent-soft); }
+.ri-rad.ute { padding-right: 14px; }
+.ri-tom { margin: 0; padding: 0 14px 12px; }
+.ri-val { grid-column: 1 / -1; display: grid; gap: 12px; margin: 0 -8px 0 0; padding: 12px 14px 14px; border-top: 1px dashed var(--line); background: var(--surface-2); }
+.ri-val > p { margin: 0; }
+.ri-felt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ri-ein { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; }
+.ri-ein > label { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.ri-felt :is(select, input, textarea) { width: 100%; min-width: 0; min-height: 38px; font-size: 14px; font-weight: 400; }
+.ri-felt textarea { field-sizing: content; max-height: 240px; }
+.ri-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
+.ri-knappar .fare, .ri-null .fare { color: var(--danger-fg); }
+.ri-forslag small { flex: 1 1 100%; font-size: 12.5px; font-weight: 400; }
+.ri-forslag { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.ri-meir > summary { padding: 12px 14px; font-weight: 650; cursor: pointer; }
+.ri-delar { margin: 0; padding: 0 14px 12px; list-style: none; display: grid; gap: 10px; }
+.ri-delar li { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: start; }
+.ri-delar .hake > span { flex: 1; min-width: 0; }
+.rapport-bygg .hake { display: flex; flex-flow: row nowrap; align-items: flex-start; gap: 10px; min-height: 24px; cursor: pointer; }
 .rapport-bygg .hake input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; cursor: pointer; }
-.rapport-bygg .hake input:disabled { cursor: default; }
-.rapport-bygg .sek { display: grid; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
-.rapport-bygg .sek:first-child { border-top: 0; padding-top: 0; }
-.rapport-bygg .sek:last-child { padding-bottom: 0; }
-.rapport-bygg .sek-hovud { display: grid; gap: 2px; }
-.rapport-bygg .sek-hovud .hake b { color: var(--ink-strong); font-size: 15px; font-weight: 700; }
-.rapport-bygg .sek-hovud small { font-size: 12.5px; color: var(--ink-muted); padding-left: 28px; }
-.rapport-bygg .sek.av .sek-hovud .hake b { color: var(--ink-muted); }
-.rapport-bygg .omr { display: grid; gap: 12px; }
-.rapport-bygg .omr-tittel { font-size: 13px; font-weight: 700; color: var(--ink); padding-left: 2px; margin: 0; }
+.rapport-bygg .hake b { font-size: 14px; font-weight: 650; color: var(--ink-strong); }
+.rapport-bygg .hake small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.ri-null .linkbtn { padding-inline: 0; }
+.ri-null { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.ri-null p { flex: 1 1 100%; margin: 0; font-size: 13.5px; }
+.ri-sjekk { padding: 12px 14px; border-color: var(--warning-line); }
+.ri-sjekk ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ri-sjekk li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 8px; font-size: 13.5px; }
+.ri-sjekk li > .icon { margin-top: 2px; color: var(--warning-fg); }
+.ri-sjekk .linkbtn { min-width: 24px; min-height: 0; margin-block: -10px; padding: 10px 0; margin-right: 10px; font-size: inherit; text-align: left; }
 
-/* A card per highlight */
-.rapport-bygg .bk { display: grid; gap: 10px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); grid-template-columns: minmax(0, 1fr); }
-.rapport-bygg .bk-topp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; justify-content: space-between; }
-.rapport-bygg .bk-topp .hake { flex: 1 1 240px; min-width: 0; }
-.rapport-bygg .bk-topp .hake b { color: var(--ink-strong); font-weight: 650; overflow-wrap: anywhere; }
-.rapport-bygg .bk-topp .chip { white-space: normal; }
-.rapport-bygg .bk-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--ink-muted); }
-/* 170 px: the longest level word («Forbetringspotensial») fits beside the chevron (2.28). */
-.rapport-bygg .bk-val { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
-/* Two to a row: «Når» (the longest options) takes the whole row under area and level. */
-.rapport-bygg .bk-val label:nth-child(3):last-child { grid-column: 1 / -1; }
-.rapport-bygg .bk-val label, .rapport-bygg .bk-felt, .rapport-bygg .bk-felt > label { display: grid; gap: 3px; min-width: 0; }
-.rapport-bygg .bk-val span, .rapport-bygg .bk-felt span { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-.rapport-bygg .bk select, .rapport-bygg .bk input[type='text'] { width: 100%; min-width: 0; min-height: var(--hogd-liten); padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background-color: var(--surface); color: var(--ink-strong); font: inherit; font-size: 13.5px; }
-.rapport-bygg .bk select { padding-inline-end: 32px; }
-@media (pointer: coarse), (max-width: 740px) {
-  .side .rapport-bygg .bk :is(select, input[type='text'], textarea) { font-size: 16px; }
-  .side .rapport-bygg .bk :is(select, input[type='text'], .bk-tittel textarea, .internt textarea) { min-height: 44px; }
-}
-.rapport-bygg .bk textarea { width: 100%; min-height: 76px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-strong); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; overflow: hidden; }
-.rapport-bygg .bk .bk-tittel textarea { min-height: 38px; padding: 7px 10px; border-radius: var(--r-sm); font-weight: 650; }
-.rapport-bygg .bk-topp .ikonknapp { flex: none; }
-.rapport-bygg .bk-endra { margin: 0; font-size: 13px; color: var(--warning-fg); }
-.rapport-bygg .bk .internt textarea { min-height: 38px; font-size: 13px; padding: 6px 10px; border-style: dashed; }
-.rapport-bygg .bk textarea:focus-visible, .rapport-bygg .bk input[type='text']:focus-visible, .rapport-bygg .bk select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
-.rapport-bygg .bk-handl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.rapport-bygg .bk .internt { display: grid; gap: 4px; font-size: 13px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px dashed var(--line-strong); color: var(--ink); }
-.rapport-bygg .bk .internt b { display: block; font-size: 12.5px; color: var(--ink-muted); font-weight: 600; }
-.rapport-bygg .bk.av { background: transparent; }
-.rapport-bygg .bk.av .hake b { color: var(--ink-muted); font-weight: 600; }
-.rapport-bygg .skriv { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--ai-line); background: var(--surface); }
-.rapport-bygg .skimmer { display: block; height: 10px; border-radius: 6px; margin-top: 6px; background: linear-gradient(90deg, var(--ai-bg) 0 35%, color-mix(in oklab, var(--ai-solid) 30%, var(--ai-bg)) 50%, var(--ai-bg) 65% 100%); background-size: 300% 100%; animation: rapport-skimmer 1500ms linear infinite; }
-@keyframes rapport-skimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-
-/* «klar»: sticky at the bottom of the builder */
-.rapport-bygg .klar { position: sticky; bottom: calc(12px + var(--botn, 0px)); z-index: 5; box-shadow: var(--shadow-3); }
-/* Tight (09.12): it stood 208 px over a 900 px window, a quarter of the builder it floats on. The
-   tick and the button share a row where both fit, and a field reached with Tab stops above it. */
-.rapport-bygg .klar .kort-innhald { padding-block: 12px; display: grid; gap: 8px; }
-.rapport-bygg .klar-rad > .hake { flex: 1 1 180px; min-width: 0; }
-.rapport-bygg .klar-rad > .hake > span { min-width: 0; }
-.rapport-bygg .klar-rad > .btn { flex: none; }
-html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
-.rapport-bygg .sjekk { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.rapport-bygg .sjekk li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13.5px; }
-.rapport-bygg .sjekk .ok { color: var(--success-fg); }
-.rapport-bygg .sjekk .mangel { color: var(--warning-fg); }
-.rapport-bygg .klar-rad { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.klar { display: grid; gap: 10px; padding: 12px 14px; box-shadow: var(--shadow-3); }
+.klar .btn.primary { width: 100%; }
+.klar .klar-hint { margin: 0; }
+.klar-sendt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .klar-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
-.rapport-bygg .klar-hint { font-size: 13px; margin: 0; }
-.tom-handling { margin-top: 12px; }
+.bk-pdf { position: sticky; bottom: 0; z-index: 5; padding: 12px 14px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-md); box-shadow: var(--shadow-3); }
+.bk-pdf p { margin: 0; }
+.bk-pdf button { margin: 8px 8px 0 0; }
+.dok-utdrag blockquote { overflow-wrap: anywhere; }
 
-/* The sheet: paper, the same values whatever the admin's theme */
-.rapport-bygg .ark-kol { align-self: stretch; min-width: 0; }
-.ark-ramme { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; border-radius: var(--r-md); padding: 4px 4px 24px; }
-.ark-topp { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 2px 10px; font-size: 13px; color: var(--ink-muted); }
-.kr-ark { color-scheme: light; background: #fff; color: #242729; border-radius: 6px; box-shadow: var(--shadow-3); padding: 40px 44px 32px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); font-size: 13px; line-height: 1.5; min-height: 720px; align-content: start; overflow-wrap: anywhere; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.kr-ark p { margin: 0; }
-.kr-ark h2, .kr-ark h3, .kr-ark h4, .kr-ark b { color: #15171a; }
-.ark-hovud { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: #63666a; padding-bottom: 10px; border-bottom: 2px solid #236e91; }
-.ark-hovud img { height: 20px; width: auto; display: block; }
-.kr-ark h2 { font-size: 24px; line-height: 1.12; letter-spacing: -0.02em; font-weight: 780; margin: 0; }
-.kr-ark .a-meta { font-size: 12.5px; color: #63666a; margin-top: 4px; }
-.kr-ark h3 { font-size: 15px; font-weight: 740; margin: 0 0 6px; }
-.kr-ark h4 { font-size: 12px; font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: #236e91; font-weight: 600; margin: 8px 0 6px; }
-.a-boksar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.a-boks { padding: 10px 12px; border-radius: 6px; background: #f1f3f4; display: grid; gap: 2px; align-content: start; }
-.a-boks span { font-size: 12px; color: #63666a; }
-.a-boks b { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-/* The figures stand on one line also where one label takes two. */
-@media (min-width: 641px) {
-  .kr-ark:not(.plan-ark) .a-boksar { grid-template-rows: repeat(4, auto); }
-  .kr-ark:not(.plan-ark) .a-boks { grid-row: span 4; grid-template-rows: subgrid; row-gap: 2px; }
+/* One row of tools on a common laptop too */
+@media (max-width: 1420px) {
+  .rapport-bygg { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+  select.vt-stil { width: 126px; padding-right: 24px; }
+  /* The row is full: the tick says it. The words come when something is wrong. */
+  .er-punkt > .vt-lagra > span { display: none; }
+  .vt { min-width: 28px; padding: 0 4px; }
 }
-.a-tabell-boks { overflow-x: auto; }
-.a-tabell { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.a-tabell th, .a-tabell td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid #e4e6e9; }
-.a-tabell th { font-size: 12px; color: #63666a; font-weight: 600; background: #f1f3f4; }
-.a-tabell td:first-child { white-space: nowrap; font-weight: 650; color: #15171a; }
-.a-funn { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid #e4e6e9; }
-.a-funn:first-of-type { border-top: 0; padding-top: 0; }
-.a-funn.vis { background: #eff8fe; box-shadow: 0 0 0 6px #eff8fe; border-radius: 2px; }
-.a-ft { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.a-prikk { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.a-prikk.kritisk { background: #b8322c; } .a-prikk.bor { background: #e2ad12; } .a-prikk.ok { background: #2c8a5a; }
-.a-kjelde { font-size: 12px; color: #63666a; padding-left: 18px; }
-.a-kom { padding-left: 18px; white-space: pre-line; }
-.a-mangel { display: inline-block; font-size: 12px; font-weight: 650; color: #6a440b; background: #fff5ea; border: 1px dashed #fdbc6f; border-radius: 4px; padding: 1px 8px; }
-.a-utkast { display: inline-block; font-size: 12px; font-weight: 650; color: #624581; background: #f8f5fd; border: 1px solid #cdb4eb; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
-.a-fot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: #63666a; padding-top: 10px; border-top: 1px solid #e4e6e9; }
-.rapport-utskrift { display: none; }
-/* 2.41: the introduction, what became of the report before, and the lines of a review. */
-.a-intro { white-space: pre-line; }
-.a-linjer { margin: 6px 0 0; padding-left: 18px; }
-.a-linjer li { margin-bottom: 3px; }
-.a-sidan { display: grid; gap: 10px; }
-.a-sidan h3 { margin-bottom: -4px; }
-/* 2.42: rows under a heading of their own (when, or how it went) instead of the same word on every row. */
-.a-gjer { table-layout: fixed; }
-.kr-ark .a-gjer td:first-child { white-space: normal; font-weight: 600; }
-.a-gjer td:nth-child(2) { color: #3c4043; }
-.a-kol-omr { width: 27%; } .a-kol-no { width: 38%; }
-.kr-ark .a-no td:first-child { font-weight: 500; }
-.a-gjer td > span { display: block; margin-top: 1px; font-weight: 400; color: #63666a; }
-.kr-ark .a-gruppe th { padding: 8px 8px 6px; font-size: 12.5px; font-weight: 700; color: #15171a; }
-.a-gjer tbody + tbody .a-gruppe th { border-top: 6px solid #fff; }
-.a-sone.gron { background: #e3f4ea; } .a-sone.gul { background: #fdf3d3; } .a-sone.oransje { background: #fde6d6; } .a-sone.raud { background: #fbe0dd; }
-.a-sone span { color: #4b4f53; }
-.rekkje { margin: 8px 0 4px; padding: 0; list-style: none; counter-reset: rekkje; }
-.rekkje li { counter-increment: rekkje; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 6px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-strong); }
-.rekkje li::before { content: counter(rekkje); font-weight: 650; color: var(--ink-muted); }
-.rekkje small { display: block; font-size: 12.5px; color: var(--ink-muted); }
-.rekkje .opp svg { transform: rotate(-90deg); } .rekkje .ned svg { transform: rotate(90deg); }
-.rekkje button:disabled { opacity: .35; }
-.a-merknad { font-size: 12px; color: #63666a; }
-.kr-ark :is(.ark-betre) { color: #17683f; }
-.kr-ark :is(.ark-svakare) { color: #a3262a; }
+@media (min-width: 861px) { .rapport-visning > .vt-lagra { display: none; } }
+@media (max-width: 860px) { .vt-rad.to > .vt-lagra { display: none; } }
+@media (min-width: 641px) and (max-width: 860px) { .vt-sjeldan { display: none; } }
+/* A small laptop: what is seldom used is left to the keys, and the choices speak for themselves */
+@media (max-width: 1340px) and (min-width: 1261px) {
+  /* «Fleire val» is the arrow beside the finding in the panel, which is marked. */
+  .vt-sjeldan, .vt-namn, .vt-rad.to > .vt-fleire, .er-punkt > .vt-opphav > span { display: none; }
+}
+@media (max-width: 1260px) {
+  .rapport-bygg { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rapport-visning { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rapport-visning .seg { max-width: 100%; }
+  .vis-ark > .rapport-side-kol, .vis-innhald > .rapport-ark-kol { display: none; }
+  .rapport-side-kol { margin-bottom: 0; }
+  .rapport-rull { position: static; max-height: none; overflow: visible; padding: 0; }
+  .rapport-fot { bottom: calc(8px + var(--botn, 0px)); padding: 0; background: none; }
+}
+@media (max-width: 640px) {
+  .verktoylinje { padding: 4px; margin-inline: -4px; }
+  .verktoylinje > .vt-rad { flex-wrap: nowrap; overflow-x: auto; padding-right: 28px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .verktoylinje > .vt-rad > * { flex: none; }
+  .rapport-fot { position: static; }
+  .vt-rad.to:has(.vt-hint) { flex-wrap: wrap; overflow: visible; mask-image: none; padding-right: 0; }
+  .vt-rad.to > .vt-hint { flex: 1 1 0; min-width: 0; }
+}
+/* Under a finger, on a tablet too: room to hit, and fields Safari does not zoom in on */
+@media (max-width: 640px), (pointer: coarse) {
+  .vt { min-width: 40px; height: 40px; }
+  .ri-felt :is(select, input, textarea) { min-height: 44px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .redaktor .kr-ark > .vis { animation: none; background: #dceffa; } }
 
-/* A finished report: what is done here now is a new version of it, or the next one. */
+/* A finished report, one that is empty, texts nobody could save, and a version that is kept */
+.tom-handling { margin-top: 12px; }
 .rapport-ferdig { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; padding: 12px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .rapport-ferdig p { margin: 0; flex: 1 1 320px; }
 .rapport-tapt { margin-bottom: 16px; padding: 14px 18px; border-color: var(--warning-line, var(--line)); }
 .rapport-tapt p { margin: 0; }
 .rapport-tapt blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--line-strong, var(--line)); background: var(--surface-2); white-space: pre-line; overflow-wrap: anywhere; }
-#rapport-intro { width: 100%; field-sizing: content; min-height: 60px; max-height: 40vh; }
-.rapport-bygg .sek-hovud:has([for='rapport-intro']) small { padding-left: 0; }
-.rapport-val { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0; }
-.rapport-val legend { padding: 0; margin-bottom: 8px; color: var(--ink); }
-.rapport-val label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
-.rapport-val label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.rapport-val input { margin-top: 2px; }
-.rapport-val small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-muted); }
-
-/* A version that is kept: the sheet in the middle of the page, as the client was given it. */
 .versjon-topp { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
 .versjon-topp h2 { margin: 0; }
 .versjon-topp p { margin: 4px 0 0; }
 .versjon-val-knappar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .versjon-ark { max-width: 820px; margin-inline: auto; }
-
-@media (max-width: 1180px) {
-  .ark-ramme { position: static; max-height: none; overflow: visible; padding: 0; }
-  .rapport-bygg .klar { bottom: 8px; }
-}
-@media screen and (max-width: 1180px) {
-  .rapport-bygg .rapport-visning { display: inline-flex; grid-column: 1 / -1; justify-self: start; position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--surface-2); scroll-margin-top: 64px; }
-  .rapport-visning button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: var(--r-full); background: none; color: var(--ink); font: inherit; cursor: pointer; }
-  .rapport-visning button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
-  .rapport-bygg:not(.viser-ark) .ark-kol, .rapport-bygg.viser-ark #rapport-redigering { display: none; }
-  .rapport-bygg.viser-ark .bygg { display: contents; }
-  .rapport-bygg.viser-ark .klar { grid-column: 1 / -1; order: 1; position: static; }
-  .rapport-bygg :is(input, textarea) { scroll-margin-block-start: 68px; }
-}
-@media (max-width: 640px) {
-  .kr-ark { padding: 24px 18px; min-height: 0; }
-  .a-boksar { grid-auto-flow: row; }
-  .a-tabell thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .a-tabell, .a-tabell tbody, .a-tabell tr, .a-tabell td { display: block; }
-  .a-tabell tr { padding: 8px 0; border-bottom: 1px solid #e4e6e9; }
-  .a-tabell td { padding: 0; border: 0; }
-  .a-tabell td:nth-child(2) { font-size: 12px; color: #63666a; }
-  .rapport-bygg .sek-hovud small { padding-left: 0; }
-  /* On a phone the three lines stack and would cover half the screen: «klar» ends the builder instead. */
-  .rapport-bygg .klar { position: static; box-shadow: var(--shadow-1); }
-}
-@media (prefers-reduced-motion: reduce) { .rapport-bygg .skimmer { animation: none; } }
-
-/* Print and PDF: only the sheet the export returned (approved items, no draft marks), A4, light. */
-@page { size: A4; margin: 15mm 16mm 16mm; }
-@page kr-ark { @bottom-right { content: "Side " counter(page) " av " counter(pages); font-family: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", sans-serif; font-size: 8.5pt; color: #5d6063; } }
-@media print {
-  body:has(.rapport-utskrift) { background: #fff !important; }
-  body:has(.rapport-utskrift) :is(.sidemeny, .rom-topp, .rom-tilbake, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rapport-ferdig, .rapport-tapt, .rapport-versjon, .rom-ny, .sm-dlg-slor, [role='alert'], [role='status']) { display: none !important; }
-  body:has(.rapport-utskrift) :is(.skal, .side, main) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
-  .rapport-utskrift { display: block; }
-  .kr-ark { page: kr-ark; }
-  .rapport-utskrift .kr-ark { box-shadow: none; padding: 0; min-height: 0; border-radius: 0; gap: 14px; display: block; }
-  .rapport-utskrift .kr-ark > * + * { margin-top: 14px; }
-  .rapport-utskrift .a-mangel, .rapport-utskrift .a-utkast { display: none; }
-  .rapport-utskrift :is(.a-funn, .a-boks, .a-tabell tr, .ark-hovud, .a-linjer li) { break-inside: avoid; }
-  .rapport-utskrift :is(h3, h4, .a-gruppe) { break-after: avoid; }
-  .rapport-utskrift .a-vidare { break-inside: avoid; }
-  /* The foot never stands alone on a page of its own. */
-  .rapport-utskrift .a-fot { break-before: avoid; break-inside: avoid; }
-  .rapport-utskrift .a-tabell thead { display: table-header-group; }
-}
-
-/* The count on a tab: what is there, beside its name. */
-/* The tab is a centred grid: with a count, the word and the count sit side by side, not stacked. */
-
-/* The app's tables have a minimum width for the wide lists; the sheet's table follows its page. */
-.kr-ark .a-tabell { min-width: 0; }
-/* An area of one's own keeps its words whole: the column takes the longest of them. */
-.kr-ark .a-tabell td:nth-child(2) { overflow-wrap: break-word; }
-/* «Skriv forslag»: white on the darker heather in both themes (the dark theme's own is 3.8:1). */
-.rapport-bygg .btn.ai { --btn-bg: var(--lyng-600); --btn-line: var(--lyng-600); }
-
-.bk-lengd { display: block; font-size: 12px; color: var(--ink-muted); text-align: end; font-variant-numeric: tabular-nums; }
-.bk-lagring, .bk-pdf, .bk-avtale { padding: 12px; overflow-wrap: anywhere; }
-.bk-avtale summary { font-weight: 650; }
-.bk-avtale label { display: grid; gap: 4px; margin-top: 10px; }
-.bk-avtale input { width: 100%; min-width: 0; }
-.bk-pdf { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
-.bk-pdf button { margin: 8px 8px 0 0; }
-@media screen {
-  .rapport-bygg :is(input,textarea,select,button) { scroll-margin-block: 78px calc(240px + var(--botn, 0px)); }
-  /* Out of the way of a field being written in; not of its own tick, or the card left between press and release. */
-  .rapport-bygg:has(:is(textarea,input,select):focus:not(.klar *)) .klar { position: static; box-shadow: none; }
-  /* «Fekk du lagra?» takes the card's place at the foot of the window. */
-  .rapport-bygg:has(.bk-pdf) .klar { position: static; }
-  .rapport-bygg .bk-pdf { position: sticky; bottom: calc(12px + var(--botn, 0px)); z-index: 5; box-shadow: var(--shadow-3); }
-  .rapport-bygg .klar-steg {
-    display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
-    font-weight: 600; font-size: 14px; color: var(--ink-strong);
-  }
-  .klar-steg b { font-variant-numeric: tabular-nums; }
-  .klar-spor { grid-column: 1/-1; background: var(--bg-sunken); border-radius: 8px; overflow: hidden; height: 6px; }
-  .klar-spor i {
-    display: block; height: 100%; background: var(--success-fg); transform-origin: left;
-    transition: transform var(--t-spring) var(--ease-sti);
-  }
-  .rapport-bygg .bk { transition: border-color var(--t-base), background-color var(--t-base); }
-  .rapport-bygg .bk:focus-within { border-color: var(--accent); }
-  .rapport-bygg .a-funn.vis { animation: rapport-fokus var(--t-move) var(--ease-inn); }
-  @keyframes rapport-fokus { from { transform: translateX(5px); } }
-}
-
-/* «Dette kontrollerte vi» (2.30): three counts per area, each with its word on a phone. */
-.a-kontroll :is(th, td):not(:first-child) {
-  text-align: end;
-  width: 17%;
-  font-variant-numeric: tabular-nums;
-}
-@media screen and (max-width: 640px) {
-  .a-kontroll td:not(:first-child) {
-    display: flex;
-    justify-content: space-between;
-    width: auto;
-    font-size: 13px;
-    color: #242729;
-  }
-  .kr-ark .a-gjer td:nth-child(n) { width: auto; }
-  .kr-ark .a-gjer td + td { margin-top: 2px; }
-  .kr-ark .a-gjer .a-gruppe th { display: block; }
-  .a-kontroll td[data-kolonne]::before {
-    content: attr(data-kolonne);
-    color: #63666a;
-  }
-}

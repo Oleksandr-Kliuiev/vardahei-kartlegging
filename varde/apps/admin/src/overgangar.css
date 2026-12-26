@@ -58,14 +58,14 @@
   .rapport-bygg .hake input { flex-shrink: 0; }
   .dok-dialog select, #dok-tekst,
   :is(.side, .panel) :is(input.input,textarea.input,select.input) { font-size: max(1rem, 16px); }
-  .rapport-bygg .bk :is(textarea,select,input), .dok-sok-felt input {
+  .rapport-bygg .ri-val :is(textarea,select,input), .dok-sok-felt input {
     scroll-margin-block: calc(72px + env(safe-area-inset-top, 0px)) max(96px, 20dvh);
   }
   .rapport-bygg .rapport-visning { max-width: 100%; }
   .rapport-bygg .rapport-visning button { padding-inline: clamp(8px, 3vw, 16px); }
 }
 @media (max-height: 480px) {
-  .rapport-bygg .rapport-visning, .rapport-bygg .klar { position: static; }
+  .rapport-bygg .rapport-visning, .rapport-bygg .rapport-fot { position: static; }
 }
 /* No moving page, interrupted transition, initial hidden row or delay in reduced mode. */
 :root[data-motion="reduced"] :is(.side,.palett-bakgrunn,.slor),

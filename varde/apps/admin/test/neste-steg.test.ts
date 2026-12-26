@@ -39,6 +39,18 @@ it('links directly to the first missing or stale active comment, without repeati
   ).toBe('Kjelda har endra seg');
 });
 
+it('asks nothing more about a report that is read through with something missing', () => {
+  const step = (over: object) =>
+    nextStep({ ...base, report: report(over, [{ ...item, comment: '' }]) });
+  expect(step({})?.title).toBe('Skriv ein kommentar til kunden');
+  expect(step({ read: saved })?.action).toBe('Gå til PDF');
+  expect(step({ exported: saved, version: 1 })?.action).toBe('Sjekk sendinga');
+  // Suggestions nobody has looked at are read with the rest of the report, not one by one.
+  expect(nextStep({ ...base, report: report({}, [{ ...item, status: 'utkast' }]) })?.to).toContain(
+    '?steg=les',
+  );
+});
+
 it('distinguishes read-through, export and actual manual delivery', () => {
   const step = (over: object) => nextStep({ ...base, waiting, report: report(over) });
   expect(step({})?.to).toContain('?steg=les');

@@ -80,8 +80,7 @@ const settle = async (ms = 0) => {
   for (let i = 0; i < 30; i++) await vi.advanceTimersByTimeAsync(0);
 };
 const backup = () =>
-  (JSON.parse(drafts.getItem(BK) ?? '{"kept":{}}') as { kept: Record<string, { value: V }> })
-    .kept;
+  (JSON.parse(drafts.getItem(BK) ?? '{"kept":{}}') as { kept: Record<string, { value: V }> }).kept;
 const open = (s: FakeServer) => {
   const store = new Lagring(ID);
   store.load(snap(s), false);
@@ -92,7 +91,7 @@ let s: FakeServer;
 beforeEach(() => {
   vi.useFakeTimers();
   sessionStorage.clear();
-  activateSession("synthetic");
+  activateSession('synthetic');
   s = new FakeServer();
   vi.stubGlobal('fetch', s.fetch);
 });
@@ -395,10 +394,7 @@ describe('the autosave after the second review', () => {
   });
 
   it('a conflict after a reload, typing on, «Behald mitt»: the newest text goes and the copy clears', async () => {
-    drafts.setItem(
-      BK,
-      JSON.stringify({ kept: { 'N2:answer': { value: 'Mitt', expect: '' } } }),
-    );
+    drafts.setItem(BK, JSON.stringify({ kept: { 'N2:answer': { value: 'Mitt', expect: '' } } }));
     s.values.set('N2:answer', 'Deira');
     const a = open(s);
     await settle();

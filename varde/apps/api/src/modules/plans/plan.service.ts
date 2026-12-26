@@ -49,6 +49,7 @@ const SOURCE = {
   runde: 'Kartlegging blant tilsette',
   samtale: 'Samtale med leiinga',
   dok: 'Dokument',
+  eige: 'Rapporten',
 } as const;
 const GONE = 'Tiltaket finst ikkje i planen.';
 

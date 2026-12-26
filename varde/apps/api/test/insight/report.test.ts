@@ -4,7 +4,6 @@
 // result, «Godkjenn», editing after approval (a draft again, the read-through mark gone), every refusal of
 // the export and its AuditLog, the note «Til oss» never on the sheet, and a theme privacy hides that can be
 // neither drafted nor included. The portal's words are «Handling» and the client gets points (2.29).
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RoundInsight } from '../../src/modules/reports/round-insight.js';
 import { dashboardFixture, type DashboardFixture } from '../dashboard/fixture.js';
@@ -39,8 +38,6 @@ const setReport = (body: object) => call('PUT', base(), body);
 /** «Eg har lese gjennom», for the sheet as GET shows it now. */
 const markRead = async () =>
   setReport({ field: 'read', value: true, expect: false, seen: (await get()).report.mark });
-const approve = (item: string, expect: string) =>
-  call('POST', `${base()}/items/${item}/approve`, { expect });
 const draft = (item: string, expect: string) =>
   call('POST', `${base()}/items/${item}/draft`, { expect });
 const exportIt = () => call('POST', `${base()}/export`);
@@ -158,9 +155,7 @@ describe('the report of a client (2.24)', () => {
     // The words for the client say where a finding belongs (2.41).
     expect(itemOf(r, 'finding').area).toBe(finding.client.area);
     expect(r.sheet.title).toBe(`IT-status for ${daco.name}`);
-    expect(r.sheet.meta).toMatch(
-      new RegExp(`^${daco.name} · [A-ZÆØÅ][a-zæøå]+ 20\\d\\d · Utkast$`),
-    );
+    expect(r.sheet.meta).toMatch(new RegExp(`^${daco.name} · [A-ZÆØÅ][a-zæøå]+ 20\\d\\d$`));
     expect(r.sheet.samandrag).toMatch(/^Rapporten byggjer på svar frå \d+ tilsette\. /);
     expect(r.sheet.tal).not.toBeNull();
     expect(r.sheet.grunnlag).toContain('blant dei tilsette');
@@ -319,21 +314,18 @@ describe('the report of a client (2.24)', () => {
       expect(Object.keys(a.details as object).sort()).toEqual(['items', 'report']);
   });
 
-  it('approves; editing the comment, the title or the action line after approval makes a draft again and takes the read-through mark away', async () => {
+  it('whoever reads it through approves what is in it; an edit after that is to be read again', async () => {
     const edits = [
       ['comment', (i: ReportView['items'][number]) => i.comment, (v: string) => `${v} Endra.`],
       ['title', (i: ReportView['items'][number]) => i.title, (v: string) => `${v} (endra)`],
       ['action', (i: ReportView['items'][number]) => i.action, (v: string) => `${v} Snart.`],
     ] as const;
     for (const [field, now, next] of edits) {
-      for (const i of (await get()).items)
-        if (i.status !== 'godkjend') expect((await approve(i.id, i.comment)).statusCode).toBe(200);
       expect((await markRead()).statusCode).toBe(200);
       const r = await get();
       expect(r.report.read).toMatchObject({ by: 'Syntetisk admin' });
       const i = itemOf(r, 'finding');
-      expect(i.status).toBe('godkjend');
-      expect(i.approved).toMatchObject({ by: 'Syntetisk admin' });
+      expect(i).toMatchObject({ status: 'godkjend', approved: { by: 'Syntetisk admin' } });
       const v = now(i);
       expect((await put(i.id, { field, value: next(v), expect: v })).statusCode, field).toBe(200);
       const after = await get();
@@ -341,8 +333,6 @@ describe('the report of a client (2.24)', () => {
       expect(after.report.read, field).toBeNull();
     }
     // The note is for us: it is not on the sheet, so approval and read-through stay.
-    for (const i of (await get()).items)
-      if (i.status !== 'godkjend') expect((await approve(i.id, i.comment)).statusCode).toBe(200);
     expect((await markRead()).statusCode).toBe(200);
     const i = itemOf(await get(), 'finding');
     expect(
@@ -352,78 +342,26 @@ describe('the report of a client (2.24)', () => {
     const kept = await get();
     expect(itemOf(kept, 'finding').status).toBe('godkjend');
     expect(kept.report.read).not.toBeNull();
-    // Approving a stale comment, or an empty one, is refused.
-    expect((await approve(i.id, 'noko anna')).statusCode).toBe(409);
-    const logged = await f.prisma.auditLog.findMany({
-      where: { what: 'insight.report.approve', target: `client:${daco.id}` },
-    });
-    expect(logged.length).toBeGreaterThanOrEqual(4);
-    for (const a of logged)
-      expect(Object.keys(a.details as object).sort()).toEqual(['highlight', 'item', 'report']);
   });
 
-  it('keeps the order somebody puts the points in, and takes the read-through mark away (2.42)', async () => {
-    const ids = async () => (await get()).items.map((i) => i.id);
-    const order = (items: string[], cookie?: Record<string, string>) =>
-      call('PUT', `${base()}/order`, { items }, cookie);
-    const [a, b] = await ids();
-    expect((await get()).report.read).not.toBeNull();
-    expect((await order([b!, a!])).statusCode).toBe(200);
-    expect(await ids()).toEqual([b, a]);
-    expect((await get()).report.read).toBeNull();
-    // One that is not named keeps its place after those that are.
-    expect((await order([a!])).statusCode).toBe(200);
-    expect(await ids()).toEqual([a, b]);
-    expect((await order([a!, a!])).statusCode).toBe(409);
-    expect((await order([randomUUID()])).statusCode).toBe(409);
-    expect((await order([])).statusCode).toBe(400);
-    expect((await order([a!], {})).statusCode).toBe(401);
-    expect(await ids()).toEqual([a, b]);
-    expect((await markRead()).statusCode).toBe(200);
-  });
-
-  it('the export refuses each missing step on the server, then stamps it and logs ids and counts', async () => {
+  it('prints only what somebody has read through, whatever is missing in it, and logs ids and counts', async () => {
     const r0 = await get();
-    const fi = itemOf(r0, 'finding');
     const th = itemOf(r0, 'theme');
     const message = async () => (await exportIt()).json<{ message: string }>().message;
-    // Nothing in the report.
-    expect((await put(fi.id, { field: 'included', value: false, expect: true })).statusCode).toBe(
-      200,
-    );
-    expect((await put(th.id, { field: 'included', value: false, expect: true })).statusCode).toBe(
-      200,
-    );
-    expect((await exportIt()).statusCode).toBe(409);
-    expect(await message()).toBe('Ingen funn er med i rapporten enno.');
     // 2.29: nothing to mark as sent before it is saved as PDF.
     expect(
       (await call('PUT', `${base()}/sent`, { sent: true, version: 1, seen: '0'.repeat(32) }))
         .statusCode,
     ).toBe(409);
-    expect((await markRead()).statusCode).toBe(409);
-    expect((await put(fi.id, { field: 'included', value: true, expect: false })).statusCode).toBe(
-      200,
-    );
-    expect((await put(th.id, { field: 'included', value: true, expect: false })).statusCode).toBe(
-      200,
-    );
-    // A comment missing.
-    const c = itemOf(await get(), 'theme').comment;
+    const c = th.comment;
     expect((await put(th.id, { field: 'comment', value: '', expect: c })).statusCode).toBe(200);
     expect((await exportIt()).statusCode).toBe(409);
-    expect(await message()).toBe(
-      'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.',
-    );
-    // A draft not approved.
-    expect((await put(th.id, { field: 'comment', value: c, expect: '' })).statusCode).toBe(200);
-    expect(await message()).toBe(
-      'PDF-en kan lagrast når alle kommentarane er skrivne og godkjende.',
-    );
-    expect((await markRead()).statusCode).toBe(409);
-    // Approved, not read through.
-    expect((await approve(th.id, c)).statusCode).toBe(200);
     expect(await message()).toBe('Hak av at du har lese gjennom, så kan du lagre.');
+    // Without a comment it may go too (2.43): whoever sends it decides.
+    expect((await markRead()).statusCode).toBe(200);
+    expect((await exportIt()).statusCode).toBe(200);
+    expect(itemOf(await get(), 'theme').status).toBe('tom');
+    expect((await put(th.id, { field: 'comment', value: c, expect: '' })).statusCode).toBe(200);
     expect((await markRead()).statusCode).toBe(200);
     const before = await f.prisma.auditLog.count({ where: { what: 'insight.report.export' } });
     const done = await exportIt();
@@ -548,7 +486,7 @@ describe('the report of a client (2.24)', () => {
     expect(versions).toHaveLength(newest.history.length);
     for (const v of versions) {
       for (const part of Object.values(v.parts as Record<string, unknown>))
-        if (part !== null) expect(part).toMatch(/^[a-f0-9]{64}$/);
+        if (typeof part !== 'number') expect(part).toMatch(/^[a-f0-9]{64}$/);
     }
     expect(
       (await setReport({ field: 'grunnlag', expect: !previous, value: previous })).statusCode,
@@ -625,7 +563,7 @@ describe('the report of a client (2.24)', () => {
     const item = r.items.find((i) => i.kind === 'theme')!;
     expect(item).toMatchObject({ available: false, title_default: null });
     expect(JSON.stringify(r.sheet)).not.toContain(hidden!.label);
-    expect(r.sheet.samandrag).toBe('Ingen funn er med i rapporten enno.');
+    expect(r.sheet.samandrag).toBeNull();
     const p = (body: object) => call('PUT', `${base(client!.id)}/items/${item.id}`, body);
     expect((await p({ field: 'included', value: false, expect: true })).statusCode).toBe(200);
     expect((await p({ field: 'included', value: true, expect: false })).statusCode).toBe(400);

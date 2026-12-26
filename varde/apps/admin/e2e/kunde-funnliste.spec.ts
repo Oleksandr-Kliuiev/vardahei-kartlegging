@@ -124,8 +124,9 @@ test('findings of a survey and a conversation go into the report and the plan, r
   // The same words are approved in the report: nothing to write there.
   await page.goto(`/admin/clients/${kunde.client}/rapport`);
   const ready = page.getByRole('region', { name: 'Klar til sending' });
-  await expect(ready).toContainText('Alle har kommentar');
-  await expect(ready).toContainText('Ingen utkast ventar');
+  await expect(ready).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Med i rapporten (2)' })).toBeVisible();
+  await expect(page.getByText(/manglar kommentar|har ikkje tiltak/)).toHaveCount(0);
 
   // Left as the fixture made it: the other tests start from a client with no plan and no report.
   const plan = (await (

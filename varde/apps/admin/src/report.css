@@ -103,7 +103,8 @@
 /* Utskrift og PDF: berre A4-sidene, alltid lyse, éi side per ark */
 @page { size: A4; margin: 15mm 16mm 16mm; }
 @media print {
-  :root { color-scheme: light; }
+  /* Over the portal's dark theme: it would colour the margins of the paper. */
+  :root { color-scheme: light !important; }
   html, body { background: #ffffff !important; }
   .sidemeny, .sidetittel, .slor, .toasts, .palett, .palett-bakgrunn, .hopp,
   .rapport-varsel, .rapport-kontroll, .rapport-tom, [role='alert'] { display: none !important; }

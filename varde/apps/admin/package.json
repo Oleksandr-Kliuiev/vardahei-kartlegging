@@ -11,6 +11,11 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.104.2",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-table": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@varde/schema": "workspace:*",
     "@varde/ui": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0"

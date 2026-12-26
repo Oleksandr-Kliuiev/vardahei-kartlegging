@@ -66,7 +66,7 @@ export async function forgetInterviews(
 
 /** After a restore: conversations deleted on request are deleted again. */
 export async function applyInterviewLedger(
-  tx: Db & Pick<Prisma.TransactionClient, 'clientHighlight'>,
+  tx: Db & Pick<Prisma.TransactionClient, 'clientHighlight' | 'clientReport' | '$queryRaw'>,
 ): Promise<number> {
   const requests = await tx.deletionRequest.findMany({
     where: { scope: 'client' },

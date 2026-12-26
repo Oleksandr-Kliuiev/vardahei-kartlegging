@@ -5,6 +5,7 @@
 // k = 3 («For få svar til å vise tal»). Revoking the link stops the big screen. 360 and 1280 px,
 // light and dark; nothing leaves the site; the key never travels in a URL the server sees.
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { ORIGIN } from './global-setup.js';
 import { login, state } from './support.js';
 
 const today = () =>
@@ -87,12 +88,12 @@ test('admin opens a question → three phones answer → close → show → bars
   await page.getByRole('button', { name: 'Lag live-spørsmål' }).click();
   await expect(page.getByTestId('live-lenkje')).toBeVisible();
   const phones = (await page.getByTestId('live-lenkje').textContent())!;
-  expect(phones).toMatch(/^http:\/\/127\.0\.0\.1:3100\/r\?c=[A-Za-z0-9_-]{22}$/);
+  expect(phones).toMatch(new RegExp(`^${ORIGIN}/r\\?c=[A-Za-z0-9_-]{22}$`));
 
   // The presenter link, shown once; the big screen opens without a login.
   await page.getByRole('button', { name: 'Lag lenkje til storskjermen' }).click();
   const presenterLink = (await page.getByTestId('storskjerm-lenkje').textContent())!;
-  expect(presenterLink).toMatch(/^http:\/\/127\.0\.0\.1:3100\/p#t=[A-Za-z0-9_-]{43}$/);
+  expect(presenterLink).toMatch(new RegExp(`^${ORIGIN}/p#t=[A-Za-z0-9_-]{43}$`));
   const key = presenterLink.split('#t=')[1]!;
   const screenContext = await browser.newContext({
     viewport: { width: 1280, height: 720 },
@@ -104,7 +105,7 @@ test('admin opens a question → three phones answer → close → show → bars
   await expect(screen.locator('.storskjerm h1')).toHaveText('Svar på mobilen');
   await expect(screen.locator('.qr-kode svg')).toBeVisible();
   await expect(screen.locator('.samband')).toHaveText('Tilkopla');
-  expect(screen.url()).toBe('http://127.0.0.1:3100/p');
+  expect(screen.url()).toBe(`${ORIGIN}/p`);
   await screen.screenshot({ path: info.outputPath('storskjerm-1280-light-start.png') });
 
   // The admin opens question 1; the phones see it.

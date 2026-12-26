@@ -17,7 +17,7 @@ export type Value = string | boolean | null;
 
 const DELAY = 700;
 const RETRY = 4000;
-const TEXT = new Set(['title', 'action', 'comment', 'note', 'intro']);
+const TEXT = new Set(['title', 'action', 'comment', 'note']);
 const backupKey = (client: string) => `varde:rapport:${client}`;
 const isText = (key: Key) => TEXT.has(key.slice(key.lastIndexOf(':') + 1));
 /** One change kept in the tab; `sent`: what went out without an answer (see `maybe`). */
@@ -40,7 +40,7 @@ export type SaveState =
 
 /** Every field of the report as the server has it. */
 export function serverValues(r: Report): Record<Key, Value> {
-  const out: Record<Key, Value> = { 'r:tone': r.report.tone, 'r:intro': r.report.intro };
+  const out: Record<Key, Value> = { 'r:tone': r.report.tone };
   for (const [s, on] of Object.entries(r.report.sections)) out[`r:${s}`] = on;
   for (const i of r.items) {
     const k = (f: string) => `i:${i.id}:${f}`;

@@ -4,78 +4,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { KundeRapport } from '../src/kunde-rapport.js';
-import type { Report, ReportItem } from '../src/rapport-models.js';
+import type { Report } from '../src/rapport-models.js';
 import { Toasts } from '../src/shell.js';
+import { C, funna, rapport as report } from './rapport-felles.js';
 import { mount, pending, settle } from './support.js';
-
-const C = '11111111-1111-4111-8111-111111111111';
-const item = (n: number, over: Partial<ReportItem> = {}): ReportItem => ({
-  id: `i${n}`,
-  highlight: `h${n}`,
-  kind: 'finding',
-  origin: 'runde',
-  level: 'kritisk',
-  included: true,
-  available: true,
-  area: 'innlogging',
-  due: 'no',
-  title: `Funn ${n}`,
-  title_default: `Funn ${n}`,
-  action: `Tiltak ${n}`,
-  comment: `Kommentar ${n}`,
-  note: '',
-  status: 'godkjend',
-  stale: false,
-  from: 'mal',
-  length: 'kort',
-  approved: { by: 'Kari', at: '2026-12-08T10:00:00.000Z' },
-  ...over,
-});
-let visit = 0;
-function report(over: Partial<Report['report']> = {}): Report {
-  visit += 1;
-  return {
-    client: { id: `${C}-s${visit}`, name: 'ZZ Test AS' },
-    report: {
-      id: 'r1',
-      sections: {
-        samandrag: true,
-        tal: true,
-        endring: true,
-        tiltak: true,
-        funn: true,
-        bra: true,
-        uvisst: true,
-        vidare: true,
-        grunnlag: true,
-      },
-      tone: 'kort',
-      read: { by: 'Kari', at: '2026-12-08T10:00:00.000Z' },
-      mark: 'ark-1',
-      version: over.exported ? 4 : null,
-      exported: null,
-      sent: null,
-      rev: 1,
-      number: 1,
-      intro: '',
-      has: { endring: false, uvisst: false },
-      ...over,
-    },
-    items: [item(1), item(2, { level: 'ok', area: 'backup' })],
-    sheet: {
-      title: 'IT-status for ZZ Test AS',
-      meta: 'ZZ Test AS · Desember 2026',
-      samandrag: null,
-      tal: null,
-      tiltak: null,
-      funn: null,
-      bra: null,
-      grunnlag: null,
-      footer: ['Vardahei IT', 'Side 1'],
-      print: false,
-    },
-  };
-}
 
 let data: Report;
 let sprak: object = {};
@@ -111,6 +43,7 @@ beforeEach(() => {
         return Promise.resolve(new Response(JSON.stringify({ value: null })));
       }
       if (url === '/api/admin/sprak') return Promise.resolve(new Response(JSON.stringify(sprak)));
+      if (url.includes('/findings')) return Promise.resolve(Response.json(funna([])));
       return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
     }),
   );
@@ -145,36 +78,16 @@ async function press(b: HTMLButtonElement) {
   await settle();
 }
 
-describe('the builder in the portal’s words (2.28)', () => {
-  it('says the level of each card in the default set', async () => {
-    data = report();
-    const div = await open();
-    const cards = [...div.querySelectorAll('.bk')];
-    expect(cards.map((c) => c.querySelector('.bk-meta .vmerke')?.textContent)).toEqual([
-      'Må følgjast opp',
-      'I orden',
-    ]);
-    const level = div.querySelector<HTMLSelectElement>('select[aria-label="Nivå: Funn 1"]')!;
-    expect([...level.options].map((o) => o.textContent)).toEqual([
-      'Må følgjast opp',
-      'Bør rettast',
-      'I orden',
-    ]);
-    expect(div.textContent).toContain(
-      'Det som må følgjast opp eller bør rettast, samla per område.',
-    );
-  });
-
-  it('another set names its words in the cards, the choice of level and the sections', async () => {
+describe('the panel in the portal’s words (2.28)', () => {
+  it('another set names its words on the findings and in the choice of level', async () => {
     sprak = { ordsett: 'farge' };
     data = report();
     const div = await open();
-    expect(div.querySelector('.bk-meta .vmerke')?.textContent).toBe('Raud');
-    expect(div.querySelector('.bk-meta .vmerke')?.className).toBe('vmerke raud');
-    const level = div.querySelector<HTMLSelectElement>('select[aria-label="Nivå: Funn 1"]')!;
+    expect(div.querySelector('.ri-rad .vmerke')?.textContent).toBe('Raud');
+    expect(div.querySelector('.ri-rad .vmerke')?.className).toBe('vmerke raud');
+    await press(div.querySelector<HTMLButtonElement>('.ri-opne')!);
+    const level = div.querySelector<HTMLSelectElement>('#rp-i1-niva')!;
     expect([...level.options].map((o) => o.textContent)).toEqual(['Raud', 'Gul', 'Grøn']);
-    expect(div.textContent).toContain('Det som er merkt «Raud» eller «Gul», samla per område.');
-    expect(div.textContent).toContain('Det som er merkt «Grøn». Kunden skal sjå det òg.');
   });
 });
 
@@ -186,12 +99,10 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(buttonOf(div, 'Merk som sendt')).toBeUndefined();
   });
 
-  it('labels an earlier delivery separately when a draft has been added', async () => {
-    const at = { by: 'Test', at: '2026-12-08T10:00:00.000Z' };
-    data = report({ sent: at, exported: at });
-    data.items.push(item(3, { status: 'utkast', approved: null }));
+  it('labels an earlier delivery separately when the report has changed since', async () => {
+    data = report({ previous_sent_at: '2026-12-08T10:00:00.000Z', read: null });
     const div = await open();
-    expect(div.textContent).toContain('Førre versjon send 8. des. 2026');
+    expect(div.textContent).toContain('Kunden har versjonen du sende 8. des. 2026.');
     expect(div.querySelector('.klar-sendt')).toBeNull();
     expect(buttonOf(div, 'Lagre som PDF')!.disabled).toBe(true);
   });
@@ -199,7 +110,7 @@ describe('«Merk som sendt» (2.29)', () => {
     data = report({ exported: { by: 'Kari', at: '2026-12-09T10:00:00.000Z' } });
     const div = await open();
     const line = () => div.querySelector<HTMLElement>('.klar-sendt')!;
-    expect(line().querySelector('[role="status"]')?.textContent).toBe('Ikkje sendt');
+    expect(line().querySelector('[role="status"]')?.textContent).toBe('Versjon 4 · ikkje sendt');
     const mark = buttonOf(div, 'Merk som sendt')!;
     mark.focus();
     await press(mark);
@@ -208,14 +119,16 @@ describe('«Merk som sendt» (2.29)', () => {
       method: 'PUT',
       body: { sent: true, version: 4, seen: 'ark-1' },
     });
-    expect(line().querySelector('[role="status"]')?.textContent).toBe('Sendt 10. desember');
+    expect(line().querySelector('[role="status"]')?.textContent).toBe(
+      'Versjon 4 · sendt 10. desember',
+    );
     const undo = buttonOf(div, 'Angre')!;
     expect(undo).toBe(mark);
     expect(document.activeElement).toBe(undo);
     expect(undo.getAttribute('aria-label')).toBe('Angre at rapporten er sendt');
     await press(undo);
     expect(sent.at(-1)?.body).toEqual({ sent: false, version: 4, seen: 'ark-1' });
-    expect(line().querySelector('[role="status"]')?.textContent).toBe('Ikkje sendt');
+    expect(line().querySelector('[role="status"]')?.textContent).toBe('Versjon 4 · ikkje sendt');
   });
 
   it('stays open while the report is read again in the background: no click is lost', async () => {
@@ -233,7 +146,7 @@ describe('«Merk som sendt» (2.29)', () => {
     answer.release();
     await settle();
     expect(div.querySelector('.klar-sendt [role="status"]')?.textContent).toBe(
-      'Sendt 10. desember',
+      'Versjon 4 · sendt 10. desember',
     );
   });
 
@@ -245,6 +158,8 @@ describe('«Merk som sendt» (2.29)', () => {
     expect(div.querySelector('.toasts')?.textContent).toContain(
       'Lagre rapporten som PDF før du merkar han som sendt.',
     );
-    expect(div.querySelector('.klar-sendt [role="status"]')?.textContent).toBe('Ikkje sendt');
+    expect(div.querySelector('.klar-sendt [role="status"]')?.textContent).toBe(
+      'Versjon 4 · ikkje sendt',
+    );
   });
 });

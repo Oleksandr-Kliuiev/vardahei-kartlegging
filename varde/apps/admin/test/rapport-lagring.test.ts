@@ -204,16 +204,16 @@ describe('report drafts when following source links', () => {
     const store = new RapportLagring('synthetic');
     const read = vi.fn();
     store.onSaved = read;
-    const fields = { 'r:intro': '', ...initial };
+    const fields = initial;
     store.sync(fields, { id: 'r', rev: 1, number: 1 });
-    store.set('r:intro', 'Takk for sist.');
+    store.set(other, 'Takk for sist.');
     expect(await store.flush()).toBe(false);
     // It says which report it was written in, and the page is read again.
-    expect(send.mock.calls[0]?.[0]).toBe('/api/admin/clients/synthetic/report?report=1');
+    expect(send.mock.calls[0]?.[0]).toBe('/api/admin/clients/synthetic/report/items/item');
     expect(read).toHaveBeenCalled();
-    expect(store.text('r:intro')).toBe('Takk for sist.');
-    store.sync({ 'r:intro': '' }, { id: 'r', rev: 2, number: 2 });
-    expect(store.text('r:intro')).toBe('');
+    expect(store.text(other)).toBe('Takk for sist.');
+    store.sync({ [other]: '' }, { id: 'r', rev: 2, number: 2 });
+    expect(store.text(other)).toBe('');
     expect(store.lost).toEqual(['Takk for sist.']);
     expect(await store.flush()).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);

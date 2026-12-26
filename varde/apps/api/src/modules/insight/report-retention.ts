@@ -7,8 +7,12 @@
 // is in the ledger export, so a restore deletes them (and their items) again. The pattern of
 // insight-retention.ts; it runs before the highlights go, so the items are still there to count.
 import type { Prisma } from '@prisma/client';
+import { Uint8ArrayReader, type ZipWriter } from '@zip.js/zip.js';
 import type { DeletionPreview } from '../retention/deletion-preview.js';
+import { type DocNode, plain } from '@varde/schema/report-doc';
 import { csv } from '../exports/csv.js';
+import { picturesOf } from './report-doc-clean.js';
+import { docOf } from './report-doc-compose.js';
 import { NAAR, OMR } from './report-input.js';
 import { keptOf } from './report-versions.js';
 
@@ -123,6 +127,34 @@ export async function reportCsv(db: Pick<Db, 'clientReportItem'>, client: string
   );
 }
 
+/** What a document says, a row per block: the part it stands in, what it is about and the text. */
+function textsOf(doc: DocNode): [part: string, title: string, text: string][] {
+  let [part, group] = ['', ''];
+  const child = (n: DocNode, key: string) => n.content?.find((c) => c.attrs?.key === key);
+  return (doc.content ?? []).flatMap((n): [string, string, string][] => {
+    const said = plain(n).trim();
+    if (!said) return [];
+    if (n.type === 'heading') {
+      if (n.attrs?.level === 1) return [['Tittel', '', said]];
+      if (n.attrs?.level === 2) [part, group] = [said, ''];
+      else group = said;
+      return [];
+    }
+    if (n.type === 'paragraph' && n.attrs?.stil === 'gruppe') {
+      group = said;
+      return [];
+    }
+    const where = [part, group].filter(Boolean).join(' · ');
+    if (n.type === 'rad') return [[where, plain(child(n, 'v')), plain(child(n, 'h'))]];
+    if (n.type === 'funn') {
+      const title = child(n, 't');
+      const rest = { ...n, content: n.content?.filter((c) => c !== title) ?? [] };
+      return [[where, plain(title), plain(rest)]];
+    }
+    return [[where, '', said]];
+  });
+}
+
 /** `sende-rapportar.csv` of a handover: every version of the report that was sent, as the client was given it, a
  * row per text. A version that was only saved is no document of the client's. */
 export async function sentReportsCsv(
@@ -142,63 +174,36 @@ export async function sentReportsCsv(
     ];
     // One from before sheets were kept: that it was sent is still a fact.
     if (!sheet) return [[...at, '', '', '']];
-    const row = (part: string, title: string, text: string) => [...at, part, title, text];
-    return [
-      row('Tittel', sheet.title, sheet.meta),
-      ...(sheet.intro ? [row('Innleiing', '', sheet.intro)] : []),
-      ...(sheet.samandrag ? [row('Samandrag', '', sheet.samandrag)] : []),
-      ...(sheet.tal
-        ? [
-            row(
-              'Nøkkeltal',
-              sheet.tal.zone_label,
-              [sheet.tal.zone_word, sheet.tal.zone_note].filter(Boolean).join(' · '),
-            ),
-            ...(sheet.tal.respondents === null
-              ? []
-              : [row('Nøkkeltal', 'Svar frå tilsette', String(sheet.tal.respondents))]),
-            row('Nøkkeltal', 'Punkt å følgje opp', String(sheet.tal.follow)),
-          ]
-        : []),
-      ...(sheet.kontroll ?? []).map((k) =>
-        row(
-          'Dette kontrollerte vi',
-          k.area,
-          `I orden: ${k.ok}. Avvik: ${k.avvik}. Ikkje kontrollert: ${k.ukjent}.`,
-        ),
-      ),
-      ...(sheet.endring
-        ? [
-            row('Sidan førre rapport', '', sheet.endring.line),
-            ...sheet.endring.rows.map((r) =>
-              row(
-                'Sidan førre rapport',
-                r.what,
-                `${r.before} (${r.before_when}), no ${r.now} (${r.now_when}): ${r.word}`,
-              ),
-            ),
-            ...(sheet.endring.note ? [row('Sidan førre rapport', '', sheet.endring.note)] : []),
-            ...sheet.endring.points.map((p) =>
-              row(
-                'Sidan førre rapport',
-                p.title,
-                [p.word, p.now, p.where && `«${p.where}»`].filter(Boolean).join(' · '),
-              ),
-            ),
-          ]
-        : []),
-      ...(sheet.tiltak ?? []).map((t) =>
-        row('Prioriterte tiltak', `${t.due} · ${t.area}`, t.action),
-      ),
-      ...(sheet.funn ?? []).flatMap((g) =>
-        g.blocks.map((b) => row(g.title, b.title, b.comment ?? '')),
-      ),
-      ...(sheet.bra ?? []).map((b) => row('Dette fungerer bra', b.title, b.comment ?? '')),
-      ...(sheet.orden ?? []).map((t) => row('Dette fungerer bra', '', t)),
-      ...(sheet.uvisst ?? []).map((t) => row('Ikkje kontrollert', '', t)),
-      ...(sheet.vidare ? [row('Vegen vidare', '', sheet.vidare.text)] : []),
-      ...(sheet.grunnlag ? [row('Grunnlaget for rapporten', '', sheet.grunnlag)] : []),
-    ];
+    return textsOf(sheet.doc ?? docOf(sheet)).map((said) => [...at, ...said]);
   });
   return csv(['Versjon', 'Lagra', 'Sendt', 'Del', 'Tittel', 'Tekst'], rows);
+}
+
+/** The pictures of the reports that were sent (2.43), beside `sende-rapportar.csv`: the client has them in the PDF.
+ * One that was only tried in a draft stays here. */
+export async function handoverPictures(
+  db: Pick<Prisma.TransactionClient, 'clientReportExport' | 'clientReportImage'>,
+  client: string,
+  zip: Pick<ZipWriter<unknown>, 'add'>,
+): Promise<number> {
+  const sent = await db.clientReportExport.findMany({
+    where: { report: { client_id: client }, sent_at: { not: null } },
+    select: { sheet: true },
+  });
+  const ids = [
+    ...new Set(
+      sent.flatMap((v) => {
+        const doc = keptOf(v.sheet)?.sheet.doc;
+        return doc ? picturesOf(doc) : [];
+      }),
+    ),
+  ];
+  // One at a time: they are read as they are sent.
+  for (const id of ids) {
+    const row = await db.clientReportImage.findFirst({
+      where: { id, report: { client_id: client } },
+    });
+    if (row) await zip.add(`rapportbilete/${id}.${row.format}`, new Uint8ArrayReader(row.bytes));
+  }
+  return ids.length;
 }

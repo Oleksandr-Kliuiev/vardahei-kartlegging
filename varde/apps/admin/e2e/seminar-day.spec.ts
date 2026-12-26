@@ -6,6 +6,7 @@
 // 1280 px, light and dark, no sideways scroll.
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { ORIGIN } from './global-setup.js';
 import { login, state } from './support.js';
 
 const today = () => {
@@ -183,7 +184,7 @@ test('seminar with clients → /s → live with three phones → survey after �
   await expect(links).toHaveCount(2);
   const urls = await Promise.all([0, 1].map((i) => links.nth(i).inputValue()));
   const codes = urls.map((u) => new URL(u).searchParams.get('c')!);
-  expect(urls.every((u) => u.startsWith('http://127.0.0.1:3100/r?c='))).toBe(true);
+  expect(urls.every((u) => u.startsWith(`${ORIGIN}/r?c=`))).toBe(true);
   await expect(page.getByTestId('steg-etter')).toContainText(`${s.mark}-etter`);
   await expect(page.getByTestId('steg-etter')).toContainText('Open til 1. juni');
   await wizard.getByRole('button', { name: 'Lukk' }).click();

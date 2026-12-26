@@ -186,8 +186,8 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
 
   // The items of the review are in the client report, approved with the words that were read.
   await page.goto(`/admin/clients/${id}/rapport`);
-  await expect(page.getByRole('region', { name: 'Klar til sending' })).toContainText(
-    'Ingen utkast ventar',
+  await expect(page.getByRole('region', { name: 'Klar til sending' })).not.toContainText(
+    'å sjå på først',
   );
   await expect(page.locator('.kr-ark').first()).toContainText('Dette kontrollerte vi');
   await expect(page.locator('.kr-ark').first()).toContainText('ein teknisk gjennomgang');

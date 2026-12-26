@@ -215,7 +215,7 @@ describe('«Rapport»', () => {
     await call('PUT', `/api/admin/clients/${daco}/report/items/${item.id}`, {
       field: 'comment',
       value: 'Skriven for hand.',
-      expect: '',
+      expect: item.comment,
     });
     expect((await off(item.highlight)).json()).toEqual({ on: false });
     expect((await report()).items[0]).toMatchObject({
@@ -289,7 +289,7 @@ describe('«Til rapport og plan»', () => {
     await call('PUT', `/api/admin/clients/${daco}/report/items/${item.id}`, {
       field: 'comment',
       value: 'Eit utkast ingen har lese.',
-      expect: '',
+      expect: item.comment,
     });
     const now = (await view()).rows.find((r) => r.key === row.key)!;
     const first = await take([measure(now, 'Tiltak éin.')]);
@@ -336,7 +336,7 @@ describe('«Til rapport og plan»', () => {
     await call('PUT', `/api/admin/clients/${daco}/report/items/${item.id}`, {
       field: 'action',
       value: 'Skrive av ein annan.',
-      expect: '',
+      expect: item.action,
     });
     expect((await take([measure(seen, 'Mitt tiltak.')])).statusCode).toBe(409);
     expect((await report()).items[0]!.action).toBe('Skrive av ein annan.');
@@ -392,10 +392,10 @@ describe('«Til rapport og plan»', () => {
     await call('PUT', `/api/admin/clients/${daco}/report/items/${item.id}`, {
       field: 'comment',
       value: 'Feil punkt.',
-      expect: '',
+      expect: item.comment,
     });
     const { saved, highlight } = find(await view(), row.key);
-    expect(saved!.fields).toBe('kommentar');
+    expect(saved!.fields).toContain('kommentar');
     const url_ = `/api/admin/clients/${daco}/highlights/${highlight}`;
     expect((await call('DELETE', url_)).statusCode).toBe(409);
     const gone = await call('DELETE', `${url_}?confirm=${encodeURIComponent(saved!.version)}`);

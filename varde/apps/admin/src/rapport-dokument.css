@@ -1,0 +1,140 @@
+/* The sheet of a report (2.43): paper, the same values whatever the theme of the portal. The editor, the print and a
+   version that is kept are drawn with it, and the action plan's sheet (tiltaksplan-ark.tsx) shares its frame. */
+.kr-ark {
+  --ark-ink: #242729; --ark-sterk: #15171a; --ark-svak: #5f6266; --ark-line: #e1e4e7; --ark-grunn: #f1f3f4; --ark-blaa: #236e91;
+  color-scheme: light; background: #fff; color: var(--ark-ink); border-radius: 6px; box-shadow: var(--shadow-3); padding: 40px 44px 32px;
+  font-size: 13px; line-height: 1.5; min-height: 720px; overflow-wrap: anywhere; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.kr-ark :is(p, h2, h3, h4, ul, ol, figure) { margin: 0; }
+.kr-ark :is(h2, h3, h4, b, strong) { color: var(--ark-sterk); }
+.kr-ark :is(.d-farge, a) :is(b, strong) { color: inherit; }
+.kr-ark > * + * { margin-top: 8px; }
+.kr-ark h2 { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 780; }
+.kr-ark h3 { font-size: 15px; line-height: 1.35; font-weight: 740; }
+.kr-ark h4 { font-size: 12px; font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ark-blaa); font-weight: 600; }
+.kr-ark > h2 { margin-top: 16px; }
+.kr-ark > h2 + .d-liten { margin-top: 4px; }
+.kr-ark > h3 { margin-top: 22px; }
+.kr-ark > h4 { margin-top: 14px; }
+.kr-ark > :is(h3, h4) + * { margin-top: 6px; }
+.kr-ark > *:first-child { margin-top: 0; }
+.kr-ark [data-just='midt'] { text-align: center; }
+.kr-ark [data-just='hogre'] { text-align: end; }
+.kr-ark :is(ul, ol) { padding-left: 20px; }
+.kr-ark li + li { margin-top: 3px; }
+.kr-ark hr { border: 0; border-top: 1px solid #c9cdd1; margin-block: 14px 6px; }
+.kr-ark a { color: var(--ark-blaa); text-underline-offset: 2px; }
+.kr-ark .d-liten, .kr-ark .d-kjelde { font-size: 12px; color: var(--ark-svak); }
+.kr-ark .d-stor { font-size: 19px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kr-ark .d-stor :is(b, strong) { font-weight: inherit; }
+.kr-ark .d-gruppe { padding: 7px 8px 6px; font-size: 12.5px; background: var(--ark-grunn); border-radius: 2px; }
+.kr-ark > .d-gruppe { margin-top: 12px; }
+.kr-ark > :is(h3, p) + .d-gruppe { margin-top: 8px; }
+
+.d-logo { padding-bottom: 10px; border-bottom: 2px solid var(--ark-blaa); }
+.d-logo img { height: 20px; width: auto; display: block; }
+.a-fot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ark-svak); padding-top: 10px; border-top: 1px solid var(--ark-line); }
+.kr-ark > .a-fot { margin-top: 24px; }
+
+/* Figures side by side; they stand on one line also where one label takes two. */
+.a-boksar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.kr-ark > .a-boksar { margin-top: 14px; }
+.a-boks { padding: 10px 12px; border-radius: 6px; background: var(--ark-grunn, #f1f3f4); display: grid; gap: 2px; align-content: start; }
+.kr-ark .a-boks .d-liten { color: #4b4f53; }
+@media (min-width: 641px) {
+  .kr-ark:not(.plan-ark) .a-boksar { grid-template-rows: repeat(5, auto); gap: 0 8px; }
+  .kr-ark:not(.plan-ark) .a-boks { grid-row: span 5; grid-template-rows: subgrid; row-gap: 2px; }
+}
+.d-boks { padding: 12px 14px; border-radius: 6px; }
+.d-boks > * + * { margin-top: 6px; }
+.kr-ark > .d-boks { margin-top: 12px; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='graa'] { background: #f1f3f4; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='blaa'] { background: #e4f2fa; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='gron'] { background: #e3f4ea; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='gul'] { background: #fdf3d3; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='oransje'] { background: #fde6d6; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='raud'] { background: #fbe0dd; }
+.kr-ark :is(.a-boks, .d-boks)[data-farge='lyng'] { background: #f0e9f9; }
+
+/* Two columns: a measure, or how something was and is */
+.a-rad { display: grid; grid-template-columns: minmax(0, 1fr) 31%; gap: 4px 16px; padding: 7px 8px; border-bottom: 1px solid var(--ark-line); font-size: 12.5px; }
+.kr-ark > .a-rad { margin-top: 0; }
+.kr-ark > :not(.a-rad, .d-gruppe) + .a-rad { margin-top: 6px; border-top: 1px solid var(--ark-line); }
+.a-rad p + p { margin-top: 1px; }
+
+/* A finding: its level as a dot, with the word for it in the line under the title */
+.a-funn { position: relative; padding: 9px 0 9px 18px; border-top: 1px solid var(--ark-line); }
+.kr-ark > .a-funn { margin-top: 0; }
+.kr-ark > :not(.a-funn) + .a-funn { margin-top: 4px; padding-top: 4px; border-top-color: transparent; }
+.a-funn[data-nivaa]::before { content: ''; position: absolute; left: 0; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: #9aa0a5; }
+.kr-ark > :not(.a-funn) + .a-funn::before { top: 9px; }
+.a-funn[data-nivaa='kritisk']::before { background: #b8322c; }
+.a-funn[data-nivaa='bor']::before { background: #e2ad12; }
+.a-funn[data-nivaa='ok']::before { background: #2c8a5a; }
+.a-kom { margin-top: 2px; }
+.a-kom > * + *, .a-funn > p + p:not(.d-kjelde) { margin-top: 6px; }
+
+.d-tabell, .a-tabell { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.kr-ark :is(.d-tabell, .a-tabell) { min-width: 0; }
+.kr-ark .d-tabell { table-layout: fixed; }
+:is(.d-tabell, .a-tabell) :is(th, td) { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--ark-line, #e1e4e7); }
+:is(.d-tabell, .a-tabell) th { font-size: 12px; font-weight: 600; background: #f1f3f4; }
+.kr-ark :is(.d-tabell, .a-tabell) th { color: var(--ark-svak); }
+.a-tabell-boks { overflow-x: auto; }
+.a-tabell td:first-child { white-space: nowrap; font-weight: 650; color: #15171a; }
+.kr-ark .a-tabell td:nth-child(2) { overflow-wrap: break-word; }
+
+.d-bilete { display: block; }
+.d-bilete img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+.d-bilete[data-just='midt'] img { margin-inline: auto; }
+.d-bilete[data-just='hogre'] img { margin-inline-start: auto; }
+.d-bilete figcaption { margin-top: 4px; font-size: 12px; color: var(--ark-svak); }
+.kr-ark > .d-bilete { margin-top: 12px; }
+
+.d-farge[data-farge='graa'] { color: #5f6266; } .d-farge[data-farge='blaa'] { color: #1b6284; } .d-farge[data-farge='gron'] { color: #17683f; }
+.d-farge[data-farge='gul'] { color: #7a4d08; } .d-farge[data-farge='oransje'] { color: #9a430d; } .d-farge[data-farge='raud'] { color: #a3262a; } .d-farge[data-farge='lyng'] { color: #624581; }
+.d-marker { padding-inline: 2px; border-radius: 3px; color: inherit; background: #fdeeb0; }
+.d-marker[data-farge='graa'] { background: #e4e6e9; } .d-marker[data-farge='blaa'] { background: #cfe8f6; } .d-marker[data-farge='gron'] { background: #cdebd9; }
+.d-marker[data-farge='oransje'] { background: #fbd6bd; } .d-marker[data-farge='raud'] { background: #f7cdc8; } .d-marker[data-farge='lyng'] { background: #e2d3f6; }
+
+/* The action plan's own parts of the frame */
+.ark-hovud { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: #5f6266; padding-bottom: 10px; border-bottom: 2px solid #236e91; }
+.ark-hovud img { height: 20px; width: auto; display: block; }
+.kr-ark .a-meta { font-size: 12.5px; color: #5f6266; margin-top: 4px; }
+.a-boks > span { font-size: 12px; color: #5f6266; }
+.a-boks > b { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.a-merknad { font-size: 12px; color: #5f6266; }
+
+@media screen and (max-width: 640px) {
+  .kr-ark { padding: 24px 18px; min-height: 0; }
+  .a-boksar { grid-auto-flow: row; }
+  .a-rad { grid-template-columns: minmax(0, 1fr); }
+  .a-tabell thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .a-tabell, .a-tabell tbody, .a-tabell tr, .a-tabell td { display: block; }
+  .a-tabell tr { padding: 8px 0; border-bottom: 1px solid #e4e6e9; }
+  .a-tabell td { padding: 0; border: 0; }
+  .a-tabell td:nth-child(2) { font-size: 12px; color: #5f6266; }
+}
+
+/* Print and PDF: only the sheet, A4, light. */
+.rapport-utskrift { display: none; }
+@page { size: A4; margin: 15mm 16mm 16mm; }
+@page kr-ark { @bottom-right { content: "Side " counter(page) " av " counter(pages); font-family: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", sans-serif; font-size: 8.5pt; color: #5d6063; } }
+@media print {
+  /* A dark theme colours the margins of the paper too. */
+  :root { color-scheme: light !important; }
+  body:has(.rapport-utskrift) { background: #fff !important; }
+  body:has(.rapport-utskrift) :is(.sidemeny, .rom-topp, .rom-tilbake, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rapport-ferdig, .rapport-tapt, .rapport-versjon, .rom-ny, .sm-dlg-slor, .nedtrekk, [role='alert'], [role='status']) { display: none !important; }
+  body:has(.rapport-utskrift) :is(.skal, .side, main) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
+  .rapport-utskrift { display: block; }
+  /* The browser's own print, before the report is made ready: better said than an empty page. */
+  .rapport-utskrift:empty::before { content: 'Rapporten er ikkje klargjord. Bruk «Lagre som PDF» på sida.'; font: 14px var(--font); color: #242729; }
+  .kr-ark { page: kr-ark; }
+  .rapport-utskrift .kr-ark { box-shadow: none; padding: 0; min-height: 0; border-radius: 0; }
+  .rapport-utskrift :is(.a-rad, .a-funn, .a-boksar, .d-boks, .d-bilete, tr, li) { break-inside: avoid; }
+  .rapport-utskrift :is(h2, h3, h4, .d-gruppe) { break-after: avoid; }
+  /* The foot never stands alone on a page of its own. */
+  .rapport-utskrift .a-fot { break-before: avoid; break-inside: avoid; }
+  .rapport-utskrift .d-sideskift { break-after: page; height: 0; margin: 0; overflow: hidden; }
+  .rapport-utskrift .d-bilete figcaption:empty { display: none; }
+}

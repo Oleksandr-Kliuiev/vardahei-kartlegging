@@ -84,7 +84,11 @@ it('asks about text in another tab, and leaves nothing of it', async () => {
   expect(heard.at(-1)).toEqual({ type: 'out', who: 'kari', asked: true });
   expect(sessionStorage.length).toBe(0);
   // The tab that signs out hears its own words: it says nothing about «another tab» on its way out.
-  expect(view.div.querySelector('h1')?.textContent).toBe('Rundar');
+  // The page is a file of its own: on a busy machine it comes a little later.
+  await vi.waitFor(async () => {
+    await settle();
+    expect(view?.div.querySelector('h1')?.textContent).toBe('Rundar');
+  });
 });
 
 it('text in this tab only: nobody has said that what another one holds may go', async () => {

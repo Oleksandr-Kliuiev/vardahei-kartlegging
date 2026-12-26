@@ -73,6 +73,7 @@ const WHAT: Record<string, string> = {
   'insight.report.read': 'Rapport lesen gjennom',
   'insight.report.export': 'Rapport lagra som PDF',
   'insight.report.print': 'Rapport henta for utskrift',
+  'insight.report.image': 'Bilete lagt til i rapport',
   'insight.report.new': 'Ny kunderapport starta',
   'insight.report.back': 'Førre kunderapport henta fram att',
   'insight.report.sent': 'Samla kunderapport merkt som sendt',

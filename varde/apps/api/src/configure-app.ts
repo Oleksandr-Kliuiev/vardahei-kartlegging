@@ -20,10 +20,11 @@ export async function configureApp<T extends NestFastifyApplication>(app: T): Pr
   registerRequestLog(app.getHttpAdapter().getInstance());
   const http = app.getHttpAdapter().getInstance();
   registerOriginGuard(http);
-  // Stream the one upload route only. The guard runs before any file is
+  // Stream the two upload routes only. The guard runs before any file is
   // buffered, and ordinary JSON endpoints keep Fastify's usual body limit.
   http.addContentTypeParser('application/vnd.varde.document', (req, stream, done) => {
-    if (req.method !== 'POST' || !/^\/api\/admin\/clients\/[\da-f-]+\/documents$/i.test(req.url))
+    const upload = /^\/api\/admin\/clients\/[\da-f-]+\/(?:documents|report\/images)$/i;
+    if (req.method !== 'POST' || !upload.test(req.url))
       return done(new UnsupportedMediaTypeException('Ugyldig filtype.'));
     done(null, stream);
   });

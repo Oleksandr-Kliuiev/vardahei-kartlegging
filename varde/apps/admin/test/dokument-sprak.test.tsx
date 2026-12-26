@@ -4,8 +4,6 @@
 // with its number under the word.
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RapportArk } from '../src/rapport-ark.js';
-import type { Sheet } from '../src/rapport-models.js';
 import type { Counts, Referat } from '../src/samtale-models.js';
 import { Ark, ReferatPage } from '../src/samtale-referat.js';
 import { button, mount, settle } from './support.js';
@@ -178,55 +176,5 @@ describe('«Merk som sendt» on the referat page', () => {
   it('a referat already marked says when', async () => {
     await page(referat({ referat_sent_at: '2026-12-04T12:00:00.000Z' }));
     expect(view!.div.querySelector('.sm-sendt')!.textContent).toContain('Sendt 4. desember');
-  });
-});
-
-describe('the sheet of «Rapport»', () => {
-  const sheet = (tal: Sheet['tal']): Sheet => ({
-    title: 'IT-status for ZZ Test AS',
-    meta: 'ZZ Test AS · Desember 2026',
-    samandrag: null,
-    tal,
-    tiltak: null,
-    funn: null,
-    bra: null,
-    grunnlag: null,
-    footer: ['Vardahei IT', 'IT-status · ZZ Test AS'],
-    print: true,
-    sprak: { ordsett: 'handling', kunde: 'poeng' },
-  });
-  it('the zone tile says what the server composed: the label, the word and the number under it', () => {
-    view = mount(
-      <RapportArk
-        sheet={sheet({
-          zone: 1,
-          zone_label: 'Samla vurdering i kartlegginga',
-          zone_word: 'Bør rettast',
-          zone_note: '59 av 100 poeng',
-          respondents: 18,
-          follow: 3,
-        })}
-      />,
-    );
-    const tiles = [...view.div.querySelectorAll('.a-boks')].map((b) => b.textContent);
-    expect(tiles).toEqual([
-      'Samla vurdering i kartlegginga' + 'Bør rettast' + '59 av 100 poeng',
-      'Svar frå tilsette18',
-      'Punkt å følgje opp3',
-    ]);
-    view.close();
-    view = mount(
-      <RapportArk
-        sheet={sheet({
-          zone: 2,
-          zone_label: 'Sone i kartlegginga',
-          zone_word: 'Oransje',
-          zone_note: null,
-          respondents: null,
-          follow: 0,
-        })}
-      />,
-    );
-    expect(view.div.querySelector('.a-boks')!.textContent).toBe('Sone i kartleggingaOransje');
   });
 });

@@ -3,7 +3,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 
-/** Kinds of the table; `document` and `manual` are reserved for the report bank (2.25). */
+/** Kinds of the table. `document` is marked in the document (2.25), `manual` written in the report (2.43): neither
+ * is a mark of something the portal has found. */
 export const KINDS = ['theme', 'finding', 'interview', 'document', 'manual', 'tech'] as const;
 export type Kind = (typeof KINDS)[number];
 export const RESERVED: readonly Kind[] = ['document', 'manual'];
@@ -31,7 +32,7 @@ export type MarkInput = z.infer<typeof MarkInput>;
 export function parseMark(body: unknown): MarkInput {
   const kind = (body as { kind?: unknown } | null)?.kind;
   if (typeof kind === 'string' && (RESERVED as readonly string[]).includes(kind))
-    throw new BadRequestException('Høgdepunkt frå dokument og eigne høgdepunkt kjem seinare.');
+    throw new BadRequestException('Marker utdrag i dokumentet, og skriv eigne punkt i rapporten.');
   const r = MarkInput.safeParse(body);
   if (!r.success) throw new BadRequestException('Kontroller opplysningane.');
   return r.data;

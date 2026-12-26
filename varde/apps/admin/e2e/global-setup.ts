@@ -11,7 +11,9 @@ import type { FullConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { clientCertificate, MockOidc } from '../../api/test/support/mock-oidc.js';
 
-export const API_PORT = 3100;
+/** Another port, with a database of its own, lets parts of the suite run side by side. */
+export const API_PORT = Number(process.env.VARDE_E2E_PORT ?? 3100);
+export const ORIGIN = `http://127.0.0.1:${API_PORT}`;
 export const ADMIN_GROUP = '00000000-0000-4000-8000-00000000e2e0';
 const API_MAIN = fileURLToPath(new URL('./server.cjs', import.meta.url));
 
@@ -69,18 +71,21 @@ async function localHttps(port: number) {
 export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL (migrated) is required for e2e');
   const workspace = fileURLToPath(new URL('../../..', import.meta.url));
+  // Parts of the suite that run side by side share one build, made before them.
+  const built = process.env.VARDE_E2E_BUILT === '1';
   for (const args of [
     ['--filter', '@varde/api', 'db:migrate'],
     ['--filter', '@varde/api...', 'build'],
     ['--filter', '@varde/runner', 'build'],
     ['--filter', '@varde/admin', 'build'],
   ])
-    execFileSync('pnpm', args, { cwd: workspace, stdio: 'pipe' });
+    if (!built || args.includes('db:migrate'))
+      execFileSync('pnpm', args, { cwd: workspace, stdio: 'pipe' });
   const dir = mkdtempSync(resolve(tmpdir(), 'varde-admin-e2e-'));
   const cert = clientCertificate();
   const mock = new MockOidc(cert.certFile);
   await mock.start();
-  const apiUrl = `http://127.0.0.1:${API_PORT}`;
+  const apiUrl = ORIGIN;
   const publicUrl = config.projects[0]?.use.baseURL ?? apiUrl;
   const origin = new URL(publicUrl);
   const tls = origin.protocol === 'https:' ? await localHttps(Number(origin.port)) : null;
@@ -127,7 +132,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       response.writeHead(500).end();
     });
   });
-  await new Promise<void>((done) => control.listen(3101, '127.0.0.1', done));
+  await new Promise<void>((done) => control.listen(API_PORT + 1, '127.0.0.1', done));
   return async () => {
     tls?.close();
     tls?.closeAllConnections();

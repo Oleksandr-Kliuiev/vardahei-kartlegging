@@ -13,7 +13,7 @@ import { analyseRows, analyseCsv } from '../exports/analyse.js';
 import { csv } from '../exports/csv.js';
 import { handoverDocuments } from '../insight/documents-retention.js';
 import { highlightsCsv } from '../insight/insight-retention.js';
-import { reportCsv, sentReportsCsv } from '../insight/report-retention.js';
+import { handoverPictures, reportCsv, sentReportsCsv } from '../insight/report-retention.js';
 import { activitiesCsv, planCsv, techCsv } from '../plans/plan-retention.js';
 import { interviewsCsv } from '../interviews/interview-retention.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -144,6 +144,7 @@ export class HandoverService implements OnModuleDestroy {
     });
     for (const [name, text] of Object.entries(files)) await zip.add(name, new TextReader(text));
     const documents = await handoverDocuments(this.prisma, client.id, zip);
+    const pictures = await handoverPictures(this.prisma, client.id, zip);
     await zip.add(
       'LES-MEG.txt',
       new TextReader(
@@ -153,6 +154,7 @@ export class HandoverService implements OnModuleDestroy {
           (documents
             ? 'Rapportane og dokumenta Vardahei IT har lagra for dykk, ligg i mappa dokument, kvart som original og som rein tekst. Filnamna står i dokument.csv.\r\n'
             : '') +
+          (pictures ? 'Bileta i rapportane ligg i mappa rapportbilete.\r\n' : '') +
           'Samla publiserte tal for dykkar verksemd er i samla.csv. Tomme felt er undertrykte av omsyn til personvern.\r\nFila er kryptert med AES-256. Opne med 7-Zip og passordet som vart vist ved utleveringa.\r\nOppbevar data trygt og del dei berre med den godkjende mottakaren.\r\n',
       ),
     );

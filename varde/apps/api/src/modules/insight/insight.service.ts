@@ -30,8 +30,10 @@ import {
   ZONE_LEVEL,
 } from './insight-input.js';
 import { highlightView, roundView, type Stored, talkView } from './insight-view.js';
+import { ReportDocuments } from './report-document.service.js';
 import { ReportStore } from './report-store.js';
 import { type Ordsett, themeTitle } from './sprak-ord.js';
+import { dropFindings } from './report-doc-tidy.js';
 
 /** What a person has done with the item of a highlight; null when nothing would be lost with it. */
 export function edits(
@@ -43,10 +45,13 @@ export function edits(
     note: string;
     comment: string;
     included: boolean;
+    origin: string;
     id: string;
   } | null,
 ) {
   if (!item) return null;
+  // Filled in by the portal when it was chosen (2.43), and touched by nobody since.
+  if (item.origin === 'mal' && !item.updated_by && item.included) return null;
   const fields = [
     item.comment.trim() && 'kommentar',
     item.title?.trim() && 'tittel',
@@ -81,6 +86,7 @@ export class InsightService {
     private readonly events: EventsService,
     private readonly settings: SprakService,
     private readonly reports: ReportStore,
+    private readonly documents: ReportDocuments,
   ) {}
 
   /** Only manually confirmed, current exports belong in the outbox. No report creation here. */
@@ -106,8 +112,7 @@ export class InsightService {
       const reader = this.reports.sources.reader(report.client);
       const rows = await this.reports.rows(this.prisma, report.id);
       const sources = await this.reports.resolveAll(reader, rows);
-      if (!this.reports.gate(rows, sources, report).ready) continue;
-      const print = await this.reports.print(report.client, reader, report, rows, sources);
+      const print = await this.documents.current(report.client, reader, report, rows, sources);
       if (print.mark === report.exported_mark)
         tasks.push({
           kind: 'report',
@@ -340,6 +345,8 @@ export class InsightService {
   async unmark(id: string, highlight: string, actor: Actor, confirm?: string) {
     const client = await this.client(id);
     const removed = await this.prisma.$transaction(async (tx) => {
+      // The report first, as every save of it does: two of them never wait for each other.
+      await tx.$queryRaw`SELECT id FROM client_report WHERE client_id = ${client.id}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM client_highlight WHERE id = ${highlight}::uuid AND client_id = ${client.id}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM client_report_item WHERE highlight_id = ${highlight}::uuid FOR UPDATE`;
       const row = await tx.clientHighlight.findFirst({
@@ -352,7 +359,9 @@ export class InsightService {
         throw new ConflictException(
           'Punktet har endringar. Les gjennom og stadfest før du slettar.',
         );
-      await tx.clientHighlight.delete({ where: { id: row.id } });
+      await dropFindings(tx, [client.id], () =>
+        tx.clientHighlight.delete({ where: { id: row.id } }),
+      );
       await tx.auditLog.create({
         data: {
           who: actor.audit,

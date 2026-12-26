@@ -22,6 +22,11 @@
       "source": "./src/survey-draft.ts",
       "default": "./dist/survey-draft.js"
     },
+    "./report-doc": {
+      "types": "./src/report-doc.ts",
+      "source": "./src/report-doc.ts",
+      "default": "./dist/report-doc.js"
+    },
     "./metrics/populations": {
       "types": "./src/metrics/populations.ts",
       "source": "./src/metrics/populations.ts",

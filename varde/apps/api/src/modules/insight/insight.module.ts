@@ -9,7 +9,9 @@ import { InsightController } from './insight.controller.js';
 import { InsightService } from './insight.service.js';
 import { ReportChoice } from './report-choice.service.js';
 import { ReportController } from './report.controller.js';
+import { ReportDocuments } from './report-document.service.js';
 import { ReportDrafts } from './report-drafts.service.js';
+import { ReportImages } from './report-images.service.js';
 import { ReportPeriods } from './report-period.service.js';
 import { ReportSince } from './report-since.service.js';
 import { ReportSources } from './report-sources.js';
@@ -32,6 +34,8 @@ import { ReportService } from './report.service.js';
     ReportSince,
     ReportPeriods,
     ReportChoice,
+    ReportDocuments,
+    ReportImages,
   ],
   controllers: [DocumentsController, InsightController, ReportController],
   // «Teknisk» marks its findings and «Tiltaksplan» reads the approved items (2.30, 2.31).

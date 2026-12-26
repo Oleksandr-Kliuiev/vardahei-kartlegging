@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { mixedPdf } from '../../api/test/insight/document-files.js';
-import { login, profil } from './support.js';
+import { ark, login, profil } from './support.js';
 
 async function fits(page: Page) {
   await expect
@@ -64,21 +64,24 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   await tabs.getByRole('link', { name: 'Status' }).click();
   await next.getByRole('link', { name: /^Skriv ein kommentar til kunden/ }).click();
   await expect(page).toHaveURL(/rapport\?punkt=/);
-  const card = page.locator('article.bk');
-  await expect(card).toBeFocused();
-  await expect(card).toContainText(/Kontroll av kopi/i);
-  const area = card.locator('select').first();
-  await expect(area).toHaveCSS('background-repeat', 'no-repeat');
-  await expect(area).toHaveCSS('background-size', '16px 16px');
-  await expect(area).toHaveCSS('padding-right', '36px');
-  await expect(area).toHaveCSS('font-size', '16px');
+  // The finding on the sheet, with the cursor in it.
+  const sheet = ark(page);
+  await expect(sheet).toBeFocused();
+  // The marked words are for us: on the sheet there is room for what the client is to know.
+  await expect(sheet).not.toContainText(/Kontroll av kopi/i);
   await capture(page, 'rapport');
-  await page.getByRole('button', { name: 'Førehandsvis', exact: true }).click();
-  await expect(page.locator('#rapport-forhandsark')).toBeVisible();
-  await expect(page.locator('#rapport-forhandsark')).not.toContainText(/Kontroll av kopi/i);
-  await fits(page);
-  await page.getByRole('button', { name: 'Rediger', exact: true }).click();
-  await expect(card).toBeVisible();
+  await page.getByRole('button', { name: /^Innhald og sending/ }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole('button', { name: /^Val for: / }).click();
+  await expect(page.locator('#rapport-innhald')).toContainText(/Kontroll av kopi/i);
+  const level = page.locator('#rapport-innhald').getByLabel('Nivå', { exact: true });
+  await expect(level).toHaveCSS('background-repeat', 'no-repeat');
+  await expect(level).toHaveCSS('background-size', '16px 16px');
+  await expect(level).toHaveCSS('padding-right', '36px');
+  await expect(level).toHaveCSS('font-size', '16px');
+  await capture(page, 'rapport-innhald');
+  await page.getByRole('button', { name: 'Rapporten', exact: true }).click();
+  await expect(sheet).toBeVisible();
   // The marked words are a finding like the others; their source leads back to the document.
   await tabs.getByRole('link', { name: /^Funn/ }).click();
   await expect(page.locator('.funn-rad')).toContainText(/Kontroll av kopi/i);

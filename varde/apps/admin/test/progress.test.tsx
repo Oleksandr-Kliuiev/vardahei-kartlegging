@@ -148,7 +148,9 @@ it('the first numbers stand at once, and «–» stands while they are fetched (
   await settle();
   const big = () => [...view.div.querySelectorAll('.talkort .stort')].map((e) => e.textContent);
   expect(big().slice(0, 2)).toEqual(['–', '– ']);
-  send(new Response(JSON.stringify({ class: 'aggregate', clients: [quiet('a', 78), quiet('b', 0)] })));
+  send(
+    new Response(JSON.stringify({ class: 'aggregate', clients: [quiet('a', 78), quiet('b', 0)] })),
+  );
   await settle();
   // No frame in between: 78 at once, not a count on its way up from zero.
   expect(big().slice(0, 2)).toEqual(['78', '1 av 2']);

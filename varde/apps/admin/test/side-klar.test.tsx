@@ -2,7 +2,7 @@
 import { act, Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { foldAway, slideOut } from '../src/rorsle.js';
-import { pageOnDemand } from '../src/routes.js';
+import { pageOnDemand } from '../src/on-demand.js';
 import { mount, settle } from './support.js';
 
 let view: ReturnType<typeof mount> | undefined;

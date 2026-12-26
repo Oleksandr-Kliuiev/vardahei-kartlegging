@@ -6,9 +6,10 @@ import { Icon } from './icons.js';
 import { innsiktKey } from './innsikt-models.js';
 import { longDate } from './overview.js';
 import { ErrorMessage } from './queries.js';
-import { RapportArk } from './rapport-ark.js';
+import { RapportDokument } from './rapport-dokument.js';
 import { markVersion, useVersion } from './rapport-models.js';
 import './innsikt.css';
+import './rapport-dokument.css';
 import './kunde-rapport.css';
 
 export function RapportVersjon({ client, version }: { client: string; version: number }) {
@@ -82,11 +83,11 @@ export function RapportVersjon({ client, version }: { client: string; version: n
         </div>
         <ErrorMessage error={error} />
         <div className="versjon-ark">
-          <RapportArk sheet={v.sheet} />
+          <RapportDokument client={client} doc={v.sheet.doc} />
         </div>
       </section>
       <div className="rapport-utskrift" aria-hidden="true">
-        <RapportArk sheet={v.sheet} />
+        <RapportDokument client={client} doc={v.sheet.doc} />
       </div>
     </>
   );

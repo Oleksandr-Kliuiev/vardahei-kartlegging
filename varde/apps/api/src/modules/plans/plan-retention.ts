@@ -93,8 +93,16 @@ export async function applyPlanLedger(tx: Db): Promise<number> {
     const actions = strings(ref['plan_actions']);
     if (actions.length)
       n += (await tx.planAction.deleteMany({ where: { ...where, id: { in: actions } } })).count;
-    if (reviews.length)
+    if (reviews.length) {
+      // As when it was deleted: what was marked in it goes from the report too.
+      const found = await tx.techFinding.findMany({
+        where: { review_id: { in: reviews } },
+        select: { id: true },
+      });
+      const source = { in: found.map((f) => f.id) };
+      await tx.clientHighlight.deleteMany({ where: { ...where, kind: 'tech', source } });
       n += (await tx.techReview.deleteMany({ where: { ...where, id: { in: reviews } } })).count;
+    }
     const activities = strings(ref['activities']);
     if (activities.length)
       n += (await tx.clientActivity.deleteMany({ where: { ...where, id: { in: activities } } }))

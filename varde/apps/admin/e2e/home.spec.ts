@@ -1,7 +1,7 @@
 // Placeholder home page (decision of 13.10): GET / without a session offers the Microsoft login;
 // after login (mock Entra) the same page shows the name and the logout button.
 import { expect, test } from '@playwright/test';
-import { ADMIN_GROUP } from './global-setup.js';
+import { ADMIN_GROUP, ORIGIN } from './global-setup.js';
 
 test('home: login link without a session, name and logout after login', async ({ page }, info) => {
   const res = await fetch(`${process.env.MOCK_OIDC_ORIGIN}/__scenario`, {
@@ -11,7 +11,7 @@ test('home: login link without a session, name and logout after login', async ({
   expect(res.status).toBe(204);
   const external: string[] = [];
   page.on('request', (r) => {
-    if (!r.url().startsWith('http://127.0.0.1:3100/') && !r.url().startsWith('data:')) {
+    if (!r.url().startsWith(`${ORIGIN}/`) && !r.url().startsWith('data:')) {
       external.push(r.url());
     }
   });
@@ -35,7 +35,7 @@ test('home: login link without a session, name and logout after login', async ({
   expect(external).toEqual([]);
 
   await login.click();
-  await expect(page).toHaveURL('http://127.0.0.1:3100/');
+  await expect(page).toHaveURL(`${ORIGIN}/`);
   await expect(page.getByText('Du er logga inn som Test Admin.')).toBeVisible();
   // The button itself, not a request beside it (14.12): the page told the browser to hide where the form
   // came from, and the origin check then refused to sign anybody out.

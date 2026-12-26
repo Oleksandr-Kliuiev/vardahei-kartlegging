@@ -70,7 +70,7 @@ Til protokollen til Vardahei, som eiga oppføring (utkast 14.12.2026, ikkje godk
 > - **Føremål:** Kunne vise kva kunden har fått, lagre det på nytt, og samanlikne med neste rapport.
 > - **Kva opplysningar:** Rapporten slik kunden fekk han: samla tal for grupper på minst tre, funn, vurderingar og tilrådingar. Ingen namn eller roller frå samtalane, ingen ordrette svar og ingen notat «Til oss».
 > - **Kven ser opplysningane:** Tre tilsette i Vardahei IT med eiga innlogging, og kunden som fekk rapporten.
-> - **Sletting:** Saman med alt anna om kunden, når kunden ber om det. Blir ein samtale eller eit dokument sletta, står rapporten som alt er send, uendra. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
+> - **Sletting:** Saman med alt anna om kunden, når kunden ber om det. Blir ein samtale eller eit dokument sletta, står rapporten som alt er send, uendra. I rapporten det blir arbeidd med, går teksten om det ut. Eit bilete som blir teke ut av rapporten, blir sletta etter ei veke. Slettinga blir gjenteken om databasen blir henta tilbake frå ein kopi.
 > - **Overføring til tredjeland:** Nei.
 
 ## Пометки для Oleksandr

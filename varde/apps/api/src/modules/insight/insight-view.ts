@@ -75,12 +75,12 @@ export function talkView(i: InsightInterview) {
 export type TalkView = ReturnType<typeof talkView>;
 
 /** Where a highlight comes from, in the words of the concept (`KJELDE`). */
-const ORIGIN: Record<string, 'runde' | 'samtale' | 'dok'> = {
+const ORIGIN: Record<string, 'runde' | 'samtale' | 'dok' | 'eige'> = {
   theme: 'runde',
   finding: 'runde',
   interview: 'samtale',
   document: 'dok',
-  manual: 'dok',
+  manual: 'eige',
   tech: 'dok',
 };
 

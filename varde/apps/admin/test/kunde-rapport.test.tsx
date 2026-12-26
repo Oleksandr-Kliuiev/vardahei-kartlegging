@@ -1,531 +1,374 @@
-// «Rapport» on the client page (2.24): the concept's `aktive`/`teiknKlar` over what the screen shows, the
-// builder with a card per highlight grouped by area, the live sheet, a comment typed into an approved
-// item making it a draft again at once (the gate closes, the read-through mark goes), «Lagre som PDF»
-// enabled only when all is approved and read, the print of the sheet the export returned, and the empty
-// state.
+// «Rapport» on the client page (2.24; an editor since 2.43): the sheet that is written in, the findings that are in it
+// and those that are not, what is worth a look, and the way out: read through, printed as the server gives it, saved
+// when somebody says so, sent by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import * as clientApi from '../src/api.js';
 import { activateSession, drafts, pauseSession } from '../src/draft-session.js';
-import { RapportLagring, rapportStore } from '../src/rapport-lagring.js';
+import type { FindingRow } from '../src/funnliste-models.js';
 import { KundeRapport } from '../src/kunde-rapport.js';
-import { RapportArk } from '../src/rapport-ark.js';
-import {
-  active,
-  klar,
-  type Report,
-  type ReportItem,
-  type Section,
-  type Shown,
-} from '../src/rapport-models.js';
-import { setValue } from './samtale-tiltak-support.js';
-import { mount, settle } from './support.js';
+import { RapportLagring } from '../src/rapport-lagring.js';
+import { type Report, type ReportItem, sjekk, useReport } from '../src/rapport-models.js';
+import { teikn } from '../src/rapport-dokument.js';
+import { heil } from '../src/rapport-verktoy.js';
+import { Toasts } from '../src/shell.js';
+import { eksempel } from './rapport-dok-eksempel.js';
+import { funna, item, rad, rapport } from './rapport-felles.js';
+import { mount, pending, settle } from './support.js';
 
-const C = '11111111-1111-4111-8111-111111111111';
-const ALL: Record<Section, boolean> = {
-  samandrag: true,
-  tal: true,
-  endring: true,
-  tiltak: true,
-  funn: true,
-  bra: true,
-  uvisst: true,
-  vidare: true,
-  grunnlag: true,
-};
-
-const item = (n: number, over: Partial<ReportItem> = {}): ReportItem => ({
-  id: `i${n}`,
-  highlight: `h${n}`,
-  kind: 'finding',
-  origin: 'runde',
-  level: 'kritisk',
-  included: true,
-  available: true,
-  area: 'innlogging',
-  due: 'no',
-  title: `Funn ${n}`,
-  title_default: `Funn ${n}`,
-  action: `Tiltak ${n}`,
-  comment: `Kommentar ${n}`,
-  note: '',
-  status: 'godkjend',
-  stale: false,
-  from: 'mal',
-  length: 'kort',
-  approved: { by: 'Kari', at: '2026-12-08T10:00:00.000Z' },
-  ...over,
-});
-const shown = (i: ReportItem, s = i.status): Shown => ({ ...i, shown: s });
-
-const sheet = (print = false): Report['sheet'] => ({
-  title: 'IT-status for Daco',
-  meta: `Daco · Desember 2026${print ? '' : ' · Utkast'}`,
-  samandrag: 'Rapporten byggjer på kartlegginga.',
-  tal: {
-    zone: 1,
-    zone_label: 'Samla vurdering i kartlegginga',
-    zone_word: 'Bør rettast',
-    zone_note: '59 av 100 poeng',
-    respondents: 14,
-    follow: 2,
-  },
-  tiltak: [{ item: 'i1', due: 'Så snart som mogleg', area: 'Innlogging', action: 'Tiltak 1' }],
-  funn: [
-    {
-      area: 'innlogging',
-      title: 'Innlogging og tilgangar',
-      blocks: [
-        {
-          item: 'i1',
-          title: 'Funn 1',
-          source: 'Kartlegging',
-          level: 'kritisk',
-          comment: 'Kommentar 1',
-          draft: false,
-        },
-      ],
-    },
-  ],
-  bra: [],
-  grunnlag: 'Rapporten byggjer på kartlegginga.',
-  footer: ['Vardahei IT', 'Side 1'],
-  print,
-});
-
-// The save store lives per client for the whole visit: each test reads a report of its own.
-let visit = 0;
-function report(items: ReportItem[], read = true): Report {
-  visit += 1;
-  return {
-    client: { id: `${C}-${visit}`, name: 'Daco' },
-    report: {
-      id: 'r1',
-      sections: { ...ALL },
-      tone: 'kort',
-      read: read ? { by: 'Kari', at: '2026-12-08T10:00:00.000Z' } : null,
-      mark: 'sett-ark-1',
-      exported: null,
-      rev: 1,
-      number: 1,
-      intro: '',
-      has: { endring: false, uvisst: false },
-    },
-    items,
-    sheet: sheet(),
-  };
-}
-
-describe('aktive and klar', () => {
-  it('counts only included, available items whose section is ticked', () => {
-    const items = [
-      shown(item(1)),
-      shown(item(2, { level: 'ok' })),
-      shown(item(3, { included: false })),
-      shown(item(4, { available: false })),
-    ];
-    expect(active(items, ALL).map((h) => h.id)).toEqual(['i1', 'i2']);
-    expect(active(items, { ...ALL, bra: false }).map((h) => h.id)).toEqual(['i1']);
-    expect(active(items, { ...ALL, funn: false }).map((h) => h.id)).toEqual(['i2']);
-  });
-  it('is ready only with something in, no empty comment and no draft', () => {
-    expect(klar([shown(item(1))], ALL)).toEqual({ count: 1, missing: 0, drafts: 0, ready: true });
-    expect(klar([shown(item(1, { comment: '  ' }), 'tom')], ALL)).toMatchObject({
-      missing: 1,
-      ready: false,
-    });
-    expect(klar([shown(item(1), 'utkast')], ALL)).toMatchObject({ drafts: 1, ready: false });
-    expect(klar([], ALL).ready).toBe(false);
-    // An item left out does not hold the gate.
-    expect(klar([shown(item(1)), shown(item(2, { included: false }), 'tom')], ALL).ready).toBe(
-      true,
+describe('what is worth a look before it is sent', () => {
+  const ord = (l: string) =>
+    ({ kritisk: 'Må følgjast opp', bor: 'Bør rettast', ok: 'I orden' })[l]!;
+  it('says when the text still names the level it had', () => {
+    const talk = 'I samtalen vart dette vurdert som «Må følgjast opp».';
+    expect(sjekk([item(1, { comment: talk })], ord)).toEqual([]);
+    expect(sjekk([item(1, { comment: talk, level: 'bor' })], ord)[0]?.text).toBe(
+      '«Funn 1» står som «Bør rettast», men teksten seier «Må følgjast opp».',
     );
   });
-});
-
-describe('the sheet', () => {
-  it('draws the title, numbers, actions and comments, with «Utkast» only on the screen', () => {
-    const view = mount(<RapportArk sheet={sheet()} />);
-    const text = view.div.textContent ?? '';
-    expect(text).toContain('IT-status for Daco');
-    expect(text).toContain('Daco · Desember 2026 · Utkast');
-    expect(text).toContain('Tiltak 1');
-    expect(text).toContain('Kommentar 1');
-    view.close();
-    const printed = mount(<RapportArk sheet={sheet(true)} />);
-    expect(printed.div.textContent).not.toContain('Utkast');
-    printed.close();
+  const keys = (...items: ReportItem[]) => sjekk(items, ord).map((m) => m.key);
+  it('is nothing when every finding has its words and its measure', () => {
+    expect(keys(item(1), item(2, { level: 'ok', action: '' }))).toEqual([]);
   });
-  it('has no tile for a zone or a count the latest round does not have', () => {
-    const view = mount(
-      <RapportArk
-        sheet={{
-          ...sheet(),
-          tal: {
-            zone: null,
-            zone_label: 'Samla vurdering i kartlegginga',
-            zone_word: '–',
-            zone_note: null,
-            respondents: null,
-            follow: 2,
-          },
-        }}
-      />,
+  it('names a finding without a comment or a measure, one whose source has changed, and one that is gone', () => {
+    expect(
+      keys(
+        item(1, { comment: ' ' }),
+        item(2, { action: '' }),
+        item(3, { stale: true }),
+        item(4, { available: false }),
+        item(5, { included: false, comment: '' }),
+      ),
+    ).toEqual(['borte', 'kommentar', 'tiltak', 'endra']);
+  });
+  it('says when a theme and a finding are about the same, with the theme first', () => {
+    const [m] = sjekk(
+      [item(1), item(2, { about: 'tryggleik.f1', kind: 'theme', title: 'Passord' })],
+      ord,
     );
-    const tiles = [...view.div.querySelectorAll('.a-boks span')].map((e) => e.textContent);
-    expect(tiles).toEqual(['Punkt å følgje opp']);
-    view.close();
+    expect(m).toMatchObject({ key: 'likt:tryggleik.f1', items: ['i2', 'i1'] });
+    expect(m!.text).toBe('«Passord» og «Funn 1» handlar om det same.');
   });
 });
 
-describe('the builder', () => {
-  let data: Report;
-  const sent: { url: string; method: string; body: unknown }[] = [];
-  let view: ReturnType<typeof mount> | undefined;
-  // A read of the report that waits until the test lets it through.
-  let hold: Promise<void> | null = null;
-  // The same for the read-through mark on its way to the server.
-  let tick: Promise<Response> | null = null;
-  beforeEach(() => {
-    activateSession('builder');
-    localStorage.clear();
-    sent.length = 0;
-    hold = null;
-    tick = null;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: RequestInit) => {
-        const method = init?.method ?? 'GET';
-        if (method !== 'GET') {
-          const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
-          sent.push({ url, method, body });
-          if (url.endsWith('/export'))
-            return Promise.resolve(
-              new Response(
-                JSON.stringify({ exported_at: null, mark: data.report.mark, sheet: sheet(true) }),
-              ),
-            );
-          if (tick && method === 'PUT' && (body as { field?: string }).field === 'read')
-            return tick;
-          return Promise.resolve(new Response(JSON.stringify({ value: null })));
+it('an address is written as people write it, and nothing else becomes a link', () => {
+  expect(heil('vardahei.no')).toBe('https://vardahei.no');
+  expect(heil(' post@vardahei.no ')).toBe('mailto:post@vardahei.no');
+  expect(heil('https://a.no/b?c=1')).toBe('https://a.no/b?c=1');
+  for (const bad of ['', 'ord', 'javascript:alert(1)', 'data:text/html,x', 'http://a b'])
+    expect(heil(bad), bad).toBeNull();
+});
+
+it('the printed sheet is the document, with no sign of the editor', () => {
+  const box = document.createElement('div');
+  box.append(teikn('k1', eksempel()));
+  expect(box.querySelector('h2')?.textContent).toBe('IT-status for Daco');
+  expect(box.querySelectorAll('.a-funn')).toHaveLength(2);
+  expect(box.querySelectorAll('.a-rad')).toHaveLength(2);
+  expect(box.textContent).not.toContain('Skriv kva kunden bør vite');
+  expect(box.querySelector('[style], [contenteditable]')).toBeNull();
+});
+
+let data: Report;
+let rows: FindingRow[] = [];
+let answer: (url: string, method: string, body: unknown) => Response | Promise<Response> | null;
+const sent: { url: string; method: string; body: unknown }[] = [];
+let view: ReturnType<typeof mount> | undefined;
+let print = vi.fn();
+beforeEach(() => {
+  activateSession('person');
+  vi.spyOn(clientApi, 'reauthenticate').mockImplementation(() => undefined);
+  sent.length = 0;
+  rows = [];
+  answer = () => null;
+  print = vi.fn();
+  vi.stubGlobal('print', print);
+  // Nothing is loaded here: a picture is as ready as it gets.
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+      if (method !== 'GET') {
+        sent.push({ url: url.replace(/^.*\/clients\/[^/]+/, ''), method, body });
+        const own = await answer(url, method, body);
+        if (own) return own;
+        if (url.endsWith('/export')) {
+          const { confirm } = (body ?? {}) as { confirm?: string };
+          if (confirm)
+            data = {
+              ...data,
+              report: {
+                ...data.report,
+                version: 5,
+                exported: { by: 'Kari', at: '2026-12-10T10:00:00.000Z' },
+              },
+            };
+          return Response.json({ sheet: { doc: data.document.doc }, mark: data.report.mark });
         }
-        return (hold ?? Promise.resolve()).then(() => new Response(JSON.stringify(data)));
-      }),
+        const field = body as { field?: string; value?: unknown };
+        if (field?.field === 'read')
+          data = {
+            ...data,
+            report: {
+              ...data.report,
+              read: field.value ? { by: 'Kari', at: '2026-12-10T10:00:00.000Z' } : null,
+            },
+          };
+        return Response.json({ value: null });
+      }
+      if (url === '/api/admin/sprak') return Response.json({});
+      if (url.includes('/findings')) return Response.json(funna(rows));
+      return Response.json(data);
+    }),
+  );
+});
+afterEach(() => {
+  view?.close();
+  view = undefined;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  pauseSession();
+});
+async function open() {
+  view = mount(
+    <Toasts>
+      <KundeRapport client={data.client.id} innsikt="/admin/clients/x/funn" />
+    </Toasts>,
+    true,
+  );
+  for (let i = 0; i < 3; i++) await settle();
+  return view.div;
+}
+const knapp = (div: HTMLElement, name: string) =>
+  [...div.querySelectorAll('button')].find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent) === name,
+  )!;
+const press = async (b: HTMLElement) => {
+  act(() => b.click());
+  for (let i = 0; i < 3; i++) await settle();
+};
+const ark = (div: HTMLElement) => div.querySelector<HTMLElement>('.kr-ark[contenteditable]')!;
+const tick = (div: HTMLElement) => div.querySelector<HTMLInputElement>('.klar input')!;
+
+describe('the page', () => {
+  it('shows the report to write in, what is in it, and what is not', async () => {
+    data = rapport();
+    rows = [rad(1, { in_report: true }), rad(7), rad(8, { kind: 'theme', level: 'ok' })];
+    const div = await open();
+    expect(ark(div).getAttribute('role')).toBe('textbox');
+    expect(ark(div).textContent).toContain('IT-status for Daco');
+    expect(div.querySelector('#ri-med')?.textContent).toBe('Med i rapporten (2)');
+    expect(div.querySelector('#ri-ute')?.textContent).toBe('Ikkje med (1)');
+    expect(div.querySelector('.ri-sjekk')?.textContent).toContain(
+      'Eitt funn som må følgjast opp, er ikkje med.',
     );
-  });
-  afterEach(async () => {
-    view?.close();
-    view = undefined;
-    // Finish debounced writes before the next screen installs a different fetch stub.
-    try {
-      await rapportStore(data.client.id).flush();
-    } finally {
-      activateSession('');
-      vi.unstubAllGlobals();
-    }
-  });
-  const open = async () => {
-    view = mount(<KundeRapport client={C} innsikt={`/admin/clients/${C}/innsikt`} />, true);
-    await vi.waitFor(async () => {
-      await settle();
-      expect(view?.div.querySelector('.klar, .tom')).not.toBeNull();
-    });
-    return view.div;
-  };
-  const pdf = (div: HTMLElement) =>
-    [...div.querySelectorAll('button')].find((b) => b.textContent?.includes('Lagre som PDF'))!;
-
-  it('shows the empty state with a way back to «Funn»', async () => {
-    data = report([]);
-    const div = await open();
-    expect(div.textContent).toContain('Ingen funn er valde enno.');
-    expect(div.querySelector('a')?.getAttribute('href')).toBe(`/admin/clients/${C}/innsikt`);
-  });
-
-  it('groups cards by area, puts what works well apart, and opens «Lagre som PDF» when ready', async () => {
-    data = report([item(1), item(2, { area: 'backup', level: 'bor' }), item(3, { level: 'ok' })]);
-    const div = await open();
-    const areas = [...div.querySelectorAll('.omr-tittel')].map((h) => h.textContent);
-    expect(areas).toEqual(['Innlogging og tilgangar', 'Backup og beredskap']);
-    expect(div.textContent).toContain('3 funn er med i rapporten');
-    expect(div.textContent).toContain('Alle har kommentar');
-    expect(div.querySelector('[aria-label="Førehandsvising av rapporten"]')?.textContent).toContain(
-      'IT-status for Daco',
-    );
-    expect(pdf(div).disabled).toBe(false);
-  });
-
-  it('turns an approved comment into a draft as it is typed: the gate closes', async () => {
-    data = report([item(1)]);
-    const div = await open();
-    expect(pdf(div).disabled).toBe(false);
-    const area = [...div.querySelectorAll('textarea')].find((t) => t.value === 'Kommentar 1')!;
-    act(() => setValue(area, 'Kommentar 1, endra'));
-    expect(div.textContent).toContain('1 utkast er ikkje godkjent');
-    expect(pdf(div).disabled).toBe(true);
-    const read = [...div.querySelectorAll<HTMLInputElement>('.klar input[type=checkbox]')][0]!;
-    expect(read.checked).toBe(false);
-  });
-
-  it('retains an invalid action and refuses to approve an older value', async () => {
-    data = report([item(1, { status: 'utkast', approved: null })], false);
-    const div = await open();
-    const field = div.querySelector<HTMLInputElement>('.bk-felt input[type=text]')!;
-    act(() => setValue(field, 'x'.repeat(301)));
-    const approve = [...div.querySelectorAll('button')].find((b) => b.textContent === 'Godkjenn')!;
-    act(() => approve.click());
-    await settle();
-    expect(field.value).toHaveLength(301);
-    expect(div.textContent).toContain('Kort ned teksten til 300 teikn');
-    const key = 'varde:rapport:' + data.client.id;
-    expect(drafts.getItem(key)).toContain(field.value);
-    expect(localStorage.getItem(key)).toBeNull();
-    expect(sent.some((s) => s.url.endsWith('/approve'))).toBe(false);
-    expect(approve.disabled).toBe(true);
-    act(() => setValue(field, 'y'.repeat(300)));
-    act(() => approve.click());
-    await settle();
-    expect(sent.find((s) => s.url.endsWith('/approve'))?.body).toMatchObject({
-      action: 'y'.repeat(300),
+    await press(knapp(div, 'Legg til: Funn 7'));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/findings/report',
+      body: { on: true, mark: { kind: 'finding', ref: { finding: '7' } } },
     });
   });
-  it('adds only the agreed follow-up to the actual comment', async () => {
-    data = report([item(1)]);
+  it('opens the choices of a finding, and takes it out', async () => {
+    data = rapport();
     const div = await open();
-    act(() =>
-      setValue(div.querySelectorAll<HTMLInputElement>('.bk-avtale input')[1]!, 'Dagleg leiar'),
-    );
-    expect(div.querySelector<HTMLTextAreaElement>('#kom-i1')!.value).toBe(
-      'Kommentar 1\nKven har ansvaret? Dagleg leiar',
-    );
-    expect(pdf(div).disabled).toBe(true);
-    expect(div.querySelector('.bk-avtale')!.textContent).not.toContain('samtale');
-  });
-  it('asks not to name who said it on a point from a conversation', async () => {
-    data = report([item(1, { kind: 'interview' })]);
-    const div = await open();
-    expect(div.querySelector('.bk-avtale')!.textContent).toContain(
-      'Punktet kjem frå ein samtale: skriv ikkje kven som sa det.',
-    );
-  });
-  it('reports the section dependency, including measures without a date', async () => {
-    data = report([item(1, { due: null })]);
-    const div = await open();
-    expect(div.textContent).toContain('Utan frist');
-    const count = () => div.querySelector('#seksjon-tiltak')!.closest('.sek-hovud')!.textContent;
-    expect(count()).toContain('1 tiltak');
-    act(() => div.querySelector<HTMLInputElement>('#seksjon-funn')!.click());
-    expect(count()).toContain('0 tiltak');
-    expect(div.textContent).toContain('1 tiltak kjem ikkje med');
-  });
-  it('does not turn a cancelled print into a saved PDF', async () => {
-    data = report([item(1)]);
-    vi.stubGlobal('print', vi.fn());
-    const div = await open();
-    act(() => pdf(div).click());
-    await settle();
-    act(() => {
-      window.dispatchEvent(new Event('afterprint'));
-    });
-    expect(div.textContent).toContain('Eg har lagra PDF-en');
-    act(() => div.querySelector<HTMLButtonElement>('.bk-pdf button:last-child')!.click());
-    expect(div.textContent).not.toContain('Merk som sendt');
-    const requests = sent.filter((x) => x.url.endsWith('/export'));
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.body).toBeNull();
-    act(() => pdf(div).click());
-    await settle();
-    act(() => div.querySelector<HTMLButtonElement>('.bk-pdf button:first-of-type')!.click());
-    await settle();
-    expect(sent.at(-1)?.body).toEqual({ confirm: data.report.mark });
-  });
-  it('opens the title field from the pencil and keeps a typed title on one line', async () => {
-    data = report([item(1)]);
-    const div = await open();
-    const card = div.querySelector('.bk')!;
-    expect(card.querySelector('.bk-tittel')).toBeNull();
-    const pencil = card.querySelector<HTMLButtonElement>('button[aria-label^="Endre tittelen"]')!;
-    expect(pencil.getAttribute('aria-expanded')).toBe('false');
-    act(() => pencil.click());
-    const field = card.querySelector<HTMLTextAreaElement>('.bk-tittel textarea')!;
-    expect(field.value).toBe(card.querySelector('.bk-topp b')!.textContent);
-    act(() => setValue(field, 'Ansvar\nfor IT'));
-    expect(card.querySelector('.bk-topp b')!.textContent).toBe('Ansvar for IT');
-    // A new title is text the client reads: the approval and the read-through mark go.
-    expect(pdf(div).disabled).toBe(true);
-  });
-
-  it('keeps «Lagre som PDF» closed until the read-through mark is set, and sets it for the sheet shown', async () => {
-    data = report([item(1)], false);
-    const div = await open();
-    expect(pdf(div).disabled).toBe(true);
-    expect(div.textContent).toContain('Hak av at du har lese gjennom, så kan du lagre.');
-    const read = div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!;
-    act(() => read.click());
-    await vi.waitFor(async () => {
-      await settle();
-      expect(sent.at(-1)?.body).toMatchObject({ field: 'read' });
-    });
-    expect(sent.at(-1)?.body).toEqual({
-      field: 'read',
-      value: true,
-      expect: false,
-      seen: 'sett-ark-1',
+    await press(knapp(div, 'Val for: Funn 1'));
+    const level = div.querySelector<HTMLSelectElement>('#rp-i1-niva')!;
+    expect([...level.options].map((o) => o.textContent)).toEqual([
+      'Må følgjast opp',
+      'Bør rettast',
+      'I orden',
+    ]);
+    expect(div.querySelector('#rp-i1-tiltak')).toBeNull();
+    await press(knapp(div, 'Ta ut av rapporten'));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/report/items/i1',
+      body: { field: 'included', value: false, expect: true },
     });
   });
-
-  it('approves the comment with the title and the action line the screen shows', async () => {
-    data = report([item(1, { status: 'utkast', approved: null })], false);
+  it('asks for a measure where there is none, and not to name who said it in a conversation', async () => {
+    data = rapport({}, [item(1, { action: '', kind: 'interview', origin: 'samtale' })]);
     const div = await open();
-    const approve = [...div.querySelectorAll('button')].find((b) => b.textContent === 'Godkjenn')!;
+    await press(knapp(div, 'Val for: Funn 1'));
+    expect(div.querySelector('#rp-i1-tiltak')).not.toBeNull();
+    expect(div.textContent).toContain('skriv ikkje kven som sa det');
+  });
+  it('has the text of a finding as Varde writes it, and lets nobody be asked: «Angre» is there', async () => {
+    data = rapport({}, [item(1, { from: 'eige' }), item(2, { comment: '' })]);
+    const div = await open();
+    await press(knapp(div, 'Val for: Funn 2'));
+    await press(knapp(div, 'Skriv forslag til tekst'));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/report/items/i2/draft',
+      body: { expect: '', whole: false },
+    });
+    await press(knapp(div, 'Val for: Funn 1'));
+    await press(knapp(div, 'Hent opphavleg tekst'));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/report/items/i1/draft',
+      body: { expect: 'Kommentar 1', whole: true },
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.textContent).toContain('Den opphavlege teksten er henta.');
+  });
+  it('says at the tools that the text can be written in, then what the cursor stands in', async () => {
+    data = rapport();
+    const div = await open();
+    const row = () => div.querySelector('.vt-rad.to')!;
+    expect(row().textContent).toContain('Klikk i teksten for å endre han.');
+    expect(row().textContent).toContain('Lagra');
+    await press(div.querySelectorAll<HTMLButtonElement>('.ri-tekst')[1]!);
+    expect(row().getAttribute('aria-label')).toBe('Funn');
+    expect(knapp(div, 'Ta funnet ut av rapporten')).toBeDefined();
+    const level = div.querySelector<HTMLSelectElement>('#vt-niva')!;
     await act(async () => {
-      approve.click();
-      await new Promise((r) => setTimeout(r, 20));
+      level.value = 'bor';
+      level.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((done) => setTimeout(done, 900));
     });
     expect(sent.at(-1)).toMatchObject({
-      url: expect.stringMatching(/\/items\/i1\/approve$/) as string,
-      body: { expect: 'Kommentar 1', title: 'Funn 1', action: 'Tiltak 1' },
+      url: '/report/items/i2',
+      body: { field: 'level', value: 'bor' },
     });
   });
-
-  it('asks before «Skriv på nytt» writes over a comment a person wrote; a draft of the portal is written again at once', async () => {
-    data = report(
-      [
-        item(1, { status: 'utkast', approved: null, from: 'eige' }),
-        item(2, { status: 'utkast', approved: null, from: 'mal' }),
-      ],
-      false,
+  it('keeps the finding that is open where it is while its level is chosen', async () => {
+    data = rapport({}, [item(1), item(2), item(3)]);
+    const div = await open();
+    const order = () =>
+      [...div.querySelectorAll('.ri-rad:not(.ute) .ri-tekst')].map((x) => x.textContent.slice(-6));
+    await press(knapp(div, 'Val for: Funn 1'));
+    data = {
+      ...data,
+      items: data.items.map((i) => (i.id === 'i1' ? { ...i, level: 'ok' as const } : i)),
+    };
+    await act(async () => void (await view!.client.invalidateQueries()));
+    for (let i = 0; i < 3; i++) await settle();
+    expect(order()).toEqual(['Funn 1', 'Funn 2', 'Funn 3']);
+    await press(knapp(div, 'Val for: Funn 1'));
+    expect(order()).toEqual(['Funn 2', 'Funn 3', 'Funn 1']);
+  });
+  it('puts back what was deleted, of a finding or a whole part, only where something is gone', async () => {
+    data = rapport();
+    data.document = { ...data.document, own: ['tal/boksar'], gone: ['tiltak/no/i1'] };
+    const div = await open();
+    expect(knapp(div, 'Hent opphavleg tekst: Samandrag')).toBeUndefined();
+    await press(knapp(div, 'Hent opphavleg tekst: Nøkkeltal'));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/report/document/reset',
+      body: { keys: ['tal/'], from: 'd1' },
+    });
+    await press(knapp(div, 'Val for: Funn 2'));
+    expect(knapp(div, 'Set inn att det som er sletta')).toBeUndefined();
+    await press(knapp(div, 'Val for: Funn 1'));
+    await press(knapp(div, 'Set inn att det som er sletta'));
+    expect(sent.at(-1)).toMatchObject({ body: { keys: ['tiltak/no/i1'] } });
+  });
+  it('shows the finding it was opened for, also when the report was read before the page', async () => {
+    data = rapport();
+    // The page it is opened from has read the report already.
+    const Fyrst = () => <p>{useReport(data.client.id).data?.client.name}</p>;
+    view = mount(<Fyrst />, true);
+    for (let i = 0; i < 3; i++) await settle();
+    expect(view.div.textContent).toBe('Daco');
+    view.rerender(
+      <Toasts>
+        <KundeRapport client={data.client.id} innsikt="/admin/clients/x/funn" point="h2" />
+      </Toasts>,
     );
-    const div = await open();
-    const again = () =>
-      [...div.querySelectorAll('button')].filter((b) => b.textContent === 'Skriv på nytt');
-    // Each draft request waits for the store to flush any pending field writes.
-    const drafts = () => sent.filter((s) => s.url.endsWith('/draft'));
-    act(() => again()[1]!.click());
-    await vi.waitFor(async () => {
-      await settle();
-      expect(drafts()).toHaveLength(1);
-      expect(drafts()[0]?.url).toMatch(/\/items\/i2\/draft$/);
-    });
-    act(() => again()[0]!.click());
-    const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Skrive over kommentaren?');
-    expect(drafts()).toHaveLength(1);
-    act(() => {
-      [...dialog.querySelectorAll('button')]
-        .find((b) => b.textContent === 'Skriv forslag')!
-        .click();
-    });
-    await vi.waitFor(async () => {
-      await settle();
-      expect(drafts()).toHaveLength(2);
-      expect(drafts()[1]?.url).toMatch(/\/items\/i1\/draft$/);
-    });
+    for (let i = 0; i < 3; i++) await settle();
+    const { div } = view;
+    expect(document.body.textContent).not.toContain('Fann ikkje punktet');
+    expect(document.activeElement).toBe(ark(div));
+    expect(document.getSelection()?.anchorNode?.textContent).toBe('Ingen testa kopi');
   });
-
-  it('says when the source has changed since an approval, and counts the comment as a draft', async () => {
-    data = report([item(1, { status: 'utkast', stale: true })], false);
+  it('an empty next report has the way back, and is written in all the same', async () => {
+    data = rapport({ number: 2 }, []);
     const div = await open();
-    expect(div.textContent).toContain('Kjelda er endra sidan du godkjende.');
-    expect(div.textContent).toContain('1 utkast er ikkje godkjent');
-    expect(pdf(div).disabled).toBe(true);
+    expect(div.textContent).toContain('Den nye rapporten er tom.');
+    expect(knapp(div, 'Gå tilbake til førre rapport')).toBeDefined();
+    expect(ark(div)).not.toBeNull();
   });
+});
 
-  it('forgets the printed sheet after the print, so the page cannot be printed again past the gate', async () => {
-    data = report([item(1)]);
-    vi.stubGlobal('print', vi.fn());
+describe('two reports, one after the other', () => {
+  it('a new report is on the sheet as soon as it is started, and is what is written in', async () => {
+    data = rapport();
+    data.document = { ...data.document, doc: eksempel({ samandrag: 'Den førre rapporten.' }) };
     const div = await open();
-    await act(async () => {
-      pdf(div).click();
-      await new Promise((r) => setTimeout(r, 50));
-    });
+    expect(ark(div).textContent).toContain('Den førre rapporten.');
+    data = {
+      ...data,
+      report: { ...data.report, number: 2, rev: 2 },
+      document: { ...data.document, hash: 'd2', doc: eksempel({ samandrag: 'Den nye.' }) },
+    };
+    await act(async () => void (await view!.client.invalidateQueries()));
+    for (let i = 0; i < 3; i++) await settle();
+    expect(ark(div).textContent).toContain('Den nye.');
+    expect(ark(div).textContent).not.toContain('Den førre rapporten.');
+  });
+  it('a sheet this version cannot draw is not written in', async () => {
+    data = rapport();
+    data.document = { ...data.document, doc: { type: 'doc', content: [{ type: 'framtid' }] } };
+    const div = await open();
+    expect(div.textContent).toContain('Rapporten kan ikkje visast i denne utgåva av Varde.');
+    expect(ark(div)).toBeNull();
+    expect(sent.filter((s) => s.url.endsWith('/document'))).toEqual([]);
+  });
+});
+
+describe('the way out', () => {
+  it('prints what the server gives, once, and counts it as saved only when somebody says so', async () => {
+    data = rapport();
+    const div = await open();
+    await press(knapp(div, 'Lagre som PDF'));
+    expect(print).toHaveBeenCalledOnce();
     expect(div.querySelector('.rapport-utskrift')?.textContent).toContain('IT-status for Daco');
     act(() => void window.dispatchEvent(new Event('afterprint')));
     expect(div.querySelector('.rapport-utskrift')?.textContent).toBe('');
+    // Cancelled in the print window: nothing is recorded.
+    await press(knapp(div, 'Avbryt'));
+    expect(sent.filter((s) => s.url.endsWith('/export')).map((s) => s.body)).toEqual([null]);
+    await press(knapp(div, 'Lagre som PDF'));
+    await press(knapp(div, 'Eg har lagra PDF-en'));
+    expect(sent.at(-1)).toMatchObject({ url: '/report/export', body: { confirm: 'ark-1' } });
+    expect(div.querySelector('.klar-sendt')?.textContent).toContain('Versjon 5 · ikkje sendt');
   });
-
-  it('keeps «Lagre som PDF» open while the report is read again in the background: no click is lost', async () => {
-    data = report([item(1)], false);
-    vi.stubGlobal('print', vi.fn());
+  it('is closed until the report is read through, for the sheet that is shown', async () => {
+    data = rapport({ read: null });
     const div = await open();
-    let release = () => undefined as void;
-    hold = new Promise<void>((r) => (release = r));
-    await act(async () => {
-      div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click();
-      await new Promise((r) => setTimeout(r, 20));
+    expect(knapp(div, 'Lagre som PDF').hasAttribute('disabled')).toBe(true);
+    await press(tick(div));
+    expect(sent.at(-1)).toMatchObject({
+      url: '/report',
+      body: { field: 'read', value: true, expect: false, seen: 'ark-1' },
     });
-    // The mark is saved and the page is reading the report again; that read has not come back.
-    expect(pdf(div).disabled).toBe(false);
-    await act(async () => {
-      pdf(div).click();
-      await new Promise((r) => setTimeout(r, 50));
-    });
-    expect(sent.map((s) => `${s.method} ${s.url}`)).toContain(
-      `POST /api/admin/clients/${C}/report/export`,
-    );
-    data = report([item(1)]);
-    await act(async () => {
-      release();
-      await new Promise((r) => setTimeout(r, 20));
-    });
+    expect(knapp(div, 'Lagre som PDF').hasAttribute('disabled')).toBe(false);
   });
-
-  it('«Lagre som PDF» clicked right after the tick waits until the server has the tick', async () => {
-    data = report([item(1)], false);
-    const print = vi.fn();
-    vi.stubGlobal('print', print);
+  it('waits for the tick that is on its way, and makes no PDF of one that is refused', async () => {
+    data = rapport({ read: null });
     const div = await open();
-    let answer: (r: Response) => void = () => undefined;
-    tick = new Promise<Response>((r) => (answer = r));
-    const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
-    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
-    act(() => pdf(div).click());
-    await wait(30);
-    const exports = () => sent.filter((s) => s.url.endsWith('/export')).length;
-    expect(exports()).toBe(0);
-    answer(new Response(JSON.stringify({ value: null })));
-    await wait(50);
-    expect(exports()).toBe(1);
-    expect(print).toHaveBeenCalledTimes(1);
+    const { wait, release } = pending();
+    answer = (_, method) =>
+      method === 'PUT'
+        ? wait.then(() => Response.json({ message: 'Rapporten er endra.' }, { status: 409 }))
+        : null;
+    act(() => tick(div).click());
+    await settle();
+    act(() => knapp(div, 'Lagre som PDF').click());
+    await settle();
+    expect(sent.some((s) => s.url.endsWith('/export'))).toBe(false);
+    release();
+    for (let i = 0; i < 4; i++) await settle();
+    expect(sent.some((s) => s.url.endsWith('/export'))).toBe(false);
+    expect(tick(div).checked).toBe(false);
+    expect(document.body.textContent).toContain('Rapporten er endra.');
   });
-
-  it('a tick the server refused makes no PDF, and the next click works again', async () => {
-    data = report([item(1)], false);
-    vi.stubGlobal('print', vi.fn());
+  it('says how much there is to look at, and stops nobody', async () => {
+    data = rapport({ read: null }, [item(1, { comment: '' }), item(2, { action: '' })]);
     const div = await open();
-    const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
-    tick = Promise.resolve(
-      new Response(JSON.stringify({ message: 'Rapporten er endra.' }), { status: 409 }),
-    );
-    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
-    act(() => pdf(div).click());
-    await wait(50);
-    const exports = () => sent.filter((s) => s.url.endsWith('/export')).length;
-    expect(exports()).toBe(0);
-    expect(pdf(div).disabled).toBe(true);
-    tick = null;
-    act(() => div.querySelector<HTMLInputElement>('.klar input[type=checkbox]')!.click());
-    act(() => pdf(div).click());
-    await wait(50);
-    expect(exports()).toBe(1);
-  });
-
-  it('prints the sheet the export returned, without draft marks', async () => {
-    data = report([item(1)]);
-    const print = vi.fn();
-    vi.stubGlobal('print', print);
-    const div = await open();
-    await act(async () => {
-      pdf(div).click();
-      await new Promise((r) => setTimeout(r, 50));
-    });
-    expect(sent.map((s) => `${s.method} ${s.url}`)).toContain(
-      `POST /api/admin/clients/${C}/report/export`,
-    );
-    expect(print).toHaveBeenCalledTimes(1);
-    const out = div.querySelector('.rapport-utskrift');
-    expect(out?.textContent).toContain('IT-status for Daco');
-    expect(out?.textContent).not.toContain('Utkast');
+    expect(div.querySelector('.klar')?.textContent).toContain('2 ting er verde å sjå på først.');
+    expect(tick(div).disabled).toBe(false);
   });
 });
 
@@ -563,79 +406,4 @@ it('keeps rejected text after a session expires, including sync and reload', asy
     activateSession('');
     vi.unstubAllGlobals();
   }
-});
-
-describe('the sheet of a later report (2.41)', () => {
-  const text = (over: Partial<Report['sheet']>) => {
-    const { div, close } = mount(<RapportArk sheet={{ ...sheet(true), ...over }} />);
-    const said = div.textContent ?? '';
-    close();
-    return said;
-  };
-  it('says what became of the report before, and what nobody could check', () => {
-    const said = text({
-      intro: 'Takk for sist.',
-      endring: {
-        line: 'Av dei 2 punkta i rapporten frå 4. mai 2026: 1 er retta og 1 står att.',
-        rows: [],
-        points: [
-          {
-            title: 'Eitt flatt nett',
-            became: 'retta',
-            now: '3. mai 2026',
-            word: 'Retta',
-          },
-          {
-            title: '8 av 12 brukar same passord',
-            became: 'att',
-            now: '3 av 14',
-            where: 'Tryggleik haust',
-            word: 'Står att',
-          },
-          { title: 'Backup', became: 'uvisst', now: 'For få svar', word: 'Usikkert' },
-        ],
-        note: null,
-      },
-      orden: ['Kopien er testa'],
-      uvisst: ['Skrivaren'],
-    });
-    for (const part of [
-      'Takk for sist.',
-      'Sidan førre rapport',
-      // How it went is said once, over its points; the word stays where it says more than that.
-      'Betre eller retta (1)Eitt flatt nettRetta · 3. mai 2026',
-      'Står att (1)8 av 12 brukar same passord3 av 14',
-      'Ikkje sikkert (1)BackupFor få svar',
-      'Tala for no er frå «Tryggleik haust».',
-      'Dette fungerer braKopien er testa',
-      'Ikkje kontrollert og opne spørsmålSkrivaren',
-    ])
-      expect(said).toContain(part);
-    expect(text({})).not.toContain('Sidan førre rapport');
-  });
-  it('names when once over its measures, and says next to each what it is for', () => {
-    const { div, close } = mount(<RapportArk sheet={sheet(true)} />);
-    const rows = [...div.querySelectorAll('.a-gjer tr')].map((r) => r.textContent);
-    const dues = rows.filter((t) => sheet().tiltak!.some((x) => x.due === t));
-    expect(new Set(dues).size).toBe(dues.length);
-    for (const t of sheet().tiltak!) {
-      const found = sheet()
-        .funn!.flatMap((g) => g.blocks)
-        .find((b) => b.item === t.item)!;
-      expect(rows).toContain(t.action + found.title + t.area);
-    }
-    close();
-  });
-  it('ends with what comes next and whom to ask', () => {
-    const contact = { name: 'Vardahei IT', phone: '+47 00 00 00 00', email: 'post@example.no' };
-    expect(text({ vidare: { text: 'Neste statusmøte er 12. januar 2027.', contact } })).toContain(
-      'Vegen vidareNeste statusmøte er 12. januar 2027.Vardahei IT\u00a0· +47 00 00 00 00\u00a0· post@example.no',
-    );
-  });
-  it('a finding is never a bare title: a comment that is the advice is said as the advice', () => {
-    const funn = (comment: string) =>
-      sheet().funn!.map((g) => ({ ...g, blocks: g.blocks.map((b) => ({ ...b, comment })) }));
-    expect(text({ funn: funn('Tiltak 1.') })).toContain('Vi tilrår: Tiltak 1.');
-    expect(text({ funn: funn('Difor: Tiltak 1.') })).not.toContain('Vi tilrår:');
-  });
 });

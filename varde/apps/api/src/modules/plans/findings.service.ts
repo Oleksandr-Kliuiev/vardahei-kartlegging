@@ -439,6 +439,7 @@ export class FindingsService {
       const block = await reader.block(s.round);
       return { id: s.round, name: block?.name ?? 'Tidlegare runde', day: block?.closed ?? null };
     }
+    if (s.kind === 'manual') return { id: null, name: 'Skrive i rapporten', day: null };
     if (s.kind === 'interview')
       return { id: s.talk.id, name: 'Tidlegare samtale', day: s.talk.held_on };
     return { id: null, name: 'Tidlegare kjelde', day: null };

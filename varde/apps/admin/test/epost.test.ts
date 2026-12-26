@@ -1,47 +1,28 @@
 // The words for the e-mail that goes with a report (2.42): only what the report itself says.
 import { describe, expect, it } from 'vitest';
 import { kunderapportTekst, rundeTekst } from '../src/epost.js';
-import type { Sheet } from '../src/rapport-models.js';
+import { eksempel, p } from './rapport-dok-eksempel.js';
 import type { ClientReport, ReportLang } from '../src/report-texts.js';
 
-const sheet = (over: Partial<Sheet> = {}): Sheet => ({
-  title: 'IT-status for Daco',
-  meta: '',
-  samandrag: null,
-  tal: null,
-  tiltak: [
-    { item: 'a', due: 'Så snart som mogleg', area: 'Nettverk', action: 'Skil gjestenettet frå' },
-    { item: 'b', due: 'Innan tre månader', area: 'Nettverk', action: 'Byt ruter' },
-  ],
-  funn: null,
-  bra: null,
-  grunnlag: null,
-  footer: ['', ''],
-  print: true,
-  ...over,
-});
-
 describe('kunderapportTekst', () => {
-  it('says what became of the last one, the first thing to do and what comes next', () => {
-    const contact = { name: 'Vardahei IT', phone: '', email: '' };
-    const text = kunderapportTekst(
-      sheet({
-        endring: { line: '1 er retta og 1 står att', rows: [], points: [], note: null },
-        vidare: { text: 'Neste statusmøte er 12. januar 2027.', contact },
-      }),
-    );
-    expect(text.split('\n\n')).toEqual([
+  it('says what became of the last one, the first thing to do and what comes next, as the report says it', () => {
+    const doc = eksempel({ ekstra: true });
+    doc.content!.push(p('endring/1', '1 er retta og 1 står att'));
+    expect(kunderapportTekst({ doc }).split('\n\n')).toEqual([
       'Hei!',
       'Her er rapporten «IT-status for Daco».',
       '1 er retta og 1 står att.',
-      'Det vi tilrår å gjere først: Skil gjestenettet frå.',
-      'Neste statusmøte er 12. januar 2027.',
+      'Det vi tilrår å gjere først: Del nettet.',
+      'Vi går gjennom rapporten med dykk.',
       'Ta kontakt om de lurer på noko.',
       'Helsing\nVardahei IT',
     ]);
   });
   it('names no measure when the report has none', () => {
-    expect(kunderapportTekst(sheet({ tiltak: null }))).not.toMatch(/først|undefined|null/);
+    const doc = { type: 'doc', content: [p('ramme/tittel', 'Vår eigen tittel')] };
+    const text = kunderapportTekst({ doc });
+    expect(text).toContain('Her er rapporten «Vår eigen tittel».');
+    expect(text).not.toMatch(/først|undefined|null/);
   });
 });
 

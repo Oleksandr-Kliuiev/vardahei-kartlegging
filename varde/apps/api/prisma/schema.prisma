@@ -807,9 +807,10 @@ model ClientReport {
   vidare        Boolean              @default(true)
   /// Which report of the client is being worked on (2.41): the ones before it are ended.
   number        Int                  @default(1)
-  /// Vardahei's own words first on the sheet; `former_intro` is that of the report before, for «Angre».
-  intro         String               @default("")
-  former_intro  String               @default("")
+  /// The report as somebody has edited it (2.43, `State` of insight/report-doc.ts); null: as the server composes it.
+  /// `former_doc` is that of the report before, for «Gå tilbake».
+  doc           Json?
+  former_doc    Json?
   tone          String               @default("kort")
   read_by       String?
   read_at       DateTime?            @db.Timestamptz(6)
@@ -828,8 +829,25 @@ model ClientReport {
   updated_at    DateTime             @default(now()) @db.Timestamptz(6)
   items         ClientReportItem[]
   exports       ClientReportExport[]
+  images        ClientReportImage[]
 
   @@map("client_report")
+}
+
+/// A picture in a report of the client (2.43).
+model ClientReportImage {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  report_id  String       @db.Uuid
+  report     ClientReport @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  format     String
+  bytes      Bytes
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  created_by String
+  /// Since when nothing shows it: a week later it goes.
+  unused_at  DateTime?    @db.Timestamptz(6)
+
+  @@index([report_id])
+  @@map("client_report_image")
 }
 
 /// A version saved as PDF. Version zero is a pre-history export without a fingerprint. `sheet` is what the client

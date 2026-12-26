@@ -60,18 +60,55 @@ const fetcher = vi.fn((path: string, init?: RequestInit) => {
           : path.endsWith('/registrations')
             ? { rows }
             : path.includes('/invitation?lang=')
-              ? { text: 'Hei!\n\nVardahei IT inviterer til seminaret «Passord og MFA».', link: seminar.link }
-            : path === '/api/admin/contacts/review'
-              ? { rows: [{ id: 'k1', name: 'ZZ Gammal', company: 'X', email: 'gammal@example.test', last_confirmed_at: '2025-01-02T10:00:00Z', registrations: 0 }] }
-              : path === '/api/admin/clients'
-                ? [{ id: 'c1', name: 'Syntetisk A', slug: 'a', tags: ['it'], archived_at: null }]
-                : path.endsWith('/live')
-                  ? { poll: null, versions: [], presenter: { valid_from: '', valid_to: '', valid_text: '', valid_now: false, active: null } }
-                  : path.endsWith('/rounds')
-                    ? { before: null, live: null, after: null, choices: { before: [], after: [] }, versions: [] }
-                    : path.endsWith('/before-after')
-                      ? { class: 'aggregate', caveats: ['Vi ser endringa, men kan ikkje seie at seminaret gjorde det.'], ready: false, missing: { before: true, after: true } }
-                      : { ok: true };
+              ? {
+                  text: 'Hei!\n\nVardahei IT inviterer til seminaret «Passord og MFA».',
+                  link: seminar.link,
+                }
+              : path === '/api/admin/contacts/review'
+                ? {
+                    rows: [
+                      {
+                        id: 'k1',
+                        name: 'ZZ Gammal',
+                        company: 'X',
+                        email: 'gammal@example.test',
+                        last_confirmed_at: '2025-01-02T10:00:00Z',
+                        registrations: 0,
+                      },
+                    ],
+                  }
+                : path === '/api/admin/clients'
+                  ? [{ id: 'c1', name: 'Syntetisk A', slug: 'a', tags: ['it'], archived_at: null }]
+                  : path.endsWith('/live')
+                    ? {
+                        poll: null,
+                        versions: [],
+                        presenter: {
+                          valid_from: '',
+                          valid_to: '',
+                          valid_text: '',
+                          valid_now: false,
+                          active: null,
+                        },
+                      }
+                    : path.endsWith('/rounds')
+                      ? {
+                          before: null,
+                          live: null,
+                          after: null,
+                          choices: { before: [], after: [] },
+                          versions: [],
+                        }
+                      : path.endsWith('/before-after')
+                        ? {
+                            class: 'aggregate',
+                            caveats: [
+                              'Vi ser endringa, men kan ikkje seie at seminaret gjorde det.',
+                            ],
+                            ready: false,
+                            missing: { before: true, after: true },
+                          }
+                        : { ok: true };
   return Promise.resolve(new Response(JSON.stringify(body)));
 });
 beforeEach(() => {
@@ -143,10 +180,14 @@ describe('seminar list', () => {
       view!.div.querySelector<HTMLInputElement>('.kval-liste input[type="checkbox"]')!.click();
     });
     act(() => {
-      view!.div.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      view!.div
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await settle();
-    const post = fetcher.mock.calls.find(([p, i]) => p === '/api/admin/seminars' && i?.method === 'POST');
+    const post = fetcher.mock.calls.find(
+      ([p, i]) => p === '/api/admin/seminars' && i?.method === 'POST',
+    );
     expect(JSON.parse(post![1]!.body as string)).toEqual({
       topic_nn: 'Passord og MFA',
       date: '2026-11-05',
@@ -227,7 +268,10 @@ describe('one seminar', () => {
       button(view!.div, 'Stadfest ny lenkje').click();
     });
     await settle();
-    expect(fetcher).toHaveBeenCalledWith(`/api/admin/seminars/${ID}/reissue`, expect.objectContaining({ method: 'POST' }));
+    expect(fetcher).toHaveBeenCalledWith(
+      `/api/admin/seminars/${ID}/reissue`,
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
   it('the admin corrects a contact in the name list: name and own company text', async () => {
     view = mount(
@@ -250,7 +294,9 @@ describe('one seminar', () => {
     const set = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
       act(() => {
         Reflect.set(Object.getPrototypeOf(el) as object, 'value', value, el);
-        el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+        el.dispatchEvent(
+          new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
+        );
       });
     };
     set(form.querySelector('input')!, 'ZZ Retta Namn');
@@ -261,7 +307,9 @@ describe('one seminar', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await settle();
-    const put = fetcher.mock.calls.find(([p, i]) => p === '/api/admin/contacts/k1' && i?.method === 'PUT');
+    const put = fetcher.mock.calls.find(
+      ([p, i]) => p === '/api/admin/contacts/k1' && i?.method === 'PUT',
+    );
     expect(JSON.parse(put![1]!.body as string)).toEqual({
       name: 'ZZ Retta Namn',
       role: 'IT-ansvarleg',
@@ -287,7 +335,9 @@ describe('one seminar', () => {
     await settle();
     const edit = async () => {
       act(() => {
-        view!.div.querySelector<HTMLButtonElement>('button[aria-label="Endre ZZ Deltakar"]')!.click();
+        view!.div
+          .querySelector<HTMLButtonElement>('button[aria-label="Endre ZZ Deltakar"]')!
+          .click();
       });
       await settle();
       return view!.div.querySelector<HTMLFormElement>('form[aria-label="Endre kontakten"]')!;
@@ -296,7 +346,9 @@ describe('one seminar', () => {
     const box = form.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(box.closest('label')?.textContent?.trim()).toBe('Ta bort samtykket til invitasjonar');
     expect(box.checked).toBe(false);
-    expect(form.textContent).toContain('Samtykket til invitasjonar kan berre personen sjølv gi, på påmeldingssida.');
+    expect(form.textContent).toContain(
+      'Samtykket til invitasjonar kan berre personen sjølv gi, på påmeldingssida.',
+    );
     act(() => {
       box.click();
     });
@@ -304,7 +356,9 @@ describe('one seminar', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await settle();
-    const put = fetcher.mock.calls.find(([p, i]) => p === '/api/admin/contacts/k1' && i?.method === 'PUT');
+    const put = fetcher.mock.calls.find(
+      ([p, i]) => p === '/api/admin/contacts/k1' && i?.method === 'PUT',
+    );
     expect(JSON.parse(put![1]!.body as string)).toEqual({
       name: 'ZZ Deltakar',
       role: '',
@@ -336,11 +390,16 @@ describe('one seminar', () => {
     set('.sem-form input[maxlength="200"]', 'Lysark');
     set('.sem-form input[type="url"]', 'https://example.test/lysark.pdf');
     act(() => {
-      view!.div.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      view!.div
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await settle();
     const post = fetcher.mock.calls.find(([p]) => p === `/api/admin/seminars/${ID}/materials`);
-    expect(JSON.parse(post![1]!.body as string)).toEqual({ title: 'Lysark', url: 'https://example.test/lysark.pdf' });
+    expect(JSON.parse(post![1]!.body as string)).toEqual({
+      title: 'Lysark',
+      url: 'https://example.test/lysark.pdf',
+    });
   });
   it('«Invitasjon» shows the letter and the link; the package, the calendar file and the poster are downloads', async () => {
     view = mount(
@@ -354,9 +413,14 @@ describe('one seminar', () => {
       button(view!.div, 'Invitasjon').click();
     });
     await settle();
-    expect(view.div.querySelector('textarea')?.value).toContain('Vardahei IT inviterer til seminaret');
+    expect(view.div.querySelector('textarea')?.value).toContain(
+      'Vardahei IT inviterer til seminaret',
+    );
     expect(view.div.querySelector('.sem-lenkje code')?.textContent).toBe(seminar.link);
-    const links = [...view.div.querySelectorAll<HTMLAnchorElement>('.sem-last-ned a')].map((a) => [a.textContent, a.getAttribute('href')]);
+    const links = [...view.div.querySelectorAll<HTMLAnchorElement>('.sem-last-ned a')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ]);
     expect(links).toEqual([
       ['Last ned invitasjon', `/api/admin/seminars/${ID}/invitation.zip`],
       ['Kalenderfil (ICS)', `/api/admin/seminars/${ID}/calendar.ics?lang=nn`],
@@ -374,7 +438,9 @@ describe('one seminar', () => {
     });
     await settle();
     expect(calls('/live')).toHaveLength(1);
-    expect(view.div.textContent).toContain('Spørsmål på mobilen under seminaret, med resultat på storskjermen.');
+    expect(view.div.textContent).toContain(
+      'Spørsmål på mobilen under seminaret, med resultat på storskjermen.',
+    );
     act(() => {
       button(view!.div, 'Før og etter').click();
     });
@@ -382,7 +448,9 @@ describe('one seminar', () => {
     expect(calls('/rounds')).toHaveLength(1);
     expect(view.div.querySelector('#rundar-tittel')?.textContent).toBe('Rundar');
     expect(view.div.querySelector('#for-etter-tittel')?.textContent).toBe('Før og etter');
-    expect(view.div.textContent).toContain('Vi ser endringa, men kan ikkje seie at seminaret gjorde det.');
+    expect(view.div.textContent).toContain(
+      'Vi ser endringa, men kan ikkje seie at seminaret gjorde det.',
+    );
     expect(view.div.textContent).toContain('Før seminaret');
     expect(view.div.textContent).toContain('Etter seminaret');
     expect(view.div.textContent).not.toContain('Kjem i neste steg');
@@ -392,7 +460,9 @@ describe('one seminar', () => {
 describe('helpers', () => {
   it('names, counts and the body of the form', () => {
     expect(names(['A', 'B', 'C'])).toBe('A, B og C');
-    expect(perCompany({ total: 3, companies: [{ company: 'A', n: 2 }], other: 1 })).toBe('A 2 · andre 1');
+    expect(perCompany({ total: 3, companies: [{ company: 'A', n: 2 }], other: 1 })).toBe(
+      'A 2 · andre 1',
+    );
     expect(bodyOf({ ...emptyDraft(), topic_en: 'x' }).topic_en).toBeUndefined();
     expect(bodyOf({ ...emptyDraft(), topic_en: 'x', languages: ['nn', 'en'] }).topic_en).toBe('x');
   });

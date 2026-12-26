@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
-import { login, menu } from './support.js';
+import { ark, lagra, login, menu, skriv } from './support.js';
 
 /** The documents of a client lie under «Funn», among what the findings come from. */
 async function dokument(page: Page) {
@@ -96,22 +96,24 @@ test('from a new client to an approved PDF, without private source material', as
     animations: 'disabled',
   });
   await page.getByRole('link', { name: 'Opne kunderapporten' }).click();
-  const cards = page.locator('article.bk');
+  const cards = ark(page).locator('.a-funn');
   await expect(cards).toHaveCount(2);
-  await expect(cards.locator('.dok-utdrag').filter({ hasText: 'Intern provenote' })).toHaveCount(1);
-  await expect(cards.getByRole('button', { name: 'Skriv forslag' })).toHaveCount(0);
   const ready = page.getByRole('region', { name: 'Klar til sending' });
   const pdf = ready.getByRole('button', { name: 'Lagre som PDF' });
-  await expect(pdf).toBeDisabled();
-  for (const [i, comment] of ['Kontroller kopien.', 'Avtal ein ny test.'].entries()) {
-    const card = cards.nth(i);
-    await card
-      .getByRole('textbox', { name: /^Tittel i rapporten:/ })
-      .fill(i === 0 ? 'Prøv å hente tilbake filer' : 'Planlegg neste kontroll');
-    await card.getByRole('textbox', { name: /^Kommentar til kunden:/ }).fill(comment);
-    await card.getByRole('button', { name: 'Godkjenn' }).click();
-    await expect(card.getByRole('button', { name: 'Godkjenn' })).toHaveCount(0);
+  // What the document says stands beside the sheet, for us; Varde has no words of its own for it.
+  const side = page.locator('#rapport-innhald');
+  for (const open of await side.getByRole('button', { name: /^Val for: / }).all()) {
+    await open.click();
+    await expect(side.getByText('Utdrag · kjem ikkje med i rapporten')).toBeVisible();
+    await expect(side.getByRole('button', { name: /forslag til tekst$/ })).toHaveCount(0);
   }
+  for (const [i, comment] of ['Kontroller kopien.', 'Avtal ein ny test.'].entries()) {
+    const title = i === 0 ? 'Prøv å hente tilbake filer' : 'Planlegg neste kontroll';
+    await skriv(cards.nth(i).locator('[data-key="t"]'), title);
+    await cards.nth(i).locator('[data-del="kom"] p').click();
+    await page.keyboard.type(comment);
+  }
+  await lagra(page);
   await expect(pdf).toBeDisabled();
   await ready.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
   await pdf.click();
@@ -143,8 +145,7 @@ test('from a new client to an approved PDF, without private source material', as
   await page.getByRole('link', { name: /^Følg opp kunderapporten/ }).click();
   await expect(ready).toBeFocused();
   await ready.getByRole('button', { name: 'Merk som sendt' }).click();
-  await expect(ready.locator('.klar-sendt')).toContainText('Sendt');
-  await expect(ready.locator('.klar-sendt')).toContainText('Versjon 1');
+  await expect(ready.locator('.klar-sendt')).toContainText('Versjon 1 · sendt');
   await dokument(page);
   await page.getByRole('button', { name: 'Slett dokument' }).click();
   const dialog = page.getByRole('dialog');
@@ -243,27 +244,25 @@ test('search, keep an exact source link and return to the right report item afte
   await page.locator('.dok-merkt button').click();
   expect(await position()).toBe(last);
   await page.locator('.dok-merkt').getByRole('link', { name: 'Opne i rapporten' }).click();
-  const card = page.locator('article.bk').filter({ hasText: quote });
-  await expect(card).toBeFocused();
-  const comment = card.getByRole('textbox', { name: /^Kommentar til kunden:/ });
-  const jump = card.getByRole('link', { name: 'Vis i dokumentet' });
-  const long = 'A'.repeat(4001);
-  await comment.fill(long);
-  await expect(card.getByText('Teksten er ikkje lagra.')).toBeVisible();
-  await expect(comment).toHaveValue(long);
-  await jump.click();
-  await expect(comment).toHaveValue(long);
-  await card.getByRole('button', { name: 'Bruk sist lagra tekst' }).click();
-  await expect(comment).toHaveValue('');
-  await page.route('**/report/items/*', (route) => route.fulfill({ status: 503, body: '{}' }));
-  await comment.fill('Sjekk kopien kvar månad.');
-  await jump.click();
-  await expect(
-    card.getByRole('alert').filter({ hasText: 'Endringane er ikkje lagra' }),
-  ).toBeVisible();
-  await expect(comment).toHaveValue('Sjekk kopien kvar månad.');
-  await page.unroute('**/report/items/*');
-  await jump.click();
+  // The finding is shown on the sheet, with the cursor in it; the way back to the document is among its choices.
+  const sheet = ark(page);
+  await expect(sheet).toBeFocused();
+  await expect(sheet.locator('.a-funn')).toHaveCount(1);
+  const phone = page.getByRole('group', { name: 'Vising av kunderapporten' });
+  const comment = sheet.locator('.a-funn [data-del="kom"] p');
+  await page.route('**/report/document', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+  );
+  await comment.click();
+  await page.keyboard.type('Sjekk kopien kvar månad.');
+  await expect(page.locator('.ark-feil')).toContainText('Utan nett.');
+  await expect(comment).toHaveText('Sjekk kopien kvar månad.');
+  // It is sent again by itself.
+  await page.unroute('**/report/document');
+  await lagra(page);
+  await phone.getByRole('button', { name: /^Innhald og sending/ }).click();
+  await page.getByRole('button', { name: /^Val for: / }).click();
+  await page.getByRole('link', { name: 'Vis i dokumentet' }).click();
   await expect(page).toHaveURL(link);
   await expect(reader).toBeFocused();
   expect(await position()).toBe(last);
@@ -272,9 +271,11 @@ test('search, keep an exact source link and return to the right report item afte
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: test.info().outputPath('kjelde-smal.png'), fullPage: true });
   await page.locator('.dok-merkt a').click();
-  await expect(card).toBeFocused();
-  await expect(comment).toHaveValue('Sjekk kopien kvar månad.');
-  await jump.click();
+  await expect(sheet).toBeFocused();
+  await expect(comment).toHaveText('Sjekk kopien kvar månad.');
+  await phone.getByRole('button', { name: /^Innhald og sending/ }).click();
+  await page.getByRole('button', { name: /^Val for: / }).click();
+  await page.getByRole('link', { name: 'Vis i dokumentet' }).click();
   await expect(reader).toBeFocused();
   await page.getByRole('button', { name: 'Slett dokument' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Slett dokument' }).click();

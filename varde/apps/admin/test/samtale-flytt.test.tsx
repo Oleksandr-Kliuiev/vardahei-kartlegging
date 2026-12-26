@@ -298,9 +298,9 @@ it('the ⌥-keys work with the focus nowhere: a click beside the card does not s
         new KeyboardEvent('keydown', { code, altKey: true, bubbles: true, cancelable: true }),
       );
     });
-  expect(document.activeElement === document.body || view!.div.contains(document.activeElement)).toBe(
-    true,
-  );
+  expect(
+    document.activeElement === document.body || view!.div.contains(document.activeElement),
+  ).toBe(true);
   (document.activeElement as HTMLElement | null)?.blur();
   press('ArrowDown');
   expect(window.location.search).toBe('?q=N3');

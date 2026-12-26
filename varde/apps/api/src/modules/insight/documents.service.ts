@@ -18,6 +18,7 @@ import { type Actor } from './insight.service.js';
 import { LEVELS } from './insight-input.js';
 import { areaField } from './report-input.js';
 import { extract, MAX_FILE, passages } from './document-text.js';
+import { dropFindings } from './report-doc-tidy.js';
 
 const fields = {
   id: true,
@@ -272,7 +273,9 @@ export class DocumentsService {
           reason: 'Dokument sletta frå rapportbanken',
         },
       });
-      await tx.clientDocument.delete({ where: { id, client_id: client } });
+      await dropFindings(tx, [client], () =>
+        tx.clientDocument.delete({ where: { id, client_id: client } }),
+      );
       await tx.auditLog.create({
         data: {
           who: actor.audit,

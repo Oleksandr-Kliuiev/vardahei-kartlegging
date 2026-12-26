@@ -1,5 +1,6 @@
 // The words that go with a report in an e-mail (2.42). Varde sends nothing: the text is copied, and whoever sends the
 // report reads it and makes it their own. It says nothing that is not in the report.
+import { find, plain } from '@varde/schema/report-doc';
 import type { Sheet } from './rapport-models.js';
 import { reportZoneWord, type ClientReport, TEXTS } from './report-texts.js';
 import type { ReportSprak } from './report-sheet.js';
@@ -10,15 +11,18 @@ const stop = (t: string) => t.trim().replace(/[.!?]?$/, '.');
 const lines = (parts: readonly (string | false | null | undefined)[]) =>
   parts.filter((p): p is string => !!p).join('\n\n');
 
-/** For the combined report: how it is, the first thing to do, and what comes next. */
-export function kunderapportTekst(sheet: Sheet): string {
-  const first = sheet.tiltak?.[0];
+/** For the combined report: how it is, the first thing to do, and what comes next — as the report says it. */
+export function kunderapportTekst({ doc }: Sheet): string {
+  const said = (key: string) => plain(find(doc, key)).trim();
+  const measure = doc.content?.find((n) => n.type === 'rad' && n.attrs?.['item']);
+  const first = plain(measure?.content?.[0]?.content?.[0]).trim();
+  const line = said('endring/1');
   return lines([
     'Hei!',
-    `Her er rapporten «${sheet.title}».`,
-    sheet.endring && stop(sheet.endring.line),
-    first && `Det vi tilrår å gjere først: ${stop(first.action)}`,
-    sheet.vidare?.text ?? 'Vi går gjerne gjennom rapporten saman med dykk.',
+    `Her er rapporten «${said('ramme/tittel') || 'IT-status'}».`,
+    line && stop(line),
+    first && `Det vi tilrår å gjere først: ${stop(first)}`,
+    said('vidare/1') || 'Vi går gjerne gjennom rapporten saman med dykk.',
     'Ta kontakt om de lurer på noko.',
     'Helsing\nVardahei IT',
   ]);

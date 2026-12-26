@@ -225,7 +225,7 @@ describe('composeSheet', () => {
   const HANDLING: DocSprak = { ordsett: 'handling', kunde: 'poeng' };
   const sheet = (
     items: SheetItem[],
-    print: boolean,
+    legacy: boolean,
     sprak = HANDLING,
     latest: SheetRound | null = null,
   ) =>
@@ -237,7 +237,7 @@ describe('composeSheet', () => {
       latest,
       rounds: new Map(),
       k: 3,
-      print,
+      legacy,
       sprak,
     });
 
@@ -251,7 +251,6 @@ describe('composeSheet', () => {
         latest: null,
         rounds: new Map(),
         k: 3,
-        print: true,
         sprak: HANDLING,
         next,
       }).vidare;
@@ -289,17 +288,17 @@ describe('composeSheet', () => {
   });
 
   it('keeps an approved action with no deadline, after dated actions, in preview and print', () => {
-    for (const print of [true, false]) {
+    for (const legacy of [true, false]) {
       const rows = sheet(
         [item('a', { due: null }), item('b'), item('c', { due: null, action: '' })],
-        print,
+        legacy,
       ).tiltak;
       expect(rows?.map((row) => row.action)).toEqual(['Tiltak b', 'Tiltak a']);
       expect(rows?.[1]?.due).toBe('Utan frist');
     }
   });
 
-  it('prints approved comments only, whatever the gate let through', () => {
+  it('a report from before it was a document is its approved comments, and stays that', () => {
     const items = [
       item('a'),
       item('b', { status: 'utkast' }),
@@ -310,12 +309,13 @@ describe('composeSheet', () => {
     expect(printed).toContain('Kommentar a');
     for (const gone of ['Kommentar b', 'Tittel b', 'Tiltak b', 'Tittel c', 'Tittel d', 'Utkast'])
       expect(printed, gone).not.toContain(gone);
-    const screen = sheet(items, false);
-    expect(screen.meta).toBe('ZZ Test AS · Desember 2026 · Utkast');
-    expect(screen.funn![0]!.blocks.map((b) => [b.item, b.draft, b.comment])).toEqual([
-      ['a', false, 'Kommentar a'],
-      ['b', true, 'Kommentar b'],
-      ['c', false, null],
+    // The report as it is edited (2.43) has every finding that is in it, whatever is written yet.
+    const now = sheet(items, false);
+    expect(now.meta).toBe('ZZ Test AS · Desember 2026');
+    expect(now.funn![0]!.blocks.map((b) => [b.item, b.comment])).toEqual([
+      ['a', 'Kommentar a'],
+      ['b', 'Kommentar b'],
+      ['c', null],
     ]);
   });
 

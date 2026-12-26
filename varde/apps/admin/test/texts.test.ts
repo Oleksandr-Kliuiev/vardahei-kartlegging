@@ -29,7 +29,13 @@ describe('version text', () => {
   it('names a version as «Skjema» does and marks one a newer version has replaced (09.12)', () => {
     const tryggleik = { template: { key: 'tryggleik' } };
     // The import from Forms came after the first form made in Varde, so it has the higher number.
-    const forms = { ...tryggleik, id: 'a', label: 'runde1-forms-2026-01', version_no: 2, origin: 'external_import' };
+    const forms = {
+      ...tryggleik,
+      id: 'a',
+      label: 'runde1-forms-2026-01',
+      version_no: 2,
+      origin: 'external_import',
+    };
     const v1 = { ...tryggleik, id: 'b', label: '2026-10-13', version_no: 1, origin: 'authored' };
     const v3 = { ...tryggleik, id: 'd', label: 'v3', version_no: 3, origin: 'authored' };
     const ki = { id: 'c', label: '2026-10-13', version_no: 1, template: { key: 'ki' } };

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -17,10 +18,12 @@ import { AdminSessionGuard, type AdminRequest } from '../auth/admin-session.guar
 import { parseInput } from '../dashboard/dashboard.controller.js';
 import { actor } from './insight.controller.js';
 import { PeriodInput, ReportPeriods, VersionSentInput } from './report-period.service.js';
+import { DocInput, ReportDocuments, ResetInput } from './report-document.service.js';
+import { ReportChoice } from './report-choice.service.js';
+import { ReportImages } from './report-images.service.js';
 import {
-  OrderInput,
-  parseApprove,
-  parseExpect,
+  OwnInput,
+  parseDraft,
   parseItemField,
   parseReportField,
   parseSent,
@@ -36,6 +39,9 @@ export class ReportController {
     private readonly report: ReportService,
     private readonly drafts: ReportDrafts,
     private readonly periods: ReportPeriods,
+    private readonly documents: ReportDocuments,
+    private readonly choice: ReportChoice,
+    private readonly images: ReportImages,
   ) {}
 
   @Get()
@@ -62,19 +68,44 @@ export class ReportController {
   ) {
     return this.report.saveItem(id, item, parseItemField(body), actor(req));
   }
-  @Put('order')
-  order(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: AdminRequest) {
-    return this.report.order(id, parseInput(OrderInput, body).items, actor(req));
+  /** «Eige punkt». */
+  @Post('items')
+  own(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: AdminRequest) {
+    return this.choice.own(id, parseInput(OwnInput, body), actor(req));
   }
-  @Post('items/:item/approve')
-  @HttpCode(200)
-  approve(
+  /** The document as somebody has it (2.43). */
+  @Put('document')
+  document(
     @Param('id', ParseUUIDPipe) id: string,
-    @Param('item', ParseUUIDPipe) item: string,
     @Body() body: unknown,
     @Req() req: AdminRequest,
   ) {
-    return this.report.approve(id, item, parseApprove(body), actor(req));
+    return this.documents.save(id, parseInput(DocInput, body), actor(req));
+  }
+  @Post('document/reset')
+  @HttpCode(200)
+  reset(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: AdminRequest) {
+    return this.documents.reset(id, parseInput(ResetInput, body), actor(req));
+  }
+  @Post('document/accept')
+  @HttpCode(200)
+  accept(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.documents.accept(id, parseInput(ResetInput, body));
+  }
+  @Post('document/refresh')
+  @HttpCode(200)
+  refresh(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
+    return this.documents.refresh(id, actor(req));
+  }
+  @Post('images')
+  upload(@Param('id', ParseUUIDPipe) id: string, @Body() file: unknown, @Req() req: AdminRequest) {
+    return this.images.add(id, file, actor(req));
+  }
+  @Get('images/:image')
+  @Header('Cache-Control', 'private, max-age=31536000, immutable')
+  @Header('X-Content-Type-Options', 'nosniff')
+  image(@Param('id', ParseUUIDPipe) id: string, @Param('image', ParseUUIDPipe) image: string) {
+    return this.images.read(id, image);
   }
   @Post('items/:item/draft')
   @HttpCode(200)
@@ -84,7 +115,8 @@ export class ReportController {
     @Body() body: unknown,
     @Req() req: AdminRequest,
   ) {
-    return this.drafts.draft(id, item, parseExpect(body), actor(req));
+    const { expect, whole } = parseDraft(body);
+    return this.drafts.draft(id, item, expect, actor(req), whole);
   }
   /** «Skriv forslag til alle». */
   @Post('draft')
@@ -123,7 +155,7 @@ export class ReportController {
     const { sent } = parseInput(VersionSentInput, body);
     return this.periods.markSent(id, version, sent, actor(req));
   }
-  /** «Lagre som PDF»: 409 unless every included comment is approved and the report read through. */
+  /** «Lagre som PDF»: 409 unless the report is read through. */
   @Post('export')
   @HttpCode(200)
   export(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: unknown) {

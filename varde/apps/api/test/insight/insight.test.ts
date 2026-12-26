@@ -350,7 +350,7 @@ describe('«Høgdepunkt» (2.23)', () => {
       const r = await markIt(daco.id, { kind, ref: { document: daco.id } });
       expect(r.statusCode).toBe(400);
       expect(r.json<{ message: string }>().message).toBe(
-        'Høgdepunkt frå dokument og eigne høgdepunkt kjem seinare.',
+        'Marker utdrag i dokumentet, og skriv eigne punkt i rapporten.',
       );
     }
     expect(

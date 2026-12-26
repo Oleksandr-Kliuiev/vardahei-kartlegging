@@ -6,7 +6,7 @@ import { innsiktKey, type InsightRound } from './innsikt-models.js';
 import type { Counts } from './samtale-models.js';
 import type { Level } from './sprak.js';
 
-export type RowKind = 'finding' | 'interview' | 'tech' | 'document' | 'theme';
+export type RowKind = 'finding' | 'interview' | 'tech' | 'document' | 'manual' | 'theme';
 export interface FindingRow {
   /** `<kind>:<source>`: the same fact is the same row, also after a change. */
   key: string;
@@ -101,6 +101,7 @@ export const KJELDE: Record<Exclude<RowKind, 'theme'>, string> = {
   tech: 'Teknisk',
   interview: 'Samtale',
   document: 'Dokument',
+  manual: 'Eige punkt',
 };
 export const DONE = 'done';
 /** What waits for somebody to decide: neither in the report nor in the plan. */

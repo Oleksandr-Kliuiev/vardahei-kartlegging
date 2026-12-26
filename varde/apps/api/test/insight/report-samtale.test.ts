@@ -180,11 +180,7 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
 
   it('approved and exported, nothing private is on the sheet, in AuditLog or in rapport.csv', async () => {
     const { view } = await get();
-    const item = view.items[0]!;
-    expect(
-      (await call('POST', `${base()}/items/${item.id}/approve`, { expect: item.comment }))
-        .statusCode,
-    ).toBe(200);
+    expect(view.items).toHaveLength(1);
     expect(
       (
         await call('PUT', base(), {
@@ -209,7 +205,6 @@ describe('samtale → client report (2.24, decision of 08.12)', () => {
     const audit = await t.prisma.auditLog.findMany({ where: { target: `client:${client}` } });
     expect(audit.map((a) => a.what).sort()).toEqual([
       'insight.highlight.create',
-      'insight.report.approve',
       'insight.report.draft',
       'insight.report.draft',
       'insight.report.export',

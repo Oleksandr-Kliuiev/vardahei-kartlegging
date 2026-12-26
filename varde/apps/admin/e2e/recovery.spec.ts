@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { word } from '../../api/test/insight/document-files.js';
-import { login, menu, scenario, startRound } from './support.js';
+import { ark, lagra, login, menu, scenario, skriv, startRound } from './support.js';
 
 test('unsent text follows its person through a new login, and never a namesake at the same desk', async ({
   page,
@@ -29,8 +29,9 @@ test('unsent text follows its person through a new login, and never a namesake a
   });
   expect(mark.ok()).toBe(true);
   await page.goto(base + '/rapport');
-  const comment = page.getByRole('textbox', { name: /^Kommentar til kunden:/ });
-  await expect(comment).toHaveValue('');
+  const comment = ark(page).locator('.a-funn [data-del="kom"] p');
+  await expect(comment).toHaveText('');
+  const write = (text: string) => skriv(comment, text);
   // The page that leaves for the sign-in may be the one that gets it through, so ask the server.
   const saved = (text: string) =>
     expect
@@ -38,39 +39,39 @@ test('unsent text follows its person through a new login, and never a namesake a
       .toContain(text);
   const renew = async (text: string) => {
     // The live event stream stays open. Wait for the write and the fresh login.
-    await expect(comment).toBeEditable();
+    await lagra(page);
     await context.clearCookies();
     const expired = page.waitForResponse(
-      (r) => r.url().includes('/report/items/') && r.status() === 401,
+      (r) => r.url().endsWith('/report/document') && r.status() === 401,
     );
     const renewed = page.waitForResponse((r) => r.url().endsWith('/auth/me') && r.status() === 200);
-    await comment.fill(text);
+    await write(text);
     await Promise.all([expired, renewed]);
   };
   await renew('Kopi avklart');
   await saved('Kopi avklart');
   await page.reload();
-  await expect(comment).toHaveValue('Kopi avklart');
+  await expect(comment).toHaveText('Kopi avklart');
 
   // The same name on the screen, another account: nothing of it is shown or sent for them.
   await scenario(undefined, 'other-operator');
   try {
     await renew('Ulagra personleg merknad');
-    await expect(comment).toHaveValue('Kopi avklart');
+    await expect(comment).toHaveText('Kopi avklart');
     await page.reload();
-    await expect(comment).toHaveValue('Kopi avklart');
+    await expect(comment).toHaveText('Kopi avklart');
   } finally {
     await scenario();
   }
   // The person is back in the tab: there it is, and now it is saved.
   await context.clearCookies();
   await page.reload();
-  await expect(comment).toHaveValue('Ulagra personleg merknad');
+  await expect(comment).toHaveText('Ulagra personleg merknad');
   await saved('Ulagra personleg merknad');
 
   // Without a network it waits in this tab, so closing the tab asks first.
   await context.setOffline(true);
-  await comment.fill('Skrive utan nett');
+  await write('Skrive utan nett');
   const asked = page.waitForEvent('dialog');
   await page.close({ runBeforeUnload: true });
   const dialog = await asked;
@@ -79,7 +80,7 @@ test('unsent text follows its person through a new login, and never a namesake a
   await context.setOffline(false);
   await saved('Skrive utan nett');
   await page.reload();
-  await expect(comment).toHaveValue('Skrive utan nett');
+  await expect(comment).toHaveText('Skrive utan nett');
 });
 
 test('several tabs: they sign in again at once, and another account stops the work of the first', async ({

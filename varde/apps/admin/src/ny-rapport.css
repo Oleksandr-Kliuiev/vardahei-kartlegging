@@ -1,0 +1,7 @@
+/* «Ny rapport, eller den som er send?» (2.41): asked on «Funn», in the panel to the plan and in the report. */
+.rapport-val { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0; }
+.rapport-val legend { padding: 0; margin-bottom: 8px; color: var(--ink); }
+.rapport-val label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
+.rapport-val label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.rapport-val input { margin-top: 2px; }
+.rapport-val small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-muted); }

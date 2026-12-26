@@ -5,9 +5,10 @@ import { SECTIONS, type Report, type ReportParts } from './rapport-models.js';
 import './rapport-historikk.css';
 
 const fields: readonly [keyof ReportParts, string][] = [
-  ['ramme', 'Tittel, dato og språk'],
-  ['intro', 'Innleiing'],
+  ['ramme', 'Tittel, dato og botnlinje'],
   ...SECTIONS.map(([k, label]) => [k, label] as [typeof k, string]),
+  ['eige', 'Eigne avsnitt'],
+  ['rekkje', 'Rekkjefølgja'],
 ];
 const stamp = (at: string, by: string | null) =>
   [shortDate(at) + ' kl. ' + klokke(new Date(at)), by].filter(Boolean).join(' · ');
@@ -42,7 +43,7 @@ export function Historikk({
   const [left, setLeft] = useState<number>();
   const [right, setRight] = useState<number>(-1);
   const history = report.history ?? [];
-  const known = history.filter((v) => v.version > 0);
+  const known = history.filter((v) => v.version > 0 && v.parts);
   const latest = history[0];
   if (!latest) return null;
   const open = (v: number) => `/admin/clients/${client}/rapport?versjon=${v}`;
@@ -101,7 +102,7 @@ export function Historikk({
             {pending && !after ? (
               <p>Vent til endringane er lagra.</p>
             ) : (
-              <Changes before={before.parts} after={current} />
+              <Changes before={before.parts!} after={current} />
             )}
           </div>
         </fieldset>

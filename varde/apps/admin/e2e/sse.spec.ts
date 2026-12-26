@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { API_PORT } from './global-setup.js';
 import { login, menu, state, selectProgress, submit } from './support.js';
 
 test('second tab refetches changed progress within two seconds', async ({ page, context }) => {
@@ -30,7 +31,7 @@ test('API restart reconnects; one connection per tab and one refetch per event',
   const refetched = second.waitForResponse(
     (r) => r.url().includes(`/api/admin/rounds/${fixture.id}/progress`) && r.status() === 200,
   );
-  const restart = await fetch('http://127.0.0.1:3101/restart', { method: 'POST' });
+  const restart = await fetch(`http://127.0.0.1:${API_PORT + 1}/restart`, { method: 'POST' });
   expect(restart.status).toBe(204);
   await refetched;
   await expect.poll(async () => (await state(page)).connections).toBe(2);

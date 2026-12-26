@@ -128,7 +128,7 @@ describe('what goes into the plan', () => {
     expect((await read()).rows.map((r) => r.in_plan)).toEqual([true, false]);
   });
 
-  it('takes an item of the client report only when it is approved for the client', async () => {
+  it('takes an item of the client report only when somebody has read it for the client', async () => {
     await t.prisma.clientDocument.create({
       data: {
         client_id: a,
@@ -156,7 +156,13 @@ describe('what goes into the plan', () => {
     expect((await put('action', 'Set opp backup av filene.')).statusCode).toBe(200);
     expect((await put('comment', 'Filene er ikkje sikra.')).statusCode).toBe(200);
     expect((await view()).candidates).toEqual([]);
-    await t.call('POST', `${base}/approve`, { expect: 'Filene er ikkje sikra.' });
+    const read = await t.call('PUT', `/api/admin/clients/${a}/report`, {
+      field: 'read',
+      value: true,
+      expect: false,
+      seen: (await report()).report.mark,
+    });
+    expect(read.statusCode, read.body).toBe(200);
     expect((await view()).candidates).toMatchObject([
       { from: 'report', id: item.highlight, title: 'Set opp backup av filene' },
     ]);
@@ -308,9 +314,7 @@ describe('data class innsikt: reviews and plans', () => {
       changes: { title: string; rows: { key: string; now: string; word: string }[]; fixed: object };
     }>();
     expect(changes.title).toBe('Dette er blitt betre');
-    expect(changes.rows).toMatchObject([
-      { key: 'kontroll', now: '1 av 1 i orden', word: 'Betre' },
-    ]);
+    expect(changes.rows).toMatchObject([{ key: 'kontroll', now: '1 av 1 i orden', word: 'Betre' }]);
     expect(changes.fixed).toEqual({ points: ['Alle har MFA.'], more: 0 });
   });
 

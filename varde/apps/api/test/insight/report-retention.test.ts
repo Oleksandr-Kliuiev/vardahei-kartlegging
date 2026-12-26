@@ -79,12 +79,15 @@ afterAll(async () => {
 describe('data class innsikt: the report in handover, forget and the ledger (2.24)', () => {
   it('the handover lists the approved comments only: no draft, no note «Til oss», never another client’s', async () => {
     const [first, second] = (await get(clientA)).items;
-    const approved = await call(
-      'POST',
-      `/api/admin/clients/${clientA}/report/items/${first!.id}/approve`,
-      { expect: first!.comment },
-    );
-    expect(approved.statusCode, approved.body).toBe(200);
+    // Read through (2.43), and a finding that was written after that.
+    await t.prisma.clientReportItem.update({
+      where: { id: first!.id },
+      data: {
+        comment_status: 'godkjend',
+        approved_by: 'Syntetisk admin',
+        approved_at: new Date(),
+      },
+    });
     const text = await reportCsv(t.prisma, clientA);
     expect(
       text.startsWith(
@@ -108,8 +111,6 @@ describe('data class innsikt: the report in handover, forget and the ledger (2.2
       expect(r.statusCode, r.body).toBeLessThan(300);
       return r;
     };
-    for (const i of (await get(clientB)).items)
-      await ok('POST', url(`/items/${i.id}/approve`), { expect: i.comment });
     const { mark } = (await get(clientB)).report;
     await ok('PUT', url(), { field: 'read', value: true, expect: false, seen: mark });
     await ok('POST', url('/export'), { confirm: mark });

@@ -3,7 +3,7 @@
 // sources (conversations, technical reviews, documents) lie under «Funn», the builder of the client report
 // under «Til kunden». Round numbers come from the same aggregate channel as «Resultat»; the contacts only on
 // request, through privacy.
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { ClientForm } from './clients-form.js';
@@ -14,8 +14,6 @@ import { roundsOf } from './kundar-page.js';
 import { ArkiverKunde } from './kunde-arkiv.js';
 import { KundeDokument } from './kunde-dokument.js';
 import { KundeFunnliste } from './kunde-funnliste.js';
-import { KundeRapport } from './kunde-rapport.js';
-import { RapportVersjon } from './rapport-versjon.js';
 import { KundeSamtalar } from './kunde-samtalar.js';
 import { SlettKunde } from './kunde-slett.js';
 import { KundeStatus } from './kunde-status.js';
@@ -23,6 +21,7 @@ import { KundeTeknisk } from './kunde-teknisk.js';
 import { type DeliveryProps, TilKunden, useUnsent } from './kunde-til-kunden.js';
 import { KundeTiltaksplan } from './kunde-tiltaksplan.js';
 import { Meny } from './meny.js';
+import { pageOnDemand } from './on-demand.js';
 import { Merkelappar } from './merkelappar.js';
 import { follow, goTo, mayLeave, useTitle } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
@@ -32,6 +31,13 @@ import { usePlan } from './tiltak-models.js';
 import { PlanArkSide } from './tiltaksplan-ark.js';
 import { Faner } from './widgets.js';
 import './dashboard.css';
+
+// The editor of the report is as large as the rest of the page together: it comes when a report is opened.
+const KundeRapport = pageOnDemand(async () => (await import('./kunde-rapport.js')).KundeRapport);
+const RapportVersjon = pageOnDemand(
+  async () => (await import('./rapport-versjon.js')).RapportVersjon,
+);
+const hentar = <p role="status">Hentar rapporten …</p>;
 
 /** The views of a client in the tab title, named as the tabs on the page name them. */
 const SECTION: Record<string, string> = {
@@ -77,6 +83,10 @@ export function KundePage({
   const [editing, setEditing] = useState(false);
   const makeNew = useNew();
   const insight = useInsight(id, tab === 'dokument');
+  // On the way to the report: its file is there when it is opened.
+  useEffect(() => {
+    if (tab === 'funn' || tab === 'til-kunden') void KundeRapport.load().catch(() => undefined);
+  }, [tab]);
   const funn = useFindings(id);
   const plan = usePlan(id);
   // What somebody has chosen for the report, or a version saved before (2.41): without any there is no report to
@@ -255,19 +265,23 @@ export function KundePage({
           seminars={own}
         />
       ) : tab === 'rapport' && Number(params.get('versjon')) > 0 ? (
-        <RapportVersjon
-          key={`${client.id}-${params.get('versjon')}`}
-          client={client.id}
-          version={Number(params.get('versjon'))}
-        />
+        <Suspense fallback={hentar}>
+          <RapportVersjon
+            key={`${client.id}-${params.get('versjon')}`}
+            client={client.id}
+            version={Number(params.get('versjon'))}
+          />
+        </Suspense>
       ) : tab === 'rapport' ? (
-        <KundeRapport
-          key={client.id}
-          client={client.id}
-          innsikt={`${base}/funn`}
-          step={params.get('steg')}
-          point={params.get('punkt')}
-        />
+        <Suspense fallback={hentar}>
+          <KundeRapport
+            key={client.id}
+            client={client.id}
+            innsikt={`${base}/funn`}
+            step={params.get('steg')}
+            point={params.get('punkt')}
+          />
+        </Suspense>
       ) : (
         <KundeStatus
           key={client.id}
