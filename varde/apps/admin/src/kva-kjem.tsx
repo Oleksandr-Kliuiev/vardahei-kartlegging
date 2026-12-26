@@ -186,7 +186,7 @@ export function KvaKjem() {
             </ul>
           </section>
         ))}
-      <p>
+      <p className="idag-planlegg">
         <button
           type="button"
           className="btn"

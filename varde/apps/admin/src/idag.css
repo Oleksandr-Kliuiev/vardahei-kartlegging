@@ -2,6 +2,8 @@
 .idag { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
 .idag-gruppe { margin-bottom: 22px; }
 .idag-gruppe > h2 { margin: 0 0 8px; }
+.idag-planlegg { margin: 0; }
+.tom + .idag-planlegg { margin-top: 22px; }
 .idag-gruppe > h2.sein { color: var(--danger-fg); }
 .sein > .tal { color: inherit; }
 .ting-kort { margin: 0; padding: 0; list-style: none; overflow: hidden; }
@@ -22,7 +24,7 @@ a.ting-tekst:focus-visible::after { outline: 2px solid var(--focus); outline-off
 .ting-skilje { color: var(--ink-muted); font-weight: 400; }
 .idag-feil { margin-bottom: 16px; }
 .idag-vis { margin-bottom: 18px; }
-@media (max-width: 1000px) { .idag { grid-template-columns: minmax(0, 1fr); gap: 0; } .idag-ventar > .tom { margin-bottom: 22px; } }
+@media (max-width: 1000px) { .idag { grid-template-columns: minmax(0, 1fr); gap: 0; } .idag-ventar > .tom, .idag-planlegg { margin-bottom: 22px; } }
 @media (max-width: 700px) {
   .ting { padding: 11px 12px; }
   .ting:has(> .btn) { grid-template-columns: 34px minmax(0, 1fr); }
