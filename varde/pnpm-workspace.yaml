@@ -22,3 +22,9 @@ overrides:
   # Prisma 6.19.3 pins both dependencies below their security fixes. Remove when Prisma updates them.
   '@prisma/config@6.19.3>effect': 3.22.6
   '@prisma/config@6.19.3>deepmerge-ts': 8.0.2
+  # pg-boss 10 asks for cron-parser 4, and GHSA-r9w7-75q6-r884 is fixed only in 5.10.1. The patch below calls the new
+  # name of the same function. Drop both with pg-boss 11, which changes its tables.
+  'pg-boss@10.4.2>cron-parser': 5.10.7
+
+patchedDependencies:
+  pg-boss@10.4.2: patches/pg-boss@10.4.2.patch

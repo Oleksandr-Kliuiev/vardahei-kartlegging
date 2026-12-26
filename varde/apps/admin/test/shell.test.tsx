@@ -113,10 +113,14 @@ describe('admin shell', () => {
         );
       // These have their buttons beside their own heading, which comes with their file.
       if (['Kundar', 'Rundar', 'Seminar', 'Skjema og lister'].includes(link.textContent))
-        await vi.waitFor(async () => {
-          await settle();
-          heading();
-        });
+        await vi.waitFor(
+          async () => {
+            await settle();
+            heading();
+          },
+          // The file of a page is built when it is first asked for: more than a second on a busy machine.
+          { timeout: 15_000 },
+        );
       else heading();
       expect(link.getAttribute('aria-current')).toBe('page');
     }
@@ -125,7 +129,7 @@ describe('admin shell', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     expect(view.div.querySelector('h1')?.textContent).toBe('Seminar');
-  });
+  }, 60_000);
   it('«Hopp til innhald» moves the focus and leaves the address alone', async () => {
     view = mount(<App />);
     await settle();
