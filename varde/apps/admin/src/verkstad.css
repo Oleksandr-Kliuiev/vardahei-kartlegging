@@ -10,7 +10,7 @@
 .vk-smule:hover { color: var(--ink-strong); text-decoration: underline; text-underline-offset: 3px; }
 .vk-base { font-size: 13px; }
 .vk-handlingar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.vk-handlingar .btn { min-height: 36px; }
+.vk-handlingar .btn { min-height: var(--hogd-liten); }
 .vk-lagring { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
 .vk-lagring-prikk { width: 8px; height: 8px; border-radius: 50%; background: var(--success-fg); flex: none; }
 .vk-lagring.waiting .vk-lagring-prikk, .vk-lagring.saving .vk-lagring-prikk { background: var(--line-strong); animation: vk-blink 900ms linear infinite; }
@@ -35,7 +35,7 @@
 /* Stien */
 .vk-sti { display: flex; flex-direction: column; min-height: 100%; }
 .vk-sti-topp { position: sticky; top: 0; z-index: 2; display: grid; gap: 6px; padding: 12px 12px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.vk-sti-topp .input { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.vk-sti-topp .input { min-height: var(--hogd-liten); padding: 6px 12px; font-size: 14px; }
 .vk-sti-tal { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
 .vk-liste, .vk-liste ul { list-style: none; margin: 0; padding: 0; }
 .vk-liste { position: relative; padding: 8px 8px 12px; flex: 1; }
@@ -103,7 +103,7 @@
 .vk-fire { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .vk-felt, .vk label.vk-felt { display: grid; gap: 6px; align-items: stretch; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
 .vk-felt > label { font-size: 13px; font-weight: 700; color: var(--ink-strong); justify-content: flex-start; }
-.vk-felt .input { font-weight: 400; min-height: 40px; padding: 8px 12px; font-size: 15px; width: 100%; }
+.vk-felt .input { font-weight: 400; padding: 8px 12px; font-size: 15px; width: 100%; }
 .vk-felt textarea.input { min-height: 76px; resize: vertical; line-height: 1.45; }
 .vk-smal { max-width: 220px; }
 .vk-sprak { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
@@ -143,7 +143,7 @@
 .vk-svarrad:hover { background: var(--surface-2); }
 .vk-glyf { width: 18px; height: 18px; border: 2px solid var(--line-strong); border-radius: 50%; justify-self: center; }
 .vk-glyf.firkant { border-radius: 5px; }
-.vk-svarrad .input { min-height: 38px; padding: 6px 10px; font-size: 15px; width: 100%; }
+.vk-svarrad .input { min-height: var(--hogd); padding: 6px 10px; font-size: 15px; width: 100%; }
 .vk-svarrad .input.manglar { border-color: var(--warning-line); background: var(--warning-bg); }
 .vk-risiko { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .vk .vk-risiko button { min-height: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink-muted); }
@@ -165,17 +165,18 @@
 .vk-setning { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14.5px; font-weight: 650; color: var(--ink-strong); }
 .vk-setning .icon { color: var(--accent-text); margin-top: 3px; flex: none; }
 .vk-regel { display: grid; grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
-.vk-regel .input { min-height: 36px; padding: 5px 10px; font-size: 14px; width: 100%; }
+.vk-regel .input { min-height: var(--hogd-liten); padding: 5px 10px; font-size: 14px; width: 100%; }
 .vk-regel-ord { font-size: 13.5px; font-weight: 700; color: var(--ink-muted); }
 .vk-fleire { display: flex; flex-wrap: wrap; gap: 4px 12px; border: 0; padding: 0; margin: 0; }
 .vk-vilkar-fot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .vk-sjekk { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; font-weight: 500; color: var(--ink); }
-.vk-sjekk input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.vk-sjekk input { width: 16px; height: 16px; margin: 0; }
 .vk-boks { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .vk-roller { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .vk-sprakval { display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 0; }
 .vk-brytar { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .vk-brytar input { appearance: none; width: 40px; height: 24px; border-radius: 999px; background: var(--line-strong); position: relative; margin: 0; padding: 0; border: 0; cursor: pointer; flex: none; transition: background-color var(--t-quick); }
+.vk-brytar input::before { content: none; }
 .vk-brytar input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-1); transition: transform var(--t-base) var(--ease-sti); }
 .vk-brytar input:checked { background: var(--accent); }
 .vk-brytar input:checked::after { transform: translateX(16px); }
@@ -193,7 +194,7 @@
 .vk-diff ins { color: var(--success-fg); background: var(--surface); text-decoration: none; border-radius: 4px; padding: 0 2px; }
 .vk-val { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
 .vk .vk-valkort { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; cursor: pointer; }
-.vk-valkort input { margin: 3px 0 0; accent-color: var(--accent); }
+.vk-valkort input { margin: 3px 0 0; }
 .vk-valkort:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .vk-raad { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .vk-brukt { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
@@ -211,11 +212,11 @@
 /* The sunken fill is lighter than the page, so muted ink no longer reaches AA on it. */
 .vk-fil-funn .vk-dempa { color: var(--ink); }
 .vk-fil-feil { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--warning-fg); }
-.vk .vk-json { font-family: var(--font-mono); font-size: 12.5px; min-height: 220px; line-height: 1.45; white-space: pre; }
+.vk .vk-json { font-family: var(--font-kode); font-size: 12.5px; min-height: 220px; line-height: 1.45; white-space: pre; }
 .vk-knappar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .vk-fot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
 .vk-fot-venstre { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
-.vk .vk-flytt { width: auto; max-width: 100%; min-height: 34px; padding: 4px 30px 4px 12px; font-size: 13.5px; }
+.vk .vk-flytt { width: auto; max-width: 100%; min-height: var(--hogd-liten); padding: 4px 30px 4px 12px; font-size: 13.5px; }
 .vk-grunn { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink-muted); max-width: 46ch; }
 .vk .vk-slett { color: var(--danger-fg); }
 /* Publisering */

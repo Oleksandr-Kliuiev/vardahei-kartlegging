@@ -87,6 +87,8 @@ it('closing the tab asks about text of an editor that is not on the screen, not 
 it('someone at the machine goes to the sign-in and comes back; nobody is asked about leaving', async () => {
   const stop = askBeforeClosing(() => true);
   await sessionGone();
+  // The other questions of the page hear the same, and do not start the journey again.
+  await Promise.allSettled([api('/api/admin/rounds'), api('/api/admin/clients')]);
   expect(elsewhere.assign).toHaveBeenCalledExactlyOnceWith(
     '/auth/login?return_to=%2Fadmin%2Frounds%3Fx%3D1',
   );

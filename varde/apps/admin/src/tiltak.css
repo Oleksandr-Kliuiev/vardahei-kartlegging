@@ -2,21 +2,17 @@
 .teknisk, .tiltaksplan { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .tp-topp { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 18px; }
 .tp-topp > div:first-child { flex: 1 1 340px; min-width: 0; }
-.tp-topp h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.tp-topp h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tg-hogre .under { margin: 0; }
 .tp-topp h2 .icon { color: var(--accent-text); }
 .tp-topp p { margin: 4px 0 0; max-width: 68ch; color: var(--ink-muted); font-size: 14px; }
 .tp-topp .handlingar { margin: 0; }
-.tp-tom { display: grid; justify-items: center; gap: 8px; padding: 36px 20px; text-align: center; }
-.tp-tom > .icon { width: 30px; height: 30px; color: var(--accent-text); }
-.tp-tom h3, .tp-tom p { margin: 0; }
-.tp-tom p { max-width: 52ch; color: var(--ink-muted); }
-.tp-tom .btn { margin-top: 6px; }
 
 /* Fields: the label above, the hint under, the same box for every kind of control. */
 .tp-felt { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .tp-felt > label { font-size: 14px; font-weight: 650; color: var(--ink-strong); }
 .tp-felt > small { font-size: 13px; color: var(--ink-muted); }
-.tp-felt > :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; font: inherit; font-size: 15px; color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.tp-felt > :is(input, select, textarea) { width: 100%; min-width: 0; min-height: var(--hogd); padding: 7px 12px; font: inherit; font-size: 15px; color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
 .tp-felt > select { padding-inline-end: 36px; text-overflow: ellipsis; }
 .tp-felt > textarea { line-height: 1.5; resize: vertical; }
 .tp-felt > :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
@@ -45,7 +41,7 @@
 .tg-melding a { color: var(--accent-text); font-weight: 650; text-underline-offset: 3px; }
 .tg-hovud .kort-hovud p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .tg-tal { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin: 0 0 16px; }
-.tg-tal > div { display: grid; gap: 2px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.tg-tal > div { display: grid; align-content: start; gap: 2px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
 .tg-tal dt { display: flex; align-items: center; font-size: 13px; color: var(--ink-muted); }
 .tg-tal dd { margin: 0; font-size: 22px; font-weight: 740; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
 .tg-tal dd small { font-size: 14px; font-weight: 500; color: var(--ink-muted); }
@@ -58,7 +54,7 @@
 .tg-punkt li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .tg-punkt li > .chip { justify-self: end; }
 .tg-svar { display: inline-flex; gap: 4px; }
-.tg-svar button { min-height: 34px; padding: 5px 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-full); cursor: pointer; }
+.tg-svar button { min-height: var(--hogd-liten); padding: 5px 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-full); cursor: pointer; }
 .tg-svar button:hover { background: var(--surface-hover); }
 .tg-svar button[aria-pressed='true'][data-svar='ok'] { color: var(--success-fg); background: var(--success-bg); border-color: var(--success-fg); }
 .tg-svar button[aria-pressed='true'][data-svar='avvik'] { color: var(--danger-fg); background: var(--danger-bg); border-color: var(--danger-fg); }
@@ -108,8 +104,6 @@
 .tp-merke { display: flex; flex-wrap: wrap; gap: 6px; }
 .tp-knappar { display: flex; gap: 6px; align-items: center; }
 .tp-knappar select { min-height: 34px; padding: 5px 32px 5px 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-full); }
-.tp-gruppe + .tp-gruppe { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.tp-gruppe h3 { margin: 0 0 8px; font-size: 14px; color: var(--ink-muted); }
 @media (pointer: coarse), (max-width: 740px) {
   .tp-knappar :is(select, .btn, .ikonknapp) { min-height: 44px; }
   .tp-knappar .ikonknapp { min-width: 44px; }
@@ -120,46 +114,78 @@
   .tp-knappar select { flex: 1 1 150px; }
 }
 
+/* The plan: how far on one line, then the lists; the figures and the agreement are folded under them (23.12). */
+.tiltaksplan { gap: 22px; }
+.plan-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.plan-framgang { display: flex; flex: 1 1 280px; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; margin: 0; }
+.plan-framgang b { color: var(--ink-strong); }
+.tp-spor { flex: 0 1 180px; min-width: 90px; height: 8px; overflow: hidden; background: color-mix(in oklab, var(--line) 70%, var(--bg-sunken)); border-radius: var(--r-full); }
+.tp-spor i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--t-spring) var(--ease-sti); }
+.plan-hovud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: var(--hogd); margin-bottom: 8px; }
+.plan-hovud h2 { margin: 0; }
+.plan-tiltak { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.plan-liste, .tp-velje { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+:is(.plan-liste, .tp-velje) > li + li { border-top: 1px solid var(--line); }
+:is(.plan-liste, .tp-velje) > li:hover { background: var(--surface-hover); }
+.plan-liste > li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 11px 14px 11px 16px; transition: opacity var(--t-quick), background-color var(--t-quick); }
+.plan-liste > li[aria-busy='true'] { opacity: .6; }
+.plan-liste .tp-tekst { gap: 0; }
+.tp-namn { justify-self: start; min-height: 0; padding: 1px 0; border: 0; border-radius: 4px; background: none; color: var(--ink-strong); font-size: 15.5px; font-weight: 600; line-height: 1.45; text-align: start; }
+.tp-namn:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.plan-liste .tp-tekst small { font-size: 13.5px; }
+.plan-liste .tp-tekst > details > summary { gap: 7px; padding: 1px 0; color: var(--ink-muted); }
+.plan-liste .tp-tekst > details > summary::before { order: 1; width: 6px; height: 6px; }
+.plan-liste .tp-tekst > details[open] { padding-bottom: 4px; }
+.plan-liste .tp-tekst > details > p { margin-top: 6px; }
+/* How far a measure is: a ring that fills, beside the word. */
+.plan-status { position: relative; }
+.plan-status::before { content: ""; position: absolute; left: 13px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border: 2px solid var(--line-strong); border-radius: 50%; pointer-events: none; transition: border-color var(--t-base), background var(--t-base); }
+.plan-status[data-status='doing']::before { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.plan-status[data-status='done']::before { border-color: var(--success-fg); background: var(--success-fg); }
+.plan-status[data-status='dropped']::before { border-style: dashed; }
+.plan-status select { width: 172px; padding: 6px 34px; border-color: var(--line); font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.plan-status select:hover { border-color: var(--line-strong); }
 /* What is ready for the plan. */
-.tp-klare { border-color: var(--accent); }
-.tp-velje li { display: grid; grid-template-columns: minmax(0, 1fr) auto 130px; gap: 4px 14px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); }
-.tp-velje li:first-child { border-top: 0; }
-.tp-velje label { display: flex; flex-wrap: nowrap; gap: 12px; align-items: flex-start; min-height: 44px; padding: 6px 0; cursor: pointer; }
-.tp-velje input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.tp-velje > li { display: grid; grid-template-columns: minmax(0, 1fr) 84px 110px; gap: 4px 14px; align-items: center; padding: 0 16px; }
+.tp-velje label { display: flex; flex-wrap: nowrap; gap: 14px; align-items: flex-start; padding: 11px 0; cursor: pointer; }
+.tp-velje input { width: 20px; height: 20px; margin: 2px 0 0; }
 .tp-velje label > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.tp-velje b { color: var(--ink-strong); font-weight: 650; }
-.tp-velje small { font-size: 13px; color: var(--ink-muted); }
-.tp-velje .tp-frist { text-align: end; font-variant-numeric: tabular-nums; }
+.tp-velje b { color: var(--ink-strong); font-weight: 600; }
+.tp-velje small { font-size: 13.5px; color: var(--ink-muted); }
+.tp-velje .tp-frist { text-align: end; }
 @media (max-width: 740px) {
-  .tp-velje li { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 12px; }
-  .tp-velje label { grid-column: 1 / -1; }
-  .tp-velje li > .chip { margin-inline-start: 30px; }
+  .plan-liste > li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; }
+  .plan-liste .tp-tekst { grid-column: 1 / -1; grid-row: 1; }
+  .plan-status select { width: 164px; }
+  .plan-topp .handlingar { flex: 1 1 100%; }
+  .tp-velje > li { grid-template-columns: auto minmax(0, 1fr); padding: 0 14px 14px; }
+  .tp-velje label { grid-column: 1 / -1; padding-bottom: 2px; }
+  .tp-velje li > .vmerke { margin-inline-start: 34px; }
   .tp-velje .tp-frist { text-align: start; }
 }
 
-/* How far. */
-.tp-stort { margin: 0 0 8px; font-size: 16px; color: var(--ink); }
-.tp-stort b { font-size: 28px; line-height: 1.1; color: var(--ink-strong); }
-.tp-spor { height: 8px; overflow: hidden; background: var(--bg-sunken); border-radius: var(--r-full); }
-.tp-spor i { display: block; height: 100%; background: var(--success-fg); transform-origin: left; transition: transform var(--t-spring) var(--ease-sti); }
-.side table.tp-foretter { width: 100%; min-width: 0; margin: 14px 0 0; border-collapse: collapse; font-size: 14.5px; }
-.tp-foretter :is(th, td) { padding: 7px 0; text-align: end; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+/* How far, in figures. */
+.side table.tp-foretter { width: 100%; max-width: 560px; min-width: 0; margin: 0; border-collapse: collapse; font-size: 14.5px; }
+.tp-foretter :is(th, td) { padding: 8px 0; text-align: end; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .tp-foretter :is(th, td):first-child { text-align: start; }
-.tp-foretter thead th { font-size: 13px; font-weight: 600; color: var(--ink-muted); background: none; }
-.tp-foretter tbody th { font-weight: 600; color: var(--ink-strong); }
-.tp-foretter td:last-child { font-weight: 740; color: var(--ink-strong); }
-.tiltaksplan .under { margin: 10px 0 0; }
-.tp-avtale { display: grid; gap: 14px; align-content: start; }
+.tp-foretter thead th { padding-top: 0; font-size: 13.5px; font-weight: 400; color: var(--ink-muted); background: none; }
+.tp-foretter tbody th { font-weight: 600; }
+.tp-foretter td:last-child { font-weight: 700; color: var(--ink-strong); }
+.tiltaksplan .under { margin: 12px 0 0; }
+.tp-avtale { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(150px, 1fr)); gap: 14px 16px; align-items: end; max-width: 760px; }
+.tp-avtale > :not(.tp-felt) { grid-column: 1 / -1; }
+.tp-avtale > .btn { justify-self: start; }
+@media (max-width: 740px) { .tp-avtale { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tp-avtale > .tp-felt:first-child { grid-column: 1 / -1; } }
 
 /* Planning for one or many clients: what, how often, and when. */
 .op-val, .sl-liste { list-style: none; margin: 0; padding: 0; }
 .opplegg .tp-knappar { min-width: 44px; justify-content: flex-end; }
 .op-val > li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .op-kva, .op-pause { display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; min-height: 28px; cursor: pointer; }
-:is(.op-kva, .op-pause) input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+:is(.op-kva, .op-pause) input { flex: none; width: 18px; height: 18px; margin: 0; }
 .op-felt { display: grid; grid-template-columns: minmax(0, 1fr) 92px 150px; gap: 10px; align-items: end; padding-inline-start: 28px; }
 .op-felt label { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: var(--ink-muted); }
-.op-val :is(.op-felt input, select) { width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; font: inherit; font-size: 15px; color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.op-val :is(.op-felt input, select) { width: 100%; min-width: 0; min-height: var(--hogd); padding: 7px 10px; font: inherit; font-size: 15px; color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
 .op-val > li > select { width: calc(100% - 28px); margin-inline-start: 28px; padding-inline-end: 36px; text-overflow: ellipsis; }
 .op-val > li[data-vald='false'] .op-felt { opacity: .72; }
 .op-slett { margin-inline-end: auto; }
@@ -169,18 +195,20 @@
 /* A list of control points as text, and the check lists. */
 .sl-felt > textarea { min-height: 220px; font-size: 15px; }
 .sl-felt > select { width: fit-content; max-width: 100%; }
-.sl-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.sl-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 11px 16px; }
+.sl-liste > li + li { border-top: 1px solid var(--line); }
 .sl-liste > li > .sl-skjema { grid-column: 1 / -1; }
-.sl-skjema { margin-bottom: 16px; }
+.sl-ny { margin-bottom: 20px; padding: 18px; }
 :is(#sl-namn, #tg-liste-namn) { max-width: 520px; }
 .tg-hogre { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 @media (max-width: 740px) { .sl-liste > li { grid-template-columns: minmax(0, 1fr); } }
 
-/* The sheet for the client. */
+/* The sheet for the client. Two classes: `.kr-ark` lies in another file, and which of the two is read last depends on
+   the page that was opened first (23.12: the paper got the shadow and the margins of the screen). */
 .plan-side { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .plan-verktoy { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .plan-verktoy .under { flex: 1 1 300px; margin: 0; }
-.plan-ark { width: 100%; max-width: 860px; }
+.kr-ark.plan-ark { width: 100%; max-width: 860px; }
 .plan-ark .a-boksar { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .side .plan-ark table.plan-tabell { min-width: 0; table-layout: fixed; }
 .plan-tabell :is(th, td):nth-child(1) { width: 74px; }
@@ -196,7 +224,7 @@
   body:has(.plan-ark) { background: #fff !important; }
   body:has(.plan-ark) :is(.sidemeny, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .plan-verktoy, [role='alert'], [role='status']) { display: none !important; }
   body:has(.plan-ark) :is(.skal, .side, main, .plan-side) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
-  .plan-ark { display: block; max-width: none; padding: 0; min-height: 0; border-radius: 0; box-shadow: none; }
+  .kr-ark.plan-ark { display: block; max-width: none; padding: 0; min-height: 0; border-radius: 0; box-shadow: none; }
   .kr-ark.plan-ark > * + * { margin-top: 14px; }
   .plan-ark :is(.a-boks, .plan-tabell tr, .ark-hovud) { break-inside: avoid; }
   .plan-ark h3 { break-after: avoid; }

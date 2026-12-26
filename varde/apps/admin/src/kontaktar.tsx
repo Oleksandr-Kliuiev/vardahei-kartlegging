@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
-import { shortDate } from './norsk.js';
+import { kortDag } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 import type { ContactReview, SeminarList } from './seminar-models.js';
 import './kundar.css';
@@ -99,7 +99,7 @@ export function KontaktSjekk() {
                 <span>
                   <b>{c.name}</b>
                   <small>
-                    {c.company} · {c.email} · sist sjekka {shortDate(c.last_confirmed_at)}
+                    {c.company} · {c.email} · sist sjekka {kortDag(c.last_confirmed_at)}
                   </small>
                 </span>
               </label>

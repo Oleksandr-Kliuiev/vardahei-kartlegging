@@ -1,18 +1,16 @@
 /* Lists read as one surface. The icon, selected row and destination move together. */
 .rad-gaa { transition: translate var(--t-quick) var(--ease-sti); }
 .rad-lenkje:hover .rad-gaa { translate:2px; }
-.rom-topp .sidetittel { align-items:center; margin: 6px 0 18px; min-width:0; }
 .rom-topp .sidetittel > :first-child { min-width:0; }
-.rom-topp .sidetittel p { font-size:14px; }
 :is(.side, .panel) .btn:not(.hald) { border-radius:12px; }
 .samtalar-hos-kunden .sm-kundesamtalar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:14px; }
-.samtalar-hos-kunden .sm-kundesamtalar > li { padding:16px; border:1px solid var(--line); border-radius:14px; }
+.samtalar-hos-kunden .sm-kundesamtalar > li, .samtalar-hos-kunden .sm-kundesamtalar > li:first-child { padding:16px; border:1px solid var(--line); border-radius:14px; }
 .sm-tomt .btn { margin-top:12px; text-decoration:none; justify-self:start; }
 .side .bib-tal { color:var(--ink); font-weight:620; font-variant-numeric:tabular-nums; }
 .side .kundar-verktoy { margin-bottom:18px; }
 .finn-felt { display:flex; gap:9px; position:relative; max-width:100%; min-width:0; align-items:center; }
 .finn-felt > .icon { pointer-events:none; color:var(--ink-muted); position:absolute; left:12px; }
-.finn-felt .input { padding-left:38px; min-height:42px; width:100%; }
+.finn-felt .input { padding-left:38px; width:100%; }
 .side .finn-felt { width:min(320px,100%); }
 @media (max-width: 640px) {
   .side .finn-felt { width:100%; }

@@ -112,7 +112,7 @@ describe('admin shell', () => {
           new RegExp(`^${link.textContent}`),
         );
       // These have their buttons beside their own heading, which comes with their file.
-      if (['Kundar', 'Rundar', 'Skjema og lister'].includes(link.textContent))
+      if (['Kundar', 'Rundar', 'Seminar', 'Skjema og lister'].includes(link.textContent))
         await vi.waitFor(async () => {
           await settle();
           heading();

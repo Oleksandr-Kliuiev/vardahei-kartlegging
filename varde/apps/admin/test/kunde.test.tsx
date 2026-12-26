@@ -1,6 +1,7 @@
 // «Status» on the client page (2.34): what waits, how the client stands, what was found, how far the plan is,
 // what is planned and done, and what matters most; and the contacts (2.17), which load only on request and
 // leave with «Skjul».
+import { kortDag } from '../src/norsk.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { KundePage } from '../src/kunde-page.js';
@@ -230,8 +231,8 @@ describe('the client page: contacts (2.17)', () => {
     expect(document.activeElement).toBe(toggle);
     const items = [...card.querySelectorAll('#kunde-kontaktliste li')].map((li) => li.textContent);
     expect(items).toEqual([
-      'ZZ Kari Syntetiskkari@example.test · dagleg leiar · invitasjonar: ja · sist sjekka 16.10.2026SlettPåmeld: Phishing og falske fakturaer (12.11.2026)',
-      'ZZ Ola SyntetiskÅrleg sjekkola@example.test · invitasjonar: nei · sist sjekka 01.09.2025Slett',
+      `ZZ Kari Syntetiskkari@example.test · dagleg leiar · invitasjonar: ja · sist sjekka ${kortDag('2026-10-16')}SlettPåmeld: Phishing og falske fakturaer (${kortDag('2026-11-12')})`,
+      `ZZ Ola SyntetiskÅrleg sjekkola@example.test · invitasjonar: nei · sist sjekka ${kortDag('2025-09-01')}Slett`,
     ]);
     expect(card.querySelector('a[href="mailto:kari@example.test"]')).not.toBeNull();
     expect(card.querySelector('.kontakt-liste a[href="/admin/seminars/s1"]')).not.toBeNull();
@@ -346,13 +347,14 @@ describe('the client page: «Status» (2.34)', () => {
     rounds = [round('r2', 'Runde 2'), round('ny', 'Runde 3', 'open')];
     await open();
     const line = [...view!.div.querySelectorAll('ol.tid > li')].map((li) => li.textContent);
-    expect(line[0]).toContain('Ingenting er planlagt.');
+    // A seminar that is planned stands over the line, with what is planned here.
+    expect(line[0]).toContain('Phishing og falske fakturaer');
+    expect(line[0]).not.toContain('I gang');
     expect(line[1]).toBe('I dag');
-    expect(line[2]).toContain('Phishing og falske fakturaer');
+    expect(line[2]).toContain('Runde 3');
     expect(line[2]).toContain('I gang');
-    expect(line[3]).toContain('Runde 3');
-    expect(line[4]).toContain('Runde 2');
-    expect(line[4]).toContain('53 av 100 · 14 svar');
+    expect(line[3]).toContain('Runde 2');
+    expect(line[3]).toContain('53 av 100 · 14 svar');
   });
 
   it.each(['/interviews', '/findings', '/work/pending'])(

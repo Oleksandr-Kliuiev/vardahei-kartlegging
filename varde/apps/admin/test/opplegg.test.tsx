@@ -55,7 +55,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const show = async () => {
-  view = mount(<KundeTid client="c1" history={<li>Runde 1</li>} />, true);
+  view = mount(<KundeTid client="c1" coming={[]} history={<li>Runde 1</li>} />, true);
   await settle();
   return view.div;
 };

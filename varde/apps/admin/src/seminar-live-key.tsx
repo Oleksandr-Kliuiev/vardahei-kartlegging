@@ -5,18 +5,11 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
-import { shortDate } from './norsk.js';
+import { klokke, shortDate } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 import type { IssuedKey, LivePanel } from './seminar-live-models.js';
 import { copy } from './seminar-models.js';
 import { useToast } from './shell.js';
-
-const TIME = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Oslo',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
 
 /** A button that asks once more before it acts (6 s to confirm). */
 function TwoStep({
@@ -134,8 +127,8 @@ export function PresenterKey({
         ) : active ? (
           <p>
             Ein nøkkel er laga {shortDate(active.issued_at)} kl.{' '}
-            {TIME.format(new Date(active.issued_at)).replace(':', '.')}. Han gjeld{' '}
-            {presenter.valid_text}. Lenkja kan ikkje visast igjen: lag ei ny om du treng ho.
+            {klokke(new Date(active.issued_at))}. Han gjeld {presenter.valid_text}. Lenkja kan ikkje
+            visast igjen: lag ei ny om du treng ho.
           </p>
         ) : (
           <p>

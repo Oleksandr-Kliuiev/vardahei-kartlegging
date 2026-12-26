@@ -3,6 +3,7 @@ import { optionsFor, type Answers, type AnswerValue } from '@varde/rules/runner'
 import type { Question } from '@varde/schema/template/question';
 import type { Lang } from '@varde/schema/template/texts';
 import { animate, ease } from '@varde/ui/motion';
+import { heil } from './heil.js';
 import { text, ui } from './i18n/ui.js';
 import { CairnMark } from './icons.js';
 
@@ -144,7 +145,7 @@ export function QuestionRenderer({
         ) : (
           <span />
         )}
-        {number && <span class="sp-nr">{ui(lang, 'sporsmal', { i: number.i, n: number.n })}</span>}
+        {number && <Nr text={ui(lang, 'sporsmal', { i: number.i, n: number.n })} />}
       </div>
       {number && number.n > 0 && (
         <div class="sp-steg" aria-hidden="true">
@@ -156,9 +157,9 @@ export function QuestionRenderer({
         </div>
       )}
       <h1 class="sp anim" id={`sp-${q.id}`} tabIndex={-1}>
-        {text(q.texts.text, lang)}
+        {heil(text(q.texts.text, lang))}
       </h1>
-      {q.texts.help && <p class="hjelp anim">{text(q.texts.help, lang)}</p>}
+      {q.texts.help && <p class="hjelp anim">{heil(text(q.texts.help, lang))}</p>}
       {q.type === 'multi' && q.max_choices && !/^(vel inntil|choose up to) /i.test(help) && (
         <p class="hjelp anim">{ui(lang, 'maks', q.max_choices)}</p>
       )}
@@ -199,7 +200,7 @@ export function QuestionRenderer({
                 <span class="ind" aria-hidden="true">
                   {q.type === 'multi' && CHECK}
                 </span>
-                <span>{text(o.texts.text, lang)}</span>
+                <span>{heil(text(o.texts.text, lang))}</span>
               </button>
             );
           })}
@@ -250,7 +251,7 @@ export function QuestionRenderer({
             labelledBy={`sp-${q.id}`}
             lang={lang}
             max={q.max_length ?? 1500}
-            optional={!q.required}
+            optional={!q.required && !/valfri|optional/i.test(help)}
             placeholder={text(q.texts.placeholder, lang)}
             value={typeof value === 'string' ? value : ''}
             onInput={(v) =>
@@ -328,6 +329,17 @@ export function QuestionRenderer({
         </div>
       )}
     </div>
+  );
+}
+
+/** «Spørsmål 4 av 22». On a phone the word gives way to the name of the section; it is still read aloud. */
+function Nr({ text }: { text: string }) {
+  const cut = text.indexOf(' ') + 1;
+  return (
+    <span class="sp-nr">
+      <span class="ord">{text.slice(0, cut)}</span>
+      {text.slice(cut)}
+    </span>
   );
 }
 

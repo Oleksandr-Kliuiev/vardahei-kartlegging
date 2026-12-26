@@ -2,8 +2,14 @@
 .sp-hovud { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; min-height: 22px; }
 .seksjon { display: inline-flex; align-items: center; gap: 8px; }
 .sp-nr { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.sp-hovud { flex-wrap: wrap; gap: 4px 8px; }
-.sp-nr { margin-left: auto; }
+.sp-hovud { gap: 8px; }
+.sp-hovud > .seksjon { min-width: 0; }
+.sp-nr { margin-left: auto; flex: none; line-height: 1.55; }
+/* On a phone the section's name and «4 av 22» share one line, so the question stays put from one to the next. */
+@media (max-width: 480px) {
+  .sp-nr .ord { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sp-hovud .seksjon { letter-spacing: .07em; }
+}
 .sp-steg { height: 5px; margin: 0 0 18px; position: relative; overflow: hidden; border-radius: 4px; background: var(--bg-sunken); }
 .sp-steg i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--t-move) var(--ease-sti); }
 .sp-steg b { position: absolute; top: 0; height: 100%; width: 3px; margin-left: -1px; background: var(--surface); }
@@ -18,7 +24,8 @@
   transition: border-color var(--t-quick) var(--ease-sti), background-color var(--t-quick) var(--ease-sti), box-shadow var(--t-base) var(--ease-sti),
     transform var(--t-spring) var(--ease-fjor), opacity var(--t-base);
 }
-.opt:hover { border-color: var(--line-strong); }
+/* A finger leaves no pointer behind: without this the answer to the last question looks chosen in the next. */
+@media (hover: hover) { .opt:hover { border-color: var(--line-strong); } }
 .opt:active { transform: scale(.985); transition-duration: var(--t-tap); }
 .opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 680; box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent); }
 .opt[disabled] { opacity: .45; cursor: not-allowed; }
@@ -33,7 +40,7 @@
 .teljar { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 650; color: var(--accent-text); min-height: 22px; }
 
 /* Initialar: ruter som fyllast éin og éin bokstav; det verkelege feltet ligg over rutene */
-.ruter { position: relative; display: inline-flex; gap: 8px; margin-top: 22px; padding: 4px; border-radius: var(--r-lg); }
+.ruter { position: relative; display: inline-flex; gap: 8px; margin: 18px 0 0 -4px; padding: 4px; border-radius: var(--r-lg); }
 .ruter:focus-within { box-shadow: 0 0 0 2px var(--focus); }
 .ruter input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; text-transform: uppercase; caret-color: transparent; z-index: 1; }
 .rute {

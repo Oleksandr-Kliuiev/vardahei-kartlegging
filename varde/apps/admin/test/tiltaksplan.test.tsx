@@ -188,15 +188,18 @@ describe('the plan of a client', () => {
   it('filters by what is late and by who is to do it, and asks before it deletes', async () => {
     const div = await show();
     const titles = () =>
-      [...div.querySelectorAll('.tp-liste .tp-tekst > b')].map((b) => b.textContent);
+      [...div.querySelectorAll('.plan-liste .tp-namn')].map((b) => b.textContent);
     expect(titles()).toEqual(['Del nettet i VLAN', 'Øv på phishing']);
     act(() => button(div, 'Over fristen 1').click());
     expect(titles()).toEqual(['Del nettet i VLAN']);
     act(() => button(div, 'Kunden').click());
     expect(titles()).toEqual(['Øv på phishing']);
-    act(() => div.querySelector<HTMLElement>('[aria-label="Slett: Øv på phishing"]')!.click());
-    expect(sent).toEqual([]);
+    // The name opens the measure, and it is taken away from there.
+    act(() => div.querySelector<HTMLElement>('[aria-label="Endre: Øv på phishing"]')!.click());
     act(() => button(div, 'Slett').click());
+    expect(sent).toEqual([]);
+    expect(div.textContent).toContain('Tiltaket blir borte frå planen');
+    act(() => button(div, 'Ja, slett tiltaket').click());
     await settle();
     expect(sent[0]).toMatchObject({ method: 'DELETE' });
     expect(sent[0]!.path).toContain('/actions/a2?version=2026-12-20');

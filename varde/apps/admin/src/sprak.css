@@ -54,7 +54,7 @@
 .ordsett-ord {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 14px;
 }
 
 /* The chosen option is a raised pill, as in the theme switch, so it is clear which one holds. */

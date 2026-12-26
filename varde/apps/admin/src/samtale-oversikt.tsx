@@ -10,7 +10,8 @@ import { follow, goTo } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { Fordeling, Mark } from './samtale-felt.js';
 import { Kart, SvarTabell, Tips } from './samtale-kart.js';
-import { dmy, type Overview, useInterviewRounds, useOverview } from './samtale-models.js';
+import { kortDag } from './norsk.js';
+import { type Overview, useInterviewRounds, useOverview } from './samtale-models.js';
 import { useVurdering } from './samtale-sprak.js';
 import { lowestFirst, missing, pct, ratedOf, URGENT, weakest } from './samtale-tal.js';
 import { TiltakIgjen } from './samtale-tiltak-oversikt.js';
@@ -239,7 +240,7 @@ function Kundar({ o }: { o: Overview }) {
                     {r.round.name}
                   </td>
                   <td data-label="Dato" className="tnum">
-                    {dmy(r.held_on)}
+                    {kortDag(r.held_on)}
                   </td>
                   {v.poeng && (
                     <td data-label="Poeng" className="r">
@@ -302,7 +303,7 @@ export function OversiktPage({ round, search }: { round?: string; search: string
             {round ? list.find((r) => r.id === round)?.name : 'Alle rundar'} ·{' '}
             {inProgress ? 'Fullførte og pågåande' : 'Berre fullførte'}
             {dates.length > 0 &&
-              ` · ${dmy(dates[0])}${dates.at(-1) !== dates[0] ? ' – ' + dmy(dates.at(-1)) : ''}`}
+              ` · ${kortDag(dates[0])}${dates.at(-1) !== dates[0] ? ' – ' + kortDag(dates.at(-1)) : ''}`}
           </span>
           <span className="sm-verktoy-hogre">
             <a className="btn sm" href={csv} aria-describedby="sm-utval" download>

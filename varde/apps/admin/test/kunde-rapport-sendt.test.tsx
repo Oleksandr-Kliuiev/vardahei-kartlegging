@@ -178,7 +178,7 @@ describe('«Merk som sendt» (2.29)', () => {
     data = report({ sent: at, exported: at });
     data.items.push(item(3, { status: 'utkast', approved: null }));
     const div = await open();
-    expect(div.textContent).toContain('Førre versjon send 08.12.2026');
+    expect(div.textContent).toContain('Førre versjon send 8. des. 2026');
     expect(div.querySelector('.klar-sendt')).toBeNull();
     expect(buttonOf(div, 'Lagre som PDF')!.disabled).toBe(true);
   });

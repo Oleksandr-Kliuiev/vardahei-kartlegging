@@ -7,6 +7,7 @@ import { drawFjord } from '@varde/ui/fjord';
 import '@varde/ui/fjord.css';
 import { Display } from '../display.js';
 import { ContactCard, VARDAHEI_CONTACT } from '../contact.js';
+import { heil } from '../heil.js';
 import { CairnMark, Icon } from '../icons.js';
 import logo from '../logo.png';
 import { useEnter } from '../motion-hooks.js';
@@ -42,8 +43,8 @@ function Hills() {
     <svg
       class="sem-fjell"
       ref={scene}
-      viewBox="300 16 820 268"
-      preserveAspectRatio="xMidYMid slice"
+      viewBox="300 20 820 264"
+      preserveAspectRatio="xMidYMin slice"
       aria-hidden="true"
       focusable="false"
     />
@@ -138,7 +139,7 @@ function Held({ seminar, lang }: Props) {
         {t('overEyebrow')}
       </div>
       <h1 class="anim" tabIndex={-1}>
-        {pick(seminar.topic, lang)}
+        {heil(pick(seminar.topic, lang))}
       </h1>
       <Facts seminar={seminar} lang={lang} />
       <section class="sem-materiell anim" aria-labelledby="materiell-tittel">
@@ -268,7 +269,7 @@ export function SeminarPage() {
               {st(lang, 'eyebrow')}
             </div>
             <h1 class="anim" tabIndex={-1}>
-              {pick(seminar.topic, lang)}
+              {heil(pick(seminar.topic, lang))}
             </h1>
             <Facts seminar={seminar} lang={lang} />
             <RegistrationForm

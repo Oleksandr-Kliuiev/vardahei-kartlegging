@@ -9,7 +9,7 @@ import { Icon } from './icons.js';
 import { NyKontakt, SlettKontakt } from './kunde-kontakt-skjema.js';
 import type { Client } from './models.js';
 import { follow } from './nav.js';
-import { shortDate } from './norsk.js';
+import { kortDag } from './norsk.js';
 import { ErrorMessage } from './queries.js';
 
 export interface ClientContact {
@@ -56,16 +56,14 @@ export function KundeKontaktar({ client }: { client: Client }) {
   const total = count.data?.total ?? 0,
     review = count.data?.review ?? 0;
   return (
-    <section className="kort" aria-labelledby="kunde-kontaktar">
-      <div className="kort-hovud">
-        <h2 id="kunde-kontaktar">Kontaktar</h2>
-      </div>
-      <div className="kort-innhald kontakt-kort">
+    <section className="status-del" aria-labelledby="kunde-kontaktar">
+      <h2 id="kunde-kontaktar">Kontaktar</h2>
+      <div className="kort kontakt-kort">
         <p role="status">
           {!count.data
             ? 'Hentar kontaktane …'
             : total === 0
-              ? `Ingen kontaktar hos ${client.name} enno.`
+              ? 'Ingen kontaktar enno.'
               : `${contactCount(total)} hos ${client.name}.`}
         </p>
         {review > 0 && (
@@ -79,8 +77,8 @@ export function KundeKontaktar({ client }: { client: Client }) {
           </a>
         )}
         <p className="forklaring">
-          Kontaktane er dei de har lagt inn sjølve, og dei som har meldt seg på eit seminar. Lista
-          har namn og e-post. Kvar gong nokon opnar ho, blir det skrive i loggen.
+          Dei de har lagt inn, og dei som har meldt seg på eit seminar. Kvar gong nokon opnar lista,
+          blir det skrive i loggen.
         </p>
         {/* One button that stays where it is, so the focus does not fall to the page. */}
         <div className="handlingar">
@@ -131,7 +129,7 @@ export function KundeKontaktar({ client }: { client: Client }) {
                     <small>
                       <a href={`mailto:${c.email}`}>{c.email}</a>
                       {c.role ? ` · ${c.role}` : ''} · invitasjonar: {c.invite ? 'ja' : 'nei'} ·
-                      sist sjekka {shortDate(c.last_confirmed_at)}
+                      sist sjekka {kortDag(c.last_confirmed_at)}
                     </small>
                     <div className="handlingar">
                       <SlettKontakt
@@ -158,7 +156,7 @@ export function KundeKontaktar({ client }: { client: Client }) {
                             >
                               {s.topic}
                             </a>{' '}
-                            ({shortDate(s.starts_at)})
+                            ({kortDag(s.starts_at)})
                           </span>
                         ))}
                       </small>

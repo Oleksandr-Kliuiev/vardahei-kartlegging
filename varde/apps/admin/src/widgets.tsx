@@ -157,22 +157,37 @@ export function Seg<T extends string>({
   value,
   options,
   onChange,
+  look = 'seg',
 }: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
+  /** `faner`: the views of one thing on its page, looking as `Faner` does. */
+  look?: 'seg' | 'faner';
 }) {
   const { box, thumb } = useThumb('button[aria-pressed="true"]', value);
   return (
-    <div className="seg" role="group" aria-label={label} ref={box}>
+    <div className={look} role="group" aria-label={label} ref={box}>
       <span className="seg-thumb" ref={thumb} aria-hidden="true" />
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
-          {text}
+          <Val text={text} />
         </button>
       ))}
     </div>
+  );
+}
+
+/** «Alle 12»: the word, and the number quieter than it. */
+function Val({ text }: { text: string }) {
+  const m = /^(.*\S) (\d+)$/.exec(text);
+  return m ? (
+    <span>
+      {m[1]} <span className="tal">{m[2]}</span>
+    </span>
+  ) : (
+    text
   );
 }
 
@@ -207,6 +222,35 @@ export function Faner({
         </a>
       ))}
     </nav>
+  );
+}
+
+/** What is looked up now and then, folded under the work: read first when it is opened. `facts` says the most of it. */
+export function Meir({
+  title,
+  facts,
+  start = false,
+  keep = false,
+  children,
+}: {
+  title: string;
+  facts?: ReactNode;
+  start?: boolean;
+  /** Holds what is being written: there also while it is folded. */
+  keep?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(start);
+  return (
+    <section className="del fold meir" aria-label={title}>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <h2>{title}</h2>
+          {facts && <span className="meir-fakta">{facts}</span>}
+        </summary>
+        <div className="fold-innhald">{(open || keep) && children}</div>
+      </details>
+    </section>
   );
 }
 

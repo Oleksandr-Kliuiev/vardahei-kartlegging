@@ -9,7 +9,8 @@ import { follow } from './nav.js';
 import { KIND } from './opplegg-models.js';
 import { todayValue } from './overview.js';
 import { SoneMerke } from './sprak-val.js';
-import { planDay, type Progress } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
+import type { Progress } from './tiltak-models.js';
 import type { Work } from './ventar.js';
 import './kunde-tabell.css';
 
@@ -155,7 +156,7 @@ export function KundeTabell({ rows, known }: { rows: readonly KundeLinje[]; know
             <span role="cell" className="kt-neste">
               {next ? (
                 <>
-                  {planDay(next.day)} <small>{next.what}</small>
+                  {kortDag(next.day)} <small>{next.what}</small>
                 </>
               ) : (
                 <small>Ikkje avtalt</small>

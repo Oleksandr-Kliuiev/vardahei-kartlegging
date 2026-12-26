@@ -49,13 +49,13 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   await funn().getByRole('button', { name: MFA }).click();
   await funn()
     .getByRole('combobox')
-    .selectOption({ label: `I seminar: ${TOPIC} (19.11.2099)` });
+    .selectOption({ label: `I seminar: ${TOPIC} (19. nov. 2099)` });
   await funn().getByRole('button', { name: 'Lagre', exact: true }).click();
   await expect(funn().locator('.oppfolging .chip')).toHaveText('I seminar');
 
   // The seminar page shows it with the client, the round and the text of the client page.
   await funn()
-    .getByRole('link', { name: `${TOPIC} · 19.11.2099` })
+    .getByRole('link', { name: `${TOPIC} · 19. nov. 2099` })
     .click();
   await expect(page).toHaveURL(new RegExp(`/admin/seminars/${seminar}$`));
   await expect(page).toHaveTitle(`${TOPIC} – Varde`);
@@ -70,7 +70,7 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   await page.screenshot({ path: info.outputPath('seminar-funn.png'), fullPage: true });
 
   // The list has its own title; the seminar keeps the topic also when it comes from cache.
-  await page.getByRole('link', { name: 'Alle seminar' }).click();
+  await page.locator('.rom-tilbake').click();
   await expect(page).toHaveTitle('Seminar – Varde');
   await page.locator(`a[href="/admin/seminars/${seminar}"]`).click();
   await expect(page).toHaveTitle(`${TOPIC} – Varde`);

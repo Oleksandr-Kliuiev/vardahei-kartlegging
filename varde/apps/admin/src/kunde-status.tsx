@@ -1,6 +1,7 @@
 // «Status» on the client page (2.34, the portal concept of 23.12): what a person needs before a meeting, on one
 // page — what waits for this client, how it stands, what was found, how far the plan is, what is planned and
 // done, and what matters most now.
+import type { ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { Dashboard } from './dashboard-models.js';
@@ -20,18 +21,18 @@ import { KundeTid } from './kunde-tid.js';
 import { type DeliveryProps, useNextStep } from './kunde-til-kunden.js';
 import type { Client, Round } from './models.js';
 import { follow } from './nav.js';
-import { shortDate } from './norsk.js';
+import { kortDag } from './norsk.js';
 import { useComing } from './opplegg-models.js';
 import { progressQuery } from './progress-page.js';
 import { ErrorMessage } from './queries.js';
 import { ROUND_STATUS } from './runde-handlingar.js';
 import { roundWhen } from './runde-page.js';
-import { type ClientInterview, dmy, useClientInterviews } from './samtale-models.js';
+import { type ClientInterview, useClientInterviews } from './samtale-models.js';
 import type { Seminar } from './seminar-models.js';
 import { poeng, riskText } from './sprak.js';
 import { NivaMerke, SoneMerke, useSprak } from './sprak-val.js';
 import { TingRad } from './ting-rad.js';
-import { planDay, usePlan, usePlans, useReviews } from './tiltak-models.js';
+import { usePlan, usePlans, useReviews } from './tiltak-models.js';
 import './status.css';
 
 export function KundeStatus({
@@ -61,7 +62,20 @@ export function KundeStatus({
       <div className="status-to">
         <KundeTid
           client={client.id}
-          history={<Gjort client={client.id} rounds={rounds} seminars={seminars} />}
+          coming={seminars
+            .filter((s) => s.status === 'planned')
+            .map((s) => ({
+              key: s.id,
+              day: iso(s.starts_at),
+              row: <Linje key={s.id} h={kurs(s)} />,
+            }))}
+          history={
+            <Gjort
+              client={client.id}
+              rounds={rounds}
+              seminars={seminars.filter((s) => s.status !== 'planned')}
+            />
+          }
         />
         <div className="status-side">
           <Viktigast client={client.id} funn={funn.data} />
@@ -248,7 +262,7 @@ function Kort({
               <i style={{ width: `${(p.done / p.total) * 100}%` }} />
             </div>
             {plan.data?.plan.next_review_on && (
-              <small>Neste statusmøte {planDay(plan.data.plan.next_review_on)}</small>
+              <small>Neste statusmøte {kortDag(plan.data.plan.next_review_on)}</small>
             )}
             {lenkje(`${base}/tiltaksplan`, 'Opne planen')}
           </>
@@ -323,6 +337,14 @@ interface Hending {
   round?: string;
 }
 const iso = (d: string | null | undefined) => d?.slice(0, 10) ?? '';
+const kurs = (s: Seminar): Hending => ({
+  key: s.id,
+  day: iso(s.starts_at),
+  icon: 'folk',
+  title: s.topic_nn,
+  text: `Seminar · ${kortDag(s.starts_at)}`,
+  to: `/admin/seminars/${s.id}`,
+});
 
 function hendingar(
   client: string,
@@ -352,7 +374,7 @@ function hendingar(
       title: 'Samtale med nøkkelpersonar',
       text: [
         i.round.name,
-        i.held_on && dmy(i.held_on),
+        kortDag(i.held_on),
         i.status === 'done' ? '' : i.status === 'planned' ? 'planlagd' : 'ikkje fullført',
       ]
         .filter(Boolean)
@@ -370,21 +392,13 @@ function hendingar(
       day: iso(r.held_on),
       icon: 'teknisk',
       title: r.name,
-      text: ['Teknisk gjennomgang', planDay(r.held_on), r.status === 'done' ? '' : 'utkast']
+      text: ['Teknisk gjennomgang', kortDag(r.held_on), r.status === 'done' ? '' : 'utkast']
         .filter(Boolean)
         .join(' · '),
       to: `/admin/clients/${client}/teknisk?gjennomgang=${r.id}`,
       going: r.status !== 'done',
     })),
-    ...seminars.map((s): Hending => ({
-      key: s.id,
-      day: iso(s.starts_at),
-      icon: 'folk',
-      title: s.topic_nn,
-      text: `Seminar · ${shortDate(s.starts_at)}${s.status === 'planned' ? ' · planlagt' : ''}`,
-      to: `/admin/seminars/${s.id}`,
-      going: s.status === 'planned',
-    })),
+    ...seminars.map(kurs),
   ].sort((a, b) => Number(!!b.going) - Number(!!a.going) || b.day.localeCompare(a.day));
 }
 
@@ -429,7 +443,17 @@ function Gjort({
     );
   if (!list.length) return <li className="tid-tom">Ingenting er gjort for denne kunden enno.</li>;
   return list.map((h) => (
-    <li key={h.key}>
+    <Linje key={h.key} h={h}>
+      {h.round && <Vurdering data={result.get(h.round)} />}
+      {h.going && <span className="chip accent">I gang</span>}
+    </Linje>
+  ));
+}
+
+/** One line of the time: what it is, with its page, and at the end how it stood. */
+function Linje({ h, children }: { h: Hending; children?: ReactNode }) {
+  return (
+    <li>
       <span className="tid-ikon" aria-hidden="true">
         <Icon name={h.icon} small />
       </span>
@@ -437,10 +461,9 @@ function Gjort({
         <b>{h.title}</b>
         <small>{h.text}</small>
       </a>
-      {h.round && <Vurdering data={result.get(h.round)} />}
-      {h.going && <span className="chip accent">I gang</span>}
+      {children && <div className="tid-ende">{children}</div>}
     </li>
-  ));
+  );
 }
 
 function Vurdering({ data }: { data: Dashboard | undefined }) {

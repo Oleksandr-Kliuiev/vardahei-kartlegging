@@ -46,10 +46,12 @@ export function TiltakSkjema({
   /** The status the list was asked to change it to. */
   status?: PlanStatus | undefined;
   onClose: () => void;
-  onSaved: () => void;
+  /** What was done, when the list alone does not show it. */
+  onSaved: (said?: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [asking, ask] = useState(false);
   const draft = useFormDraft(
     null,
     {
@@ -106,6 +108,21 @@ export function TiltakSkjema({
         await mutate(`${planUrl(client)}/actions`, 'POST', { ...fields, due_on: due_on || null });
       draft.finish();
       onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Noko gjekk gale. Prøv igjen.');
+      setBusy(false);
+    }
+  }
+  async function remove(a: PlanAction) {
+    setBusy(true);
+    setError('');
+    try {
+      await mutate(
+        `${planUrl(client)}/actions/${a.id}?version=${encodeURIComponent(a.version)}`,
+        'DELETE',
+      );
+      draft.finish();
+      onSaved('Tiltaket er sletta.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Noko gjekk gale. Prøv igjen.');
       setBusy(false);
@@ -186,7 +203,18 @@ export function TiltakSkjema({
               {error}
             </p>
           )}
+          {asking && <p>Tiltaket blir borte frå planen og frå arket til kunden.</p>}
           <span className="sm-dlg-knappar">
+            {action && !status && (
+              <button
+                type="button"
+                className="btn fare op-slett"
+                disabled={busy}
+                onClick={() => (asking ? void remove(action) : ask(true))}
+              >
+                {asking ? 'Ja, slett tiltaket' : 'Slett'}
+              </button>
+            )}
             <button type="button" className="btn" disabled={busy} onClick={close}>
               Avbryt
             </button>

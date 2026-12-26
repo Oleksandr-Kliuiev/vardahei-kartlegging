@@ -3,7 +3,7 @@
 .kundetabell > div { display: grid; grid-template-columns: minmax(0, 1.25fr) 138px minmax(0, 1.5fr) 128px 128px; align-items: center; gap: 4px 16px; padding: 11px 16px; }
 .kundetabell > div + div { border-top: 1px solid var(--line); }
 .kundetabell-hovud { font-size: 13.5px; color: var(--ink-muted); }
-.kundetabell-rad { position: relative; min-height: 52px; }
+.kundetabell-rad { position: relative; min-height: 66px; }
 .kundetabell-rad:hover { background: var(--surface-hover); }
 .kundetabell small { font-size: 13.5px; color: var(--ink-muted); }
 .kt-namn { display: grid; justify-items: start; gap: 3px; min-width: 0; }
@@ -15,7 +15,7 @@
 .kt-treng { overflow-wrap: anywhere; }
 .kt-treng small { white-space: nowrap; }
 .kt-treng .sein { color: var(--danger-fg); font-weight: 600; }
-.kt-fram { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kt-fram { white-space: nowrap; }
 .kt-strek { display: inline-block; width: 66px; height: 7px; margin-inline-end: 8px; border-radius: 4px; background: var(--bg-sunken); overflow: hidden; vertical-align: middle; }
 .kt-strek i { display: block; height: 100%; background: var(--accent); }
 .kt-neste small { display: block; }

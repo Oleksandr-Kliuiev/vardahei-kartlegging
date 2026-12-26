@@ -19,7 +19,7 @@
 .rapport-bygg .hake { display: inline-flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; min-height: 24px; cursor: pointer; }
 .rapport-bygg .hake b { min-width: 0; }
 .rapport-bygg .forklaring { margin: 0 0 12px; }
-.rapport-bygg .hake input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.rapport-bygg .hake input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; cursor: pointer; }
 .rapport-bygg .hake input:disabled { cursor: default; }
 .rapport-bygg .sek { display: grid; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
 .rapport-bygg .sek:first-child { border-top: 0; padding-top: 0; }
@@ -44,7 +44,7 @@
 .rapport-bygg .bk-val label:nth-child(3):last-child { grid-column: 1 / -1; }
 .rapport-bygg .bk-val label, .rapport-bygg .bk-felt, .rapport-bygg .bk-felt > label { display: grid; gap: 3px; min-width: 0; }
 .rapport-bygg .bk-val span, .rapport-bygg .bk-felt span { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-.rapport-bygg .bk select, .rapport-bygg .bk input[type='text'] { width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background-color: var(--surface); color: var(--ink-strong); font: inherit; font-size: 13.5px; }
+.rapport-bygg .bk select, .rapport-bygg .bk input[type='text'] { width: 100%; min-width: 0; min-height: var(--hogd-liten); padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background-color: var(--surface); color: var(--ink-strong); font: inherit; font-size: 13.5px; }
 .rapport-bygg .bk select { padding-inline-end: 36px; }
 @media (pointer: coarse), (max-width: 740px) {
   .side .rapport-bygg .bk :is(select, input[type='text'], textarea) { font-size: 16px; }
@@ -161,7 +161,6 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 
 /* The count on a tab: what is there, beside its name. */
 /* The tab is a centred grid: with a count, the word and the count sit side by side, not stacked. */
-.fane-tal { font-size: 13px; font-weight: 500; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 /* The app's tables have a minimum width for the wide lists; the sheet's table follows its page. */
 .kr-ark .a-tabell { min-width: 0; }
@@ -170,7 +169,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 
 .bk-lengd { display: block; font-size: 12px; color: var(--ink-muted); text-align: end; font-variant-numeric: tabular-nums; }
 .bk-lagring, .bk-pdf, .bk-avtale { padding: 12px; overflow-wrap: anywhere; }
-.bk-avtale summary { font-weight: 650; cursor: pointer; }
+.bk-avtale summary { font-weight: 650; }
 .bk-avtale label { display: grid; gap: 4px; margin-top: 10px; }
 .bk-avtale input { width: 100%; min-width: 0; }
 .bk-pdf { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }

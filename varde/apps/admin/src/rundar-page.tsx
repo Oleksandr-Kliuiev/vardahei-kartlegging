@@ -220,7 +220,7 @@ export function RundarPage({ search = window.location.search }: { search?: strin
     items.length > 0 && (
       <section className="idag-gruppe" aria-label={title}>
         <h2>
-          {title} <span className="idag-tal">{items.length}</span>
+          {title} <span className="tal">{items.length}</span>
         </h2>
         <ul className="kort ting-kort">
           {items.map((r) => (

@@ -1,10 +1,11 @@
-// The journal (2.17): who did what and when, with names instead of ids. «Personvern › Logg» shows
-// everything with a filter by area; the page of a round shows the entries of that round.
+// The journal (2.17): who did what and when, with names instead of ids, by day with the newest first. «Personvern ›
+// Logg» shows everything with a filter by area; the page of a round shows the entries of that round.
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from './api.js';
-import { auditTarget, auditWhat, auditWhen, auditWho } from './audit-labels.js';
+import { auditDay, auditTarget, auditWhat, auditWho } from './audit-labels.js';
 import type { Audit } from './models.js';
+import { klokke } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { Seg } from './widgets.js';
 
@@ -38,20 +39,24 @@ async function readPage(
   return filter ? api<AuditPage>(url) : { items: await api<Audit[]>(url), next: null };
 }
 
+/** The entries of each day, in the order they came. */
+function byDay(rows: readonly Audit[]) {
+  const days: [string, Audit[]][] = [];
+  for (const row of rows) {
+    const day = auditDay(row.at);
+    const last = days.at(-1);
+    if (last?.[0] === day) last[1].push(row);
+    else days.push([day, [row]]);
+  }
+  return days;
+}
+
 export function Logg({
-  title = 'Siste hendingar',
   round,
-  filter = false,
-  bare = false,
 }: {
-  title?: string;
-  /** Only the entries of this round and its clients. */
-  round?: string;
-  /** Search one area of the journal and load more in batches. */
-  filter?: boolean;
-  /** The block it stands in says what it is: no heading and no card of its own. */
-  bare?: boolean;
+  /** Only the entries of this round and its clients. */ round?: string;
 }) {
+  const filter = !round;
   const [area, setArea] = useState<Area>('alle');
   const audit = useInfiniteQuery({
     queryKey: ['rounds', 'audit', round ?? 'alle', filter, area],
@@ -63,28 +68,42 @@ export function Logg({
     clients = useClients();
   const rows = audit.data?.pages.flatMap((page) => page.items) ?? [];
   const names = { rounds: rounds.data ?? [], clients: clients.data ?? [] };
+  // On the page of a round every entry is about that round: only the client is news.
+  const here = names.rounds.find((r) => r.id === round)?.name;
+  const short = (target: string) =>
+    here ? target.replace(` · ${here}`, '').replace(`Runde ${here}`, '') : target;
   return (
-    <section
-      className={bare ? 'logg-del' : filter ? 'del logg-del heil' : 'del logg-del'}
-      aria-label={title}
-    >
-      {!bare && (
-        <div className="logg-topp">
-          <h2>{title}</h2>
-          {filter && <Seg label="Område" value={area} options={AREAS} onChange={setArea} />}
-        </div>
-      )}
+    <section className="logg" aria-label={round ? undefined : 'Logg'}>
+      {filter && <Seg label="Område" value={area} options={AREAS} onChange={setArea} />}
       <ErrorMessage error={audit.error} />
-      {/* The list scrolls inside its card, so the keyboard needs a way in and a name for it. */}
-      <ol className="logg" tabIndex={0} aria-label="Loggen">
-        {rows.map((row, i) => (
-          <li key={`${row.at}-${i}`}>
-            <time dateTime={row.at}>{auditWhen(row.at)}</time>{' '}
-            <strong>{auditWho(row.who, row.who_name)}</strong> {auditWhat(row.what)}{' '}
-            <small>{auditTarget(row.target, names)}</small>
-          </li>
-        ))}
-      </ol>
+      {byDay(rows).map(([day, list]) => (
+        <section key={day} className="logg-dag" aria-label={day}>
+          <h3>{day}</h3>
+          <ol className={round ? undefined : 'kort'}>
+            {list.map((row, i) => {
+              const what = auditWhat(row.what);
+              const target = short(auditTarget(row.target, names));
+              // «Samtale fullført · Samtale»: the kind alone is already in the sentence.
+              const known = what.toLowerCase().includes(target.toLowerCase());
+              return (
+                <li key={`${row.at}-${i}`}>
+                  <time dateTime={row.at}>{klokke(new Date(row.at))}</time>
+                  <span className="logg-kva">
+                    {what}
+                    {!known && (
+                      <small>
+                        <span className="logg-skilje"> · </span>
+                        {target}
+                      </small>
+                    )}
+                  </span>
+                  <small className="logg-kven">{auditWho(row.who, row.who_name)}</small>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
       {audit.isLoading && <p role="status">Hentar hendingar …</p>}
       {audit.data && rows.length === 0 && !audit.error && (
         <p className="under" role="status">
@@ -92,20 +111,22 @@ export function Logg({
         </p>
       )}
       {filter && rows.length > 0 && (
-        <p className="under" role="status">
-          {rows.length} {rows.length === 1 ? 'hending' : 'hendingar'} ·{' '}
-          {audit.hasNextPage ? 'Det finst fleire' : 'Alle viste'}
-        </p>
-      )}
-      {filter && audit.hasNextPage && (
-        <button
-          type="button"
-          className="btn sm"
-          disabled={audit.isFetching}
-          onClick={() => void audit.fetchNextPage()}
-        >
-          Vis fleire hendingar
-        </button>
+        <div className="logg-fot">
+          {audit.hasNextPage && (
+            <button
+              type="button"
+              className="btn"
+              disabled={audit.isFetching}
+              onClick={() => void audit.fetchNextPage()}
+            >
+              Vis fleire hendingar
+            </button>
+          )}
+          <p className="under" role="status">
+            {rows.length} {rows.length === 1 ? 'hending' : 'hendingar'}
+            {!audit.hasNextPage && ' · Alle viste'}
+          </p>
+        </div>
       )}
     </section>
   );

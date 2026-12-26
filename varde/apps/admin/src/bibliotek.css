@@ -21,9 +21,9 @@
 /* The question and the name form share the card's cell, so the card grows with them: laid over it
    as absolute boxes they were cut at both ends on a phone once the hint of the hold showed (14.12). */
 .bib-kortvegg > :is(.bib-kort, .bib-sporsmal, .bib-namnskjema) { grid-area: 1 / 1; min-width: 0; }
-/* The icon buttons in the top right corner (34 px each, 2 px apart, 10 px from the edge) would cover
+/* The icon buttons in the top right corner (36 px each, 2 px apart, 10 px from the edge) would cover
    the type line and the first line of the name; the card keeps clear of as many as it has (11.11). */
-.bib-kort[data-ikon] { --bib-ikon: 34px; --bib-ikonar: 1; }
+.bib-kort[data-ikon] { --bib-ikon: 36px; --bib-ikonar: 1; }
 .bib-kort[data-ikon="2"] { --bib-ikonar: 2; }
 .bib-kort[data-ikon="3"] { --bib-ikonar: 3; }
 /* The type line keeps clear of the buttons' row (10 px from the edge, less the card's 20 px padding,
@@ -31,7 +31,7 @@
 .bib-kort[data-ikon] .bib-type { padding-right: calc(var(--bib-ikonar) * (var(--bib-ikon) + 2px) - 2px + 10px - 20px + 4px); min-height: calc(var(--bib-ikon) + 10px - 18px); }
 /* On a narrow screen icon buttons are 44 px for the thumb (shell.css), and the row grows with them. */
 @media (max-width: 860px) { .bib-kort[data-ikon] { --bib-ikon: 44px; } }
-.bib-kort-handlingar { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; }
+.bib-kort-handlingar { position: absolute; top: 14px; right: 10px; display: flex; gap: 2px; }
 .bib-kort-handlingar .ikonknapp { color: var(--ink-muted); }
 .bib-kort-handlingar .ikonknapp:hover, .bib-kort-handlingar .ikonknapp:focus-visible { color: var(--accent-text); background: var(--accent-soft); }
 .bib-kort-handlingar .ikonknapp[aria-label^="Slett"]:hover, .bib-kort-handlingar .ikonknapp[aria-label^="Slett"]:focus-visible { color: var(--danger-fg); background: var(--danger-bg); }
@@ -48,39 +48,41 @@
 .bib-tittel-kunde { font-size: 12.5px; color: var(--ink-muted); overflow-wrap: anywhere; }
 .bib-kort:hover { border-color: var(--accent); box-shadow: var(--shadow-2), var(--edge); }
 .bib-kort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bib-type { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); }
+.bib-type { font-size: 13.5px; font-weight: 600; color: var(--accent-text); }
 .bib-namn { font-size: 18px; font-weight: 760; color: var(--ink-strong); line-height: 1.3; overflow-wrap: anywhere; }
 .bib-meta { font-size: 13.5px; color: var(--ink-muted); }
 .bib-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--ink); margin-top: 4px; }
 .bib-ny { margin-bottom: 16px; }
-.bib-ny form { display: grid; gap: 16px; }
+.bib-ny h2 { margin-bottom: 14px; }
+.bib-ny form { display: grid; gap: 18px; }
 .bib-startar { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bib-rutenett { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; align-items: stretch; }
 .bib-startar legend, .bib-val legend { font-size: 13px; font-weight: 700; color: var(--ink-strong); margin-bottom: 8px; padding: 0; }
 .bib-start { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: start; align-content: start; height: 100%; box-sizing: border-box; gap: 10px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .bib-start:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .bib-start:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
-.bib-start input { margin: 3px 0 0; accent-color: var(--accent); }
+.bib-start input { margin: 3px 0 0; }
 .bib-start-ikon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); }
 .bib-start-tekst { display: grid; gap: 4px; }
 .bib-start-tekst b { font-size: 14.5px; color: var(--ink-strong); }
 .bib-start-tekst small { font-size: 13px; color: var(--ink-muted); line-height: 1.4; }
 .bib-felt { display: grid; gap: 14px; max-width: 560px; }
 .bib-felt > label, .bib-namnfelt { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
-.bib-namnfelt .input { font-weight: 400; font-size: 15px; min-height: 40px; }
-.bib-felt > label .input { font-weight: 400; font-size: 15px; min-height: 40px; }
+.bib-namnfelt .input { font-weight: 400; font-size: 15px; }
+.bib-felt > label .input { font-weight: 400; font-size: 15px; }
 .bib-felt small { font-size: 12.5px; font-weight: 400; color: var(--ink-muted); }
 .bib-val { border: 0; margin: 0; padding: 0; display: flex; gap: 8px 20px; flex-wrap: wrap; }
 .bib-val legend { width: 100%; }
 .bib-val label, .bib-sjekk { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; font-weight: 500; color: var(--ink); }
 .bib-felt > label.bib-sjekk { display: inline-flex; gap: 8px; justify-self: start; font-weight: 500; color: var(--ink); }
-.bib-val input, .bib-sjekk input { accent-color: var(--accent); margin: 0; }
+.bib-val input, .bib-sjekk input { margin: 0; }
 /* Innstillingar */
-.inn-skjema { display: grid; gap: 16px; max-width: 880px; }
+.inn-skjema { display: grid; gap: 20px; max-width: 880px; }
 .inn-skjema h2 { margin: 0; }
 .inn-hint { margin: 0; color: var(--ink-muted); font-size: 14px; }
+.inn-skjema > h2 + .inn-hint { margin-top: -14px; }
 .inn-gruppe { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; }
-.inn-gruppe legend { font-size: 13px; font-weight: 700; color: var(--ink-strong); margin-bottom: 8px; padding: 0; }
+.inn-gruppe legend { font-size: 14.5px; font-weight: 650; color: var(--ink-strong); margin-bottom: 8px; padding: 0; }
 .inn-rad { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 16px; }
-.inn-felt { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
-.inn-felt .input { font-weight: 400; font-size: 15px; min-height: 40px; width: 100%; }
+.inn-felt { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.inn-felt .input { font-weight: 400; font-size: 15px; width: 100%; }

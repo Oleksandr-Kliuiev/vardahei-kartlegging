@@ -48,22 +48,22 @@ export function SjekklisterPage() {
         Punkta ein teknisk gjennomgang kan starte med. Lag så mange lister du treng. Ein gjennomgang
         tek ein kopi, så det du endrar her, endrar ikkje dei som finst.
       </p>
-      <section className="kort" aria-labelledby="sl-tittel">
-        <div className="kort-hovud">
-          <h2 id="sl-tittel">Sjekklister ({lists.length})</h2>
+      <ErrorMessage error={query.error ?? error} />
+      {query.isPending && <p role="status">Hentar sjekklistene …</p>}
+      {open === 'ny' && (
+        <section className="kort sl-ny" aria-label="Ny sjekkliste">
+          <ListeSkjema start={start} onClose={() => setOpen(null)} onSaved={saved} />
+        </section>
+      )}
+      {query.data && !lists.length && open !== 'ny' && (
+        <div className="kort tomt">
+          <Icon name="tiltak" />
+          <h2>Ingen sjekklister enno</h2>
+          <p>Ein gjennomgang kan òg starte utan liste, og punkta kan endrast undervegs.</p>
         </div>
-        <div className="kort-innhald">
-          <ErrorMessage error={query.error ?? error} />
-          {query.isPending && <p role="status">Hentar sjekklistene …</p>}
-          {query.data && !lists.length && (
-            <p className="under tg-ingress">
-              Ingen eigne lister enno. Ein gjennomgang kan òg starte utan liste, og punkta kan
-              endrast undervegs.
-            </p>
-          )}
-          {open === 'ny' && (
-            <ListeSkjema start={start} onClose={() => setOpen(null)} onSaved={saved} />
-          )}
+      )}
+      {lists.length > 0 && (
+        <section className="kort" aria-label="Sjekklister">
           <ul className="sl-liste">
             {lists.map((l) => (
               <li key={l.id}>
@@ -135,8 +135,8 @@ export function SjekklisterPage() {
               </li>
             ))}
           </ul>
-        </div>
-      </section>
+        </section>
+      )}
     </Bibliotek>
   );
 }

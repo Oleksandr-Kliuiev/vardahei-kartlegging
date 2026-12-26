@@ -48,7 +48,7 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
       clients: '.kundetabell-rad',
       settings: '#inn-tittel',
       'personvern/sletting': '.sletting-forhand',
-      seminars: 'main .sem-kontaktar',
+      seminars: 'main .sem-sjekk',
     };
     if (ready[path]) await expect(page.locator(ready[path]).first()).toBeVisible();
     for (const width of [1440, 390, 320]) {

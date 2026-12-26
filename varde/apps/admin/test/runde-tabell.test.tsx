@@ -160,22 +160,22 @@ describe('the table of an open round', () => {
       '7 svar',
       '26. des.',
       'Sendt 3. des.',
-      'Påminning…',
+      'Påminning',
     ]);
     // Weeks left and answers coming: nothing to do. Whoever has answered, has got the invitation.
-    expect(cells('Hamnelageret AS').slice(2)).toEqual(['15. jan.', 'Sendt', '…']);
-    expect(cells('Strandkroa').slice(2)).toEqual(['21. des.', 'Sendt', 'Steng eller flytt…']);
+    expect(cells('Hamnelageret AS').slice(2)).toEqual(['15. jan.', 'Sendt', '']);
+    expect(cells('Strandkroa').slice(2)).toEqual(['21. des.', 'Sendt', 'Steng eller flytt']);
     expect(row('Strandkroa').querySelector('.rt-frist')?.className).toContain('sein');
     expect(cells('Tindevegen').slice(1)).toEqual([
       '0 svar',
       '15. jan.',
       'Ikkje merkt',
-      'Invitasjon…',
+      'Invitasjon',
     ]);
-    expect(cells('Vikøyri').at(-1)).toBe('Påminna 22. des.…');
-    expect(cells('Ny AS').slice(3)).toEqual(['Ikkje opna', 'Opne for svar…']);
-    expect(cells('Sein AS').at(-1)).toBe('Vel ny frist…');
-    expect(cells('Stengd AS').slice(2)).toEqual(['Stengd', 'Sendt', '…']);
+    expect(cells('Vikøyri').at(-1)).toBe('Påminna 22. des.');
+    expect(cells('Ny AS').slice(3)).toEqual(['Ikkje opna', 'Opne for svar']);
+    expect(cells('Sein AS').at(-1)).toBe('Vel ny frist');
+    expect(cells('Stengd AS').slice(2)).toEqual(['Stengd', 'Sendt', '']);
     // The name leads to the client; nothing on the page is a card any more.
     expect(row('Strandkroa').querySelector('a')?.getAttribute('href')).toBe('/admin/clients/c-c');
     expect(div.querySelector('article')).toBeNull();
@@ -201,7 +201,7 @@ describe('the table of an open round', () => {
       path.endsWith('/progress') ? Promise.reject(new Error('Ikkje svar.')) : Promise.resolve();
     const div = await show();
     expect(div.querySelector('[role=alert]')?.textContent).toBe('Ikkje svar.');
-    expect(cells('Tindevegen').slice(1)).toEqual(['– svar', '15. jan.', 'Ikkje merkt', '…']);
+    expect(cells('Tindevegen').slice(1)).toEqual(['– svar', '15. jan.', 'Ikkje merkt', '']);
   });
 
   it('opens one client, or all that can be, and says so', async () => {
@@ -423,10 +423,10 @@ describe('the whole round', () => {
       rc('d', 'Tindevegen', { status: 'closed' }),
     ];
     const div = await show();
-    expect(cells('Dalen Bygg AS').slice(2)).toEqual(['Sendt 21. des.', 'Sjå rapporten…']);
-    expect(cells('Hamnelageret AS').slice(2)).toEqual(['Ikkje sendt', 'Les og send…']);
-    expect(cells('Strandkroa').slice(2)).toEqual(['For få svar', 'Sjå arket…']);
-    expect(cells('Tindevegen').slice(2)).toEqual(['Ingen tal', '…']);
+    expect(cells('Dalen Bygg AS').slice(2)).toEqual(['Sendt 21. des.', 'Sjå rapporten']);
+    expect(cells('Hamnelageret AS').slice(2)).toEqual(['Ikkje sendt', 'Les og send']);
+    expect(cells('Strandkroa').slice(2)).toEqual(['For få svar', 'Sjå arket']);
+    expect(cells('Tindevegen').slice(2)).toEqual(['Ingen tal', '']);
     expect(row('Dalen Bygg AS').querySelector('.rt-gjer a')?.getAttribute('href')).toBe(
       '/admin/rounds/r1/rapportar/a',
     );

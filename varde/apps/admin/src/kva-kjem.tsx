@@ -11,7 +11,8 @@ import { LeggTilOpplegg } from './opplegg-skjema.js';
 import { ErrorMessage, useClients } from './queries.js';
 import type { Seminar, SeminarList } from './seminar-models.js';
 import { useToast } from './shell.js';
-import { planDay, type PlanOverview, plural, usePlans, who } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
+import { type PlanOverview, plural, usePlans, who } from './tiltak-models.js';
 
 /** One line: what comes, for whom, and the page it belongs to. */
 export interface Kjem {
@@ -60,7 +61,7 @@ const planned = (list: readonly Coming[]): Kjem[] =>
       icon: KIND[a.kind].icon,
       who: a.client.name,
       title: a.title,
-      text: `${planDay(a.next)} · ${every(a.every_months).toLowerCase()}`,
+      text: `${kortDag(a.next)} · ${every(a.every_months).toLowerCase()}`,
       to: `/admin/clients/${a.client.id}`,
       late: a.state === 'late',
     }));
@@ -84,7 +85,7 @@ export function measures(data: PlanOverview): Kjem[] {
         who: c.name,
         title: one ? first.title : plural(list.length, 'tiltak', 'tiltak'),
         text: [
-          first.due_on && `${one ? '' : 'Først '}${planDay(first.due_on)}`,
+          first.due_on && `${one ? '' : 'Først '}${kortDag(first.due_on)}`,
           one ? who(first) : first.title,
         ]
           .filter(Boolean)
@@ -103,7 +104,7 @@ export function measures(data: PlanOverview): Kjem[] {
             icon: 'kalender',
             who: c.name,
             title: 'Statusmøte',
-            text: planDay(day),
+            text: kortDag(day),
             to,
             late: day < data.today,
           },
@@ -121,7 +122,7 @@ const courses = (list: readonly Seminar[]): Kjem[] =>
       icon: 'folk',
       who: 'Seminar',
       title: s.topic_nn,
-      text: `${planDay(s.starts_at)} · ${plural(s.clients.length, 'kunde', 'kundar')}`,
+      text: `${kortDag(s.starts_at)} · ${plural(s.clients.length, 'kunde', 'kundar')}`,
       to: `/admin/seminars/${s.id}`,
       late: false,
     }));
@@ -163,7 +164,7 @@ export function KvaKjem() {
         byMonth(list).map((g) => (
           <section key={g.month} className="idag-gruppe" aria-labelledby={`mnd-${g.month}`}>
             <h2 id={`mnd-${g.month}`}>
-              {g.name} <span className="idag-tal">{g.rows.length}</span>
+              {g.name} <span className="tal">{g.rows.length}</span>
             </h2>
             <ul className="kort ting-kort">
               {g.rows.map((a) => (

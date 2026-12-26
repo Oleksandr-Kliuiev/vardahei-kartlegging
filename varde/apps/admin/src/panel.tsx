@@ -2,6 +2,7 @@
 // phone, over the page it was opened from, so the place in the list is still there when it closes.
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.js';
+import { slideOut } from './rorsle.js';
 import { holdFocus } from './widgets.js';
 import './panel.css';
 
@@ -23,6 +24,10 @@ export function Panel(p: {
   const box = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement);
   useLayoutEffect(() => holdFocus(box.current!, opener), [opener]);
+  useLayoutEffect(() => {
+    const veil = box.current!.parentElement!;
+    return () => slideOut(veil);
+  }, []);
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || busy) return;

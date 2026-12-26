@@ -5,6 +5,7 @@ import type { Lang } from '@varde/schema/template/texts';
 import { ease, stagger } from '@varde/ui/motion';
 import nn from './i18n/notice-v2.nn.json';
 import { notice } from './i18n/notice.js';
+import { heil } from './heil.js';
 import { text, ui } from './i18n/ui.js';
 import { Icon } from './icons.js';
 import { ContactCard } from './contact.js';
@@ -40,10 +41,10 @@ export function Intro({
     <div class="skjerm intro brev" data-step="intro">
       <div class="eyebrow anim">{text(version.intro.short, lang)}</div>
       <h1 class="anim" tabIndex={-1}>
-        {text(version.intro.title, lang)}
+        {heil(text(version.intro.title, lang))}
       </h1>
       {version.intro.letter.map((p) => (
-        <p class="anim">{text(p, lang)}</p>
+        <p class="anim">{heil(text(p, lang))}</p>
       ))}
       <p class="anim">
         {ui(lang, 'for')} <span class="kunde">{client}</span>.
@@ -56,7 +57,7 @@ export function Intro({
         {version.intro.facts.slice(1).map((fact) => (
           <li class="anim">
             <Icon name="hake" />
-            <span>{text(fact, lang)}</span>
+            <span>{heil(text(fact, lang))}</span>
           </li>
         ))}
       </ul>
@@ -190,8 +191,8 @@ export function Finish({
           <div class="tips">
             {tips.map((tip) => (
               <article data-tip={tip.id}>
-                <h3>{text(tip.title, lang)}</h3>
-                <p>{text(tip.text, lang)}</p>
+                <h3>{heil(text(tip.title, lang))}</h3>
+                <p>{heil(text(tip.text, lang))}</p>
               </article>
             ))}
           </div>

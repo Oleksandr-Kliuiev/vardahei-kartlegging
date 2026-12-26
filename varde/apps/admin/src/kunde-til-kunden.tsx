@@ -7,6 +7,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useArbeid } from './arbeid.js';
 import type { Job } from './idag-saker.js';
 import { nextStep } from './neste-steg.js';
+import { Icon } from './icons.js';
 import { Seg } from './widgets.js';
 import { shortDay } from './innsikt-models.js';
 import { type Round, unsentReports } from './models.js';
@@ -17,6 +18,7 @@ import { useReport } from './rapport-models.js';
 import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
 import { useOpplegg } from './opplegg-models.js';
 import { usePlan, useReviews } from './tiltak-models.js';
+import './idag.css';
 import './kunde-til-kunden.css';
 
 /** A conversation as GET /clients/:id/interviews gives it since 2.29: with the referat's sent mark. */
@@ -65,8 +67,8 @@ function roundDocs(rounds: readonly Round[], client: string): Dok[] {
     return [
       {
         key: `rapport-${rc.id}`,
-        title: 'Rapport frå runden',
-        under: closed ? `${r.name} · avslutta ${longDate(new Date(closed))}` : r.name,
+        title: `Rapport frå «${r.name}»`,
+        under: closed ? `Avslutta ${longDate(new Date(closed))}` : 'Runden er avslutta',
         day: closed ? localDay(new Date(closed)) : '',
         sent,
         quiet,
@@ -117,14 +119,17 @@ function Rad({
   job?: Job | undefined;
 }) {
   const arbeid = useArbeid();
-  const btn = { className: 'btn sm', 'aria-label': `${open}: ${title.toLowerCase()}, ${under}` };
+  const btn = { className: 'btn', 'aria-label': `${open}: ${title.toLowerCase()}, ${under}` };
   return (
     <li>
-      <div className="dok-kva">
-        <b>{title}</b>
-        <small>{under}</small>
-      </div>
-      <div className="dok-handling">
+      <div className="ting">
+        <span className="ting-ikon" aria-hidden="true">
+          <Icon name="dok" small />
+        </span>
+        <span className="ting-tekst">
+          <b>{title}</b>
+          <small>{under}</small>
+        </span>
         {word && <span className={chip}>{word}</span>}
         {job ? (
           <button {...btn} type="button" onClick={(e) => arbeid.open(job, e.currentTarget)}>
@@ -243,8 +248,7 @@ export function TilKunden(props: DeliveryProps) {
         Til kunden
       </h2>
       <p className="under">
-        Varde sender ingenting sjølv. Du lagrar fila, sender ho og merkjer det på sida for
-        dokumentet.
+        Varde sender ingenting sjølv. Du lagrar fila, sender ho og merkjer det her.
       </p>
       {docs.length > 6 && (
         <Seg
@@ -283,7 +287,7 @@ export function TilKunden(props: DeliveryProps) {
       {complete && filter !== 'all' && !shown.length && !(showReport && samla) && (
         <p className="kort tom">Ingen dokument med denne statusen.</p>
       )}
-      <ul className="kort dok-liste">
+      <ul className="kort ting-kort til-kunden-liste">
         {complete && showReport && (
           <Rad
             title="Samla kunderapport"

@@ -163,8 +163,8 @@ const region = (name: string) =>
     (s) => s.querySelector('h2')?.textContent === name,
   )!;
 const rows = () =>
-  [...region('Til kunden').querySelectorAll<HTMLElement>('.dok-liste > li')].map((li) => [
-    li.querySelector('.dok-kva')!.textContent,
+  [...region('Til kunden').querySelectorAll<HTMLElement>('.til-kunden-liste > li')].map((li) => [
+    li.querySelector('.ting-tekst')!.textContent,
     li.querySelector('.chip')?.textContent ?? null,
     li.querySelector('a, button')!.textContent,
     // What is read and sent in the panel has no address here (2.35).
@@ -277,12 +277,7 @@ describe('«Til kunden» (2.28)', () => {
     expect(tab()).toBe('Til kunden 2');
     expect(rows()).toEqual([
       samla(null, 'Skriv og les'),
-      [
-        'Rapport frå runden' + 'Runde 2 IT-tryggleik · avslutta 9. desember',
-        null,
-        'Les og send',
-        'panel',
-      ],
+      ['Rapport frå «Runde 2 IT-tryggleik»' + 'Avslutta 9. desember', null, 'Les og send', 'panel'],
       [
         'Samtalereferat' + 'Haust 2026 · 9. desember · 24 av 27 vurderte',
         null,
@@ -290,7 +285,7 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/samtalar/i1/referat',
       ],
       [
-        'Rapport frå runden' + 'KI runde 1 · avslutta 2. desember',
+        'Rapport frå «KI runde 1»' + 'Avslutta 2. desember',
         'Sendt 4. des.',
         'Opne',
         '/admin/rounds/ki/rapportar/rc-ki',
@@ -302,16 +297,16 @@ describe('«Til kunden» (2.28)', () => {
         '/admin/samtalar/i0/referat',
       ],
       [
-        'Rapport frå runden' + 'Runde 1 frå Forms · avslutta 20. januar',
+        'Rapport frå «Runde 1 frå Forms»' + 'Avslutta 20. januar',
         'Ikkje merkt',
         'Opne',
         '/admin/rounds/old/rapportar/rc-old',
       ],
     ]);
     // Each button says what it opens; and a short list needs no filter.
-    const links = [...region('Til kunden').querySelectorAll('.dok-liste :is(a, button)')];
+    const links = [...region('Til kunden').querySelectorAll('.til-kunden-liste :is(a, button)')];
     expect(links[1]!.getAttribute('aria-label')).toBe(
-      'Les og send: rapport frå runden, Runde 2 IT-tryggleik · avslutta 9. desember',
+      'Les og send: rapport frå «runde 2 it-tryggleik», Avslutta 9. desember',
     );
     expect(view!.div.querySelector('[aria-label="Dokumentstatus"]')).toBeNull();
   });

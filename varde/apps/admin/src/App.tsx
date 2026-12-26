@@ -23,7 +23,7 @@ import {
   leaveAfterLogout,
   customerRoute,
 } from './nav.js';
-import { resolve } from './routes.js';
+import { resolve, warm } from './routes.js';
 import { Arbeid } from './arbeid.js';
 import { Nytt, type Slag } from './nytt.js';
 import { Botnlinje, NewProvider, Sidebar, Toasts, sectionOf, useToast } from './shell.js';
@@ -157,18 +157,22 @@ function Shell({ name }: { name: string | null }) {
     if (!el) return;
     if (window.scrollY) window.scrollTo({ top: 0, behavior: 'auto' });
     if (reduced()) return;
-    const layers = [...el.querySelectorAll(':scope > *')];
+    // Another view of the same client, or of the library: its heading and tabs stand still.
+    const same = home.current === homeOf(path);
+    const layers = [...el.querySelectorAll(':scope > *')].filter(
+      (layer) => !same || !layer.matches('.rom-topp, .sidetittel, .faner, .seg-lenkjer'),
+    );
     const id = 'varde-page-in';
     void stagger(
       layers,
       [
-        { opacity: 0.4, transform: 'translateY(12px)' },
+        { opacity: same ? 0 : 0.4, transform: `translateY(${same ? 6 : 12}px)` },
         { opacity: 1, transform: 'none' },
       ],
       {
         id,
-        duration: 360,
-        step: 32,
+        duration: same ? 240 : 360,
+        step: same ? 0 : 32,
         max: 5,
         easing: ease.inn,
         fill: 'backwards',
@@ -182,6 +186,10 @@ function Shell({ name }: { name: string | null }) {
       }
     };
   }, [place]);
+  const home = useRef('');
+  useLayoutEffect(() => {
+    home.current = homeOf(path);
+  }, [path]);
   const leaving = useRef(false);
   async function logout() {
     if (leaving.current) return;
@@ -222,6 +230,10 @@ function Shell({ name }: { name: string | null }) {
     <Arbeid where={path + search}>
       <div
         ref={frame}
+        onPointerOver={(e) => {
+          const link = (e.target as Element).closest?.('a[href^="/admin"]');
+          if (link) warm(link.getAttribute('href')!);
+        }}
         className="skal"
         data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}
       >
@@ -278,7 +290,7 @@ function Shell({ name }: { name: string | null }) {
             <NewProvider value={make}>
               <Suspense
                 fallback={
-                  <p className="under" role="status">
+                  <p className="under hentar" role="status">
                     Hentar sida …
                   </p>
                 }
@@ -318,6 +330,15 @@ function Shell({ name }: { name: string | null }) {
     </Arbeid>
   );
 }
+
+/** What a page is a view of: a client, the library, the settings. */
+const homeOf = (path: string) =>
+  /^\/admin\/clients\/[0-9a-f-]{36}/i.exec(path)?.[0] ??
+  (/^\/admin\/surveys(\/(guidar|sjekklister|funn|papirkorg))?$/.test(path)
+    ? '/admin/surveys'
+    : path.startsWith('/admin/settings')
+      ? '/admin/settings'
+      : path);
 
 interface Login {
   name: string | null;

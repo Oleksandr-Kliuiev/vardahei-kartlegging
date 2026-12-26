@@ -74,7 +74,7 @@ export function IdagPage({ search = '' }: { search?: string }) {
         : 'Fristar, utkast og rapportar dukkar opp her.';
   return (
     <>
-      <Landskap>
+      <Landskap framme={loaded && !failed.length && total === 0}>
         <p>
           {today()}
           {name && <span className="landskap-namn">, {name.split(/\s+/)[0]}</span>}
@@ -114,7 +114,7 @@ export function IdagPage({ search = '' }: { search?: string }) {
             groups.map((g) => (
               <section key={g.name} className="idag-gruppe" aria-labelledby={`nar-${g.nar}`}>
                 <h2 id={`nar-${g.nar}`} className={g.nar === 0 ? 'sein' : undefined}>
-                  {g.name} <span className="idag-tal">{g.rows.length}</span>
+                  {g.name} <span className="tal">{g.rows.length}</span>
                 </h2>
                 <ul className="kort ting-kort">
                   {g.rows.map((t) => (

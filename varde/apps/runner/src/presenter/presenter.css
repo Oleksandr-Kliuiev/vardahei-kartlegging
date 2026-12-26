@@ -237,8 +237,10 @@ body {
   font-size: clamp(11px, 0.9vw, 14px);
   color: var(--graa-700);
 }
+/* Read off a wall and typed on a phone: here 0 and O must differ. */
 .qr-boks .lenkje .mono {
   display: block;
+  font-family: var(--font-kode);
   margin-top: 2px;
   word-break: break-all;
 }

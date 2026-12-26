@@ -9,7 +9,7 @@
 .rapport-kontroll .kort-innhald { display: grid; gap: 14px; }
 .rapport-kontroll .forklaring { margin: 0; }
 .rapport-kontroll .forklaring a { color: var(--accent-text); font-weight: 650; text-underline-offset: 3px; }
-.rapport-kontroll select { min-height: 38px; width: 100%; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-strong); font-weight: 600; }
+.rapport-kontroll select { width: 100%; padding: 6px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-strong); font-weight: 600; }
 .rapport-kontroll .btn { justify-self: start; }
 .rapport-kontroll .seg button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1), var(--edge); }
 .sjekk { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -18,6 +18,7 @@
 .sjekk .mangel { color: var(--warning-fg); }
 .brytar { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: var(--ink-strong); cursor: pointer; }
 .brytar input { flex: none; appearance: none; width: 42px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: var(--line-strong); position: relative; transition: background-color var(--t-base); cursor: pointer; margin: 0; }
+.brytar input::before { content: none; }
 .brytar input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-1); transition: transform var(--t-spring) var(--ease-fjor); }
 .brytar input:checked { background: var(--accent); }
 .brytar input:checked::after { transform: translateX(18px); }

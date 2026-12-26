@@ -104,7 +104,7 @@ test('builds the report from three highlights, approves it and prints only the s
 
   // «Til kunden» leads to the builder.
   await tabs.getByRole('link', { name: /^Til kunden/ }).click();
-  await expect(page.locator('.dok-liste li').first()).toContainText('3 funn er valde');
+  await expect(page.locator('.til-kunden-liste li').first()).toContainText('3 funn er valde');
   await page.getByRole('link', { name: /^Skriv og les: samla kunderapport/ }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/clients/${kunde.client}/rapport$`));
   const cards = page.locator('article.bk');
@@ -218,5 +218,7 @@ test('builds the report from three highlights, approves it and prints only the s
     await expect(remove).toHaveCount(0);
   }
   await tabs.getByRole('link', { name: /^Til kunden/ }).click();
-  await expect(page.locator('.dok-liste li').first()).toContainText('Ingen funn er valde enno');
+  await expect(page.locator('.til-kunden-liste li').first()).toContainText(
+    'Ingen funn er valde enno',
+  );
 });

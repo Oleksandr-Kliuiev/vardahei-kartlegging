@@ -1,6 +1,7 @@
 // Invitation to a seminar (3.10), for a person to send by hand: the letter (nynorsk, and English
 // when the seminar has it), the registration link, the calendar file and an A4 poster with a QR
 // code made here (qrcode-generator, no outside service). Nothing is sent by Varde.
+import { FONT_FACE, FONT_FAMILY } from '../../home/home-page.js';
 import { LOGO_PNG_BASE64 } from '../../home/logo.js';
 import { escapeHtml, qrSvg } from '../rounds/poster.js';
 import { topicOf } from './seminars.service.js';
@@ -100,17 +101,18 @@ export function seminarPoster(s: InvitationSeminar, lang: WhenLang, link: string
   const e = (x: string) => escapeHtml(x);
   const topic = e(topicOf(s, lang));
   const clients = join(s.clients, lang === 'en' ? 'and' : 'og');
-  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${topic}</title>
+  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=820"><title>${topic}</title>
 <style>
+${FONT_FACE}
 @page { size: A4 portrait; margin: 0; }
-html, body { margin: 0; background: #fff; color: #1e2a31; font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif; }
+html, body { margin: 0; background: #fff; color: #1e2a31; font-family: ${FONT_FAMILY}; }
 .ark { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 18mm 20mm 60mm; margin: 0 auto; position: relative; }
 .logo { height: 11mm; } .eyebrow { margin: 14mm 0 0; font-size: 11pt; letter-spacing: .12em; text-transform: uppercase; color: #176e91; font-weight: 700; }
-h1 { font-size: 34pt; line-height: 1.08; margin: 4mm 0 8mm; letter-spacing: -.01em; max-width: 165mm; overflow-wrap: anywhere; }
+h1 { font-size: 34pt; line-height: 1.08; margin: 4mm 0 8mm; letter-spacing: -.01em; max-width: 165mm; overflow-wrap: anywhere; text-wrap: balance; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 2mm 6mm; margin: 0 0 10mm; font-size: 14pt; } dt { color: #5d6a71; } dd { margin: 0; font-weight: 700; }
 .qr { display: flex; gap: 10mm; align-items: center; } .qr svg { width: 72mm; height: 72mm; flex-shrink: 0; }
 .steg { font-size: 13pt; line-height: 1.5; padding: 0; margin: 0; list-style: none; } .steg li { margin-bottom: 4mm; } .steg b { color: #176e91; }
-.lenkje { font-size: 9.5pt; color: #5d6a71; word-break: break-all; margin-top: 6mm; }
+.lenkje { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; color: #5d6a71; word-break: break-all; margin-top: 6mm; }
 .fjell { position: absolute; left: 0; bottom: 0; width: 100%; height: 52mm; }
 .botn { position: absolute; left: 20mm; right: 20mm; bottom: 9mm; display: flex; justify-content: space-between; gap: 8mm; font-size: 10pt; color: #fff; }
 @media screen { body { background: #eef2f4; } .ark { background: #fff; } }

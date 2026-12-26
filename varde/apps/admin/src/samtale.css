@@ -41,7 +41,11 @@
 
 /* The conversation */
 .sm-samtale { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.sm-topp { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 -16px; padding: 10px 20px; background: color-mix(in oklab, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.sm-topp { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 -16px; padding: 10px 20px; }
+/* From edge to edge on a wide monitor too; `clip` keeps the page from scrolling sideways. */
+.skal[data-nav="fokus"] { overflow-x: clip; }
+.skal[data-nav="fokus"] .side { padding-top: env(safe-area-inset-top, 0px); }
+.sm-topp::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw; background: color-mix(in oklab, var(--surface) 96%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 /* A long round name in the back link is cut with «…», not pushed past a phone's edge (19.11). */
 .sm-topp > .sm-tilbake { max-width: 100%; min-width: 0; flex-shrink: 1; }
 .sm-tilbake > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -155,7 +159,7 @@ p.sm-forre, .sm-forre > summary { display: flex; flex-wrap: wrap; align-items: c
 .sm-tom-side .sm-seinare { animation: ton-inn var(--t-base) var(--ease-sti) 1.2s backwards; }
 @media (max-width: 1100px) { .sm-skala { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
-  .sm-topp { position: static; }
+  .sm-topp { position: relative; }
   .sm-kort { scroll-margin-top: 12px; }
   .sm-topp-hogre { margin-left: 0; width: 100%; justify-content: space-between; }
   .sm-flate { grid-template-columns: minmax(0, 1fr); }
@@ -268,14 +272,16 @@ h3.sm-label { margin-bottom: 6px; }
 @media (max-width: 520px) { .sm-person { grid-template-columns: minmax(0, 1fr); } }
 
 /* The start dialog (concept): in the middle of the screen over a veil; also «Endre» of a conversation. */
-.sm-dlg-slor { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; display: grid; place-items: start center; padding: max(48px, 10vh) 16px 24px; background: color-mix(in oklab, var(--graa-950) 42%, transparent); }
-.sm-dlg { width: min(540px, 100%); padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-3); animation: skaler-inn var(--t-base) var(--ease-inn); }
+.sm-dlg-slor { scroll-padding-bottom: 96px; position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; display: grid; place-items: start center; padding: max(48px, 10vh) 16px 24px; background: color-mix(in oklab, var(--graa-950) 42%, transparent); }
+.sm-dlg { --dlg: clamp(16px, 3vw, 28px); width: min(540px, 100%); padding: var(--dlg); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-3); animation: skaler-inn var(--t-base) var(--ease-inn); }
 .sm-dlg:focus-visible { outline: none; }
 .sm-dlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.sm-dlg h2 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 760; overflow-wrap: anywhere; }
+.sm-dlg h2 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
 .sm-dlg-guide { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; font-size: 14px; color: var(--ink); border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
 .sm-dlg-guide .icon { color: var(--accent-text); flex: none; }
-.sm-dlg-fot { display: grid; gap: 10px; margin-top: 4px; }
+/* The name of a long form scrolls away; what is done with it does not. */
+.sm-dlg-fot { position: sticky; z-index: 2; bottom: -24px; display: grid; gap: 10px; margin: 0 calc(-1 * var(--dlg)) calc(-1 * var(--dlg)); padding: 12px var(--dlg) var(--dlg); border-radius: 0 0 var(--r-xl) var(--r-xl); background: var(--surface); box-shadow: 0 -1px var(--line); }
+.sm-dlg-fot > p { margin: 0; }
 .sm-dlg-knappar { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .sm-dlg-feil { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--danger-fg); }
 .sm-dlg-hint { margin: 0; font-size: 13.5px; color: var(--ink-muted); }
@@ -284,7 +290,7 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-folk-fleire .sm-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; align-items: center; }
 .sm-vi { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .sm-vi-namn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14.5px; font-weight: 600; color: var(--ink-strong); cursor: pointer; }
-.sm-vi-namn input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.sm-vi-namn input { width: 18px; height: 18px; margin: 0; flex: none; }
 .sm-vi-namn:has(input:disabled) { color: var(--ink-muted); cursor: default; }
 .sm-anna { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 @media (max-width: 520px) {
@@ -294,7 +300,6 @@ h3.sm-label { margin-bottom: 6px; }
   .sm-folk-fleire .sm-person > :nth-child(2) { grid-column: 1; grid-row: 2; }
   .sm-folk-fleire .sm-person > :nth-child(3) { grid-column: 2; grid-row: 1 / 3; }
   .sm-folk-fleire .sm-person + .sm-person { padding-top: 10px; border-top: 1px solid var(--line); }
-  .sm-dlg { padding: 18px 16px; }
 }
 
 /* The client page */
@@ -316,7 +321,7 @@ h3.sm-label { margin-bottom: 6px; }
 .sm-rundeside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .sm-finn { position: relative; display: flex; align-items: center; flex: 0 1 300px; min-width: 200px; }
 .sm-finn .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; }
-.sm-finn .input { width: 100%; min-height: 40px; padding-block: 6px; padding-left: 36px; }
+.sm-finn .input { width: 100%; padding-block: 6px; padding-left: 36px; }
 .sm-kunderad { display: grid; grid-template-columns: minmax(0, 1fr) 112px 120px 84px 50px 186px;
   grid-template-areas: "namn status ford dato poeng gjer"; align-items: center; gap: 8px 16px; min-height: 60px; padding: 8px 16px; border-top: 1px solid var(--line); }
 .sm-kunderad > .sm-rundnamn { grid-area: namn; }
@@ -374,7 +379,7 @@ h3.sm-label { margin-bottom: 6px; }
 /* «Førre / Neste» stays at the foot of the window: with five fields under a question it used to sit
    below the fold, so every one of the 27 questions began with a scroll. */
 .sm-kort > .sm-fot { position: sticky; bottom: 0; z-index: 4; margin-inline: -12px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in oklab, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  background: color-mix(in oklab, var(--bg) 95%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 /* The summary on the whole width: what to look at, what was said, what is in place. */
 .sm-sum-midt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 /* The long list spans both rows on the left; the second row takes what is left over, so the right

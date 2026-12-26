@@ -5,7 +5,7 @@
 /* One column that may shrink: a long word or customer name wraps instead of widening the page. */
 .brev { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 34em; overflow-wrap: anywhere; }
 .brev > h1 { margin-bottom: 4px; }
-.kunde { display: inline-block; padding: 1px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--ink-strong); font-weight: 700; }
+.kunde { display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 7px; background: var(--accent-soft); color: var(--ink-strong); font-weight: 700; }
 .fakta { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
 .fakta li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; }
 .fakta .icon { margin-top: 3px; color: var(--accent); }
@@ -32,6 +32,7 @@
 .skjerm .seksjon-knapp { transition:background var(--t-quick); }
 .skjerm .seksjon-knapp[aria-expanded=true] { background:var(--accent-soft); }
 .skjerm .seksjon-svar dd { border-bottom:1px solid var(--line); padding-bottom:10px; }
+.skjerm .seksjon-svar dl > :last-child dd { border-bottom:0; }
 .skjerm .slutt, .skjerm.slutt .steg { font-variant-numeric:tabular-nums; }
 .slutt .steg .gjort .nr { background:var(--success-bg); color:var(--success-fg); }
 .slutt .kontakt, .slutt .fasit { background:var(--surface-hover); }
@@ -42,17 +43,18 @@
 .mellom h1, .oversyn h1, .slutt h1 { font-size: clamp(1.8rem, 6.4vw, 2.4rem); line-height: 1.1; font-weight: 780; letter-spacing: -0.02em; margin: 10px 0 14px; }
 .aerleg { display: grid; grid-template-columns: 22px 1fr; gap: 12px; margin-top: 18px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-line); font-size: 15.5px; }
 .vegval { display: grid; gap: 12px; margin-top: 24px; }
-.veg { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; width: 100%; padding: 18px; text-align: left; border-radius: var(--r-xl); border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1), var(--edge);
+/* Two classes: a button with an icon is a centred line in @varde/ui (base.css), and that rule outweighs one class. */
+.vegval .veg { display: grid; grid-template-columns: 1fr auto; align-items: center; justify-content: stretch; gap: 6px 14px; width: 100%; padding: 18px; text-align: left; border-radius: var(--r-xl); border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1), var(--edge);
   transition: border-color var(--t-quick), transform var(--t-spring) var(--ease-fjor), box-shadow var(--t-base); }
-.veg:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
+@media (hover: hover) { .vegval .veg:hover { border-color: var(--accent); box-shadow: var(--shadow-2); } }
 .veg:active { transform: scale(.985); }
 .veg[disabled] { opacity: .55; cursor: progress; }
 .veg b { font-size: 18px; }
 .veg span { grid-column: 1; color: var(--ink-muted); font-size: 15px; }
 .veg .icon { grid-row: 1 / span 2; grid-column: 2; color: var(--accent); transition: transform var(--t-spring) var(--ease-fjor); }
 .veg:hover .icon { transform: translateX(4px); }
-.veg.hoved { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.veg.hoved span, .veg.hoved .icon { color: color-mix(in oklab, var(--on-accent) 82%, transparent); }
+.vegval .veg.hoved { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.veg.hoved span, .veg.hoved .icon { color: color-mix(in oklab, var(--on-accent) 92%, transparent); }
 
 /* Oversyn før sending */
 .lagra { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 15px; color: var(--ink-muted); }
@@ -61,12 +63,14 @@
 .seksjon-knapp { width: 100%; display: grid; grid-template-columns: 22px 1fr auto 18px; gap: 12px; align-items: center; padding: 14px 16px; background: none; border: 0; text-align: left; color: var(--ink-strong); font-weight: 650; min-height: 54px; }
 .seksjon-knapp .tal { font-family: var(--font-mono); font-size: 13px; color: var(--ink-muted); font-weight: 600; }
 .seksjon-knapp .pil { display: grid; transition: transform var(--t-base) var(--ease-fjor); }
+.seksjon-knapp { border-radius: calc(var(--r-lg) - 1px); }
+.seksjon-knapp[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .seksjon-knapp[aria-expanded="true"] .pil { transform: rotate(180deg); }
 .seksjon-svar { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-move) var(--ease-sti); }
 .seksjon-svar[data-open="true"] { grid-template-rows: 1fr; }
 .seksjon-svar > div { overflow: hidden; visibility: hidden; transition: visibility 0s linear var(--t-move); }
 .seksjon-svar[data-open="true"] > div { visibility: visible; transition-delay: 0s; }
-.seksjon-svar dl { margin: 0; padding: 0 16px 12px 50px; display: grid; gap: 12px; }
+.seksjon-svar dl { margin: 0; padding: 12px 16px 6px 50px; display: grid; gap: 12px; }
 .seksjon-svar dt { font-size: 14.5px; color: var(--ink-muted); }
 .seksjon-svar dd { margin: 2px 0 0; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-weight: 650; color: var(--ink-strong); }
 .seksjon-svar dd .linkbtn { padding: 2px 4px; font-size: 14px; }
@@ -88,5 +92,7 @@
 .kontakt { margin-top: 18px; padding: 18px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); display: grid; gap: 10px; box-shadow: var(--edge); }
 .kontakt h2 { font-size: 18px; margin: 0; }
 .kontakt-rad { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
-.kontakt-rad b { user-select: all; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kontakt-rad :is(b, a) { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kontakt-rad a { user-select: all; display: inline-flex; align-items: center; min-height: 40px; color: var(--ink-strong); font-weight: 700; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); }
+.kontakt-rad a:hover { text-decoration-color: currentColor; }
 .lukk { margin-top: 22px; color: var(--ink-muted); font-style: italic; }

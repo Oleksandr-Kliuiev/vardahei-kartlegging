@@ -1,9 +1,9 @@
 // «Omsetjing» (2.16): every text of the survey in one table — Nynorsk beside each translation — with
 // the filters «Manglar» and «Endra etter godkjenning», and who approved each language and when.
+import { flatNorsk, klokke } from './norsk.js';
 import { Fragment, memo, useMemo, useState } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { respondentTexts } from '../../../packages/schema/src/template/respondent-texts.js';
-import { flatNorsk } from './norsk.js';
 import { Icon } from './icons.js';
 import { longDate } from './overview.js';
 import type { EditorVersion } from './survey-models.js';
@@ -19,7 +19,7 @@ const FILTER: Record<Filter, string> = {
 };
 export const when = (iso: string) => {
   const d = new Date(iso);
-  return `${longDate(d)} kl. ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${longDate(d)} kl. ${klokke(d)}`;
 };
 
 export function Omsetjing(p: {

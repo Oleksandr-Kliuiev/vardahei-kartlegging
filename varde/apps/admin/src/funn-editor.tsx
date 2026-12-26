@@ -1,5 +1,6 @@
 // Editor of one FindingRule (2.5): texts, thresholds and answers on the left, the live preview with
 // «Lagre som versjon N+1» beside it, the versions below. Saving never changes a version: it adds one.
+import { klokke } from './norsk.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
@@ -24,7 +25,7 @@ import { Seg } from './widgets.js';
 const sorted = (r: Rule) => JSON.stringify({ ...r, options: [...r.options].sort() });
 const time = (iso: string) => {
   const d = new Date(iso);
-  return `${longDate(d)}, kl. ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${longDate(d)}, kl. ${klokke(d)}`;
 };
 
 export function RuleEditor({

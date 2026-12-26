@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { shortDate } from './norsk.js';
+import { klokke, shortDate } from './norsk.js';
 import { SECTIONS, type Report, type ReportParts } from './rapport-models.js';
 import './rapport-historikk.css';
 
@@ -7,13 +7,8 @@ const fields: readonly [keyof ReportParts, string][] = [
   ['ramme', 'Tittel, dato og språk'],
   ...SECTIONS.map(([k, label]) => [k, label] as [typeof k, string]),
 ];
-const clock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Oslo',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 const stamp = (at: string, by: string | null) =>
-  [shortDate(at) + ' kl. ' + clock.format(new Date(at)), by].filter(Boolean).join(' · ');
+  [shortDate(at) + ' kl. ' + klokke(new Date(at)), by].filter(Boolean).join(' · ');
 
 function Changes({ before, after }: { before: ReportParts; after: ReportParts }) {
   const changed = fields.filter(([k]) => before[k] !== after[k]);

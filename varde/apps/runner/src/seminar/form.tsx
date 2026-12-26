@@ -5,6 +5,7 @@
 // The hidden «Nettstad» field is a honeypot: people never see or fill it.
 import { useRef, useState } from 'preact/hooks';
 import type { TargetedEvent } from 'preact';
+import { heil } from '../heil.js';
 import { Icon } from '../icons.js';
 import { register, SeminarError, type PublicSeminar } from './api.js';
 import { st, type SemKey, type SemLang } from './texts.js';
@@ -214,7 +215,7 @@ export function RegistrationForm({
               }}
               {...described('consent')}
             />
-            <span>{text.short}</span>
+            <span>{heil(text.short)}</span>
           </label>
           {error('consent')}
           <label class="sem-kryss">

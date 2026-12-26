@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { byNorsk, flatNorsk, shortDate } from '../src/norsk.js';
+import { byNorsk, flatNorsk, klokke, kortDag, shortDate } from '../src/norsk.js';
 
 describe('norsk order', () => {
   it('puts æ, ø and å last, whatever language the browser is in', () => {
@@ -31,10 +31,27 @@ describe('norsk order', () => {
 
 describe('short date', () => {
   it('reads the same wherever the admin is opened', () => {
-    expect(shortDate('2026-11-09T08:00:00.000Z')).toBe('09.11.2026');
+    expect(shortDate('2026-11-09T08:00:00.000Z')).toBe('9. nov. 2026');
   });
   it('is Oslo time: an hour past midnight in UTC is already the next day here', () => {
-    expect(shortDate('2026-11-08T23:30:00.000Z')).toBe('09.11.2026');
+    expect(shortDate('2026-11-08T23:30:00.000Z')).toBe('9. nov. 2026');
+  });
+});
+
+describe('the day in a list', () => {
+  const now = new Date('2026-12-23T12:00:00Z');
+  it('has its year only when it is half a year away or more', () => {
+    expect(kortDag('2026-12-26', now)).toBe('26. des.');
+    expect(kortDag('2027-04-12', now)).toBe('12. april');
+    expect(kortDag('2027-12-15', now)).toBe('15. des. 2027');
+    expect(kortDag('2025-11-02', now)).toBe('2. nov. 2025');
+    expect(kortDag(null)).toBe('');
+  });
+  it('of a moment is the day it was in Oslo', () => {
+    expect(kortDag('2026-12-21T23:30:00.000Z', now)).toBe('22. des.');
+  });
+  it('writes the time with a full stop', () => {
+    expect(klokke(new Date(2026, 11, 3, 9, 5))).toBe('09.05');
   });
 });
 

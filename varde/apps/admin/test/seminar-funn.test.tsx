@@ -353,7 +353,7 @@ describe('heading and tab title', () => {
     expect([...view.div.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([TOPIC]);
     expect(document.title).toBe(`${TOPIC} – Varde`);
     act(() => {
-      view!.div.querySelector<HTMLAnchorElement>('a.sem-tilbake')!.click();
+      view!.div.querySelector<HTMLAnchorElement>('a.rom-tilbake')!.click();
     });
     await settle();
     expect(document.title).toBe('Seminar – Varde');

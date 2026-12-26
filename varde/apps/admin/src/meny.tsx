@@ -1,6 +1,7 @@
 // «…» beside a heading (portal concept of 23.12): what is done now and then with the thing on the page, and
 // what cannot be undone, out of the way of the work. A question one of them asks stands in the menu.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Icon } from './icons.js';
 import './meny.css';
 
 export function Meny({
@@ -45,7 +46,7 @@ export function Meny({
         ref={button}
         onClick={() => setOpen(!open)}
       >
-        <span aria-hidden="true">…</span>
+        <Icon name="meir" />
       </button>
       {open && (
         <div className="meny-innhald" role="group" aria-label={label}>

@@ -90,3 +90,34 @@ describe('GET / (home placeholder)', () => {
     expect(res.body).not.toMatch(/fonts\.googleapis|<script/);
   });
 });
+
+describe('an address that does not exist', () => {
+  const open = (url: string, accept?: string, method: 'GET' | 'POST' = 'GET') =>
+    t.app.getHttpAdapter().getInstance().inject({ method, url, headers: accept ? { accept } : {} });
+  const BROWSER = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+
+  it('is a page for a person, with what to do with a link from Vardahei IT and without the query', async () => {
+    const res = await open('/finst-ikkje?c=HEMMELEG', BROWSER);
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toMatch(/^text\/html/);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(String(res.headers['content-security-policy'])).toMatch(/default-src 'none'.*font-src data:/);
+    expect(res.body).toContain('<title>Sida finst ikkje – Varde</title>');
+    expect(res.body).toContain('opne ho på nytt frå invitasjonen');
+    expect(res.body).not.toContain('HEMMELEG');
+    expect(res.body).not.toContain('/auth/login');
+  });
+
+  it('stays JSON for programs, for the API and for other methods', async () => {
+    for (const res of [
+      await open('/finst-ikkje'),
+      await open('/finst-ikkje', 'application/json'),
+      await open('/api/finst-ikkje?c=HEMMELEG', BROWSER),
+      await open('/finst-ikkje', BROWSER, 'POST'),
+    ]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ statusCode: 404 });
+      expect(res.body).not.toContain('HEMMELEG');
+    }
+  });
+});

@@ -9,11 +9,22 @@
   --god: var(--success-fg);
   --merk: var(--warning-fg);
   --kritisk: var(--danger-fg);
+  /* One height for what is pressed or filled in, and a smaller one for lists and tools (23.12). */
+  --hogd: 40px;
+  --hogd-liten: 36px;
+  /* The edge of a field: 3:1 on every ground, in the blue-grey of the rest. */
+  --line-strong: #768b9a;
   font-family: var(--font);
   color: var(--ink);
   background: var(--bg);
   font-size: 14.5px;
   line-height: 1.45;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  :root {
+    --hogd: 44px;
+    --hogd-liten: 44px;
+  }
 }
 * {
   box-sizing: border-box;
@@ -33,12 +44,25 @@ body {
   flex-wrap: wrap;
   gap: 8px 12px;
 }
+/* A link nobody has dressed is still ours, never the browser's blue. */
+:where(a) {
+  color: var(--accent-text);
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+}
+:where(a:hover) {
+  text-decoration-color: currentColor;
+}
+/* A section is headed the same way on every page, on the ground of the page or in a card. */
 h2 {
-  font-size: 1.15rem;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
   margin: 0 0 4px;
 }
 h3 {
-  font-size: 1rem;
+  font-size: 14.5px;
+  font-weight: 650;
   margin: 0;
 }
 .del {
@@ -78,7 +102,8 @@ td {
   border-bottom: 1px solid var(--line);
 }
 thead th {
-  font-size: 12.5px;
+  font-size: 13.5px;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -100,11 +125,33 @@ button,
 }
 button,
 .knapp {
-  min-height: 34px;
+  min-height: var(--hogd-liten);
   padding: 6px 14px;
   border-color: var(--line);
-  border-radius: var(--r-full);
   font-weight: 600;
+}
+/* Fields without a rule of their own; `:where` weighs nothing, so any rule of a page wins. */
+:is(.side, .panel) input:is([type='date'], [type='time'], [type='month']) {
+  height: var(--hogd);
+  padding-block: 0;
+}
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select) {
+  min-height: var(--hogd);
+}
+.btn {
+  min-height: var(--hogd);
+  padding: 8px 16px;
+  font-size: 14.5px;
+}
+.btn.sm {
+  min-height: var(--hogd-liten);
+  padding: 6px 13px;
+  font-size: 14px;
+}
+.input {
+  min-height: var(--hogd);
+  padding: 7px 12px;
+  font-size: 15px;
 }
 button:active:not(:disabled) {
   transform: scale(0.96);
@@ -200,16 +247,6 @@ progress::-webkit-progress-value {
   padding-top: 16px;
   margin-top: 18px;
 }
-.logg {
-  /* The scroll container clips whatever leaves the padding box, and the marker of a numbered row
-     lives there: 20px fitted one digit, so «10.» lost its ten. Three digits fit now. */
-  padding-inline-start: 36px;
-}
-.logg li {
-  padding: 6px 0;
-  overflow-wrap: anywhere;
-}
-.logg time,
 small {
   color: var(--muted);
 }
@@ -266,16 +303,38 @@ fieldset {
   border-radius: 6px;
   padding: 12px;
 }
-fieldset > label + label {
-  margin-top: 10px;
-}
 legend,
 summary {
   overflow-wrap: anywhere;
 }
+/* What opens carries the same chevron everywhere. A summary with an icon of its own turns that one. */
 summary {
   cursor: pointer;
-  padding: 8px 0;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+:where(summary:not(:has(.icon))) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  padding: 6px 0;
+}
+:where(summary:not(:has(.icon)))::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 2px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--t-quick) var(--ease-sti);
+}
+:where(details[open] > summary:not(:has(.icon)))::before {
+  transform: translateY(-2px) rotate(45deg);
 }
 .editor-form textarea {
   min-height: 80px;

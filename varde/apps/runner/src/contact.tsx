@@ -18,10 +18,13 @@ export const VARDAHEI_CONTACT: Contact = {
 
 function CopyRow({
   value,
+  href,
   lang,
   field,
 }: {
   value: string;
+  /** Calls or writes from the phone they hold; «Kopier» is for everybody else. */
+  href: string;
   lang: Lang;
   field: 'copyPhone' | 'copyEmail';
 }) {
@@ -48,7 +51,9 @@ function CopyRow({
   return (
     <>
       <div class="kontakt-rad">
-        <b class="tnum">{value}</b>
+        <a class="tnum" href={href}>
+          {value}
+        </a>
         <button
           type="button"
           class="btn sm"
@@ -77,8 +82,18 @@ export function ContactCard({ contact, lang }: { contact: Contact; lang: Lang })
       <div class="kontakt-rad">
         <b>{contact.name}</b>
       </div>
-      <CopyRow field="copyPhone" value={contact.phone} lang={lang} />
-      <CopyRow field="copyEmail" value={contact.email} lang={lang} />
+      <CopyRow
+        field="copyPhone"
+        value={contact.phone}
+        href={`tel:${contact.phone.replace(/[^+\d]/g, '')}`}
+        lang={lang}
+      />
+      <CopyRow
+        field="copyEmail"
+        value={contact.email}
+        href={`mailto:${contact.email}`}
+        lang={lang}
+      />
       <small class="muted">{text(contact.hours, lang)}</small>
     </section>
   );

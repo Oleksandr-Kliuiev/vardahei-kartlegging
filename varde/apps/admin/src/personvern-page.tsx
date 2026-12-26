@@ -29,7 +29,7 @@ export function PersonvernPage({ tab }: { tab: string | undefined }) {
         {fane === 'eksport' && <ExportPage />}
         {fane === 'sletting' && <DeletionPage />}
         {fane === 'kontaktar' && <KontaktSjekk />}
-        {fane === 'logg' && <Logg title="Logg" filter />}
+        {fane === 'logg' && <Logg />}
       </div>
     </>
   );

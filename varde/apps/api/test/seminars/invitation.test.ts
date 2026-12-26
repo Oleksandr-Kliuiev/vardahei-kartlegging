@@ -76,7 +76,7 @@ describe('invitation of a seminar (3.10)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.headers['content-security-policy']).toBe(
-      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'",
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; frame-ancestors 'none'",
     );
     expect(res.headers['x-frame-options']).toBe('DENY');
     expect(res.body).toContain(qrSvg(`${PUBLIC_URL}/s?c=${s.code}`));

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import type { IconName } from './icons.js';
 import { innsiktKey } from './innsikt-models.js';
-import { planDay } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
 
 export type Kind = 'runde' | 'samtale' | 'teknisk' | 'rapport' | 'plan' | 'anna';
 export const KIND: Record<Kind, { word: string; icon: IconName; title: string }> = {
@@ -76,9 +76,9 @@ export function every(months: number | null) {
 export const factsOf = (a: Activity) =>
   [
     every(a.every_months),
-    a.last && `Sist ${planDay(a.last)}${a.by_hand ? ' (merkt for hand)' : ''}`,
+    a.last && `Sist ${kortDag(a.last)}${a.by_hand ? ' (merkt for hand)' : ''}`,
     a.next &&
-      `${a.last === null && a.next_on === null ? 'Første gong innan' : 'Neste'} ${planDay(a.next)}`,
+      `${a.last === null && a.next_on === null ? 'Første gong innan' : 'Neste'} ${kortDag(a.next)}`,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -1,7 +1,7 @@
 // The page of one round (2.17; one table since 2.36, the portal concept of 23.12): «Kundar» with what is done for
 // each, and «Resultat». What is done with the whole round stands at the top. The report of one client is a page
 // below it. Tabs until 2.36 — «Framdrift», «Utsending», «Rapportar» — lead here (routes.tsx).
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { useArbeid } from './arbeid.js';
@@ -18,7 +18,7 @@ import { deadlineText, nextDeadline } from './runde-frist.js';
 import { RundeHovud } from './runde-handlingar.js';
 import { RundeTabell } from './runde-tabell.js';
 import { TilRundar, UtanRunde } from './runde-topp.js';
-import { Faner } from './widgets.js';
+import { Faner, Meir } from './widgets.js';
 import './dashboard.css';
 import './kundar.css';
 
@@ -135,29 +135,6 @@ export function RundePage({
   );
 }
 
-/** What is looked up now and then, under the table: read first when it is opened. */
-function Meir({
-  title,
-  start = false,
-  children,
-}: {
-  title: string;
-  start?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(start);
-  return (
-    <section className="del fold runde-meir">
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>
-          <h2>{title}</h2>
-        </summary>
-        <div className="fold-innhald">{open && children}</div>
-      </details>
-    </section>
-  );
-}
-
 /** Every client with what is to do, and under it how the answers come. */
 function Kundar({
   round,
@@ -231,7 +208,7 @@ function Kundar({
         </Meir>
       )}
       <Meir title="Hendingar i runden">
-        <Logg title="Hendingar i runden" round={round.id} bare />
+        <Logg round={round.id} />
       </Meir>
     </>
   );

@@ -13,7 +13,6 @@
   .palett .palett-sok { background:linear-gradient(135deg,var(--surface),var(--accent-soft)); }
   .palett-liste li { transition:background-color var(--t-quick); }
   .palett-liste li[aria-selected=true] .icon { animation:stadfest var(--t-move) var(--ease-fjor); }
-  .side .sm-dlg { padding:clamp(16px,3vw,28px); }
   .sm-skuff .sm-skuff-topp,.vk-skuff .vk-skuff-topp { background:linear-gradient(130deg,var(--surface),var(--accent-soft)); }
   .side :is(.rom-ny,.del,.kort) :is(input:not([type=checkbox],[type=radio]),textarea,select) {
     transition:border-color var(--t-quick),background-color var(--t-quick),box-shadow var(--t-quick);
@@ -22,9 +21,6 @@
     border-color:var(--accent);
     box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
   }
-  .side .dok-kva { overflow-wrap:anywhere; }
-  .side .dok-liste li { transition:background var(--t-base); }
-  .side .dok-liste li:hover { background:var(--surface-hover); }
 }
 @media (hover:hover) and (pointer:fine) {
   .bib-kortvegg { transition:translate var(--t-move) var(--ease-fjor); }
@@ -57,7 +53,7 @@
 }
 @media (pointer: coarse), (max-width: 740px) {
   .rapport-bygg :is(.btn, .linkbtn, .hake, .rapport-visning button, .lengd .seg button),
-  .dok-forslag button, .til-kunden .btn { min-height: 44px; }
+  .dok-forslag button { min-height: 44px; }
   .rapport-bygg .hake { align-items: center; }
   .rapport-bygg .hake input { flex-shrink: 0; }
   .dok-dialog select, #dok-tekst,

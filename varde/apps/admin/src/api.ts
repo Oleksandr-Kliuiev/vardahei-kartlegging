@@ -76,6 +76,11 @@ function attended(): Record<string, string> {
 /** What every request says about the one who sends it (`api`, and the editors that save field by field). */
 export const requestHeaders = () => ({ ...sessionHeader(), ...attended() });
 
+/** A page asks for several things at once, and when the session is over each of them says so. The first one sends
+ * the tab to the sign-in; the rest would start that journey again (23.12: up to five times). */
+let left = -Infinity;
+const ON_THE_WAY = 5000;
+
 /** The session has ended: to the sign-in and back to this page, or a page that waits for the person. Text
  * without a copy would be lost either way, so it stays, and saving says how to go on. */
 export function reauthenticate() {
@@ -86,6 +91,8 @@ export function reauthenticate() {
     window.dispatchEvent(new Event('varde:ended'));
     return;
   }
+  if (performance.now() - left < ON_THE_WAY) return;
+  left = performance.now();
   comingBack();
   window.location.assign(loginUrl());
 }

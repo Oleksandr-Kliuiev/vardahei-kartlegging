@@ -57,7 +57,7 @@ describe('A4 poster (3.10)', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('Passord &lt;script&gt;alert(1)&lt;/script&gt; &amp; MFA');
     expect(html).not.toMatch(/(src|href)="https?:/);
-    expect(html).not.toMatch(/@import|url\(/);
+    expect(html).not.toMatch(/@import|url\((?!data:)/);
     expect(html).toContain('Seminar for Syntetisk A og Syntetisk B');
     expect(html).toContain(VARDAHEI_CONTACT.phone);
   });

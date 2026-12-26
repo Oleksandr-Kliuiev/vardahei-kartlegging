@@ -19,15 +19,41 @@ export const talNorsk = (n: number) => ONE_DECIMAL.format(n);
 export const listText = (items: readonly string[]) =>
   items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`;
 
-const DATE = new Intl.DateTimeFormat('en-GB', {
+/** The months as a table and a tile write them. */
+export const MND = [
+  'jan.',
+  'feb.',
+  'mars',
+  'april',
+  'mai',
+  'juni',
+  'juli',
+  'aug.',
+  'sep.',
+  'okt.',
+  'nov.',
+  'des.',
+] as const;
+/** «16. okt. 2026» from «2026-10-16…»: the one way a day is written in lists; '' without one. */
+export const dag = (iso: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? `${Number(m[3])}. ${MND[Number(m[2]) - 1]} ${m[1]}` : '';
+};
+const OSLO = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Oslo',
-  day: 'numeric',
-  month: 'numeric',
   year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
 });
-/** «16.10.2026», Oslo time, for lists and logs. */
-export const shortDate = (iso: string) =>
-  DATE.formatToParts(new Date(iso))
-    .filter((p) => p.type !== 'literal')
-    .map((p) => p.value)
-    .join('.');
+/** The same from a moment: the day it was in Oslo. */
+export const shortDate = (iso: string) => dag(OSLO.format(new Date(iso)));
+/** «26. des.»: the year only when the day is half a year away or more. A time is the day it was in Oslo. */
+export const kortDag = (iso: string | null | undefined, now = new Date()) => {
+  if (!iso) return '';
+  const day = iso.length > 10 ? OSLO.format(new Date(iso)) : iso;
+  const far = Math.abs(Date.parse(day) - Date.parse(OSLO.format(now))) >= 183 * 86_400_000;
+  return far ? dag(day) : dag(day).replace(/ \d{4}$/, '');
+};
+/** «14.32», as Norwegian writes the time. */
+export const klokke = (d: Date) =>
+  `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;

@@ -11,7 +11,7 @@ test('I dag is usable on first load before opening any other section', async ({ 
   await page.addInitScript(() => {
     if (location.pathname !== '/admin') return;
     const start = new MutationObserver(() => {
-      if (!document.querySelector('.idag-ventar .idag-tal')) return;
+      if (!document.querySelector('.idag-ventar .tal')) return;
       performance.mark('queueReady');
       start.disconnect();
     });
@@ -22,7 +22,7 @@ test('I dag is usable on first load before opening any other section', async ({ 
     if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname);
   });
   await page.goto('/admin');
-  await expect(page.locator('.idag-ventar .idag-tal').first()).toBeVisible();
+  await expect(page.locator('.idag-ventar .tal').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nytt', exact: true })).toBeVisible();
   const metrics = await page.evaluate(() => {
     const scripts = (

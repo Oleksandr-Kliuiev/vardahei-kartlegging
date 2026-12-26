@@ -1,5 +1,5 @@
 /* Same visual frame as the survey, without displaying a question trail. */
-.sem-fjell { display:block; width:100%; max-width:var(--landskap); height:clamp(134px,20vw,232px); margin:12px auto 0; border-radius:20px 20px 0 0; background:var(--accent-soft); }
+.sem-fjell { display:block; width:100%; max-width:var(--landskap); height:clamp(134px,24vw,232px); margin:12px auto 0; border-radius:20px 20px 0 0; background:var(--accent-soft); }
 .sem-fjell + .app.sem {
   max-width:var(--landskap); background:var(--surface); margin-bottom:30px; border-radius:0 0 20px 20px;
   padding:8px max(18px,(min(100%,var(--landskap)) - var(--kolonne)) / 2 + 20px) calc(40px + env(safe-area-inset-bottom,0px));
@@ -36,9 +36,9 @@
   border-radius: var(--r-lg); background: var(--surface); border: 1.5px solid var(--line); font-weight: 550; color: var(--ink-strong); overflow-wrap: anywhere;
   transition: border-color var(--t-quick) var(--ease-sti), background-color var(--t-quick) var(--ease-sti);
 }
-.sem-rad:hover { border-color: var(--line-strong); }
+@media (hover: hover) { .sem-rad:hover { border-color: var(--line-strong); } }
 .sem-rad:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 680; }
-.sem-rad input, .sem-kryss input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.sem-rad input, .sem-kryss input { width: 20px; height: 20px; margin: 0; }
 .sem-val[aria-invalid="true"] .sem-rad { border-color: var(--danger-line); }
 .sem-anna { margin-top: 4px; animation: stig-inn var(--t-move) var(--ease-inn); }
 .sem-feil { color: var(--danger-fg); font-size: 14.5px; font-weight: 600; }
@@ -51,8 +51,8 @@
 .sem-samtykke .linkbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-left: 28px; padding: 6px 4px; white-space: normal; text-align: left; font-size: 14.5px; }
 .sem-samtykke .linkbtn .icon { transition: transform var(--t-base) var(--ease-fjor); }
 .sem-samtykke .linkbtn[aria-expanded="true"] .icon { transform: rotate(180deg); }
-.sem-meir { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-move) var(--ease-sti); }
-.sem-meir[data-open="true"] { grid-template-rows: 1fr; }
+.sem-meir { display: grid; grid-template-rows: 0fr; margin-top: -10px; transition: grid-template-rows var(--t-move) var(--ease-sti), margin-top var(--t-move) var(--ease-sti); }
+.sem-meir[data-open="true"] { grid-template-rows: 1fr; margin-top: 0; }
 .sem-meir > div { overflow: hidden; visibility: hidden; transition: visibility 0s linear var(--t-move); }
 .sem-meir[data-open="true"] > div { visibility: visible; transition-delay: 0s; }
 .sem-meir ul { margin: 2px 0 6px 34px; padding: 0 0 0 4px; display: grid; gap: 8px; font-size: 14.5px; color: var(--ink); }

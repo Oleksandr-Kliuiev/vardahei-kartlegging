@@ -13,34 +13,44 @@
     radial-gradient(farthest-side at 0 50%, rgb(21 23 26 / .16), transparent) left / 12px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgb(21 23 26 / .16), transparent) right / 12px 100% no-repeat scroll; }
 .faner::-webkit-scrollbar { display: none; }
-.faner a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px; border-radius: 8px 8px 0 0; white-space: nowrap; font-size: 14.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; transition: color var(--t-quick) var(--ease-sti); }
-.faner a[aria-current="page"], .faner a:hover { color: var(--ink-strong); }
-.faner a:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.faner :is(a, button) { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px; border: 0; border-radius: 8px 8px 0 0; background: none; white-space: nowrap; font-size: 14.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; transition: color var(--t-quick) var(--ease-sti); }
+.faner :is(a[aria-current="page"], button[aria-pressed="true"], a:hover, button:hover) { background: none; color: var(--ink-strong); }
+.faner :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 /* The four pages of a round are all in view on the narrowest phone. */
-@media (max-width: 400px) { .faner { gap: 0; } .faner a { padding-inline: 9px; font-size: 14px; } }
-@media (max-width: 350px) { .faner a { padding-inline: 4px; font-size: 13.5px; } }
+@media (max-width: 400px) { .faner { gap: 0; } .faner :is(a, button) { padding-inline: 9px; font-size: 14px; } }
+@media (max-width: 350px) { .faner :is(a, button) { padding-inline: 4px; font-size: 13.5px; } }
 .faner .seg-thumb { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); transition: transform var(--t-move) var(--ease-sti), width var(--t-move) var(--ease-sti); }
 
 /* Toppen på sida til ei runde eller ein kunde: tilbake, namn, fakta og status */
+/* A choice among a few: the same corners and height as the buttons and fields beside it (23.12). */
+.seg { justify-self: start; border-radius: var(--r-md); }
+.seg button { min-height: calc(var(--hogd) - 8px); border-radius: 9px; font-size: 14px; }
+.seg .seg-thumb { border-radius: 9px; }
+/* A number beside a word is quieter than the word: in a tab, a choice, a heading and the menu. */
+.tal { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
 /* The kinds of one list as links that look like the choice they are (2.36). */
 .seg-lenkjer { display: flex; width: fit-content; margin-bottom: 16px; }
-.seg-lenkjer > a { position: relative; z-index: 1; display: inline-grid; flex: none; place-items: center; min-height: 32px; padding: 5px 12px; border-radius: var(--r-full); color: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.seg-lenkjer > a { position: relative; z-index: 1; display: inline-grid; flex: none; place-items: center; min-height: calc(var(--hogd) - 8px); padding: 5px 12px; border-radius: 9px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .seg-lenkjer > a[aria-current="page"] { color: var(--ink-strong); }
 .seg-lenkjer > a:hover:not([aria-current]) { background: color-mix(in oklab, var(--ink-strong) 7%, transparent); color: var(--ink-strong); }
 .seg-lenkjer > a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Nothing here yet: what would be here, and how it comes. */
+.tomt { display: grid; justify-items: center; gap: 6px; padding: 40px 20px; text-align: center; }
+.tomt > .icon { width: 28px; height: 28px; margin-bottom: 4px; color: var(--accent-text); }
+.tomt :is(h2, h3, p) { margin: 0; }
+.tomt p { max-width: 52ch; color: var(--ink-muted); }
+.tomt .btn { margin-top: 8px; }
 .rom-topp { display: grid; gap: 4px; }
-.rom-topp .sidetittel { margin-top: 0; margin-bottom: 18px; }
+.rom-topp .sidetittel { min-width: 0; margin: 0 0 16px; }
 .rom-topp .sidetittel h1 { overflow-wrap: anywhere; }
 .rom-handlingar { display: flex; flex: none; gap: 8px; }
 /* The bottom bar has «Nytt» on a phone. */
-@media (max-width: 700px) { .rom-handlingar .rom-nytt { display: none; } .rom-topp .sidetittel:has(.rom-handlingar) { flex-wrap: nowrap; align-items: flex-start; } }
+@media (max-width: 700px) { .rom-handlingar .rom-nytt { display: none; } .rom-topp .sidetittel:has(.rom-handlingar) { flex-wrap: nowrap; } }
 /* What is done with a whole round stands beside its name, and under it on a phone. */
 .runde-handlingar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (max-width: 700px) { .rom-topp .sidetittel:has(.runde-handlingar) { gap: 10px; } .runde-handlingar { flex: 1 1 100%; } .runde-handlingar > .btn { padding-inline: 13px; } .runde-handlingar .meny:last-child { margin-left: auto; } }
 .runde-namn { display: flex; align-items: center; gap: 6px; }
 .runde-namn .ikonknapp { flex: none; }
-/* While the name is being changed, the status chip stays up by the field, not down by the buttons. */
-.rom-topp .sidetittel:has(.runde-namnskjema) { align-items: flex-start; }
 .runde-namnskjema { display: grid; gap: 6px; flex: 1 1 360px; max-width: 560px; }
 .runde-namnskjema label { font-size: 13.5px; font-weight: 700; color: var(--ink-strong); }
 .runde-namnskjema p { margin: 0; font-size: 13px; }
@@ -65,7 +75,6 @@
 /* I dag: det som ventar til venstre, «Hald fram» og opne rundar til høgre */
 .idag { align-items: start; }
 .idag-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.idag-tal { font-size: 13px; color: var(--ink-muted); }
 
 /* Lister over rundar og kundar: heile rada er lenkja */
 
@@ -92,7 +101,7 @@
 .oppfolging-status a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .oppfolging-status small, .oppfolging-endre small { color: var(--ink-muted); font-size: 12.5px; }
 .oppfolging-endre { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.oppfolging-endre select { flex: 1 1 100%; min-width: 0; max-width: 100%; min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; }
+.oppfolging-endre select { flex: 1 1 100%; min-width: 0; max-width: 100%; min-height: var(--hogd-liten); padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; }
 .oppfolging-endre small { flex-basis: 100%; }
 
 /* Funn som ei ny utgåve ikkje har lenger, men som framleis har ein status (2.17) */
@@ -114,12 +123,27 @@
 .kontakt-liste small { overflow-wrap: anywhere; }
 .kontakt-liste a { color: var(--accent-text); text-underline-offset: 2px; }
 
-/* Loggen: overskrift og val av område på same line */
-.logg-topp { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.logg-topp h2 { margin: 0; }
-.logg-del .logg { margin-top: 12px; }
-.logg-del > .btn { margin-top: 12px; }
-.logg-del.heil .logg { max-height: min(70vh, 720px); }
+/* The journal: a day, then what happened, to what and by whom. */
+.logg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.logg > .seg { justify-self: start; }
+.logg-dag h3 { margin: 0 0 8px; font-size: 16px; }
+.logg-dag ol { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.logg-dag li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 9px 16px; }
+.logg-dag li + li { border-top: 1px solid var(--line); }
+.logg-dag li:hover { background: var(--surface-hover); }
+.logg-dag time { font-size: 14px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.logg-kva { color: var(--ink-strong); overflow-wrap: anywhere; }
+.logg small { font-size: 14px; }
+.logg-fot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.logg-fot .under { margin: 0; }
+.meir .logg-dag h3 { font-size: 14.5px; }
+.meir .logg-dag li { padding-inline: 0; }
+@media (max-width: 560px) {
+  .logg-dag li { padding-inline: 14px; }
+  .logg-dag .logg-kven { grid-column: 2; }
+  .logg-kva small { display: block; }
+  .logg-skilje { display: none; }
+}
 .faner + .ingress { margin-top: 0; }
 
 /* Utskrift av rapporten: berre arket, ikkje toppen på runden eller fanene */

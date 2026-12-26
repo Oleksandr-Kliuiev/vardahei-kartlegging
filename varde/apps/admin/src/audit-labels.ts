@@ -1,3 +1,4 @@
+import { longDate } from './overview.js';
 /** Readable text for the journal rows (what happened, to what, when) instead of raw keys and UUIDs. */
 const WHAT: Record<string, string> = {
   'rounds.create': 'Runde oppretta',
@@ -144,13 +145,18 @@ export function auditWho(who: string, name?: string): string {
   return name ?? who;
 }
 
-/** `13.10.2026 08:51`, the same everywhere whatever the browser locale. */
-export function auditWhen(iso: string): string {
+/** The day of an entry as the heading over it: «I dag», «I går», «Måndag 12. oktober». */
+export function auditDay(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  if (Number.isNaN(d.getTime())) return 'Utan dag';
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((start(now) - start(d)) / 86_400_000);
+  if (ago === 0) return 'I dag';
+  if (ago === 1) return 'I går';
+  const day = `${WEEKDAYS[d.getDay()]} ${longDate(d)}`;
+  return day[0]!.toUpperCase() + day.slice(1);
 }
+const WEEKDAYS = ['søndag', 'måndag', 'tysdag', 'onsdag', 'torsdag', 'fredag', 'laurdag'];
 
 export interface TargetNames {
   rounds: { id: string; name: string; round_clients: { id: string; client: { name: string } }[] }[];

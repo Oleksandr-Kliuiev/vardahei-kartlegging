@@ -1,16 +1,20 @@
 /* «Status» on the client page (2.34): what waits, how it stands, and the line through time. */
 .kunde-status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
-.status-del > h2, .status-hovud h2, .status-kort h2 { margin: 0; font-size: 15.5px; font-weight: 650; }
+.status-del > h2, .status-hovud h2, .status-kort h2 { margin: 0; }
 .status-del > h2 { margin-bottom: 8px; }
-.status-hovud { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 8px; }
+.status-hovud { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--hogd-liten); margin-bottom: 8px; }
+/* Side by side the two headings stand on one line, with a button or without. */
+@media (min-width: 1001px) { .status-side > .status-del:first-child > h2 { display: flex; align-items: center; min-height: var(--hogd-liten); } }
 .status-kort { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.status-kort > div { display: grid; align-content: start; justify-items: start; gap: 5px; padding: 2px 24px; border-left: 1px solid var(--line); }
+.status-kort > div { display: grid; align-content: start; justify-items: start; gap: 4px; padding: 2px 24px; border-left: 1px solid var(--line); }
+.status-kort .lenkje { margin: 0; }
 .status-kort > div:first-child { padding-left: 0; border-left: 0; }
 .status-kort small { font-size: 13.5px; color: var(--ink-muted); }
-.status-tal { margin: 0; font-size: 27px; line-height: 1.2; font-weight: 720; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.status-tal { margin: 0; font-size: 27px; line-height: 32px; font-weight: 720; letter-spacing: -.01em; color: var(--ink-strong); }
 .status-tal span { font-size: 17px; font-weight: 500; color: var(--ink); }
 .status-ord { margin: 0; }
-.status-ord .vmerke { font-size: 18px; line-height: 1.8; }
+.status-ord .vmerke { gap: 8px; font-size: 19px; line-height: 32px; }
+.status-ord .vmerke i { width: 12px; height: 12px; }
 .status-skala { position: relative; width: 100%; height: 8px; margin: 3px 0; border-radius: 4px; background: linear-gradient(90deg, var(--sone-raud-bg) 17%, var(--sone-oransje-bg) 17% 50%, var(--sone-gul-bg) 50% 83%, var(--sone-gron-bg) 83%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent); }
 .status-skala :is(span, i) { position: absolute; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
 .status-skala span { width: 16px; height: 16px; border: 3px solid var(--surface); background: var(--accent); box-shadow: var(--shadow-1); }
@@ -24,11 +28,14 @@
 .status-viktig a { display: grid; gap: 3px; padding: 11px 14px; color: var(--ink); text-decoration: none; }
 .status-viktig a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .status-viktig b { color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
+.kontakt-kort { padding: 14px 16px 16px; }
+.kontakt-kort .forklaring { margin-top: 4px; }
 .kunde-status .tom { margin: 0; padding: 16px; font-size: 14px; text-align: start; }
 
 /* The line through time: planned, today, done. */
 .tid { margin: 0; padding: 0; list-style: none; }
-.tid > li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 9px 14px; }
+.tid > li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 64px; padding: 9px 14px; }
+.tid > li:not(.tid-idag, .tid-tom):hover { background: var(--surface-hover); }
 .tid > li + li { border-top: 1px solid var(--line); }
 .tid > li[aria-busy="true"] { opacity: .6; }
 .tid-ikon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
@@ -36,21 +43,22 @@
 .tid-tekst { display: grid; gap: 1px; color: var(--ink); text-decoration: none; }
 .tid-tekst b { color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
 a.tid-tekst:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.tid small { font-size: 13px; color: var(--ink-muted); }
-.tid-knappar { display: flex; align-items: center; gap: 4px; }
+.tid small { font-size: 13.5px; color: var(--ink-muted); }
+.tid-ende { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+/* The pencil itself stands on the edge the other rows end on, not the room around it. */
+.tid-ende > .ikonknapp { margin-right: -10px; }
 .tid-vurdering { display: grid; justify-items: end; gap: 1px; }
-.tid > .tid-idag { position: relative; display: block; height: 0; padding: 0; border-top: 2px solid var(--accent); }
+.tid-vurdering > .vmerke { justify-self: end; }
+.tid > .tid-idag { position: relative; display: block; height: 0; min-height: 0; padding: 0; border-top: 2px solid var(--accent); }
 .tid-idag > span { position: absolute; right: 14px; top: -12px; padding: 1px 10px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
 .tid > .tid-idag + li { border-top: 0; padding-top: 15px; }
 .tid > .tid-tom { display: block; padding: 14px; font-size: 14px; color: var(--ink-muted); }
 @media (max-width: 1000px) { .status-to { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
-  .status-kort { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+  .status-kort { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
   .status-kort > div, .status-kort > div:first-child { padding: 13px 16px; border-left: 0; }
   .status-kort > div + div { border-top: 1px solid var(--line); }
-  .tid > li { grid-template-columns: 34px minmax(0, 1fr) auto; }
-  .tid-knappar { grid-column: 2 / -1; }
-  .tid-knappar:not(:has(.btn)) { grid-column: 3; justify-self: end; }
-  .tid > li:has(.tid-knappar):not(:has(.tid-knappar .btn)) > .chip { grid-column: 2; justify-self: start; }
-  .tid-vurdering { grid-column: 2 / -1; display: flex; gap: 8px; justify-self: start; }
+  .tid-ende:is(:has(.btn), :has(.tid-vurdering)) { grid-column: 2 / -1; justify-content: flex-start; }
+  .tid-ende > .btn + .ikonknapp { margin-left: auto; }
+  .tid-vurdering { display: flex; gap: 8px; }
 }

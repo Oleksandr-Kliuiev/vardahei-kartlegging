@@ -21,6 +21,7 @@ const P = {
     <path key="b" d="M9 4v16" />,
   ],
   meny: [<path key="a" d="M4 7h16M4 12h16M4 17h16" />],
+  meir: [<path key="a" strokeWidth="2.75" d="M5 12h.01M12 12h.01M19 12h.01" />],
   lukk: [<path key="a" d="M6 6l12 12M18 6L6 18" />],
   loggut: [<path key="a" d="M15 4h4v16h-4" />, <path key="b" d="M10 8l-4 4 4 4M6 12h10" />],
   sol: [

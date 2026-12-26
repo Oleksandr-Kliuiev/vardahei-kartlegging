@@ -8,7 +8,8 @@ import { follow } from './nav.js';
 import { Icon } from './icons.js';
 import { Fordeling } from './samtale-felt.js';
 import { ForEtterLinje } from './samtale-for-etter.js';
-import { type Counts, dmy, type Status, STATUS, useClientInterviews } from './samtale-models.js';
+import { kortDag } from './norsk.js';
+import { type Counts, type Status, STATUS, useClientInterviews } from './samtale-models.js';
 import type { Level } from './sprak.js';
 import { useSprak } from './sprak-val.js';
 import './samtale.css';
@@ -117,7 +118,7 @@ export function KundeSamtalar({ client, full = false }: { client: string; full?:
               <li key={i.id}>
                 <p className="sm-kunde-linje">
                   <b>{i.round.name}</b>
-                  {i.held_on && <span>{dmy(i.held_on)}</span>}
+                  {i.held_on && <span>{kortDag(i.held_on)}</span>}
                   <Tilstand status={i.status} />
                 </p>
                 {!planned && (

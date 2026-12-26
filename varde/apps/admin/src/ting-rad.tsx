@@ -1,6 +1,6 @@
 // One line of what waits: on «I dag» for every client, on a client's «Status» for that one. The line leads to
 // the page it belongs to; the button does it from here (2.35).
-import { useArbeid } from './arbeid.js';
+import { useArbeid, warmPanel } from './arbeid.js';
 import { Icon } from './icons.js';
 import type { Ting } from './idag-saker.js';
 import { follow } from './nav.js';
@@ -64,6 +64,7 @@ export function TingRad({ t, first = false }: { t: Ting; first?: boolean }) {
             {...btn}
             type="button"
             aria-busy={busy === t.key || undefined}
+            onPointerEnter={warmPanel}
             onClick={(e) => act(t.key, own, e.currentTarget)}
           >
             {own.word}

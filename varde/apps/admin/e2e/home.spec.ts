@@ -22,7 +22,7 @@ test('home: login link without a session, name and logout after login', async ({
   await expect(page.getByText('Under arbeid')).toHaveCount(0);
   // Both Varde palettes are applied through the hashed inline style.
   const background = page.locator('body');
-  const sun = page.locator('.fjell .sol');
+  const sun = page.locator('.fjell .solar');
   await expect(background).toHaveCSS('background-color', 'rgb(244, 247, 250)');
   await expect(sun).toHaveCSS('animation-name', 'solopp');
   await page.screenshot({ path: info.outputPath('login-light.png'), animations: 'disabled' });

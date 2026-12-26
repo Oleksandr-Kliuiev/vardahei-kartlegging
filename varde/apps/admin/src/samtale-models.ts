@@ -227,14 +227,12 @@ export const longDate = (iso: string | null | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
   return m ? dayInYear(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : '';
 };
-/** 2026-11-10 → 10.11.2026 */
-export const dmy = (iso: string | null | undefined) =>
-  iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '';
+export { dag as dmy } from './norsk.js';
 /** Today in the browser's own time zone, as the API takes a day. */
 export const today = (d = new Date()) =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 /** 21:53, on the 24-hour clock. */
-export const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+export { klokke as clock } from './norsk.js';
 
 /** «Kari Nordmann, dagleg leiar · eigar» */
 export const peopleText = (people: readonly Person[]) =>

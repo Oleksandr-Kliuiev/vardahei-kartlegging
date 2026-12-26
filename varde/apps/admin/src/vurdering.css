@@ -46,14 +46,13 @@
 .vu-svar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.vu-svar .vmerke b {
-  font-variant-numeric: tabular-nums;
-  margin-left: 2px;
+.vu-svar .vmerke {
+  gap: 6px;
 }
 .vu-grenser td {
   white-space: nowrap;

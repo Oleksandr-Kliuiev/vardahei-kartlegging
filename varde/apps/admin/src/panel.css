@@ -8,12 +8,17 @@
 .panel-innhald > p { margin: 0; }
 .panel-fot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
-  .panel:not(.still) { animation: panel-inn var(--t-base) var(--ease-inn); }
+  .panel-slor:not(.borte):not(:has(> .still)) { animation: slor-morkt var(--t-base) var(--ease-sti); }
+  .panel-slor:not(.borte) > .panel:not(.still) { animation: panel-inn var(--t-move) var(--ease-inn); }
 }
-@keyframes panel-inn { from { transform: translateX(32px); opacity: 0; } }
+/* On its way out it holds nothing back. */
+.panel-slor.borte { pointer-events: none; overflow: clip; }
+@keyframes panel-inn { from { transform: translateX(100%); } }
+/* The ground darkens; the panel itself is never see-through. */
+@keyframes slor-morkt { from { background-color: transparent; } }
 @media (max-width: 700px) {
   .panel, .panel.vid { inset: max(36px, env(safe-area-inset-top, 0px)) 0 0; width: 100%; border-radius: 20px 20px 0 0; }
-  @keyframes panel-inn { from { transform: translateY(32px); opacity: 0; } }
+  @keyframes panel-inn { from { transform: translateY(100%); } }
 }
 
 /* «Nytt»: what can be made, and whom it is for. */

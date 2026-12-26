@@ -558,7 +558,7 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   );
   // Last time's rating under the question; what the client said then opens under it.
   const before = page.locator('.sm-forre');
-  await expect(before.locator('summary')).toHaveText(/^Førre gong \(04\.05\.2026\):.*Bør rettast$/);
+  await expect(before.locator('summary')).toHaveText(/^Førre gong \(4\. mai 2026\):.*Bør rettast$/);
   await expect(page.getByText('Dagleg leiar tek det.')).toBeHidden();
   await before.locator('summary').click();
   await expect(page.getByText('Dagleg leiar tek det.')).toBeVisible();
@@ -567,7 +567,7 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   await expect(ivaretatt).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.locator('.sm-forre')).toHaveText(
-    /^Førre gong \(04\.05\.2026\):.*Må følgjast opp$/,
+    /^Førre gong \(4\. mai 2026\):.*Må følgjast opp$/,
   );
   await page.keyboard.press('Alt+Digit2');
   await expect(page.getByRole('radio', { name: 'Bør rettast', exact: true })).toHaveAttribute(
@@ -582,7 +582,7 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   // The summary: then and now, and both questions that went up the scale.
   await page.getByRole('link', { name: 'Oppsummering' }).click();
   const card = page.getByRole('region', { name: 'Før og etter' });
-  await expect(card).toContainText('Samanlikna med samtalen 04.05.2026');
+  await expect(card).toContainText('Samanlikna med samtalen 4. mai 2026');
   await expect(card.getByRole('row', { name: /^Poeng/ })).toContainText('25');
   await expect(card.getByRole('heading', { name: 'Betre 2' })).toBeVisible();
   await expect(card.getByRole('listitem')).toHaveText([
@@ -599,8 +599,8 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   // The client's conversations: one line for the latest two.
   await page.goto(`/admin/clients/${s.client}/samtalar`);
   const line = page.getByRole('region', { name: 'Samtalar' }).locator('.sm-kunde-fe');
-  await expect(line).toContainText('04.05.2026');
-  await expect(line).toContainText('10.11.2026');
+  await expect(line).toContainText('4. mai 2026');
+  await expect(line).toContainText('10. nov. 2026');
   await expect(line).toContainText('2 betre');
   await expect(line).toContainText('0 verre');
 });

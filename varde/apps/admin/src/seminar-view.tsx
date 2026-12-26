@@ -1,5 +1,5 @@
 // One seminar (Vardestien «Seminar»): what, when and where — the topic is the heading of the page
-// and of its tab — the findings it takes up (2.17), then the tabs «Påmelding», «Materiell»,
+// and of its tab — then the tabs «Påmelding» with the findings it takes up (2.17), «Materiell»,
 // «Invitasjon», «Live» (3b) and «Før og etter» (3c: the rounds before, during and after, and the
 // comparison). The participant list is personal data: it is shown only on request, and every read
 // is written to the log.
@@ -8,7 +8,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { Icon } from './icons.js';
 import { replaceTo, useTitle } from './nav.js';
+import { Meny } from './meny.js';
 import { ErrorMessage } from './queries.js';
+import { TilRundar } from './runde-topp.js';
 import { SeminarForm } from './seminar-form.js';
 import { BeforeAfterTab } from './seminar-before-after.js';
 import { SeminarFunn } from './seminar-funn.js';
@@ -19,7 +21,6 @@ import { NameList } from './seminar-participants.js';
 import {
   copy,
   draftOf,
-  go,
   names,
   perCompany,
   registered,
@@ -156,52 +157,62 @@ export function SeminarView({ id }: { id: string }) {
   useTitle(s?.topic_nn ?? (failed ? 'Seminar' : undefined));
   return (
     <>
-      <a
-        className="linkbtn sem-tilbake"
-        href="/admin/seminars"
-        onClick={(e) => go(e, '/admin/seminars')}
-      >
-        <Icon name="tilbake" small />
-        Alle seminar
-      </a>
-      {failed && <h1 className="sem-tittel">Seminar</h1>}
-      <ErrorMessage error={seminar.error} />
-      {s && (
-        <>
-          <section className="kort sem-topp">
-            <div className="kort-innhald">
-              <div className="eyebrow">
-                Seminar · {s.status === 'planned' ? 'planlagt' : 'gjennomført'}
-              </div>
+      <div className="rom-topp">
+        <TilRundar to="/admin/seminars">Seminar</TilRundar>
+        {failed && <h1>Seminar</h1>}
+        <ErrorMessage error={seminar.error} />
+        {!s && !failed && <p role="status">Hentar seminaret …</p>}
+        {s && (
+          <div className="sidetittel">
+            <div>
               <h1 className="sem-tittel">{s.topic_nn}</h1>
               <p className="sem-meta">
-                {s.when} · {s.format === 'digital' ? `Digitalt, ${s.place}` : s.place}
-                {s.clients.length > 0 && ` · ${names(s.clients.map((c) => c.name))}`} ·{' '}
-                {registered(s.registrations.total)}
+                {[
+                  s.status !== 'planned' && 'Gjennomført',
+                  s.when,
+                  s.format === 'digital' ? `Digitalt, ${s.place}` : s.place,
+                  s.clients.length > 0 && names(s.clients.map((c) => c.name)),
+                  registered(s.registrations.total),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
-              {!editing && (
-                <div className="handlingar">
-                  <button type="button" className="btn sm" onClick={() => setEditing(true)}>
-                    Endre
-                  </button>
-                  {s.status === 'planned' && <SlettSeminar s={s} />}
-                </div>
-              )}
-              {editing && (
+            </div>
+            {!editing && (
+              <div className="runde-handlingar">
+                <button type="button" className="btn" onClick={() => setEditing(true)}>
+                  <Icon name="blyant" small />
+                  Endre
+                </button>
+                {s.status === 'planned' && (
+                  <Meny label="Meir om seminaret">{() => <SlettSeminar s={s} />}</Meny>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {s && (
+        <>
+          {editing && (
+            <section className="kort sem-nytt" aria-label="Endre seminaret">
+              <div className="kort-innhald">
                 <SeminarForm
                   id={s.id}
                   initial={draftOf(s)}
                   onCancel={() => setEditing(false)}
                   onSaved={() => setEditing(false)}
                 />
-              )}
-            </div>
-          </section>
-          <SeminarFunn seminar={s} />
-          <div className="sem-faner">
-            <Seg label="Del" value={tab} options={TABS} onChange={setTab} />
-          </div>
-          {tab === 'pamelding' && <Registrations seminar={s} />}
+              </div>
+            </section>
+          )}
+          <Seg look="faner" label="Del" value={tab} options={TABS} onChange={setTab} />
+          {tab === 'pamelding' && (
+            <>
+              <Registrations seminar={s} />
+              <SeminarFunn seminar={s} />
+            </>
+          )}
           {tab === 'materiell' && <Materials seminar={s} />}
           {tab === 'invitasjon' && <Invitation seminar={s} />}
           {tab === 'live' && <Live seminar={s} />}

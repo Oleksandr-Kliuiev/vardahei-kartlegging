@@ -235,7 +235,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tilsette th[scope='row'] {
-  font-family: monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.03em;
 }
 .tilsette .markert,

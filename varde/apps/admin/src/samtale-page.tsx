@@ -21,6 +21,7 @@ import {
   useInterview,
   useInterviewRound,
 } from './samtale-models.js';
+import { kortDag } from './norsk.js';
 import { useVurdering } from './samtale-sprak.js';
 import { StartSamtale } from './samtale-start.js';
 import { useModal } from './widgets.js';
@@ -391,7 +392,7 @@ export function SamtalePage({ id, search }: { id: string; search: string }) {
         <Topp
           back={tilRunda(i)}
           title={i.client.name}
-          sub={[peopleText(i.interviewees), dmy(i.held_on)].filter(Boolean).join(' · ')}
+          sub={[peopleText(i.interviewees), kortDag(i.held_on)].filter(Boolean).join(' · ')}
           store={store}
           onEdit={
             store.locked

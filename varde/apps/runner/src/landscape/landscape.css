@@ -29,9 +29,14 @@
 .as-fram { fill: #57917b; }
 .as-fot { fill: #317269; }
 .as-skog, .as-tre { fill: #174853; }
-.landskap :is(.as-fram,.as-fot,.as-skog,.as-tre) { filter: brightness(var(--fjell-lys,1)); }
-:root[data-theme="dark"] .landskap { --fjell-lys: .65; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .landskap { --fjell-lys: .65; } }
+/* Mixed with black, not `filter`: Safari does not draw a filter on a part of an SVG (see @varde/ui, fjord.ts) */
+@supports (color: color-mix(in srgb, #fff 50%, #000)) {
+  .as-fram { fill: color-mix(in srgb, #57917b var(--fjell-lys, 100%), #000); }
+  .as-fot { fill: color-mix(in srgb, #317269 var(--fjell-lys, 100%), #000); }
+  .as-skog, .as-tre { fill: color-mix(in srgb, #174853 var(--fjell-lys, 100%), #000); }
+}
+:root[data-theme="dark"] .landskap { --fjell-lys: 65%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .landskap { --fjell-lys: 65%; } }
 /* Linjer, prikkar, varder og trea følgjer zoomen til stikameraet (--z), så dei har same storleik på skjermen */
 .sti-att { fill: none; stroke: var(--sti-att); stroke-width: calc(1.25px / var(--z, 1)); stroke-dasharray: calc(1.4px / var(--z, 1)) calc(3px / var(--z, 1)); stroke-linecap: round; opacity: .9; }
 .sti-gjort { fill: none; stroke: var(--sti-gjort); stroke-width: calc(2.6px / var(--z, 1)); stroke-linecap: round; stroke-linejoin: round; }

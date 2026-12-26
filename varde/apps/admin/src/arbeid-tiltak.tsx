@@ -8,7 +8,6 @@ import { todayValue } from './overview.js';
 import { Panel } from './panel.js';
 import { ErrorMessage } from './queries.js';
 import {
-  planDay,
   planUrl,
   PLAN_STATUS,
   type PlanAction,
@@ -17,6 +16,7 @@ import {
   waits,
   who,
 } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
 
 const CHOICES = ['open', 'doing', 'done'] as const;
 
@@ -72,7 +72,7 @@ export function TiltakPanel({ job, said, finish, turn, onClose, kept }: WorkOf<'
           text:
             status === 'done'
               ? `«${action.title}» er gjennomført.`
-              : `«${action.title}»: ${PLAN_STATUS[status].toLowerCase()}${day ? `, frist ${planDay(day)}` : ''}.`,
+              : `«${action.title}»: ${PLAN_STATUS[status].toLowerCase()}${day ? `, frist ${kortDag(day)}` : ''}.`,
           undo: () =>
             put(version, {
               status: was.status,
@@ -139,7 +139,7 @@ export function TiltakPanel({ job, said, finish, turn, onClose, kept }: WorkOf<'
             {[
               plan.data!.client.name,
               who(action),
-              action.due_on ? `frist ${planDay(action.due_on)}` : 'utan frist',
+              action.due_on ? `frist ${kortDag(action.due_on)}` : 'utan frist',
             ].join(' · ')}
           </p>
           {settled ? (

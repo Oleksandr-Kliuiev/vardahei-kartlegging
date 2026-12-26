@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { auditTarget, auditWhat, auditWhen, auditWho } from '../src/audit-labels.js';
+import { auditDay, auditTarget, auditWhat, auditWho } from '../src/audit-labels.js';
 
 const names = {
   rounds: [
@@ -31,9 +31,13 @@ describe('audit labels', () => {
     expect(auditTarget('document:99999999-9999-4999-8999-999999999999', names)).toBe('Dokument');
     expect(auditTarget('thing:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', names)).toBe('thing:…');
   });
-  it('formats the time the same in every locale', () => {
-    expect(auditWhen(new Date(2026, 9, 13, 8, 5).toISOString())).toBe('13.10.2026 08:05');
-    expect(auditWhen('not a date')).toBe('not a date');
+  it('names the day as people do: today, yesterday, then the weekday and the date', () => {
+    const now = new Date(2026, 9, 14, 12);
+    const day = (d: number, h: number) => auditDay(new Date(2026, 9, d, h, 5).toISOString(), now);
+    expect(day(14, 0)).toBe('I dag');
+    expect(day(13, 23)).toBe('I går');
+    expect(auditDay(new Date(2025, 9, 13, 8).toISOString(), now)).toBe('Måndag 13. oktober 2025');
+    expect(auditDay('not a date', now)).toBe('Utan dag');
   });
 });
 

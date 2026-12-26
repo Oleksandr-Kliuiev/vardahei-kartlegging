@@ -1,6 +1,12 @@
 /* A low band of the fjord; the words stand on a solid ground that fades into the picture. */
 .landskap { --grunn: #d9edf5; position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center; min-height: 128px; margin-bottom: 18px; padding: 18px 22px; border-radius: 16px; background: var(--grunn); color: #14303f; }
-.landskap > svg { position: absolute; z-index: -2; right: 0; top: -87px; width: 1003px; height: 269px; }
+.landskap > svg { position: absolute; z-index: -2; right: 0; top: 0; width: 1003px; height: 269px; translate: 0 -87px; transition: translate var(--t-ceremony) var(--ease-gang); }
+.landskap :is(.walker, .filledroad) { opacity: 0; transition: opacity var(--t-walk) var(--ease-sti); }
+/* The day is done: up to the summit, along the path that has been walked. */
+.landskap.framme > svg { translate: 0 -20px; }
+.landskap.framme :is(.walker, .filledroad) { opacity: 1; transition-delay: calc(900ms * var(--motion-scale)); }
+.landskap.framme .arm { animation: framme-vink calc(420ms * var(--motion-scale)) calc(1700ms * var(--motion-scale)) ease-in-out 6 alternate; }
+@keyframes framme-vink { to { transform: rotate(-38deg); } }
 .landskap::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--grunn) 340px, transparent 620px); }
 .landskap h1 { margin: 2px 0 4px; font-size: 29px; line-height: 1.15; font-weight: 705; letter-spacing: -.02em; color: #0f2c3c; }
 .landskap p { margin: 0; font-size: 15px; }
@@ -12,7 +18,9 @@
 }
 @media (max-width: 700px) {
   .landskap { min-height: 116px; padding: 14px 16px; }
-  .landskap > svg { right: -70px; top: -42px; width: 823px; height: 220px; }
+  .landskap > svg { right: -70px; width: 823px; height: 220px; translate: 0 -42px; }
+  .landskap.framme > svg { translate: -66px -10px; }
+  .landskap.framme::before { background: linear-gradient(90deg, var(--grunn) 58%, transparent 80%); }
   .landskap::before { background: linear-gradient(90deg, var(--grunn) 60%, transparent 96%); }
   .landskap-tekst { max-width: 68%; }
   .landskap h1 { font-size: 25px; }

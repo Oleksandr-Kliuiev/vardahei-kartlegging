@@ -5,6 +5,7 @@
 // Reduced motion: the bars and numbers stand at their values at once.
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { animate, countTo, ease, ms, reduced } from '@varde/ui/motion';
+import { heil } from '../heil.js';
 import type { LiveResult, LiveSnapshot } from './api.js';
 import { pick, st, type ScreenLang } from './texts.js';
 
@@ -126,7 +127,7 @@ export function BigScreen({ snapshot, lang }: { snapshot: LiveSnapshot; lang: Sc
                 )}
               </span>
             </div>
-            <h1 class="sporsmal-tekst">{pick(c.text, lang)}</h1>
+            <h1 class="sporsmal-tekst">{heil(pick(c.text, lang))}</h1>
             {(state === 'open' || state === 'closed') && c.answered && (
               <p class="svart" role="status" aria-live="polite">
                 {c.answered.suppressed ? (

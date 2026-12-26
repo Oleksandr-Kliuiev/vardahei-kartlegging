@@ -9,7 +9,8 @@ import { daysTo, todayValue } from './overview.js';
 import { every, startRound, useComing } from './opplegg-models.js';
 import { Panel } from './panel.js';
 import { ErrorMessage, useVersions } from './queries.js';
-import { planDay, plural } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
+import { plural } from './tiltak-models.js';
 
 /** Three weeks to answer, as the rounds until now have had. */
 const WEEKS = 3;
@@ -124,7 +125,7 @@ export function StartPanel({ job, said, finish, onClose, kept }: WorkOf<'start'>
           <p>
             {clients.length > 1
               ? `Tid for undersøking hos ${clients.length} kundar.`
-              : `${first.client.name} · planlagd ${planDay(first.next)}.`}{' '}
+              : `${first.client.name} · planlagd ${kortDag(first.next)}.`}{' '}
             {every(first.every_months)}. Alt er fylt ut frå opplegget, og kan endrast.
           </p>
           <label className="arb-felt">

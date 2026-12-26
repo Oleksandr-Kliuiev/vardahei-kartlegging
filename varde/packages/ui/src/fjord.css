@@ -6,20 +6,19 @@
   --solar: #ffbd54;
   --birds: #476e7b;
   --night: 0;
-  --light: 1;
+  --lys: 100%;
   pointer-events: none;
 }
 :root[data-theme="dark"] .fjord {
   --heaven: #102340; --horizon: #466287; --mist: #1d3c50; --solar: #f4ffff;
-  --birds: #accee2; --night: 1; --light: .62;
+  --birds: #accee2; --night: 1; --lys: 62%;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .fjord {
     --heaven: #102340; --horizon: #466287; --mist: #1d3c50; --solar: #f4ffff;
-    --birds: #accee2; --night: 1; --light: .62;
+    --birds: #accee2; --night: 1; --lys: 62%;
   }
 }
-.fjord .art { filter: brightness(var(--light)); }
 .fjord .lunar, .fjord .stars { opacity: var(--night); }
 .fjord .clouds, .fjord .solar circle:first-child { opacity: calc(.88 - .74 * var(--night)); }
 .fjord .clouds { animation: fjord-skyer calc(34s * var(--motion-scale)) ease-in-out infinite alternate; }

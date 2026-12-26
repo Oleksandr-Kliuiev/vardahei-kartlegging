@@ -10,7 +10,8 @@ import { type Progress, type Round, type RoundClient, unsentReports } from './mo
 import { follow } from './nav.js';
 import { daysTo, isDone } from './overview.js';
 import { useAction } from './queries.js';
-import { fristDag, kortDag } from './runde-frist.js';
+import { kortDag } from './norsk.js';
+import { fristDag } from './runde-frist.js';
 import { useToast } from './shell.js';
 import './runde-tabell.css';
 
@@ -193,7 +194,7 @@ export function RundeTabell({
                 aria-haspopup="dialog"
                 onClick={(e) => open({ type: 'client', rc: rc.id }, e.currentTarget)}
               >
-                <span aria-hidden="true">…</span>
+                <Icon name="meir" />
               </button>
             </span>
           </div>

@@ -75,7 +75,7 @@ export function SlettSeminar({ s }: { s: Target }) {
       />
     );
   return (
-    <button type="button" className="btn sm ghost fare" onClick={() => setAsking(true)}>
+    <button type="button" className="btn fare" onClick={() => setAsking(true)}>
       <Icon name="slett" small />
       Slett seminaret
     </button>

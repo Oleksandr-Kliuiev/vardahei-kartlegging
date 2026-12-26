@@ -1,25 +1,62 @@
-// The parts of «Tiltaksplan» (2.31): what is ready for the plan, how far it is, what was agreed with the
-// client, and one measure.
+// The parts of «Tiltaksplan» (2.31): how far it is, what is ready for the plan, one measure, and folded under them the
+// figures and what was agreed with the client.
 import { type FormEvent, useState } from 'react';
 import { mutate } from './api.js';
 import { useFormDraft } from './form-draft.js';
-import { Icon } from './icons.js';
 import { ErrorMessage } from './queries.js';
-import { areaName } from './rapport-models.js';
+import { kortDag } from './norsk.js';
+import { Merke } from './sprak-val.js';
 import {
   type Plan,
   PLAN_STATUS,
   type PlanAction,
-  planDay,
   type PlanStatus,
   planUrl,
   plural,
   PRIORITIES,
   PRIORITY,
+  PRIORITY_MARK,
+  type Priority,
   STATUSES,
   who,
 } from './tiltak-models.js';
 import { useToast } from './shell.js';
+import { Meir } from './widgets.js';
+
+const Prioritet = ({ p }: { p: Priority }) => (
+  <Merke cls={PRIORITY_MARK[p]}>
+    {PRIORITY[p][1]}
+    <span className="sr-only"> prioritet</span>
+  </Merke>
+);
+
+/** «2 av 10 gjennomførte» with its line; nothing while there is nothing to do. */
+export function Framgang({ plan }: { plan: Plan }) {
+  const p = plan.progress;
+  if (!p.total) return <p className="plan-framgang">Kva som skal gjerast, av kven og når.</p>;
+  const pct = Math.round((100 * p.done) / p.total);
+  return (
+    <div className="plan-framgang">
+      <p>
+        <b>
+          {p.done} av {p.total}
+        </b>{' '}
+        {p.total === 1 ? 'gjennomført' : 'gjennomførte'}
+      </p>
+      <div
+        className="tp-spor"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label="Gjennomførte tiltak"
+      >
+        <i style={{ transform: `scaleX(${pct / 100})` }} />
+      </div>
+      {p.overdue > 0 && <span className="chip danger">{p.overdue} over fristen</span>}
+    </div>
+  );
+}
 
 /** What can go into the plan, all ticked: the common case is to take them all and set the days afterwards. */
 export function Klare({
@@ -35,9 +72,11 @@ export function Klare({
   const chosen = plan.candidates.filter((c) => !off.has(c.id));
   const ids = (from: 'tech' | 'report') => chosen.filter((c) => c.from === from).map((c) => c.id);
   return (
-    <section className="kort tp-klare" aria-labelledby="tp-klare">
-      <div className="kort-hovud">
-        <h2 id="tp-klare">Klare for planen ({plan.candidates.length})</h2>
+    <section aria-labelledby="tp-klare">
+      <div className="plan-hovud">
+        <h2 id="tp-klare">
+          Klare for planen <span className="tal">{plan.candidates.length}</span>
+        </h2>
         <button
           type="button"
           className="btn primary"
@@ -47,100 +86,77 @@ export function Klare({
           Legg til {chosen.length}
         </button>
       </div>
-      <div className="kort-innhald">
-        <ul className="tp-velje">
-          {plan.candidates.map((c) => (
-            <li key={c.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!off.has(c.id)}
-                  onChange={(e) => {
-                    const next = new Set(off);
-                    if (e.target.checked) next.delete(c.id);
-                    else next.add(c.id);
-                    setOff(next);
-                  }}
-                />
-                <span>
-                  <b>{c.title}</b>
-                  <small>{[c.source, c.reason].filter(Boolean).join(' · ')}</small>
-                </span>
-              </label>
-              <span className={PRIORITY[c.priority][0]}>{PRIORITY[c.priority][1]}</span>
-              <small className="tp-frist">Frist {planDay(c.due_on)}</small>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <ul className="kort tp-velje">
+        {plan.candidates.map((c) => (
+          <li key={c.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={!off.has(c.id)}
+                onChange={(e) => {
+                  const next = new Set(off);
+                  if (e.target.checked) next.delete(c.id);
+                  else next.add(c.id);
+                  setOff(next);
+                }}
+              />
+              <span>
+                <b>{c.title}</b>
+                <small>{[c.source, c.reason].filter(Boolean).join(' · ')}</small>
+              </span>
+            </label>
+            <Prioritet p={c.priority} />
+            <small className="tp-frist">Frist {kortDag(c.due_on)}</small>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-export function Status({ plan }: { plan: Plan }) {
+export function Tala({ plan }: { plan: Plan }) {
   const p = plan.progress;
   const c = plan.checks;
-  const pct = p.total ? Math.round((100 * p.done) / p.total) : 0;
   return (
-    <section className="kort s7" aria-labelledby="tp-status">
-      <div className="kort-hovud">
-        <h2 id="tp-status">Kor langt er de komne?</h2>
-        {p.overdue > 0 && <span className="chip danger">{p.overdue} over fristen</span>}
-      </div>
-      <div className="kort-innhald">
-        <p className="tp-stort">
-          <b className="tnum">{p.done}</b> av {plural(p.total, 'tiltak', 'tiltak')} gjennomført
-        </p>
-        <div
-          className="tp-spor"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          aria-label="Gjennomførte tiltak"
-        >
-          <i style={{ transform: `scaleX(${pct / 100})` }} />
-        </div>
-        <table className="tp-foretter">
-          <thead>
-            <tr>
-              <th scope="col">Prioritet</th>
-              <th scope="col">I planen</th>
-              <th scope="col">Står att no</th>
+    <Meir title="Kor langt er de komne?" facts={`${p.total - p.done - p.accepted} står att`}>
+      <table className="tp-foretter">
+        <thead>
+          <tr>
+            <th scope="col">Prioritet</th>
+            <th scope="col">I planen</th>
+            <th scope="col">Står att no</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PRIORITIES.map((x) => (
+            <tr key={x}>
+              <th scope="row">
+                <Merke cls={PRIORITY_MARK[x]}>{PRIORITY[x][1]}</Merke>
+              </th>
+              <td>{p.all[x]}</td>
+              <td>{p.left[x]}</td>
             </tr>
-          </thead>
-          <tbody>
-            {PRIORITIES.map((x) => (
-              <tr key={x}>
-                <th scope="row">
-                  <span className={`tp-prikk ${x}`} aria-hidden="true" />
-                  {PRIORITY[x][1]}
-                </th>
-                <td>{p.all[x]}</td>
-                <td>{p.left[x]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {p.accepted > 0 && (
-          <p className="under">
-            {plural(p.accepted, 'risiko er akseptert', 'risikoar er aksepterte')} av kunden og er
-            ikkje rekna som gjort.
-          </p>
-        )}
-        {c && (
-          <p className="under">
-            Kontrollpunkt i orden:{' '}
-            <b>
-              {c.now.ok} av {c.now.total}
-            </b>
-            {c.now.ukjent > 0 && `, ${c.now.ukjent} ikkje kontrollerte`}.
-            {c.change.count > 0 &&
-              ` Av ${c.change.count} som er kontrollerte fleire gonger, var ${c.change.before} i orden først og ${c.change.now} no.`}
-          </p>
-        )}
-      </div>
-    </section>
+          ))}
+        </tbody>
+      </table>
+      {p.accepted > 0 && (
+        <p className="under">
+          {plural(p.accepted, 'risiko er akseptert', 'risikoar er aksepterte')} av kunden og er
+          ikkje rekna som gjort.
+        </p>
+      )}
+      {c && (
+        <p className="under">
+          Kontrollpunkt i orden:{' '}
+          <b>
+            {c.now.ok} av {c.now.total}
+          </b>
+          {c.now.ukjent > 0 && `, ${c.now.ukjent} ikkje kontrollerte`}.
+          {c.change.count > 0 &&
+            ` Av ${c.change.count} som er kontrollerte fleire gonger, var ${c.change.before} i orden først og ${c.change.now} no.`}
+        </p>
+      )}
+    </Meir>
   );
 }
 
@@ -191,12 +207,19 @@ export function Avtale({
       if (saved) toast('Avtalen er lagra.');
     }
   }
+  const facts =
+    [
+      (p.agreed_with || p.agreed_on) &&
+        ['Avtalt', p.agreed_with && `med ${p.agreed_with}`, p.agreed_on && kortDag(p.agreed_on)]
+          .filter(Boolean)
+          .join(' '),
+      p.next_review_on && `Neste statusmøte ${kortDag(p.next_review_on)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Ikkje avtalt enno';
   return (
-    <section className="kort s5" aria-labelledby="tp-avtale">
-      <div className="kort-hovud">
-        <h2 id="tp-avtale">Avtalen med kunden</h2>
-      </div>
-      <form className="kort-innhald tp-avtale" onSubmit={(e) => void submit(e)}>
+    <Meir title="Avtalen med kunden" facts={dirty ? 'Ikkje lagra' : facts} start={dirty} keep>
+      <form className="tp-avtale" onSubmit={(e) => void submit(e)}>
         <div className="tp-felt">
           <label htmlFor="ta-med">Avtalt med</label>
           <input
@@ -207,25 +230,23 @@ export function Avtale({
             onChange={(e) => draft.field('agreed_with')(e.target.value)}
           />
         </div>
-        <div className="tp-par">
-          <div className="tp-felt">
-            <label htmlFor="ta-dato">Avtalt dato</label>
-            <input
-              id="ta-dato"
-              type="date"
-              value={v.agreed_on}
-              onChange={(e) => draft.field('agreed_on')(e.target.value)}
-            />
-          </div>
-          <div className="tp-felt">
-            <label htmlFor="ta-neste">Neste statusmøte</label>
-            <input
-              id="ta-neste"
-              type="date"
-              value={v.next_review_on}
-              onChange={(e) => draft.field('next_review_on')(e.target.value)}
-            />
-          </div>
+        <div className="tp-felt">
+          <label htmlFor="ta-dato">Avtalt dato</label>
+          <input
+            id="ta-dato"
+            type="date"
+            value={v.agreed_on}
+            onChange={(e) => draft.field('agreed_on')(e.target.value)}
+          />
+        </div>
+        <div className="tp-felt">
+          <label htmlFor="ta-neste">Neste statusmøte</label>
+          <input
+            id="ta-neste"
+            type="date"
+            value={v.next_review_on}
+            onChange={(e) => draft.field('next_review_on')(e.target.value)}
+          />
         </div>
         <div className="tg-lagre">
           <button className="btn" disabled={busy || !dirty}>
@@ -248,44 +269,51 @@ export function Avtale({
           </button>
         )}
       </form>
-    </section>
+    </Meir>
   );
 }
 
+/** One measure: its name opens all of it, and how far it is can be said right here. */
 export function Rad({
   a,
   busy,
   onStatus,
   onEdit,
-  onRemove,
 }: {
   a: PlanAction;
   busy: boolean;
   onStatus: (s: PlanStatus) => void;
   onEdit: () => void;
-  onRemove: () => void;
 }) {
-  const [asking, ask] = useState(false);
+  const facts = (
+    <small>
+      {[
+        who(a),
+        a.status === 'done'
+          ? `gjort ${kortDag(a.done_on)}`
+          : a.due_on
+            ? `frist ${kortDag(a.due_on)}`
+            : 'utan frist',
+      ].join(' · ')}
+      {a.overdue && <span className="tp-sein"> · Over fristen</span>}
+    </small>
+  );
   return (
     <li id={`tiltak-${a.id}`} aria-busy={busy}>
-      <span className={PRIORITY[a.priority][0]}>{PRIORITY[a.priority][1]}</span>
+      <Prioritet p={a.priority} />
       <div className="tp-tekst">
-        <b>{a.title}</b>
-        <small>
-          {[
-            who(a),
-            a.status === 'done'
-              ? `Gjennomført ${planDay(a.done_on)}`
-              : a.due_on
-                ? `Frist ${planDay(a.due_on)}`
-                : 'Utan frist',
-            areaName(a.area),
-          ].join(' · ')}
-          {a.overdue && <span className="tp-sein"> · Over fristen</span>}
-        </small>
-        {(a.reason || a.detail || a.outcome || a.note) && (
+        <button
+          type="button"
+          className="tp-namn"
+          aria-label={`Endre: ${a.title}`}
+          title="Opne tiltaket"
+          onClick={onEdit}
+        >
+          {a.title}
+        </button>
+        {a.reason || a.detail || a.outcome || a.note ? (
           <details>
-            <summary>Meir om tiltaket</summary>
+            <summary title="Meir om tiltaket">{facts}</summary>
             {a.reason && (
               <p>
                 <span className="tp-ord">Bakgrunn:</span> {a.reason}
@@ -306,59 +334,24 @@ export function Rad({
               </p>
             )}
           </details>
-        )}
-      </div>
-      <div className="tp-knappar">
-        {asking ? (
-          <>
-            <button
-              type="button"
-              className="btn sm fare"
-              disabled={busy}
-              onClick={() => {
-                ask(false);
-                onRemove();
-              }}
-            >
-              Slett
-            </button>
-            <button type="button" className="btn sm ghost" onClick={() => ask(false)}>
-              Behald
-            </button>
-          </>
         ) : (
-          <>
-            <select
-              aria-label={`Status: ${a.title}`}
-              value={a.status}
-              disabled={busy}
-              onChange={(e) => onStatus(e.target.value as PlanStatus)}
-            >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {PLAN_STATUS[s]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn sm"
-              aria-label={`Endre: ${a.title}`}
-              onClick={onEdit}
-            >
-              Endre
-            </button>
-            <button
-              type="button"
-              className="ikonknapp"
-              aria-label={`Slett: ${a.title}`}
-              onClick={() => ask(true)}
-            >
-              <Icon name="slett" small />
-            </button>
-          </>
+          facts
         )}
       </div>
+      <span className="plan-status" data-status={a.status}>
+        <select
+          aria-label={`Status: ${a.title}`}
+          value={a.status}
+          disabled={busy}
+          onChange={(e) => onStatus(e.target.value as PlanStatus)}
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {PLAN_STATUS[s]}
+            </option>
+          ))}
+        </select>
+      </span>
     </li>
   );
 }

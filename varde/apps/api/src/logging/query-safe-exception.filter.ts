@@ -10,7 +10,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { homeCsp, renderMissing } from '../home/home-page.js';
 import { pathOnly, stripQueries } from './request-log.js';
+
+/** A person followed a link or typed an address; programs, and everything under /api, get JSON as before. */
+const opensPage = (request: FastifyRequest): boolean =>
+  (request.method === 'GET' || request.method === 'HEAD') &&
+  !/^\/api(\/|$)/.test(pathOnly(request.url)) &&
+  (request.headers.accept ?? '').includes('text/html');
 
 @Catch()
 export class QuerySafeExceptionFilter implements ExceptionFilter {
@@ -23,10 +30,23 @@ export class QuerySafeExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
-      const message =
-        status === 404 && typeof body === 'object' && /^Cannot /.test(exception.message)
-          ? `Cannot ${request.method} ${pathOnly(request.url)}`
-          : stripQueries(exception.message);
+      const noRoute =
+        status === 404 && typeof body === 'object' && /^Cannot /.test(exception.message);
+      if (noRoute && opensPage(request)) {
+        void reply
+          .status(404)
+          .type('text/html; charset=utf-8')
+          .header('content-security-policy', homeCsp([]))
+          .header('cache-control', 'no-store')
+          .header('x-content-type-options', 'nosniff')
+          .header('x-frame-options', 'DENY')
+          .header('referrer-policy', 'no-referrer')
+          .send(renderMissing());
+        return;
+      }
+      const message = noRoute
+        ? `Cannot ${request.method} ${pathOnly(request.url)}`
+        : stripQueries(exception.message);
       const payload =
         typeof body === 'object' && body !== null
           ? { ...(body as Record<string, unknown>), message }

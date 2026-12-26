@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fjordMarkup } from '../src/fjord.js';
 
 const read = (f: string) => readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8');
 const tokens = read('tokens.css');
@@ -69,4 +70,54 @@ describe('base.css', () => {
   it('has a visible focus ring', () => {
     expect(base).toMatch(/:focus-visible\s*\{[^}]*outline: 2px solid var\(--focus\)/);
   });
+});
+
+describe('fonts.css', () => {
+  const fonts = read('fonts.css');
+  // Of two faces of one family the later one draws a sign both have: the open zero stands after the typeface.
+  it.each([
+    ['Atkinson Hyperlegible Next Variable', 'null-next'],
+    ['Atkinson Hyperlegible Mono Variable', 'null-mono'],
+  ])('«%s» has an open zero of its own, in a file the CSP lets in', (family, file) => {
+    const face = fonts.split('@font-face').find((f) => f.includes(`${file}.woff2`))!;
+    expect(face).toContain(`font-family: '${family}'`);
+    expect(face).toContain('unicode-range: U+0030;');
+    expect(face).toContain(`url('./fonts/${file}.woff2?no-inline')`);
+    expect(fonts.indexOf(`${file}.woff2`)).toBeGreaterThan(fonts.lastIndexOf('@import'));
+    const bytes = readFileSync(resolve(import.meta.dirname, '../src/fonts', `${file}.woff2`));
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOF2');
+  });
+  it('a code that is read and typed keeps the slash, so 0 and O differ', () => {
+    expect(defs(tokens).get('--font-kode')).toMatch(/^"Varde Kode"/);
+    const face = fonts.split('@font-face').find((f) => f.includes("'Varde Kode'"))!;
+    expect(face).toContain('atkinson-hyperlegible-mono-latin-wght-normal.woff2');
+    expect(base).toContain(':where(code, pre) { font-family: var(--font-kode); }');
+  });
+});
+
+describe('fjord.ts', () => {
+  it('darkens the land colour by colour: Safari does not draw a CSS filter on a part of an SVG', () => {
+    const picture = fjordMarkup();
+    const land = picture.slice(
+      picture.indexOf('<g class="art">'),
+      picture.indexOf('<g class="birds"'),
+    );
+    expect(land.length).toBeGreaterThan(5000);
+    expect(land).not.toMatch(/="#(?:[0-9a-f]{6}|fff)"/i);
+    expect(land).toContain('color-mix(in srgb,#fffaf1 var(--lys),#000)');
+    // References stay references, and the sky keeps its own colours.
+    expect(picture).toContain('href="#pine"');
+    expect(picture).toContain('url(#sea)');
+    expect(picture).toContain('fill="#fffdf4"');
+    const css = read('fjord.css');
+    expect(css).not.toMatch(/filter\s*:/);
+    expect(css.match(/--lys: 62%;/g)).toHaveLength(2);
+  });
+});
+
+it("checkboxes and radios have one look, and forced colours keep the browser's own", () => {
+  expect(base).toContain('@media not (forced-colors: active)');
+  expect(base).toMatch(
+    /:is\(input\[type="checkbox"\], input\[type="radio"\]\):checked \{ border-color: var\(--accent\); background: var\(--accent\); \}/,
+  );
 });

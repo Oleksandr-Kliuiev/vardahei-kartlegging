@@ -158,7 +158,7 @@ test('journal switches to the requested area and follows the next page', async (
     });
   });
   await page.goto('/admin/personvern/logg');
-  const list = page.locator('ol.logg li');
+  const list = page.locator('.logg li');
   await expect(list).toHaveCount(1);
   await page
     .getByRole('group', { name: 'Område' })

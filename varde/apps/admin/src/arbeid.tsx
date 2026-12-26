@@ -17,9 +17,13 @@ import { api, mutate } from './api.js';
 import type { Act, Job } from './idag-saker.js';
 import type { Opplegg } from './opplegg-models.js';
 import { todayValue } from './overview.js';
+import { foldAway } from './rorsle.js';
 import { useToast } from './shell.js';
 
-const ArbeidPanel = lazy(() => import('./arbeid-panel.js'));
+const load = () => import('./arbeid-panel.js');
+const ArbeidPanel = lazy(load);
+/** The pointer is on a button that opens the panel: its file is on the way before the press. */
+export const warmPanel = () => void load().catch(() => undefined);
 
 /** What was done, and the way back when there is one. */
 export interface Said {
@@ -163,8 +167,10 @@ export function Arbeid({ where, children }: { where: string; children: ReactNode
   ) {
     setBusy(key);
     const url = `/api/admin/clients/${client}/activities`;
+    // The line folds away before the day is saved: the save is heard at once, and the new list would cut the fold off.
+    const folding = foldAway(from.closest('li'));
     try {
-      const { activities } = await api<Opplegg>(url);
+      const [{ activities }] = await Promise.all([api<Opplegg>(url), folding]);
       const was = activities.find((a) => a.id === id);
       if (!was) throw new Error('Det er ikkje lenger planlagt.');
       const save = (body: object) => mutate<{ version: string }>(`${url}/${id}`, 'PUT', body);
@@ -189,6 +195,7 @@ export function Arbeid({ where, children }: { where: string; children: ReactNode
       await refresh();
       toast(e instanceof Error ? e.message : 'Kunne ikkje lagre. Prøv igjen.');
     } finally {
+      (await folding)();
       setBusy(null);
     }
   }

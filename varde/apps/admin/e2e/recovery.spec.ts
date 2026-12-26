@@ -132,7 +132,7 @@ test('a page that could not be fetched comes when the network is back', async ({
   await menu(page, 'I dag');
   await context.setOffline(false);
   await menu(page, 'Seminar');
-  await expect(page.getByRole('heading', { name: 'Alle seminar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nytt seminar' })).toBeVisible();
   expect(
     await page.evaluate(() =>
       Array.from(

@@ -11,6 +11,8 @@ export const PRIORITY: Record<Priority, [cls: string, word: string]> = {
   middels: ['chip warn', 'Middels'],
   lag: ['chip', 'Låg'],
 };
+/** The same priority as a mark in a list: its shape says it too. */
+export const PRIORITY_MARK = { hog: 'raud', middels: 'gul', lag: 'ingen' } as const;
 export const PRIORITIES = Object.keys(PRIORITY) as Priority[];
 export type Counts = Record<Priority, number>;
 
@@ -220,25 +222,7 @@ export const usePlans = () =>
     queryFn: () => api<PlanOverview>('/api/admin/plans'),
   });
 
-const MONTHS = [
-  'jan.',
-  'feb.',
-  'mars',
-  'april',
-  'mai',
-  'juni',
-  'juli',
-  'aug.',
-  'sep.',
-  'okt.',
-  'nov.',
-  'des.',
-];
-/** «23. des. 2026»: a plan runs over the turn of the year, so a day always has its year. */
-export function planDay(iso: string | null) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
-  return m ? `${Number(m[3])}. ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : '';
-}
+export { dag as planDay } from './norsk.js';
 /** Whole days from one day to another: negative when `to` is over. */
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

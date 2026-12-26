@@ -30,7 +30,7 @@ export class InvitationController {
   @Header('X-Content-Type-Options', 'nosniff')
   @Header(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; frame-ancestors 'none'",
   )
   async poster(
     @Param('id', ParseUUIDPipe) id: string,

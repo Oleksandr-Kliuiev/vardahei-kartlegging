@@ -1,5 +1,5 @@
 .rapport-historikk { overflow-wrap: anywhere; min-width: 0; }
-.rapport-historikk summary { font-weight: 680; cursor: pointer; min-height: 44px; align-content: center; color: var(--ink-strong); }
+.rapport-historikk summary { min-height: var(--hogd); font-weight: 650; color: var(--ink-strong); }
 .rapport-historikk fieldset { margin: 16px 0; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .rapport-historikk legend { color: var(--ink-strong); padding: 0 6px; font-weight: 650; }
 .versjon-val { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); }

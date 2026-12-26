@@ -104,7 +104,8 @@ describe('seed of kartlegging (1.7)', () => {
     const t = tilgang().daco ?? '';
     const ok = await app.inject({ method: 'GET', url: `/r/legacy?s=tryggleik&k=daco&t=${t}` });
     expect(ok.statusCode).toBe(200);
-    expect(ok.body).toContain('Kartlegginga er avslutta. Takk for at du ville svare.');
+    expect(ok.body).toContain('<h1>Kartlegginga er avslutta</h1>');
+    expect(ok.body).toContain('Takk for at du ville svare.');
     expect(ok.headers['referrer-policy']).toBe('no-referrer');
     expect(String(ok.headers['content-security-policy'])).toContain("default-src 'none'");
     const ki = await app.inject({ method: 'GET', url: `/r/legacy?s=ki&k=daco&t=${t}` });

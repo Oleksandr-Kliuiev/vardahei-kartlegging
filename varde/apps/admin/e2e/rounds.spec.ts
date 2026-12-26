@@ -56,6 +56,8 @@ test('Steng from UI → audit and runner avslutta', async ({ page, context }) =>
   const { row } = await newRound(page);
   await open(page);
   const panel = await clientPanel(page, NAME);
+  // The link comes a moment after the panel.
+  await expect(panel.getByLabel('Lenkje til kartlegginga')).toHaveValue(/^http/);
   const link = await panel.getByLabel('Lenkje til kartlegginga').inputValue();
   await panel.getByRole('button', { name: 'Steng for svar', exact: true }).click();
   const choice = page.getByRole('dialog', { name: `Frist for ${NAME}` });

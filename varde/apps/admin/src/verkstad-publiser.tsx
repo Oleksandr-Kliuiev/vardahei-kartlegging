@@ -1,6 +1,7 @@
 // «Gjer klar til publisering» (2.15): one panel that says what is left — issues with «Gå til», changed
 // frozen questions and their kind, proofreading and translations — and publishes by holding the button,
 // like the other actions that cannot be undone. After publishing: the next step is a round.
+import { klokke } from './norsk.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { Icon } from './icons.js';
@@ -22,7 +23,7 @@ import { Utrekning } from './verkstad-metrikkar.js';
 
 const time = (iso: string) => {
   const d = new Date(iso);
-  return `${longDate(d)} kl. ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${longDate(d)} kl. ${klokke(d)}`;
 };
 
 export interface PubliserProps {

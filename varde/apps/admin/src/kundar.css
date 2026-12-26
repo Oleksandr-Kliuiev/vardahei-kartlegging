@@ -10,13 +10,13 @@
 .merke-felt { display: grid; gap: 8px; }
 .merke-tittel { font-size: 13px; font-weight: 700; color: var(--ink-strong); }
 .merke-nytt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.merke-nytt .input { flex: 1 1 180px; min-width: 0; min-height: 36px; }
+.merke-nytt .input { flex: 1 1 180px; min-width: 0; }
 
 /* Kundeval: søk, merkelappar som filter, og lista med avkryssing. */
 .kval { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; margin: 0; display: grid; gap: 12px; min-width: 0; }
 .kval > legend { font-size: 13px; font-weight: 700; color: var(--ink-strong); padding: 0 4px; }
 .kval-tal { font-weight: 400; color: var(--ink-muted); }
-.kval-sok .input { width: 100%; min-height: 40px; }
+.kval-sok .input { width: 100%; }
 .kval-merke { max-width: 100%; justify-self: start; }
 .kval-merke button[aria-pressed='true'] { background: var(--surface); box-shadow: var(--shadow-1), var(--edge); }
 .kval-knappar { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -27,7 +27,7 @@
 .kval-namn small { color: var(--ink-muted); font-size: 12px; }
 .kval-meir { display: flex; gap: 12px; flex-wrap: wrap; padding-left: 28px; padding-bottom: 8px; }
 .kval-meir label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
-.kval-meir input { font-weight: 400; min-height: 36px; }
+.kval-meir input { font-weight: 400; }
 
 /* Den årlege sjekken: kryss for fleire om gongen (bølgje B). */
 .sjekk-alle { margin-bottom: 4px; }
@@ -42,7 +42,7 @@
 /* Runden: skjemaet er framleis eit val så lenge runden er eit utkast (bølgje B). */
 .runde-versjon { display: grid; gap: 6px; max-width: 520px; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
 .runde-legg-til { display: grid; gap: 14px; }
-.runde-versjon select { font-weight: 400; min-height: 40px; width: 100%; }
+.runde-versjon select { font-weight: 400; width: 100%; }
 
 /* Kundelista: søk og filter over lista, merkelappane i rada. */
 .kundar-topp { align-items: center; }
@@ -50,7 +50,7 @@
 .kundar-verktoy > .seg:first-child { flex: 0 1 auto; }
 .kundar-verktoy .finn-felt { flex: 1 1 180px; max-width: 280px; }
 @media (max-width: 700px) { .kundar-verktoy .finn-felt { flex-basis: 100%; max-width: none; } }
-.kundar-sok { width: 100%; min-width: 0; min-height: 42px; }
+.kundar-sok { width: 100%; min-width: 0; }
 .rad-hovud .merkelappar { margin-top: 4px; }
 
 /* «Legg til fleire kundar» og grunngjevinga ved sletting: felta står over kvarandre, ikkje på rad

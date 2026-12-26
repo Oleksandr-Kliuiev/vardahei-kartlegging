@@ -446,7 +446,7 @@ describe('the follow-up at a seminar (2.17)', () => {
     const f12 = line('4 av 10').querySelector('.oppfolging')!;
     expect(f12.querySelector('.chip')?.textContent).toBe('I seminar');
     expect(f12.querySelector('a')?.getAttribute('href')).toBe('/admin/seminars/s1');
-    expect(f12.textContent).toContain('Endra av Syntetisk admin 17.10.2026');
+    expect(f12.textContent).toContain('Endra av Syntetisk admin 17. okt. 2026');
     // An open one only offers the seminar; other sources have none.
     expect(line('3 av 10').querySelector('.oppfolging')?.textContent).toBe('Ta opp på seminar');
     expect(line('Windows 10').querySelector('.oppfolging')).toBeNull();
@@ -460,7 +460,7 @@ describe('the follow-up at a seminar (2.17)', () => {
     expect(document.activeElement).toBe(select);
     expect([...select.options].map((o) => o.textContent)).toEqual([
       'Open',
-      'I seminar: Phishing og falske fakturaer (12.11.2026)',
+      'I seminar: Phishing og falske fakturaer (12. nov. 2026)',
       'Ferdig',
     ]);
     expect(button(item, 'Lagre').disabled).toBe(true);

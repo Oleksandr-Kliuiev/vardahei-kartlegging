@@ -6,7 +6,8 @@ import { type FindingRow, takeOn } from './funnliste-models.js';
 import { Panel } from './panel.js';
 import { ErrorMessage } from './queries.js';
 import { NivaMerke } from './sprak-val.js';
-import { planDay, plural } from './tiltak-models.js';
+import { kortDag } from './norsk.js';
+import { plural } from './tiltak-models.js';
 
 /** What is typed for a finding, and the words it was typed over. */
 export interface Skrive {
@@ -110,7 +111,7 @@ export function TilPlan({
                   Skriv kva som skal gjerast.
                 </small>
               )}
-              <small>Vardahei IT · frist {planDay(r.due_on)}</small>
+              <small>Vardahei IT · frist {kortDag(r.due_on)}</small>
             </li>
           );
         })}

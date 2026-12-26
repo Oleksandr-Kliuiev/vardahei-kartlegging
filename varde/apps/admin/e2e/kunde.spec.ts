@@ -89,11 +89,11 @@ test('contacts on request with a log entry; a finding taken up at a seminar, the
   await mfa.getByRole('button', { name: /^Seminar for funnet: 2 av 6 .*MFA/ }).click();
   const choice = mfa.getByRole('combobox', { name: /^Status for funnet: 2 av 6 .*MFA/ });
   await expect(mfa.getByRole('button', { name: 'Lagre', exact: true })).toBeDisabled();
-  await choice.selectOption({ label: 'I seminar: ZZ Phishing for kunden (12.11.2099)' });
+  await choice.selectOption({ label: 'I seminar: ZZ Phishing for kunden (12. nov. 2099)' });
   await mfa.getByRole('button', { name: 'Lagre', exact: true }).click();
   await expect(page.getByText('Status for funnet er lagra.')).toBeVisible();
   await expect(mfa.locator('.oppfolging .chip')).toHaveText('I seminar');
-  await expect(mfa.getByText(/^Endra av .+ \d\d\.\d\d\.\d{4}$/)).toBeVisible();
+  await expect(mfa.getByText(/^Endra av .+ \d{1,2}\. \S+ \d{4}$/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('kunde-funn.png'), fullPage: true });
 
   // Read again from the server; the link opens the seminar where the finding is taken up.
@@ -102,7 +102,7 @@ test('contacts on request with a log entry; a finding taken up at a seminar, the
     hasText: 'MFA',
   });
   await expect(again.locator('.oppfolging .chip')).toHaveText('I seminar');
-  await again.getByRole('link', { name: 'ZZ Phishing for kunden · 12.11.2099' }).click();
+  await again.getByRole('link', { name: 'ZZ Phishing for kunden · 12. nov. 2099' }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/seminars/${seminar}$`));
   await expect(page.locator('.sem-tittel')).toHaveText('ZZ Phishing for kunden');
 
@@ -116,7 +116,7 @@ test('contacts on request with a log entry; a finding taken up at a seminar, the
   await done.getByRole('button', { name: 'Lagre', exact: true }).click();
   await expect(done.locator('.oppfolging .chip')).toHaveText('Ferdig');
   await expect(
-    done.getByRole('link', { name: 'ZZ Phishing for kunden · 12.11.2099' }),
+    done.getByRole('link', { name: 'ZZ Phishing for kunden · 12. nov. 2099' }),
   ).toBeVisible();
 
   // The journal: the read of the names under the client, the changes of the finding.

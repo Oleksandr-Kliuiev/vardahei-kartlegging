@@ -78,16 +78,6 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'guidar' | 
     >
       {view !== 'papirkorg' && (all.length > 1 || filtered) && (
         <div className="kundar-verktoy">
-          <Finn>
-            <input
-              className="input kundar-sok"
-              type="search"
-              placeholder={`Finn ${en}`}
-              aria-label={`Finn ${en}`}
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-            />
-          </Finn>
           <Seg
             label="Skjemastatus"
             value={phase}
@@ -98,9 +88,22 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'guidar' | 
             ]}
             onChange={setPhase}
           />
+          <Finn>
+            <input
+              className="input kundar-sok"
+              type="search"
+              placeholder={`Finn ${en}`}
+              aria-label={`Finn ${en}`}
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </Finn>
         </div>
       )}
-      <p className={filtered || view === 'papirkorg' ? 'bib-tal' : 'sr-only'} role="status">
+      <p
+        className={filtered || (view === 'papirkorg' && trashed.length > 0) ? 'bib-tal' : 'sr-only'}
+        role="status"
+      >
         {!loaded
           ? 'Hentar …'
           : view === 'papirkorg'
@@ -171,10 +174,11 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'guidar' | 
 function Papirkorg({ items, loaded }: { items: TrashedDraft[]; loaded: boolean }) {
   if (loaded && !items.length)
     return (
-      <p className="bib-tom">
-        Papirkorga er tom. Utkast du slettar, ligg her til du hentar dei attende eller slettar dei
-        for godt.
-      </p>
+      <div className="kort tomt">
+        <Icon name="slett" />
+        <h2>Papirkorga er tom</h2>
+        <p>Utkast du slettar, ligg her til du hentar dei attende eller slettar dei for godt.</p>
+      </div>
     );
   return (
     <ul className="bib-korg">

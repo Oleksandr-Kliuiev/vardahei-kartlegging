@@ -87,7 +87,7 @@ test('on a phone, documents and the client report are reachable with the client 
   const docs = tabs.getByRole('link', { name: 'Til kunden' });
   await docs.click();
   await expect(docs).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.dok-liste li').first()).toBeVisible();
+  await expect(page.locator('.til-kunden-liste li').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Slett kunden' })).toBeHidden();
   await page.screenshot({ path: info.outputPath('dokument-telefon.png'), animations: 'disabled' });
   // Nothing is chosen for the client report yet: its line leads to the findings.
@@ -112,5 +112,5 @@ test('a missing page module leaves the menu usable and offers a clean retry', as
   await page.unroute(asset);
   const [module] = await Promise.all([page.waitForResponse(asset), retry.click()]);
   expect(module.ok()).toBe(true);
-  await expect(page.locator('main .sem-kontaktar')).toBeVisible();
+  await expect(page.locator('main .sem-sjekk')).toBeVisible();
 });

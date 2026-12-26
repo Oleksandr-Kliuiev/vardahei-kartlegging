@@ -28,6 +28,7 @@ import {
   today,
   useInterview,
 } from './samtale-models.js';
+import { kortDag } from './norsk.js';
 import { Steg, tilRunda, TomSide, Topp, Utlogga, useReopen } from './samtale-page.js';
 import { RatingMerke, SamtaleTal, useVurdering } from './samtale-sprak.js';
 import { PunktTiltak } from './samtale-tiltak.js';
@@ -238,7 +239,7 @@ export function OppsummeringPage({ id }: { id: string }) {
         <Topp
           back={tilRunda(i)}
           title={i.client.name}
-          sub={[peopleText(i.interviewees), dmy(i.held_on)].filter(Boolean).join(' · ')}
+          sub={[peopleText(i.interviewees), kortDag(i.held_on)].filter(Boolean).join(' · ')}
           store={store}
           action={done ? undefined : finishButton('sm')}
         >

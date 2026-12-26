@@ -15,8 +15,8 @@
 .rt-frist.sein { color: var(--danger-fg); font-weight: 600; }
 .rt-smal { display: none; }
 .rt-gjer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-.rt-gjer > .btn { min-height: 40px; padding-inline: 14px; font-size: 14.5px; white-space: nowrap; }
-.rt-gjer > .meny-knapp { width: 40px; padding: 0 0 6px; font-size: 20px; }
+.rt-gjer > .btn { padding-inline: 14px; }
+.rt-gjer > .meny-knapp { width: var(--hogd); padding: 0; }
 .rt-paminna { display: inline-flex; align-items: center; gap: 5px; color: var(--success-fg); font-size: 14px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 1000px) {
   .rundetabell > div { grid-template-columns: minmax(0, 1fr) 54px 84px 208px; }
@@ -30,16 +30,11 @@
   .rt-namn a { padding-block: 4px; }
   .rt-svar { text-align: end; }
   .rt-smal { display: inline; }
-  .rt-gjer > .btn { min-height: 44px; }
-  .rt-gjer > .meny-knapp { width: 44px; }
 }
 
 .runde-manglar { margin: 0 0 14px; }
 
-/* Under the table: what is looked up now and then. */
-.side .runde-meir { margin: 0 0 12px; padding: 14px 18px; }
-.runde-meir summary h2 { font-size: 15.5px; font-weight: 650; }
-.runde-meir .del, .runde-meir .kort { box-shadow: none; }
+
 
 /* One client of a round, in the panel: how it stands, and what can be done with it. */
 .rk-fakta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; }

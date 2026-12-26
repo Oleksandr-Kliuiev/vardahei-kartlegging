@@ -24,7 +24,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .nav a[aria-current="page"] { color: var(--accent-text); }
 .nav a .icon { width: 18px; height: 18px; }
 .nav a .etappe { margin-left: auto; font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--ink-muted); border: 1px dashed var(--line-strong); border-radius: 999px; padding: 0 6px; }
-.nav-tal { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.nav-tal { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--ink-muted); }
 .nav-tommel { position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 38px; border-radius: 10px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent);
   transition: transform var(--t-spring) var(--ease-fjor), height var(--t-spring) var(--ease-fjor), opacity var(--t-quick); }
 .sidemeny-fot { margin-top: auto; padding-top: 6px; }
@@ -42,25 +42,28 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 750; font-size: 13px; }
 .meg-namn { display: grid; font-weight: 650; font-size: 13.5px; color: var(--ink-strong); min-width: 0; }
 .meg-namn small { font-weight: 400; color: var(--ink-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ikonknapp { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--ink-muted); transition: background-color var(--t-quick), color var(--t-quick); }
+.ikonknapp { width: var(--hogd-liten); height: var(--hogd-liten); display: grid; place-items: center; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--ink-muted); transition: background-color var(--t-quick), color var(--t-quick); }
 .ikonknapp:hover { background: var(--surface-hover); color: var(--ink-strong); }
 
 /* Side */
+/* A page that is there within a moment says nothing on the way. */
+.hentar { animation: ton-inn var(--t-quick) 300ms backwards; }
 .hovud { min-width: 0; }
 .tema button[aria-pressed="true"] { background: var(--surface); color: var(--accent-text); box-shadow: var(--shadow-1), var(--edge); }
 .side { max-width: 1240px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top, 0px)) 32px 72px; outline: none; }
-.sidetittel { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 20px; }
-.sidetittel h1 { font-size: clamp(25px, 2.6vw, 30px); line-height: 1.15; font-weight: 705; letter-spacing: -0.02em; }
-.sidetittel p { color: var(--ink-muted); margin-top: 6px; max-width: 62ch; }
+.sidetittel { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 20px; }
+/* The name stands at the same height whether a button is beside it or not. */
+.sidetittel h1 { padding-block: calc((var(--hogd) - 1.15em) / 2); font-size: clamp(25px, 2.6vw, 30px); line-height: 1.15; font-weight: 705; letter-spacing: -0.02em; }
+.sidetittel p { max-width: 80ch; margin-top: 0; font-size: 14px; color: var(--ink-muted); }
 .handlingar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .flate { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .s12 { grid-column: span 12; } .s8 { grid-column: span 8; } .s7 { grid-column: span 7; } .s6 { grid-column: span 6; } .s5 { grid-column: span 5; } .s4 { grid-column: span 4; } .s3 { grid-column: span 3; }
 @media (max-width: 1180px) { .s8, .s7, .s5 { grid-column: span 12; } .s3 { grid-column: span 6; } .s6 { grid-column: span 12; } }
 @media (max-width: 900px) { .s4 { grid-column: span 12; } }
 @media (max-width: 360px) { .s3 { grid-column: span 12; } }
-.kort { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--shadow-1); }
+.kort { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1), var(--edge); }
 .kort-hovud { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 16px 18px 0; }
-.kort-hovud h2 { font-size: 17px; font-weight: 680; letter-spacing: -.018em; display: flex; align-items: center; gap: 8px; }
+.kort-hovud h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .kort-hovud p, .forklaring { font-size: 13px; color: var(--ink-muted); }
 .kort-hovud:only-child { padding-bottom: 16px; }
 .kort-innhald { padding: 14px 18px 18px; }
@@ -199,7 +202,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 @media (min-width: 1181px) { .flate > .rapport-kontroll { position: sticky; top: 20px; } }
 .fjellbord { display: grid; gap: 4px; }
 .fjellbord-hovud, .spor-rad { display: grid; grid-template-columns: 150px minmax(0, 1fr) 132px 92px 110px; gap: 14px; }
-.fjellbord-hovud { padding: 0 8px 4px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.fjellbord-hovud { padding: 0 8px 4px; font-size: 13.5px; color: var(--ink-muted); }
 .spor-rad { align-items: center; padding: 10px 8px; border-radius: 12px; transition: background-color var(--t-quick); }
 .spor-rad:hover { background: var(--surface-hover); }
 .spor-namn { font-weight: 700; color: var(--ink-strong); display: grid; min-width: 0; overflow-wrap: anywhere; }
@@ -304,9 +307,6 @@ button.fare, .knapp.fare { color: var(--danger-fg); border-color: var(--danger-l
 .del.smal label:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; font-weight: 400; }
 .del.smal select, .del.smal input:not([type="checkbox"]), .del.smal textarea { width: 100%; }
 .del.smal fieldset { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; }
-.del .logg { max-height: 300px; overflow-y: auto; margin: 8px 0 0; padding-right: 8px; padding-bottom: 20px; scrollbar-width: thin;
-  /* The last entry fades out at the edge instead of being cut through its words (19.11). */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .skjema-versjonar li { flex: none; max-width: 100%; }
 .skjema-versjonar button { white-space: nowrap; }
 
@@ -327,8 +327,8 @@ input[aria-invalid='true'] { border-color: var(--danger-fg); }
 form.knappar > label { flex: 1 1 200px; min-width: 0; }
 form.knappar > label > :is(input, select, textarea) { width: 100%; }
 
-/* Avkryssing og radioval: 18px (nettlesaren gir 13px), same aksentfarge som resten */
-input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+/* Avkryssing og radioval: 18px; teiknet kjem frå @varde/ui (base.css) */
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; }
 
 /* Brei tabellar: kantskugge viser at det er meir å sjå ved sida av (bleiknar bort ved enden) */
 .tabell-wrap {
@@ -353,14 +353,20 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 }
 
 /* Dashbord: blokkene kan foldast; val blir hugsa i nettlesaren */
-.del.fold > details > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
-.del.fold > details > summary::-webkit-details-marker { display: none; }
-.del.fold > details > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border-right: 2px solid var(--ink-muted); border-bottom: 2px solid var(--ink-muted); transform: rotate(-45deg); transition: transform var(--t-quick); }
-.del.fold > details[open] > summary::before { transform: rotate(45deg); }
+.del.fold { padding: 14px 18px; }
+/* The whole head of the block takes the press, to its edge. */
+.del.fold > details > summary { width: auto; margin: -14px -18px; padding: 14px 18px; border-radius: var(--r-lg); }
 .del.fold > details > summary h2 { margin: 0; }
 .del.fold > details > summary:hover h2 { color: var(--accent-text); }
-.del.fold > details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.fold-innhald { margin-top: 12px; }
+.del.fold > details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.del.fold > details > summary:hover { background: var(--surface-hover); }
+.del.fold > details[open] > summary { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.fold-innhald { margin-top: 24px; }
+/* Under the work: what is looked up now and then. */
+.side .meir { margin: 0; }
+.meir + .meir { margin-top: 12px; }
+.meir :is(.del, .kort) { box-shadow: none; }
+.meir-fakta { margin-left: auto; font-size: 14px; color: var(--ink-muted); text-align: end; }
 .dashboard-filter .fold-alle { margin-left: auto; }
 
 /* Utlevering av data: ei eiga gruppe i eksportkortet (ikkje kort i kort), skild med strek og jamn avstand */
@@ -371,7 +377,7 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .handover > button { justify-self: start; }
 .handover [role="status"] { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
 .handover [role="status"] p { margin: 0; }
-.handover code { display: inline-block; padding: 2px 8px; border-radius: var(--r-xs); background: var(--bg-sunken); font-family: var(--font-mono); font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
+.handover code { display: inline-block; padding: 2px 8px; border-radius: var(--r-xs); background: var(--bg-sunken); font-family: var(--font-kode); font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
 
 .del.smal .handlingar { display: flex; flex-wrap: wrap; gap: 8px; }
 

@@ -88,7 +88,7 @@ test('from a new client to an approved PDF, without private source material', as
   await page.reload();
   await expect(reader).toHaveValue(/Intern provenote/);
   await expect(page.locator('.dok-liste')).toContainText('2 funn');
-  await expect(page.locator('.dok-liste')).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+  await expect(page.locator('.dok-liste')).toContainText(/\d{1,2}\. \S+ \d{4}/);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({
     path: test.info().outputPath('dok-brei.png'),

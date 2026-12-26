@@ -139,12 +139,18 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
     '33',
   );
   const deal = page.getByRole('region', { name: 'Avtalen med kunden' });
+  await expect(deal).toContainText('Ikkje avtalt enno');
+  await deal.getByRole('heading', { name: 'Avtalen med kunden' }).click();
   await deal.getByLabel('Avtalt med').fill('dagleg leiar');
   await deal.getByLabel('Avtalt dato').fill('2026-12-20');
   await deal.getByLabel('Neste statusmøte').fill('2026-12-21');
   await deal.getByRole('button', { name: 'Lagre' }).click();
   await expect(page.getByText('Avtalen er lagra.')).toBeVisible();
   await expect(deal.getByRole('button', { name: 'Lagre' })).toBeDisabled();
+  // Said without opening it.
+  await expect(deal).toContainText(
+    /Avtalt med dagleg leiar 20\. des\..* · Neste statusmøte 21\. des\./,
+  );
 
   await page.getByRole('link', { name: 'Ark til kunden' }).click();
   const sheet = page.getByRole('article', { name: `Tiltaksplan for ${name}` });
@@ -155,13 +161,16 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('data-printed', 'yes');
   await page.emulateMedia({ media: 'print' });
   await expect(sheet).toBeVisible();
+  // The paper is the sheet: the edge of the screen's sheet came along once, by the order of two files.
+  await expect(sheet).toHaveCSS('box-shadow', 'none');
+  await expect(sheet).toHaveCSS('padding-left', '0px');
   await expect(page.getByRole('navigation', { name: 'Kundesider' })).toBeHidden();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
 
   // The same facts everywhere: what was done without being planned, every client's plans, and «I dag».
   await page.goto(`/admin/clients/${id}`);
-  await expect(setup).toContainText('Teknisk gjennomgang · 15. des. 2026');
+  await expect(setup).toContainText('Teknisk gjennomgang · 15. des.');
   await page.goto('/admin/tiltak');
   await expect(page).toHaveURL(/\/admin\?vis=kjem$/);
   await expect(page.getByRole('link', { name: new RegExp(`${name} · Statusmøte`) })).toBeVisible();

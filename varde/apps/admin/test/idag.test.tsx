@@ -52,7 +52,7 @@ it.each(['contacts', 'archive', 'error'])(
         act(() => button(view.div, 'Prøv igjen').click());
         await settle();
       }
-      expect(view.div.querySelector('.idag-ventar .idag-tal')?.textContent).toBe('1');
+      expect(view.div.querySelector('.idag-ventar .tal')?.textContent).toBe('1');
       expect(view.div.textContent).toContain(
         source === 'archive' ? 'Arkivet frå kartlegging' : 'Éin kontakt ventar',
       );

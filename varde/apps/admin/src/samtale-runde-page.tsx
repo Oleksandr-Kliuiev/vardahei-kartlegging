@@ -8,9 +8,8 @@ import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { Tilstand } from './kunde-samtalar.js';
 import { follow, goTo, useTitle } from './nav.js';
-import { byNorsk } from './norsk.js';
+import { byNorsk, kortDag } from './norsk.js';
 import { ErrorMessage, useClients } from './queries.js';
-import { kortDag } from './runde-frist.js';
 import { RundeTopp, UtanRunde } from './runde-topp.js';
 import { LeggTilKundar } from './samtale-dialogar.js';
 import { Fordeling } from './samtale-felt.js';
@@ -301,17 +300,6 @@ function Kundar({
       )}
       {view && rows.length > 0 && (
         <div className="sm-verktoy">
-          <label className="sm-finn">
-            <span className="sr-only">Finn kunde</span>
-            <Icon name="sok" small />
-            <input
-              className="input"
-              type="search"
-              value={find}
-              placeholder="Finn kunde"
-              onChange={(e) => remember(e.target.value, filter)}
-            />
-          </label>
           <Seg
             label="Status"
             value={filter}
@@ -323,6 +311,17 @@ function Kundar({
             ]}
             onChange={(v) => remember(find, v)}
           />
+          <label className="sm-finn">
+            <span className="sr-only">Finn kunde</span>
+            <Icon name="sok" small />
+            <input
+              className="input"
+              type="search"
+              value={find}
+              placeholder="Finn kunde"
+              onChange={(e) => remember(e.target.value, filter)}
+            />
+          </label>
         </div>
       )}
       {view && rows.length > 0 && (

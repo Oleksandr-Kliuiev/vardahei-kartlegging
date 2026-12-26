@@ -294,8 +294,8 @@ it('writes days and times in Nynorsk on the 24-hour clock, whatever the browser 
   expect(longDate(`${year}-11-25`)).toBe('25. november');
   expect(longDate('2025-05-04')).toBe('4. mai 2025');
   expect(longDate(null)).toBe('');
-  expect(clock(new Date(2026, 10, 6, 21, 53))).toBe('21:53');
-  expect(clock(new Date(2026, 10, 6, 9, 5))).toBe('09:05');
+  expect(clock(new Date(2026, 10, 6, 21, 53))).toBe('21.53');
+  expect(clock(new Date(2026, 10, 6, 9, 5))).toBe('09.05');
 });
 
 it('takes today in the browser’s own time zone, not in UTC', () => {

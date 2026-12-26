@@ -108,8 +108,8 @@ export function SprakInnstilling() {
         <legend>Det du sjølv ser · berre for deg</legend>
         <VurderingBrytar />
         <p className="inn-hint">
-          Valet ditt blir lagra med ein gong. Det same valet finn du oppe til høgre på sider med
-          vurderingar. Ordet for nivået står alltid der: poenga kjem i tillegg.
+          Valet ditt blir lagra med ein gong. Du finn det òg under namnet ditt nedst i menyen. Ordet
+          for nivået står alltid der: poenga kjem i tillegg.
         </p>
       </fieldset>
     </form>

@@ -83,7 +83,7 @@ export function KundeTeknisk({ client, asked }: { client: string; asked: string 
       <ErrorMessage error={reviews.error} />
       {reviews.isPending && <p role="status">Hentar gjennomgangane …</p>}
       {reviews.data && !list.length && (
-        <div className="kort tp-tom">
+        <div className="kort tomt">
           <Icon name="teknisk" />
           <h3>Ingen teknisk gjennomgang enno</h3>
           <p>

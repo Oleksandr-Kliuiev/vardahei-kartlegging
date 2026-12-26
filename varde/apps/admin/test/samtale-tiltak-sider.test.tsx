@@ -186,7 +186,7 @@ describe('the actions of the conversations under «Funn» on the client page', (
     ]);
     expect([...open[0]!.querySelectorAll('.kst-meta')].map((p) => p.textContent)).toEqual([
       'Seminartema: Passord',
-      'Spørsmål 3 «E-post» · Haust 2026, 10.11.2026',
+      'Spørsmål 3 «E-post» · Haust 2026, 10. nov. 2026',
     ]);
     expect(open[0]!.querySelector('a')!.getAttribute('href')).toBe('/admin/samtalar/i1?q=N4');
     expect(open[1]!.querySelector('.status')!.getAttribute('data-to')).toBe(

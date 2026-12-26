@@ -61,6 +61,7 @@
   /* Skrift: Atkinson Hyperlegible Next (variabel 200–800) og Mono for kodar, initialar og tal.
      Filene kjem frå fonts.css (Fontsource kallar familien «… Variable»). */
   --font: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-kode: "Varde Kode", "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-mono: "Atkinson Hyperlegible Mono Variable", "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Rom, radius, djupn */

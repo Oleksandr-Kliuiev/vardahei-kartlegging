@@ -160,7 +160,9 @@ describe('«Førre gong» under the question (3.2)', () => {
   it('names the day and the rating; what the client said and the conclusion open under it', () => {
     view = card(N2, previous);
     const line = view.div.querySelector('details.sm-forre')!;
-    expect(line.querySelector('summary')?.textContent).toBe('Førre gong (04.05.2026):!Bør rettast');
+    expect(line.querySelector('summary')?.textContent).toBe(
+      'Førre gong (4. mai 2026):!Bør rettast',
+    );
     expect([...line.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
       'Kunden sa',
       'Konklusjon og tiltak',
@@ -174,7 +176,7 @@ describe('«Førre gong» under the question (3.2)', () => {
   it('a rating alone is a plain line; no answer then, or no previous conversation, is nothing', () => {
     view = card(N3, previous);
     expect(view.div.querySelector('p.sm-forre')?.textContent).toBe(
-      'Førre gong (04.05.2026):✕Må følgjast opp',
+      'Førre gong (4. mai 2026):✕Må følgjast opp',
     );
     expect(view.div.querySelector('details.sm-forre')).toBeNull();
     view.close();
@@ -250,7 +252,7 @@ describe('«Før og etter» (3.2)', () => {
     expect(groups[1]!.querySelector('li b')?.textContent).toBe('Privat e-post');
     expect(spoken(move)).toBe('frå Bør rettast til Må følgjast opp');
     expect(seen(move)).toBe('!Bør rettast → ✕Må følgjast opp');
-    expect(view.div.textContent).toContain('Samanlikna med samtalen 04.05.2026 i «Vår 2026»');
+    expect(view.div.textContent).toContain('Samanlikna med samtalen 4. mai 2026 i «Vår 2026»');
   });
 
   it('«Vis for kunden» hides the score, as on the rest of the summary', () => {
@@ -298,7 +300,7 @@ describe('«Før og etter» (3.2)', () => {
     view = mount(<ForEtterLinje list={list} />, true);
     // The arrow is for the eye; a screen reader hears «til».
     expect(view.div.textContent?.replace(/\s+/g, ' ')).toBe(
-      'Før og etter04.05.2026 → til 10.11.2026Poeng 58 → til 71 (+13)5 betre1 verre',
+      'Før og etter4. mai 2026 → til 10. nov. 2026Poeng 58 → til 71 (+13)5 betre1 verre',
     );
     expect(view.div.querySelector('[aria-hidden="true"]')?.textContent).toBe(' → ');
     view.close();
@@ -344,7 +346,7 @@ describe('Eitt språk: points or words and the set of words of the portal (2.28)
       'Ingen har ansvaret.',
     );
     expect(view.div.querySelector('.sm-forre summary')?.textContent).toBe(
-      'Førre gong (04.05.2026):!Gul',
+      'Førre gong (4. mai 2026):!Gul',
     );
   });
 
@@ -402,7 +404,7 @@ describe('Eitt språk: points or words and the set of words of the portal (2.28)
     );
     await settle();
     expect(view.div.textContent?.replace(/\s+/g, ' ')).toBe(
-      'Før og etter04.05.2026 → til 10.11.2026Må følgjast opp 3 → til 12 betre0 verre',
+      'Før og etter4. mai 2026 → til 10. nov. 2026Må følgjast opp 3 → til 12 betre0 verre',
     );
   });
 });

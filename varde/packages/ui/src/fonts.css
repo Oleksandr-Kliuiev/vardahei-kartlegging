@@ -2,3 +2,20 @@
    Latin-ext blir berre lasta når teksten treng teikn derifrå (unicode-range). */
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+
+/* Skrifta har berre null med skråstrek, og «2026» las ein som «2Ø26» (avgjort 23.12). Desse to filene har éin teikn kvar:
+   same nullen, same breidd, utan streken. Same familienamn, så dei gjeld overalt der skrifta er i bruk.
+   `no-inline`: CSP har font-src 'self', og ei lita fil blir elles lagd inn i stilarket. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable'; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url('./fonts/null-next.woff2?no-inline') format('woff2-variations'); unicode-range: U+0030;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono Variable'; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url('./fonts/null-mono.woff2?no-inline') format('woff2-variations'); unicode-range: U+0030;
+}
+/* Kodar, passord og lenkjer som ein les av og skriv inn: der må 0 og O sjå ulike ut, så streken blir verande. */
+@font-face {
+  font-family: 'Varde Kode'; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url('@fontsource-variable/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2-variations');
+}

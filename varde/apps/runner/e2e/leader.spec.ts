@@ -6,6 +6,13 @@ test('leader notice appears before first B question', async ({ page }) => {
   await draftAt(page, 'nn', { K0: 'ZZTEST', K1: 'leiar' }, 'B-intro');
   await expect(page.getByText(notice['notice.common.leader_not_anonymous'])).toBeVisible();
   await expect(page.locator('[data-question-id]')).toHaveCount(0);
+  // What a choice means stands under its name (from 17.10 to 23.12 a rule of @varde/ui put the two side by side).
+  for (const id of ['vidare', 'skip-leader']) {
+    const name = (await page.locator(`#${id} b`).boundingBox())!;
+    const meaning = (await page.locator(`#${id} > span`).first().boundingBox())!;
+    expect(meaning.y, id).toBeGreaterThanOrEqual(name.y + name.height);
+    expect(Math.abs(meaning.x - name.x), id).toBeLessThan(1);
+  }
   await page.locator('#vidare').click();
   await expect(
     page.locator(`#sp-${contentFor('nn').questions.find((q) => q.part === 'leader')!.id}`),

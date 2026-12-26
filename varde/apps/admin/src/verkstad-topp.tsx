@@ -1,5 +1,6 @@
 // The workshop's header (2.15): where you are, the version and its base, the save state, undo, the
 // language you write in, and the way to publishing; below it the messages that need a decision.
+import { klokke as clock } from './norsk.js';
 import { Icon } from './icons.js';
 import { useToast } from './shell.js';
 import { Seg } from './widgets.js';
@@ -10,9 +11,6 @@ import type { Lang } from './verkstad-model.js';
 import type { EditorVersion } from './survey-models.js';
 import { longDate } from './overview.js';
 import { Sletta } from './verkstad-sletta.js';
-
-const clock = (d: Date) =>
-  `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
 
 export function Lagrestatus({
   state,

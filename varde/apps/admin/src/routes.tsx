@@ -3,7 +3,9 @@
 // where its page is now, without a new history entry.
 import { lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { IdagPage } from './idag-page.js';
-import { replaceTo } from './nav.js';
+import { Icon } from './icons.js';
+import { Landskap } from './landskap.js';
+import { follow, replaceTo, useTitle } from './nav.js';
 import { PERSONVERN, PersonvernPage, personvernTab } from './personvern-page.js';
 import { useRounds } from './queries.js';
 import { sectionOf } from './shell.js';
@@ -48,13 +50,30 @@ export function pageOnDemand<Props extends object>(load: () => Promise<Component
       </section>
     );
   }
-  return lazy(async () => {
+  let ready: ComponentType<Props> | undefined;
+  const fetched = async () => (ready = await load());
+  const Later = lazy(async () => {
     try {
-      return { default: await load() };
+      return { default: await fetched() };
     } catch {
       return { default: Missing };
     }
   });
+  // A page that is here already is shown at once: React holds a fallback for 300 ms once it has been shown, also
+  // for a file that came long before. The choice stands for as long as the page does.
+  function OnDemand(props: Props) {
+    const [Page] = useState<ComponentType<Props>>(() => ready ?? Later);
+    return <Page {...props} />;
+  }
+  return Object.assign(OnDemand, { load: fetched });
+}
+/** The pointer is on a link: the file of its page is on the way before the press, so the page is there at once. */
+export function warm(href: string) {
+  const { pathname, search } = new URL(href, window.location.href);
+  const to = moved(pathname, search)?.split('?')[0] ?? pathname;
+  const page = AHEAD.find(([pattern]) => pattern.test(to))?.[1];
+  // Not there now (no connection): the page itself says so when it is opened.
+  void page?.load().catch(() => undefined);
 }
 
 const FindingsPage = pageOnDemand(async () => (await import('./funn-page.js')).FindingsPage);
@@ -79,6 +98,20 @@ const SjekklisterPage = pageOnDemand(
 const VerkstadPage = pageOnDemand(async () => (await import('./verkstad-page.js')).VerkstadPage);
 const SettingsPage = pageOnDemand(async () => (await import('./settings-page.js')).SettingsPage);
 const VurderingPage = pageOnDemand(async () => (await import('./vurdering-page.js')).VurderingPage);
+
+const AHEAD: readonly (readonly [RegExp, { load: () => Promise<unknown> }])[] = [
+  [/^\/admin\/clients$/, KundarPage],
+  [/^\/admin\/clients\/./, KundePage],
+  [/^\/admin\/rounds$/, RundarPage],
+  [/^\/admin\/rounds\/./, RundePage],
+  [/^\/admin\/samtalar\/runde\//, SamtaleRundePage],
+  [/^\/admin\/seminars/, SeminarPage],
+  [/^\/admin\/surveys(\/guidar)?$/, SurveysPage],
+  [/^\/admin\/surveys\/sjekklister$/, SjekklisterPage],
+  [/^\/admin\/surveys\/funn$/, FindingsPage],
+  [/^\/admin\/surveys\/[0-9a-f-]{36}$/i, VerkstadPage],
+  [/^\/admin\/settings$/, SettingsPage],
+];
 
 export interface Page {
   element: ReactNode;
@@ -251,8 +284,7 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   const seminar = match(path, `/admin/seminars(?:/${ID})?`);
-  // One seminar has its own heading and tab title, the topic, as a round and a client have.
-  if (seminar) return page(<SeminarPage id={seminar[1]} />, seminar[1] ? null : undefined);
+  if (seminar) return page(<SeminarPage id={seminar[1]} />, null);
   // Conversations (2.20) are a kind of round (2.36): one round has its own page with «Kundar» and «Resultat», as a
   // round of surveys has. One conversation and its summary write their own heading and fill the window (focus mode
   // of the concept); the referat is in the normal frame.
@@ -314,10 +346,21 @@ export function resolve(path: string, search: string): Page {
         doc: 'Korleis vi vurderer · Innstillingar',
       },
     );
-  return page(
-    <section className="del">
-      <p>Vel ein del i menyen.</p>
-    </section>,
-    { title: 'Sida finst ikkje' },
+  return page(<Borte />, null);
+}
+/** No page has this address: what may have happened, and the way on. */
+function Borte() {
+  useTitle('Sida finst ikkje');
+  return (
+    <>
+      <Landskap>
+        <h1>Sida finst ikkje</h1>
+        <p>Adressa er feil, eller det ho viste er sletta.</p>
+      </Landskap>
+      <a className="btn primary" href="/admin" onClick={(e) => follow(e, '/admin')}>
+        <Icon name="heim" small />
+        Til «I dag»
+      </a>
+    </>
   );
 }

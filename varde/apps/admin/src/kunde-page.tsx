@@ -116,7 +116,7 @@ export function KundePage({
   const tal = (text: string, n: ReactNode) =>
     n ? (
       <>
-        {text} <span className="fane-tal">{n}</span>
+        {text} <span className="tal">{n}</span>
       </>
     ) : (
       text

@@ -139,11 +139,45 @@ function artwork(round: boolean) {
   </g>`;
 }
 
+/** At night the land keeps `--lys` of its light (fjord.css). Each colour is mixed with black by itself: Safari does
+ * not draw a CSS `filter` on a part of an SVG, so there the hills stayed in daylight under the moon (23.12). */
+function dimmed(art: string): string {
+  const mix = (part: string) =>
+    part.replace(/#(?:[0-9a-f]{6}|fff)(?=")/gi, (c) => `color-mix(in srgb,${c} var(--lys),#000)`);
+  const cut = ['<linearGradient id="sea"', '<g id="stone">', '<g class="art">', '<g class="birds"'];
+  const [land, stone, view, sky] = cut.map((mark) => art.indexOf(mark)) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  return (
+    art.slice(0, land) +
+    mix(art.slice(land, stone)) +
+    art.slice(stone, view) +
+    mix(art.slice(view, sky)) +
+    art.slice(sky)
+  );
+}
+
+/** The picture as text, for a page the server draws itself (apps/api/src/home/fjord.ts). */
+export const fjordMarkup = (): string =>
+  dimmed(artwork(false))
+    .replace(/\n\s*/g, '\n')
+    .replace(/ xmlns="[^"]*"/, '');
+
+/** A browser from before 2023 would paint a mixed colour black: it gets the day's colours at night too. */
+const canMix = () =>
+  typeof CSS === 'undefined' ||
+  !CSS.supports ||
+  CSS.supports('color', 'color-mix(in srgb,#fff 50%,#000)');
+
 let serial = 0;
 /** Scope paint servers and <use> references to this instance, even during a page transition. */
 export function drawFjord(parent: SVGSVGElement, view: 'round' | 'survey'): SVGGElement {
   const prefix = `fjord-${++serial}-`;
-  const source = artwork(view === 'round')
+  const art = artwork(view === 'round');
+  const source = (canMix() ? dimmed(art) : art)
     .replaceAll('id="', 'id="' + prefix)
     .replaceAll('url(#', 'url(#' + prefix)
     .replaceAll('href="#', 'href="#' + prefix);

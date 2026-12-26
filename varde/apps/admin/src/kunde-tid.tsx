@@ -24,7 +24,23 @@ const two = (n: number) => String(n).padStart(2, '0');
 const localToday = (d = new Date()) =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-export function KundeTid({ client, history }: { client: string; history: ReactNode }) {
+export interface Komande {
+  key: string;
+  /** «2027-01-18» */
+  day: string;
+  row: ReactNode;
+}
+
+export function KundeTid({
+  client,
+  coming,
+  history,
+}: {
+  client: string;
+  /** Planned somewhere else (a seminar): it stands among what is planned here, by its day. */
+  coming: readonly Komande[];
+  history: ReactNode;
+}) {
   const query = useOpplegg(client);
   const queries = useQueryClient();
   const toast = useToast();
@@ -36,6 +52,11 @@ export function KundeTid({ client, history }: { client: string; history: ReactNo
   const refresh = () => queries.invalidateQueries({ queryKey: ['innsikt'] });
   // The page goes on without what is planned; the error stands here.
   const activities = query.data?.activities ?? [];
+  // What has no day comes last; what was planned here keeps its order.
+  const lines = [
+    ...activities.map((activity) => ({ day: activity.next ?? '9', activity })),
+    ...coming,
+  ].sort((a, b) => a.day.localeCompare(b.day));
   const saved = (said: string) => {
     // The dialog stands until the list is new, so the next change names the version this one gave.
     void refresh().then(() => {
@@ -73,12 +94,14 @@ export function KundeTid({ client, history }: { client: string; history: ReactNo
       </div>
       <ErrorMessage error={query.error ?? error} />
       <ol className="kort tid">
-        {query.data && !activities.length && (
+        {query.data && !activities.length && !coming.length && (
           <li className="tid-tom">
             Ingenting er planlagt. Varde minner om det du legg til, éin gong eller fast.
           </li>
         )}
-        {activities.map((a) => {
+        {lines.map((line) => {
+          if ('row' in line) return line.row;
+          const a = line.activity;
           const place = placeOf(a, client);
           const due = a.state === 'late' || a.state === 'soon' || a.state === 'open';
           const [cls, word] = STATE[a.state];
@@ -94,8 +117,8 @@ export function KundeTid({ client, history }: { client: string; history: ReactNo
                 <b>{a.title}</b>
                 <small>{factsOf(a)}</small>
               </div>
-              {a.state !== 'planned' && <span className={cls}>{word}</span>}
-              <div className="tid-knappar">
+              <div className="tid-ende">
+                {a.state !== 'planned' && <span className={cls}>{word}</span>}
                 {place && (due || a.state === 'going') && (
                   <a className="btn sm" href={place.to} onClick={(e) => follow(e, place.to)}>
                     {place.word}

@@ -5,6 +5,7 @@ import type { Question } from '@varde/schema/template/question';
 import type { TemplateContent } from '@varde/schema/template/template';
 import type { Lang } from '@varde/schema/template/texts';
 import { notice } from './i18n/notice.js';
+import { heil } from './heil.js';
 import { text, ui } from './i18n/ui.js';
 import { CairnMark, Icon } from './icons.js';
 import { ContactCard, VARDAHEI_CONTACT } from './contact.js';
@@ -32,9 +33,9 @@ export function LeaderScreen({
     <div class="skjerm mellom" data-step="B-intro">
       <div class="eyebrow anim">{ui(lang, 'leiarEyebrow')}</div>
       <h1 class="anim" tabIndex={-1}>
-        {text(version.leader_intro.title, lang)}
+        {heil(text(version.leader_intro.title, lang))}
       </h1>
-      <p class="anim">{text(version.leader_intro.text, lang)}</p>
+      <p class="anim">{heil(text(version.leader_intro.text, lang))}</p>
       <div class="aerleg anim">
         <Icon name="auge" />
         <p data-notice="leader">{notice(lang, 'notice.common.leader_not_anonymous')}</p>
@@ -156,7 +157,7 @@ export function ReviewScreen({
                 onClick={() => setOpen(open === k ? null : k)}
               >
                 <CairnMark />
-                <span>{g.title}</span>
+                <span>{heil(g.title)}</span>
                 <span class="tal">{ui(lang, 'svart', { a: answered, n: g.qs.length })}</span>
                 <span class="pil">
                   <Icon name="ned" small />
@@ -167,7 +168,7 @@ export function ReviewScreen({
                   <dl>
                     {g.qs.map((q) => (
                       <div>
-                        <dt>{text(q.texts.text, lang)}</dt>
+                        <dt>{heil(text(q.texts.text, lang))}</dt>
                         <dd>
                           <span>{answerText(q, answers, lang)}</span>
                           {!locked && (
