@@ -103,7 +103,12 @@ function Treng({
   });
   // The same page twice says nothing new. Of the client report the step says more: what is left to do with it.
   const page = (to: string | undefined) => to?.split('?')[0];
-  const next = step && { to: step.to, title: step.title, text: step.detail };
+  const next = step && {
+    to: step.to,
+    title: step.title,
+    text: step.detail,
+    act: { word: step.action, to: step.to },
+  };
   const same = rows.findIndex(
     (t) => step && (t.key === `opplegg:${step.activity}` || page(t.to) === page(step.to)),
   );
@@ -123,9 +128,9 @@ function Treng({
       <h2 id="status-treng">{rows.some((t) => t.nar === 0) ? 'Treng deg no' : 'Neste steg'}</h2>
       {rows.length ? (
         <ul className="kort ting-kort">
-          {rows.map((t) => (
+          {rows.map((t, i) => (
             <li key={t.key}>
-              <TingRad t={t} />
+              <TingRad t={t} first={i === 0} />
             </li>
           ))}
         </ul>

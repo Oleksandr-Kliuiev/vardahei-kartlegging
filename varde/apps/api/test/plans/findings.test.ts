@@ -169,6 +169,28 @@ describe('one list', () => {
   });
 });
 
+describe('the list of clients', () => {
+  it('says the same of a client as its own page: the assessment, and what is serious without a measure', async () => {
+    const all = async () => {
+      const r = await call('GET', '/api/admin/clients/work/standing');
+      expect(r.statusCode, r.body).toBe(200);
+      return r.json<{ id: string; zone: { zone: number } | null; urgent: number }[]>();
+    };
+    const serious = (v: View) =>
+      v.rows.filter((r) => r.kind !== 'theme' && r.level === 'kritisk' && !r.plan);
+    await doneReview(t, daco);
+    const own = await view(daco, '');
+    const before = await all();
+    const active = await f.prisma.client.count({ where: { kind: 'client', archived_at: null } });
+    expect(before).toHaveLength(active);
+    expect(before.find((c) => c.id === daco)!.urgent).toBe(serious(own).length);
+    // A number for the client, never who or what.
+    expect(Object.keys(before[0]!).sort()).toEqual(['id', 'urgent', 'zone']);
+    await take([measure(serious(own)[0]!)]);
+    expect((await all()).find((c) => c.id === daco)!.urgent).toBe(serious(own).length - 1);
+  });
+});
+
 describe('«Rapport»', () => {
   it('takes a finding in and out, and keeps what somebody wrote for it', async () => {
     const row = of(await view(), 'finding')[0]!;

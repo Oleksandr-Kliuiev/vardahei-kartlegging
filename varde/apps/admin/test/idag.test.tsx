@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
 import { IdagPage } from '../src/idag-page.js';
-import { byTime, todos } from '../src/idag-saker.js';
+import { byTime, todos, withQueues } from '../src/idag-saker.js';
 import type { Progress, Round } from '../src/models.js';
 import { coverage } from '../src/opne-rundar.js';
 import { daysTo } from '../src/overview.js';
@@ -38,7 +38,7 @@ it.each(['contacts', 'archive', 'error'])(
     try {
       await settle();
       const check = () => {
-        expect(view.div.textContent).not.toContain('Ingenting ventar');
+        expect(view.div.textContent).not.toMatch(/Ingenting ventar|Alt er gjort/);
         expect(view.div.querySelector('h1')?.textContent).toBe('I dag');
         expect(view.div.querySelector('.idag-ventar .tom')).toBeNull();
       };
@@ -209,8 +209,23 @@ describe('«I dag»', () => {
       ['Når det passar', 5],
     ]);
     expect(byTime(items.slice(3)).map((g) => g.name)).toEqual(['Når det passar']);
-    expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
-    expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
+    expect(items[0]!.text).toBe('3 svar i «Haust».');
+    expect(items[2]!.text).toBe('6 svar i «Haust».');
+    // Each has the button that does it (2.35).
+    expect(items.map((t) => t.act?.word)).toEqual([
+      'Steng eller flytt',
+      'Påminning',
+      'Påminning',
+      'Invitasjon',
+      'Les og send',
+      'Hald fram',
+      'Gå til runden',
+      'Sjå over',
+    ]);
+    expect(withQueues(items)[1]!.act).toEqual({
+      word: 'Påminning',
+      job: { type: 'message', kind: 'reminder', rc: 'done', queue: ['done', 'soon'] },
+    });
     // Past the deadline the card of the client opens, not the text of a reminder.
     expect(items[0]!.to).toBe('/admin/rounds/open/utsending?vald=late');
     expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
@@ -239,7 +254,7 @@ describe('«I dag»', () => {
     // Too few answers can never be sent, so that one is only news for a month.
     expect(list({ report_has_results: false })).toEqual([]);
   });
-  it('a report marked as sent leaves the list; a reminder marked as sent is named (2.18)', () => {
+  it('a report marked as sent leaves the list, and so does a deadline somebody is reminded of this week', () => {
     const sent = rounds.map((r) => ({
       ...r,
       round_clients: r.round_clients.map((rc) =>
@@ -259,9 +274,27 @@ describe('«I dag»', () => {
       now: NOW,
     });
     expect(items.map((t) => t.title)).not.toContain('Rapporten frå «Runde 2»');
-    expect(items.find((t) => t.key === 'frist:soon')!.text).toBe(
-      '6 svar så langt. Påminning sendt 16. oktober.',
-    );
+    expect(items.map((t) => t.key)).not.toContain('frist:soon');
+    expect(items.map((t) => t.key)).toContain('frist:late');
+    // A reminder from another month was for another deadline: it is named, and a new one is offered.
+    const old = todos({
+      rounds: [
+        {
+          ...rounds[0]!,
+          round_clients: [
+            rc('soon', 'Gasta', day(2), {
+              reminder_sent_at: new Date(NOW - 20 * 86_400_000).toISOString(),
+            }),
+          ],
+        },
+      ],
+      progress: new Map([answered('soon', 6)]),
+      surveys: [],
+      contacts: 0,
+      reminder: null,
+      now: NOW,
+    });
+    expect(old[0]!.text).toBe('6 svar i «Haust». Påminning sendt 27. september.');
   });
   it('names the next step in an open round: clients still closed, invitations nobody has answered', () => {
     const open = [
@@ -308,6 +341,26 @@ describe('«I dag»', () => {
     expect(list[0]!.to).toContain('kunde=check&tekst=invitasjon');
     expect(todos({ ...input, progress: new Map() })).toHaveLength(0);
   });
+  it('an open round nobody can answer any more is there to be ended, or no report comes', () => {
+    const list = (...status: string[]) =>
+      todos({
+        rounds: [
+          {
+            ...rounds[0]!,
+            round_clients: status.map((s, i) => rc(`x${i}`, `Kunde ${i}`, day(20), { status: s })),
+          },
+        ],
+        progress: new Map([answered('x0', 4), answered('x1', 4)]),
+        surveys: [],
+        contacts: 0,
+        reminder: null,
+        now: NOW,
+      });
+    expect(list('closed', 'closed').map((t) => [t.who, t.title, t.act?.word])).toEqual([
+      ['2 kundar', '«Haust» kan avsluttast', 'Gå til runden'],
+    ]);
+    expect(list('closed', 'open')).toEqual([]);
+  });
   it('an archive deadline comes first and has no link: the deletion is done outside Varde', () => {
     const [first] = todos({
       rounds: [],
@@ -350,7 +403,7 @@ describe('«I dag»', () => {
     const view = mount(<IdagPage />, true);
     await settle();
     await settle();
-    const links = [...view.div.querySelectorAll<HTMLAnchorElement>('a.ting')].map((a) =>
+    const links = [...view.div.querySelectorAll<HTMLAnchorElement>('a.ting-tekst')].map((a) =>
       a.getAttribute('href'),
     );
     expect(links).toContain('/admin/personvern/kontaktar');

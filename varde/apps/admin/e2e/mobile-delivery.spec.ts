@@ -40,7 +40,7 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   const next = page.getByRole('region', { name: 'Neste steg' });
   await expect(next).toContainText('Legg til det du veit om kunden');
   await capture(page, 'kunde');
-  await next.getByRole('link').click();
+  await next.getByRole('link', { name: /^Opne rapportbanken/ }).click();
   await page.locator('.dok-last input[type=file]').setInputFiles({
     name: 'Tiltaksplan med ei skanna side.pdf',
     mimeType: 'application/pdf',

@@ -217,10 +217,39 @@ it('«Tiltak» opens on what is late and counts the rest', async () => {
   expect(titles()).toEqual(['Del nettet i VLAN', 'Byt PC', 'Øv på phishing']);
 });
 
-it('«I dag» names a client once for what is late, and a status meeting within a week', () => {
+it('«I dag» names a client once for what is late and once for what is due, and a status meeting within a week', () => {
   expect(planTodos(overview).map((t) => [t.nar, t.who, t.title])).toEqual([
-    [0, 'Fjordhuset', '1 tiltak over fristen'],
+    [0, 'Fjordhuset', 'Del nettet i VLAN'],
     [1, 'Fjordhuset', 'Statusmøte måndag 28. desember'],
+  ]);
+  const [client] = overview.clients;
+  const due = (id: string, due_on: string | null) => ({ ...client!.pending[0]!, id, due_on });
+  const many = planTodos({
+    today: '2026-12-23',
+    clients: [
+      {
+        ...client!,
+        next_review_on: null,
+        pending: [
+          due('a', '2026-12-01'),
+          due('b', '2026-12-22'),
+          due('c', '2026-12-23'),
+          due('d', '2026-12-30'),
+          due('e', '2026-12-31'),
+          due('f', null),
+        ],
+      },
+    ],
+  });
+  expect(many.map((t) => [t.title, t.act])).toEqual([
+    [
+      '2 tiltak over fristen',
+      { word: 'Oppdater', job: { type: 'measure', client: client!.id, ids: ['a', 'b'] } },
+    ],
+    [
+      '2 tiltak med frist dei neste sju dagane',
+      { word: 'Oppdater', job: { type: 'measure', client: client!.id, ids: ['c', 'd'] } },
+    ],
   ]);
 });
 

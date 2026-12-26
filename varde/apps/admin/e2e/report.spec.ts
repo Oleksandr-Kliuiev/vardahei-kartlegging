@@ -63,7 +63,8 @@ test.describe('client report (5.1)', () => {
     await menu(page, 'I dag');
     const task = page
       .getByRole('region', { name: /^Når det passar/ })
-      .locator(`a[href^="${roundPath}/rapportar"]`);
+      .locator('.ting')
+      .filter({ has: page.locator(`a.ting-tekst[href^="${roundPath}/rapportar"]`) });
     await expect(task).toHaveCount(1);
     await expect(task).toContainText('Vurder om det trengst ei ny innsamling');
     await expect(task).not.toContainText('Les gjennom og send');

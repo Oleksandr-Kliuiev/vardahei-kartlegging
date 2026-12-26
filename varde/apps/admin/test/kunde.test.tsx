@@ -278,7 +278,7 @@ const card = (name: string) =>
     (d) => d.querySelector('h2')?.textContent === name,
   )!;
 const waiting = () =>
-  [...view!.div.querySelectorAll<HTMLAnchorElement>('.ting-kort a.ting')].map((a) => [
+  [...view!.div.querySelectorAll<HTMLAnchorElement>('.ting-kort a.ting-tekst')].map((a) => [
     a.querySelector('b')?.textContent?.trim(),
     a.getAttribute('href'),
   ]);

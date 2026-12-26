@@ -24,6 +24,7 @@ import {
   customerRoute,
 } from './nav.js';
 import { resolve } from './routes.js';
+import { Arbeid } from './arbeid.js';
 import { Nytt } from './nytt.js';
 import { Botnlinje, NewProvider, Palette, Sidebar, Toasts, sectionOf, useToast } from './shell.js';
 import './rom.css';
@@ -263,15 +264,17 @@ function Shell({ name }: { name: string | null }) {
             </div>
           )}
           <NewProvider value={make}>
-            <Suspense
-              fallback={
-                <p className="under" role="status">
-                  Hentar sida …
-                </p>
-              }
-            >
-              {page.element}
-            </Suspense>
+            <Arbeid where={path + search}>
+              <Suspense
+                fallback={
+                  <p className="under" role="status">
+                    Hentar sida …
+                  </p>
+                }
+              >
+                {page.element}
+              </Suspense>
+            </Arbeid>
           </NewProvider>
         </main>
       </div>

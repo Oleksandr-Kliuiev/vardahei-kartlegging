@@ -1,19 +1,28 @@
-// «Kundar» (2.17): the clients with their newest round, and a new client. A client opens its own
-// page with its rounds over time, reports, findings and seminars; name and head count change there.
+// «Kundar» (2.17, 2.35): who needs somebody, and a new client. A client opens its own page; its name and tags
+// change there.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ClientForm } from './clients-form.js';
-import { Monogram, Finn } from './rom-element.js';
+import { Finn } from './rom-element.js';
 import { Icon } from './icons.js';
 import { LeggTilFleire } from './kundar-bolk.js';
-import { Merkelappar, tagsOf } from './merkelappar.js';
+import {
+  ArkivListe,
+  kundeLinjer,
+  KundeTabell,
+  useStanding,
+  type Vis,
+  VIS,
+} from './kunde-tabell.js';
+import { tagsOf } from './merkelappar.js';
 import { flatNorsk } from './norsk.js';
-import type { Client, Round } from './models.js';
+import type { Round } from './models.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave, useAskedFor } from './nav.js';
-import { ErrorMessage, useClients, useRounds } from './queries.js';
-import { ROUND_STATUS } from './runde-page.js';
+import { goTo, mayLeave, useAskedFor, useTitle } from './nav.js';
+import { ErrorMessage, useClients } from './queries.js';
+import { useWork } from './ventar.js';
+import { Seg } from './widgets.js';
 import './bibliotek.css';
 import './kundar.css';
 
@@ -21,40 +30,19 @@ import './kundar.css';
 export const roundsOf = (rounds: Round[] | undefined, client: string) =>
   (rounds ?? []).filter((r) => r.round_clients.some((rc) => rc.client_id === client));
 
-function KundeRad({ client, rounds }: { client: Client; rounds: Round[] }) {
-  const to = `/admin/clients/${client.id}`;
-  const newest = rounds[0];
-  const rc = newest?.round_clients.find((c) => c.client_id === client.id);
-  const [status, chip] = rc ? (ROUND_STATUS[newest!.status] ?? ['Avslutta', 'chip']) : ['', ''];
-  const facts = [
-    rounds.length
-      ? `${rounds.length} ${rounds.length === 1 ? 'runde' : 'rundar'}`
-      : 'Ingen rundar enno',
-  ];
-  return (
-    <a className="rad-lenkje" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-profil">
-        <Monogram name={client.name} />
-        <span className="rad-hovud">
-          <b>{client.name}</b>
-          <small>{facts.join(' · ')}</small>
-          <Merkelappar tags={client.tags} />
-        </span>
-      </span>
-      <span className="rad-tal">
-        {newest && <small>{newest.name}</small>}
-        {status && <span className={chip}>{status}</span>}
-      </span>
-      <span className="rad-gaa" aria-hidden="true">
-        <Icon name="chev" small />
-      </span>
-    </a>
-  );
-}
+/** Nobody on the list is good news, and said as that. */
+const NONE: Record<Vis, string> = {
+  alle: 'Ingen kundar enno.',
+  treng: 'Ingen kundar treng deg no.',
+  sein: 'Ingenting er over tida hos nokon kunde.',
+  raud: 'Alle alvorlege funn har eit tiltak.',
+};
 
 export function KundarPage() {
-  const clients = useClients(),
-    rounds = useRounds();
+  useTitle('Kundar');
+  const clients = useClients();
+  const work = useWork();
+  const standing = useStanding();
   const queries = useQueryClient();
   const [making, setMaking] = useState<'ein' | 'fleire' | null>(null);
   useAskedFor(() => setMaking((now) => now ?? 'ein'));
@@ -64,6 +52,7 @@ export function KundarPage() {
   const [find, setFind] = useListState('client-search', '');
   const [askedTag, setTag] = useListState<string | null>('tag', null);
   const [askedArkiv, setArkiv] = useListState('archived', false);
+  const [vis, setVis] = useListState<Vis>('client-needs', 'alle');
   const everyone = clients.data ?? [];
   const arkiverte = everyone.filter((c) => c.archived_at !== null).length;
   // Archived clients (wave B) are kept, but out of the way: they show only when asked for. What the list
@@ -74,20 +63,21 @@ export function KundarPage() {
   const tag = askedTag !== null && tags.includes(askedTag) ? askedTag : null;
   const words = flatNorsk(find.trim());
   // What the eye should land on: the clients that match the search and the chosen tag.
-  const list = all.filter(
-    (c) => (tag === null || c.tags.includes(tag)) && flatNorsk(c.name).includes(words),
+  const found = kundeLinjer(
+    all.filter((c) => (tag === null || c.tags.includes(tag)) && flatNorsk(c.name).includes(words)),
+    work,
+    Array.isArray(standing.data) ? standing.data : undefined,
   );
-  const filtered = words !== '' || tag !== null;
+  // An archived client needs nothing: the archive is a plain list.
+  const need = arkiv ? 'alle' : vis;
+  const list = found.filter(VIS[need][1]);
+  const filtered = words !== '' || tag !== null || need !== 'alle';
+  // The order says who comes first, so the list waits for it instead of moving under the hand.
+  const ready = !!clients.data && (arkiv || (work.settled && (need !== 'raud' || !!standing.data)));
   return (
     <>
-      <div className="bib-topp">
-        <p className="bib-tal" role="status">
-          {!clients.data
-            ? 'Hentar kundar …'
-            : filtered
-              ? `${list.length} av ${all.length} ${all.length === 1 ? 'kunde' : 'kundar'}`
-              : `${all.length} ${all.length === 1 ? 'kunde' : 'kundar'}`}
-        </p>
+      <div className="sidetittel kundar-topp">
+        <h1>Kundar</h1>
         {making === null && (
           <div className="bib-topp-handlingar">
             <button type="button" className="btn" onClick={() => setMaking('fleire')}>
@@ -101,61 +91,6 @@ export function KundarPage() {
           </div>
         )}
       </div>
-      {(all.length > 1 || arkiverte > 0 || find !== '') && (
-        <div className="kundar-verktoy">
-          <Finn>
-            <input
-              className="input kundar-sok"
-              type="search"
-              placeholder="Finn kunde"
-              aria-label="Finn kunde"
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-            />
-          </Finn>
-          {tags.length > 0 && (
-            <div className="seg kval-merke" role="group" aria-label="Merkelappar">
-              <button type="button" aria-pressed={tag === null} onClick={() => setTag(null)}>
-                Alle
-              </button>
-              {tags.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={tag === t}
-                  onClick={() => setTag(tag === t ? null : t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-          {arkiverte > 0 && (
-            <div className="seg kval-merke" role="group" aria-label="Arkiv">
-              <button
-                type="button"
-                aria-pressed={!arkiv}
-                onClick={() => {
-                  setArkiv(false);
-                  setTag(null);
-                }}
-              >
-                Aktive
-              </button>
-              <button
-                type="button"
-                aria-pressed={arkiv}
-                onClick={() => {
-                  setArkiv(true);
-                  setTag(null);
-                }}
-              >
-                Arkiverte ({arkiverte})
-              </button>
-            </div>
-          )}
-        </div>
-      )}
       {making === 'ein' && (
         <section className="del rom-ny smal" aria-labelledby="ny-kunde">
           <h2 id="ny-kunde">Ny kunde</h2>
@@ -181,25 +116,109 @@ export function KundarPage() {
         </section>
       )}
       {making === 'fleire' && <LeggTilFleire known={everyone} onClose={() => setMaking(null)} />}
-      <ErrorMessage error={clients.error ?? rounds.error} />
-      <section className="del rad-liste" aria-label="Alle kundar">
-        <h2>{arkiv ? 'Arkiverte kundar' : filtered ? 'Søkjeresultat' : 'Alle kundar'}</h2>
-        {clients.data && list.length === 0 && (
-          <p className="under">
-            {all.length > 0
-              ? 'Ingen kundar passar. Prøv eit anna ord, eller vel «Alle».'
-              : arkiv
+      <ErrorMessage error={clients.error} />
+      {(work.failed.length > 0 || standing.isError) && (
+        <p role="alert">
+          Lista kan vere ufullstendig. {(work.failed[0]?.error ?? standing.error)?.message}{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => {
+              work.retry();
+              if (standing.isError) void standing.refetch();
+            }}
+          >
+            Prøv igjen
+          </button>
+        </p>
+      )}
+      {everyone.length > 0 && (
+        <div className="kundar-verktoy">
+          {!arkiv && (
+            <Seg
+              label="Vis kundar"
+              value={need}
+              onChange={setVis}
+              options={(Object.keys(VIS) as Vis[]).map((v) => {
+                const known = v === 'raud' ? !!standing.data : ready;
+                const n = known ? ` ${found.filter(VIS[v][1]).length}` : '';
+                return [v, `${VIS[v][0]}${n}`] as const;
+              })}
+            />
+          )}
+          {(all.length > 1 || arkiverte > 0 || find !== '') && (
+            <Finn>
+              <input
+                className="input kundar-sok"
+                type="search"
+                placeholder="Finn kunde"
+                aria-label="Finn kunde"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
+            </Finn>
+          )}
+          {tags.length > 0 && (
+            <div className="seg kval-merke" role="group" aria-label="Merkelappar">
+              <button type="button" aria-pressed={tag === null} onClick={() => setTag(null)}>
+                Alle
+              </button>
+              {tags.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={tag === t}
+                  onClick={() => setTag(tag === t ? null : t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+          {arkiverte > 0 && (
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                setArkiv(!arkiv);
+                setTag(null);
+              }}
+            >
+              {arkiv ? 'Vis aktive kundar' : `Arkiverte (${arkiverte})`}
+            </button>
+          )}
+        </div>
+      )}
+      <p className={filtered ? 'bib-tal' : 'sr-only'} role="status">
+        {!ready
+          ? 'Hentar kundar …'
+          : filtered
+            ? `${list.length} av ${all.length} ${all.length === 1 ? 'kunde' : 'kundar'}`
+            : `${all.length} ${all.length === 1 ? 'kunde' : 'kundar'}`}
+      </p>
+      <section aria-label={arkiv ? 'Arkiverte kundar' : 'Alle kundar'}>
+        <h2 className="sr-only">
+          {arkiv ? 'Arkiverte kundar' : filtered ? 'Søkjeresultat' : 'Alle kundar'}
+        </h2>
+        {!ready && !clients.error && !standing.isError && <p>Hentar kundane …</p>}
+        {ready && list.length === 0 && (
+          <p className="kort tom">
+            {all.length === 0
+              ? arkiv
                 ? 'Ingen arkiverte kundar.'
-                : 'Ingen kundar enno. Legg til den første med «Ny kunde».'}
+                : 'Ingen kundar enno. Legg til den første med «Ny kunde».'
+              : need !== 'alle' && !words && tag === null
+                ? NONE[need]
+                : 'Ingen kundar passar. Prøv eit anna ord, eller vel «Alle».'}
           </p>
         )}
-        <ul>
-          {list.map((c) => (
-            <li key={c.id}>
-              <KundeRad client={c} rounds={roundsOf(rounds.data, c.id)} />
-            </li>
+        {ready &&
+          list.length > 0 &&
+          (arkiv ? (
+            <ArkivListe clients={list.map((l) => l.client)} />
+          ) : (
+            <KundeTabell rows={list} known={!!standing.data} />
           ))}
-        </ul>
       </section>
     </>
   );

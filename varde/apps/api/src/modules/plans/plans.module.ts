@@ -4,7 +4,7 @@ import { InsightModule } from '../insight/insight.module.js';
 import { ActivitiesController, ClientActivitiesController } from './activities.controller.js';
 import { ActivitiesService } from './activities.service.js';
 import { CheckLists } from './check-lists.service.js';
-import { FindingsController } from './findings.controller.js';
+import { FindingsController, StandingController } from './findings.controller.js';
 import { FindingsService } from './findings.service.js';
 import { MeasuresService } from './measures.service.js';
 import { PlanController, PlansController } from './plan.controller.js';
@@ -27,6 +27,7 @@ import { TechService } from './tech.service.js';
     MeasuresService,
   ],
   controllers: [
+    StandingController,
     FindingsController,
     TechController,
     CheckListsController,

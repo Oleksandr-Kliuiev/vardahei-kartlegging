@@ -1,17 +1,18 @@
 /* The work panel: from the right on a wide screen, from the bottom on a phone. */
 .panel-slor { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--graa-950) 38%, transparent); }
 .panel { position: absolute; inset: 0 0 0 auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(480px, 100%); background: var(--surface); box-shadow: var(--shadow-3); outline: none; }
+.panel.vid { width: min(640px, 100%); }
 .panel-topp { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 10px; }
 .panel-topp h2 { margin: 0; padding-top: 4px; font-size: 21px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
-.panel-innhald { position: relative; display: grid; align-content: start; gap: 14px; padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.panel-innhald { position: relative; display: grid; grid-auto-rows: max-content; align-content: start; gap: 14px; padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
 .panel-innhald > p { margin: 0; }
 .panel-fot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
-  .panel { animation: panel-inn var(--t-base) var(--ease-inn); }
+  .panel:not(.still) { animation: panel-inn var(--t-base) var(--ease-inn); }
 }
 @keyframes panel-inn { from { transform: translateX(32px); opacity: 0; } }
 @media (max-width: 700px) {
-  .panel { inset: max(36px, env(safe-area-inset-top, 0px)) 0 0; width: 100%; border-radius: 20px 20px 0 0; }
+  .panel, .panel.vid { inset: max(36px, env(safe-area-inset-top, 0px)) 0 0; width: 100%; border-radius: 20px 20px 0 0; }
   @keyframes panel-inn { from { transform: translateY(32px); opacity: 0; } }
 }
 

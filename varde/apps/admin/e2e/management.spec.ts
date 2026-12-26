@@ -45,10 +45,7 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await expect(customer.getByRole('button', { name: 'Opne', exact: true })).toHaveCount(0);
   // The client's own page lists the round on its timeline.
   await menu(page, 'Kundar');
-  await page
-    .locator('a.rad-lenkje')
-    .filter({ has: page.locator('.rad-hovud b', { hasText: name }) })
-    .click();
+  await page.getByRole('table', { name: 'Kundar' }).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Planlagt og gjort' }).getByRole('link', { name: roundName }),

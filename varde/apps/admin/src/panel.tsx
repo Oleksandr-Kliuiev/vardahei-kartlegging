@@ -13,6 +13,10 @@ export function Panel(p: {
   busy?: boolean;
   children: ReactNode;
   footer?: ReactNode;
+  /** A document is read in it: as wide as a page is comfortable. */
+  wide?: boolean;
+  /** Goes on from another panel: it stands where that one stood. */
+  still?: boolean;
 }) {
   const id = useId();
   const { busy = false, onClose } = p;
@@ -34,7 +38,7 @@ export function Panel(p: {
       }}
     >
       <div
-        className="panel"
+        className={['panel', p.wide && 'vid', p.still && 'still'].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

@@ -166,8 +166,9 @@ const rows = () =>
   [...region('Til kunden').querySelectorAll<HTMLElement>('.dok-liste > li')].map((li) => [
     li.querySelector('.dok-kva')!.textContent,
     li.querySelector('.chip')?.textContent ?? null,
-    li.querySelector('a')!.textContent,
-    li.querySelector('a')!.getAttribute('href'),
+    li.querySelector('a, button')!.textContent,
+    // What is read and sent in the panel has no address here (2.35).
+    li.querySelector('a')?.getAttribute('href') ?? 'panel',
   ]);
 
 describe('«Samtalar» in one language (2.28)', () => {
@@ -280,7 +281,7 @@ describe('«Til kunden» (2.28)', () => {
         'Rapport frå runden' + 'Runde 2 IT-tryggleik · avslutta 9. desember',
         null,
         'Les og send',
-        '/admin/rounds/r2/rapportar/rc-r2',
+        'panel',
       ],
       [
         'Samtalereferat' + 'Haust 2026 · 9. desember · 24 av 27 vurderte',
@@ -308,7 +309,7 @@ describe('«Til kunden» (2.28)', () => {
       ],
     ]);
     // Each button says what it opens; and a short list needs no filter.
-    const links = [...region('Til kunden').querySelectorAll('.dok-liste a')];
+    const links = [...region('Til kunden').querySelectorAll('.dok-liste :is(a, button)')];
     expect(links[1]!.getAttribute('aria-label')).toBe(
       'Les og send: rapport frå runden, Runde 2 IT-tryggleik · avslutta 9. desember',
     );

@@ -43,7 +43,7 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
       surveys: '.bib-kort',
       'surveys/funn': '.regel-rad',
       rounds: '.rad-lenkje',
-      clients: '.rad-lenkje',
+      clients: '.kundetabell-rad',
       settings: '#inn-tittel',
       'personvern/sletting': '.sletting-forhand',
       seminars: 'main .sem-kontaktar',

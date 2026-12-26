@@ -188,7 +188,7 @@ export function resolve(path: string, search: string): Page {
     return page(<FlyttRunde kind="resultat" />, { title: 'Flyttar …' });
   const report = match(path, `/admin/reports(?:/${ID})?`);
   if (report) return page(<FlyttRunde kind="rapportar" rc={report[1]} />, { title: 'Flyttar …' });
-  if (path === '/admin') return page(<IdagPage />, null);
+  if (path === '/admin') return page(<IdagPage search={search} />, null);
   if (path === '/admin/surveys')
     return page(
       <>
@@ -234,7 +234,7 @@ export function resolve(path: string, search: string): Page {
       <RundePage key={round[1]} id={round[1]!} tab={round[2]} rc={round[3]} search={search} />,
       null,
     );
-  if (path === '/admin/clients') return page(<KundarPage />);
+  if (path === '/admin/clients') return page(<KundarPage />, null);
   if (path === '/admin/tiltak') return page(<TiltakPage />);
   // Deep links to the client's overview, findings, conversations, reviews, report, plan and documents.
   const client = match(

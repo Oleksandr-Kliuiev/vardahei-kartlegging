@@ -26,6 +26,9 @@ interface Tech {
   priority: Priority;
   same: string;
 }
+type Scored = Awaited<ReturnType<InsightService['surveys']>>[number];
+/** Clients read at the same time for the list of all. */
+const AT_ONCE = 4;
 const EXCERPT = 240;
 const clip = (t: string) => {
   const line = t.trim().replace(/\s+/g, ' ');
@@ -40,6 +43,34 @@ export class FindingsService {
     private readonly insight: InsightService,
     private readonly reports: ReportStore,
   ) {}
+
+  /** How every active client stands (2.35, «Kundar»): the latest assessment, and how many serious findings
+   * have no measure. The same reading as the client's own page, so the two never say different things. */
+  async standing() {
+    const clients = await this.prisma.client.findMany({
+      where: { kind: 'client', archived_at: null },
+      select: { id: true },
+      orderBy: { name: 'asc' },
+    });
+    const out: { id: string; zone: Scored['zone'] | null; urgent: number }[] = [];
+    // A few at a time: each is a handful of queries, and the list is read while others work.
+    for (let i = 0; i < clients.length; i += AT_ONCE)
+      out.push(
+        ...(await Promise.all(
+          clients.slice(i, i + AT_ONCE).map(async ({ id }) => {
+            const { rounds, rows } = await this.view(id);
+            return {
+              id,
+              // A survey without a score says nothing of how the client stands.
+              zone: rounds.find((r) => r.zone.zone !== null)?.zone ?? null,
+              urgent: rows.filter((r) => r.kind !== 'theme' && r.level === 'kritisk' && !r.plan)
+                .length,
+            };
+          }),
+        )),
+      );
+    return out;
+  }
 
   async view(id: string, round?: string) {
     const client = await this.reports.client(id);

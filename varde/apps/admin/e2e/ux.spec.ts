@@ -123,7 +123,7 @@ test('back restores the list search and logo opens the task list', async ({ page
   await menu(page, 'Kundar');
   const field = page.getByLabel('Finn kunde', { exact: true });
   await field.fill('Syntetisk');
-  await page.locator('a.rad-lenkje').first().click();
+  await page.locator('.kt-namn a').first().click();
   await expect(field).toHaveCount(0);
   await page.goBack();
   await expect(field).toHaveValue('Syntetisk');

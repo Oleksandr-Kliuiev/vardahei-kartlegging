@@ -4,6 +4,8 @@
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
+import { useArbeid } from './arbeid.js';
+import type { Job } from './idag-saker.js';
 import { nextStep } from './neste-steg.js';
 import { Seg } from './widgets.js';
 import { shortDay } from './innsikt-models.js';
@@ -30,6 +32,8 @@ interface Dok {
   /** Not sent and not waiting either: a calm word instead of «Ikkje sendt», not counted. */
   quiet?: string | undefined;
   to: string;
+  /** Read and sent from here, in the panel (2.35). */
+  job?: Job;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -67,6 +71,7 @@ function roundDocs(rounds: readonly Round[], client: string): Dok[] {
         sent,
         quiet,
         to: `/admin/rounds/${r.id}/rapportar/${rc.id}`,
+        ...(waiting ? { job: { type: 'report' as const, round: r.id, rc: rc.id } } : {}),
       },
     ];
   });
@@ -100,6 +105,7 @@ function Rad({
   word,
   open,
   to,
+  job,
 }: {
   title: string;
   under: string;
@@ -108,7 +114,10 @@ function Rad({
   word: string | null;
   open: string;
   to: string;
+  job?: Job | undefined;
 }) {
+  const arbeid = useArbeid();
+  const btn = { className: 'btn sm', 'aria-label': `${open}: ${title.toLowerCase()}, ${under}` };
   return (
     <li>
       <div className="dok-kva">
@@ -117,14 +126,15 @@ function Rad({
       </div>
       <div className="dok-handling">
         {word && <span className={chip}>{word}</span>}
-        <a
-          className="btn sm"
-          href={to}
-          aria-label={`${open}: ${title.toLowerCase()}, ${under}`}
-          onClick={(e) => follow(e, to)}
-        >
-          {open}
-        </a>
+        {job ? (
+          <button {...btn} type="button" onClick={(e) => arbeid.open(job, e.currentTarget)}>
+            {open}
+          </button>
+        ) : (
+          <a {...btn} href={to} onClick={(e) => follow(e, to)}>
+            {open}
+          </a>
+        )}
       </div>
     </li>
   );
@@ -297,6 +307,7 @@ export function TilKunden(props: DeliveryProps) {
             word={d.sent ? sentText(d.sent) : (d.quiet ?? null)}
             open={d.sent || d.quiet ? 'Opne' : 'Les og send'}
             to={d.to}
+            job={d.job}
           />
         ))}
       </ul>

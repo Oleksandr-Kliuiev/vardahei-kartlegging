@@ -109,7 +109,17 @@ describe('admin shell', () => {
         (link as HTMLAnchorElement).click();
       });
       expect(window.location.pathname).toBe(link.getAttribute('href'));
-      expect(view.div.querySelector('h1')?.textContent).toMatch(new RegExp(`^${link.textContent}`));
+      const heading = () =>
+        expect(view!.div.querySelector('h1')?.textContent).toMatch(
+          new RegExp(`^${link.textContent}`),
+        );
+      // «Kundar» has its buttons beside its own heading, which comes with its file.
+      if (link.textContent === 'Kundar')
+        await vi.waitFor(async () => {
+          await settle();
+          heading();
+        });
+      else heading();
       expect(link.getAttribute('aria-current')).toBe('page');
     }
     act(() => {

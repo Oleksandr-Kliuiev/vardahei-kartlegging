@@ -14,6 +14,9 @@ interface Activity {
   next: string | null;
   state: string;
   by_hand: boolean;
+  last_on: string | null;
+  next_on: string | null;
+  planned_on: string;
   every_months: number | null;
   template: { key: string } | null;
   version: string;
@@ -92,6 +95,33 @@ it('is changed, marked by hand, paused and taken away, each against the version 
   );
   expect(gone.statusCode).toBe(200);
   expect((await view(a)).activities).toEqual([]);
+});
+
+it('«Gjort i dag» taken back is the plan that was there: the day, and when it was planned', async () => {
+  await add([a], { kind: 'anna', title: 'Øving', every_months: 6, next_on: addMonths(today(), 1) });
+  const [made] = (await view(a)).activities;
+  const id = made!.id;
+  // Planned some time ago.
+  const planned_on = addMonths(today(), -2);
+  await t.prisma.clientActivity.update({
+    where: { id },
+    data: { planned_on: new Date(`${planned_on}T00:00:00Z`) },
+  });
+  const put = (version: string, body: object) =>
+    t.call('PUT', url(a, `/${id}`), { version, ...body });
+  const [was] = (await view(a)).activities;
+  const done = await put(was!.version, { last_on: today(), next_on: null });
+  const { version } = done.json<{ version: string }>();
+  expect((await view(a)).activities[0]).toMatchObject({ next: addMonths(today(), 6) });
+  expect((await put(version, { planned_on: addMonths(today(), 1) })).statusCode).toBe(400);
+  const back = await put(version, {
+    last_on: was!.last_on,
+    next_on: was!.next_on,
+    planned_on: was!.planned_on,
+  });
+  expect(back.statusCode, back.body).toBe(200);
+  const [now] = (await view(a)).activities;
+  expect({ ...now, version: '' }).toEqual({ ...was, version: '' });
 });
 
 it('a survey that is chosen belongs to a round only', async () => {

@@ -48,7 +48,8 @@ export async function profil(page: Page) {
 export async function menu(page: Page, label: string) {
   await page
     .getByRole('navigation', { name: 'Hovudmeny' })
-    .getByRole('link', { name: label, exact: true })
+    // «I dag» also says how much waits, when that is known.
+    .getByRole('link', label === 'I dag' ? { name: /^I dag/ } : { name: label, exact: true })
     .click();
 }
 /** The page of one round, opened from «Rundar» (2.17); `tab` is one of its four views. */

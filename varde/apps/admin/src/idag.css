@@ -7,11 +7,25 @@
 .sein > .idag-tal { color: inherit; }
 .ting-kort { margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .ting-kort li + li { border-top: 1px solid var(--line); }
-.ting-kort .ting { padding: 11px 14px; border: 0; border-radius: 0; }
-.ting-kort a.ting:focus-visible { outline-offset: -3px; border-radius: 12px; }
-.ting-kort .ting-tekst b { font-weight: 600; }
-.ting-kort .ting-ikon { background: var(--accent-soft); color: var(--accent-text); }
-.ting-kort .ting-ikon.sein { background: var(--danger-bg); color: var(--danger-fg); }
+.ting { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 14px; }
+.ting:hover { background: var(--surface-hover); }
+.ting-ikon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.ting-ikon.sein { background: var(--danger-bg); color: var(--danger-fg); }
+.ting-tekst { display: grid; gap: 1px; min-width: 0; padding: 2px 0; color: var(--ink); text-decoration: none; }
+.ting-tekst b { color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
+.ting-tekst small { color: var(--ink-muted); font-size: 13.5px; overflow-wrap: anywhere; }
+/* The line leads to its page wherever it is pressed; the button lies over it. */
+a.ting-tekst::after { content: ""; position: absolute; inset: 0; }
+a.ting-tekst:hover b { text-decoration: underline; text-underline-offset: 3px; }
+a.ting-tekst:focus-visible { outline: none; }
+a.ting-tekst:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+.ting > .btn { position: relative; z-index: 1; min-height: 40px; padding-inline: 14px; font-size: 14.5px; }
 .ting-skilje { color: var(--ink-muted); font-weight: 400; }
 .idag-feil { margin-bottom: 16px; }
+.idag-vis { margin-bottom: 18px; }
 @media (max-width: 1000px) { .idag { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 700px) {
+  .ting { padding: 11px 12px; }
+  .ting:has(> .btn) { grid-template-columns: 34px minmax(0, 1fr); }
+  .ting > .btn { grid-column: 2; justify-self: start; min-height: 44px; margin-top: 4px; }
+}

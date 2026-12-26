@@ -41,7 +41,12 @@ export interface Activity {
   next: string | null;
   state: ActivityState;
 }
-export type ClientActivity = Activity & { note: string; version: string };
+export type ClientActivity = Activity & {
+  note: string;
+  version: string;
+  /** The day it was planned: what happened before it does not count for it. */
+  planned_on?: string;
+};
 export interface Opplegg {
   activities: ClientActivity[];
   /** Done without being planned. */
@@ -78,7 +83,7 @@ export const factsOf = (a: Activity) =>
     .filter(Boolean)
     .join(' · ');
 
-const MONTHS = [
+export const MONTHS = [
   'januar',
   'februar',
   'mars',

@@ -20,6 +20,17 @@ import { FindingsService } from './findings.service.js';
 import { MeasuresInput, MeasuresService } from './measures.service.js';
 import { parse } from './tech-input.js';
 
+/** How every client stands, for the list of clients (2.35). */
+@Controller('api/admin/clients/work/standing')
+@UseGuards(AdminSessionGuard)
+export class StandingController {
+  constructor(private readonly findings: FindingsService) {}
+  @Get()
+  standing() {
+    return this.findings.standing();
+  }
+}
+
 @Controller('api/admin/clients/:id/findings')
 @UseGuards(AdminSessionGuard)
 export class FindingsController {

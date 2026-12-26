@@ -1,0 +1,35 @@
+/* The clients as a table (2.35). The name's link takes the whole row. */
+.kundetabell { overflow: hidden; }
+.kundetabell > div { display: grid; grid-template-columns: minmax(0, 1.25fr) 138px minmax(0, 1.5fr) 128px 128px; align-items: center; gap: 4px 16px; padding: 11px 16px; }
+.kundetabell > div + div { border-top: 1px solid var(--line); }
+.kundetabell-hovud { font-size: 13.5px; color: var(--ink-muted); }
+.kundetabell-rad { position: relative; min-height: 52px; }
+.kundetabell-rad:hover { background: var(--surface-hover); }
+.kundetabell small { font-size: 13.5px; color: var(--ink-muted); }
+.kt-namn { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.kt-namn a { color: var(--ink-strong); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.kt-namn a::after { content: ""; position: absolute; inset: 0; }
+.kt-namn a:focus-visible { outline: none; }
+.kt-namn a:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+.kundetabell-rad:hover .kt-namn a { text-decoration: underline; text-underline-offset: 3px; }
+.kt-treng { overflow-wrap: anywhere; }
+.kt-treng small { white-space: nowrap; }
+.kt-treng .sein { color: var(--danger-fg); font-weight: 600; }
+.kt-fram { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kt-strek { display: inline-block; width: 66px; height: 7px; margin-inline-end: 8px; border-radius: 4px; background: var(--bg-sunken); overflow: hidden; vertical-align: middle; }
+.kt-strek i { display: block; height: 100%; background: var(--accent); }
+.kt-neste small { display: block; }
+.kunde-arkivliste { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.kunde-arkivliste > li { padding: 13px 16px; }
+.kunde-arkivliste > li + li { border-top: 1px solid var(--line); }
+@media (max-width: 1100px) {
+  .kundetabell > div { grid-template-columns: minmax(0, 1.2fr) 134px minmax(0, 1.4fr) 124px; }
+  .kundetabell > div > :last-child { display: none; }
+}
+@media (max-width: 700px) {
+  .kundetabell-hovud { display: none !important; }
+  .kundetabell > div { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; }
+  .kundetabell-hovud + div { border-top: 0; }
+  .kt-treng { grid-column: 1 / -1; grid-row: 2; }
+  .kundetabell .kt-fram { display: none; }
+}

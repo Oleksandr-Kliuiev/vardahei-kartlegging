@@ -34,7 +34,13 @@ export const AddActivities = z.strictObject({
 });
 export type AddActivities = z.infer<typeof AddActivities>;
 export const SaveActivity = z
-  .strictObject({ ...fields, paused: z.boolean(), last_on: day.nullable() })
+  .strictObject({
+    ...fields,
+    paused: z.boolean(),
+    last_on: day.nullable(),
+    /** Given back by «Angre» (2.35): the plan is the one that was there, not a new one from today. */
+    planned_on: day,
+  })
   .partial()
   .extend({ version: z.iso.datetime() });
 export type SaveActivity = z.infer<typeof SaveActivity>;

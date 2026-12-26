@@ -183,7 +183,12 @@ export class ActivitiesService {
     const facts = await this.facts([...new Set(rows.map((r) => r.client_id))]);
     const now = today();
     return rows
-      .map((a) => ({ ...this.shape(a, facts.get(a.client_id) ?? [], now), client: a.client }))
+      .map((a) => ({
+        ...this.shape(a, facts.get(a.client_id) ?? [], now),
+        // What «Gjort i dag» on the common list names (2.35).
+        version: a.updated_at.toISOString(),
+        client: a.client,
+      }))
       .filter((a) => a.next !== null && a.state !== 'going')
       .sort((a, b) => a.next!.localeCompare(b.next!) || a.client.name.localeCompare(b.client.name));
   }
@@ -257,10 +262,12 @@ export class ActivitiesService {
   }
 
   async save(client: string, id: string, input: SaveActivity, actor: Actor) {
-    const { version, template, next_on, last_on, ...rest } = input;
+    const { version, template, next_on, last_on, planned_on, ...rest } = input;
     await this.template(template);
     if (last_on && last_on > today())
       throw new BadRequestException('Dagen det vart gjort, kan ikkje vere fram i tid.');
+    if (planned_on && planned_on > today())
+      throw new BadRequestException('Dagen det vart planlagt, kan ikkje vere fram i tid.');
     const at = await this.prisma.$transaction(async (tx) => {
       const row = await this.row(tx, client, id, version);
       const kind = input.kind ?? row.kind;
@@ -280,6 +287,7 @@ export class ActivitiesService {
           ...(next_on === undefined || next_on === dayOf(row.next_on)
             ? {}
             : { next_on: toDay(next_on), ...(next_on ? { planned_on: toDay(today())! } : {}) }),
+          ...(planned_on ? { planned_on: toDay(planned_on)! } : {}),
           ...(last_on === undefined ? {} : { last_on: toDay(last_on) }),
           updated_at: at,
           updated_by: actor.name,

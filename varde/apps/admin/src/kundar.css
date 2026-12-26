@@ -44,8 +44,12 @@
 .runde-versjon select { font-weight: 400; min-height: 40px; width: 100%; }
 
 /* Kundelista: søk og filter over lista, merkelappane i rada. */
-.kundar-verktoy { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-.kundar-sok { flex: 1 1 220px; max-width: 420px; min-width: 0; min-height: 40px; }
+.kundar-topp { align-items: center; }
+.kundar-verktoy { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.kundar-verktoy > .seg:first-child { flex: 0 1 auto; }
+.kundar-verktoy .finn-felt { flex: 1 1 180px; max-width: 280px; }
+@media (max-width: 700px) { .kundar-verktoy .finn-felt { flex-basis: 100%; max-width: none; } }
+.kundar-sok { width: 100%; min-width: 0; min-height: 42px; }
 .rad-hovud .merkelappar { margin-top: 4px; }
 
 /* «Legg til fleire kundar» og grunngjevinga ved sletting: felta står over kvarandre, ikkje på rad

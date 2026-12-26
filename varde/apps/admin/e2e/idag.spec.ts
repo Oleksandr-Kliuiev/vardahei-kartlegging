@@ -33,7 +33,7 @@ test('a deadline checks the invitation first, then offers the reminder after it 
   const rc = round_client_ids[0]!;
   await page.reload();
   const invitation = page.locator(
-    `a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}&tekst=invitasjon"]`,
+    `a.ting-tekst[href="/admin/rounds/${id}/utsending?kunde=${rc}&tekst=invitasjon"]`,
   );
   const original = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
@@ -57,9 +57,9 @@ test('a deadline checks the invitation first, then offers the reminder after it 
     .click();
   await expect(company.locator('.sendt-ja')).toContainText('Sendt');
   await menu(page, 'I dag');
-  const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
+  const item = page.locator(`a.ting-tekst[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
   await expect(item).toContainText(/Syntetisk admin kunde · Fristen er \S+dag \d+\. /);
-  await expect(item).toContainText(/\d+ svar så langt\. Hent påminning og send ho til leiaren\./);
+  await expect(item).toContainText(/\d+ svar i «.+»\./);
   await item.click();
   await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/utsending\\?kunde=${rc}$`));
   const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });
@@ -79,7 +79,7 @@ test('«Hald fram» opens the survey on the question where the work stopped', as
   await menu(page, 'I dag');
   const hald = page.getByRole('region', { name: 'Hald fram' });
   await expect(hald).toContainText('Du var på R');
-  await hald.getByRole('link').click();
+  await hald.getByRole('link', { name: /^Hald fram: / }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/surveys/${v.id}$`));
   await expect(page.locator('.vk-sti [data-sel="R"]')).toHaveAttribute('aria-current', 'true');
 });

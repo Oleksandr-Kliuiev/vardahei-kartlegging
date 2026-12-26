@@ -151,8 +151,8 @@ it('the same survey due for several clients is one round and one line of «I dag
   expect(
     comingTodos(list, new Date('2026-12-23T08:00:00Z')).map((t) => [t.who, t.title, t.to]),
   ).toEqual([
-    ['2 kundar', 'Undersøking blant tilsette', '/admin/tiltak'],
-    ['Kunde d', 'Undersøking blant tilsette', '/admin/clients/d'],
+    ['2 kundar', 'Tid for undersøking blant tilsette', '/admin?vis=kjem'],
+    ['Kunde d', 'Tid for undersøking blant tilsette', '/admin/clients/d'],
     ['Kunde e', 'Øving', '/admin/clients/e'],
   ]);
 });

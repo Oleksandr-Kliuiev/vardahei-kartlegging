@@ -19,6 +19,7 @@ import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
 import { useInterviewRounds } from './samtale-models.js';
 import { useClients, useRounds, useSurveys } from './queries.js';
+import { VentarTal } from './ventar-tal.js';
 import { holdFocus } from './widgets.js';
 
 export interface Section {
@@ -56,7 +57,6 @@ export const SECTIONS: Section[] = [
     url: '/admin/clients',
     label: 'Kundar',
     icon: 'bygg',
-    intro: 'Opne ein kunde for rundane, utviklinga over tid, rapportar og seminar.',
     sub: true,
   },
   {
@@ -301,6 +301,7 @@ export function Sidebar({
             >
               <Icon name={s.icon} />
               <span>{s.label}</span>
+              {s.url === '/admin' && <VentarTal />}
             </a>
           </Fragment>
         ))}
@@ -337,6 +338,7 @@ export function Botnlinje({
       >
         <Icon name={s.icon} />
         <span>{s.label}</span>
+        {url === '/admin' && <VentarTal />}
       </a>
     );
   };
