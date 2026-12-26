@@ -68,11 +68,12 @@ export interface SheetView {
     line: string;
     good: string | null;
     rows: { what: string; before: string; now: string; before_when: string; word: string }[];
-    points: { title: string; became: string; now: string; word: string }[];
+    points: { title: string; became: string; now: string; where?: string; word: string }[];
     note: string | null;
   };
   orden?: string[];
   uvisst?: string[];
+  vidare?: { text: string };
   grunnlag: string | null;
   footer: string[];
   print: boolean;

@@ -92,7 +92,8 @@ export function PlanArk({ sheet: s }: { sheet: PlanSheet }) {
         <p className="a-meta">{s.meta}</p>
       </div>
       <p>{wholeDays([s.intro, s.agreed, s.next].filter(Boolean).join(' '))}</p>
-      {s.progress.total > 0 && (
+      {/* One tile alone would only say the sentence above it once more. */}
+      {(s.checks || PRIORITIES.filter((p) => s.progress.all[p] > 0).length > 1) && (
         <div className="a-boksar">
           {PRIORITIES.filter((p) => s.progress.all[p] > 0).map((p) => (
             <div className="a-boks" key={p}>
@@ -168,6 +169,12 @@ export function PlanArk({ sheet: s }: { sheet: PlanSheet }) {
           </div>
         </section>
       ))}
+      {s.contact && (
+        <p>
+          Spørsmål om planen? <b>{s.contact.name}</b>
+          {`\u00a0· ${s.contact.phone}\u00a0· ${s.contact.email}`}
+        </p>
+      )}
       <div className="a-fot">
         <span>{s.footer[0]}</span>
         <span>{s.footer[1]}</span>

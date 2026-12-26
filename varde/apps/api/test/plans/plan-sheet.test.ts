@@ -67,9 +67,7 @@ describe('composePlanSheet', () => {
       ['I dag', false],
     ]);
     expect(s.groups[0]!.rows[1]!.who).toBe('Kunden (Kari)');
-    expect(s.intro).toBe(
-      '1 av 4 tiltak er gjennomført. Av 2 tiltak med høg prioritet står det att 1.',
-    );
+    expect(s.intro).toBe('1 av 4 tiltak er gjennomført. 1 av 2 tiltak med høg prioritet står att.');
     expect(s).toMatchObject({ agreed: null, next: null, checks: null });
   });
   it('does not call an accepted risk done, and an empty plan says so', () => {
@@ -82,8 +80,18 @@ describe('composePlanSheet', () => {
       rows: [row({ priority: 'hog', status: 'done', done_on: today })],
     });
     expect(all.intro).toBe(
-      '1 av 1 tiltak er gjennomført. Av 1 tiltak med høg prioritet står det att ingen.',
+      '1 av 1 tiltak er gjennomført. Ingen tiltak med høg prioritet står att.',
     );
+    const fresh = (...of: ('hog' | 'middels')[]) =>
+      composePlanSheet({ ...base, rows: of.map((priority) => row({ priority })) }).intro;
+    expect(fresh('hog', 'hog')).toBe(
+      'Planen har 2 tiltak, alle med høg prioritet. Ingen er gjennomførte enno.',
+    );
+    expect(fresh('hog', 'middels', 'middels')).toBe(
+      'Planen har 3 tiltak, 1 av dei med høg prioritet. Ingen er gjennomførte enno.',
+    );
+    expect(fresh('middels')).toBe('Planen har eitt tiltak. Det er ikkje gjennomført enno.');
+    expect(all.contact.name).toBe('Vardahei IT');
     expect(all.agreed).toBe('Planen vart avtalt med styret 2. januar 2027.');
     expect(all.next).toBe('Neste statusmøte: 1. april 2027.');
   });

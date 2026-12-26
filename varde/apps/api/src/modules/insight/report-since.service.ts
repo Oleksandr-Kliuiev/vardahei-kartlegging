@@ -17,7 +17,7 @@ import { ReportSources } from './report-sources.js';
 import { composeSince, longDay, type Since, type SinceView } from './report-since.js';
 import type { Client, Reader, Row } from './report-store.js';
 import { type Kept, keptOf, notedOf } from './report-versions.js';
-import { type DocSprak, levelWord, lower, zoneWord } from './sprak-ord.js';
+import { type DocSprak, levelWord, zoneWord } from './sprak-ord.js';
 
 /** A point of the report before: its title as the client read it, and its item while that is there. */
 interface Before {
@@ -264,17 +264,17 @@ export class ReportSince {
           : 0;
       return {
         became: 'att',
-        now: `${found.tal} i «${later.name}»`,
+        now: found.tal,
+        where: later.name,
         ...(step ? { turn: step < 0 ? ('betre' as const) : ('svakare' as const) } : {}),
       };
     }
     if (!asked) return null;
-    if (asked.now === 'below')
-      return { became: 'betre', now: `Ikkje lenger eit funn i «${later.name}»` };
+    if (asked.now === 'below') return { became: 'betre', now: '', where: later.name };
     if (asked.now === 'few')
-      return { became: 'uvisst', now: `For få svar i «${later.name}» til å seie det sikkert` };
+      return { became: 'uvisst', now: 'For få svar til å seie det sikkert', where: later.name };
     // The rule asks for more now than it did: by the measure the client was given, it stands.
-    return { became: 'att', now: `Målt på nytt i «${later.name}»` };
+    return { became: 'att', now: 'Målt på nytt', where: later.name };
   }
 
   private async theme(
@@ -286,8 +286,8 @@ export class ReportSince {
     const after = later?.themes.find((t) => t.id === id)?.zone ?? null;
     const before = (await at.reader.block(round))?.themes.find((t) => t.id === id)?.zone ?? null;
     if (!later || after === null || before === null) return null;
-    const now = `${zoneWord(after, at.sprak.ordsett)} i «${later.name}»`;
-    return moved(before, after, ZONE_LEVEL[after] === 'ok', now);
+    const now = zoneWord(after, at.sprak.ordsett);
+    return { ...moved(before, after, ZONE_LEVEL[after] === 'ok', now), where: later.name };
   }
 
   private async question(
@@ -301,7 +301,7 @@ export class ReportSince {
     const [before, after] = [RATING_LEVEL[q.before], RATING_LEVEL[q.now]];
     const rank = (l: Level) => LEVELS.length - LEVELS.indexOf(l);
     const held = q.held_on ? ` ${longDay(q.held_on)}` : '';
-    const now = `Vurdert som «${lower(levelWord(after, sprak.ordsett))}» i samtalen${held}`;
+    const now = `«${levelWord(after, sprak.ordsett)}» i samtalen${held}`;
     return moved(rank(before), rank(after), after === 'ok', now);
   }
 
@@ -329,7 +329,7 @@ export class ReportSince {
         : [];
       const found = later.find((x) => findingKey(x) === findingKey(f));
       if (found && known.tech(found, found.review.held_on)?.status !== 'done')
-        return { became: 'att', now: `Funne att i «${found.review.name}»` };
+        return { became: 'att', now: 'Funne att', where: found.review.name };
     } else {
       const source = await reader.resolve(h);
       const subject = (await this.sources.subjects(client.id, [h])).get(h.id) ?? null;
@@ -346,7 +346,7 @@ export class ReportSince {
     if (status === 'done')
       return {
         became: 'retta',
-        now: `Tiltaket er gjennomført${action!.done_on ? ` ${longDay(day(action!.done_on)!)}` : ''}`,
+        now: action!.done_on ? longDay(day(action!.done_on)!) : '',
       };
     if (status === 'accepted') return { became: 'att', now: 'De har valt å leve med risikoen' };
     if (status && PENDING.includes(status))

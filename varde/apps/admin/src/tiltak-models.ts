@@ -199,6 +199,8 @@ export interface PlanSheet {
       outcome: string;
     }[];
   }[];
+  /** Whom to ask (2.42). */
+  contact?: { name: string; phone: string; email: string };
   footer: [string, string];
 }
 export interface PlanOverview {

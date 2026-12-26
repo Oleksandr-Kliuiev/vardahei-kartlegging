@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
+import { EPOST_KOPIERT, rundeTekst } from './epost.js';
 import { Icon } from './icons.js';
 import type { Round } from './models.js';
 import { follow, goTo } from './nav.js';
@@ -17,6 +18,8 @@ import {
   LANGUAGE_NAMES,
   type ReportLang,
 } from './report-texts.js';
+import { copy } from './seminar-models.js';
+import { useToast } from './shell.js';
 import { useSprak } from './sprak-val.js';
 import './report.css';
 
@@ -97,6 +100,7 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
   const client = round.round_clients.find((rc) => rc.id === selected)?.client_id;
   const reportLink = `/admin/clients/${client}/rapport`;
   const sprak = useSprak();
+  const toast = useToast();
   const kunde: ReportSprak = { ordsett: sprak.ordsett, kunde: sprak.kunde };
   // Another setting is another sheet: what was read is read again.
   useEffect(() => setRead(false), [sprak.ordsett, sprak.kunde]);
@@ -217,6 +221,15 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
               <Icon name="ned" small />
               Lagre som PDF
             </button>
+            {data && read && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => copy(rundeTekst(data, kunde), toast, EPOST_KOPIERT)}
+              >
+                Kopier e-posttekst
+              </button>
+            )}
             {client && (
               <a className="lenkje" href={reportLink} onClick={(e) => follow(e, reportLink)}>
                 Samla kunderapport for {chosen?.client.name}

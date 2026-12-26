@@ -256,8 +256,12 @@ export class InsightService {
     actor: Actor,
   ): Promise<string[]> {
     if (!rows.length) return [];
+    // One moment after the other, in the order given: the report puts equals in the order they were chosen, and
+    // «det viktigaste først» must not be a matter of chance.
+    const first = Date.now();
     const made = await tx.clientHighlight.createManyAndReturn({
-      data: rows.map(({ input, source, level }) => ({
+      data: rows.map(({ input, source, level }, i) => ({
+        created_at: new Date(first + i),
         client_id: client.id,
         kind: input.kind,
         source,

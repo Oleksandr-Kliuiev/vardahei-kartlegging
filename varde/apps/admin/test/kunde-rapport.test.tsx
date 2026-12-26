@@ -30,6 +30,7 @@ const ALL: Record<Section, boolean> = {
   funn: true,
   bra: true,
   uvisst: true,
+  vidare: true,
   grunnlag: true,
 };
 
@@ -581,10 +582,17 @@ describe('the sheet of a later report (2.41)', () => {
           {
             title: 'Eitt flatt nett',
             became: 'retta',
-            now: 'Tiltaket er gjennomført',
+            now: '3. mai 2026',
             word: 'Retta',
           },
-          { title: '8 av 12 brukar same passord', became: 'att', now: '3 av 14', word: 'Står att' },
+          {
+            title: '8 av 12 brukar same passord',
+            became: 'att',
+            now: '3 av 14',
+            where: 'Tryggleik haust',
+            word: 'Står att',
+          },
+          { title: 'Backup', became: 'uvisst', now: 'For få svar', word: 'Usikkert' },
         ],
         note: null,
       },
@@ -594,18 +602,40 @@ describe('the sheet of a later report (2.41)', () => {
     for (const part of [
       'Takk for sist.',
       'Sidan førre rapport',
-      'Eitt flatt nettRettaTiltaket er gjennomført',
+      // How it went is said once, over its points; the word stays where it says more than that.
+      'Betre eller retta (1)Eitt flatt nettRetta · 3. mai 2026',
+      'Står att (1)8 av 12 brukar same passord3 av 14',
+      'Ikkje sikkert (1)BackupFor få svar',
+      'Tala for no er frå «Tryggleik haust».',
       'Dette fungerer braKopien er testa',
       'Ikkje kontrollert og opne spørsmålSkrivaren',
     ])
       expect(said).toContain(part);
     expect(text({})).not.toContain('Sidan førre rapport');
   });
-  it('does not say the advice twice when a comment is the same sentence', () => {
+  it('names when once over its measures, and says next to each what it is for', () => {
+    const { div, close } = mount(<RapportArk sheet={sheet(true)} />);
+    const rows = [...div.querySelectorAll('.a-gjer tr')].map((r) => r.textContent);
+    const dues = rows.filter((t) => sheet().tiltak!.some((x) => x.due === t));
+    expect(new Set(dues).size).toBe(dues.length);
+    for (const t of sheet().tiltak!) {
+      const found = sheet()
+        .funn!.flatMap((g) => g.blocks)
+        .find((b) => b.item === t.item)!;
+      expect(rows).toContain(t.action + found.title + t.area);
+    }
+    close();
+  });
+  it('ends with what comes next and whom to ask', () => {
+    const contact = { name: 'Vardahei IT', phone: '+47 00 00 00 00', email: 'post@example.no' };
+    expect(text({ vidare: { text: 'Neste statusmøte er 12. januar 2027.', contact } })).toContain(
+      'Vegen vidareNeste statusmøte er 12. januar 2027.Vardahei IT\u00a0· +47 00 00 00 00\u00a0· post@example.no',
+    );
+  });
+  it('a finding is never a bare title: a comment that is the advice is said as the advice', () => {
     const funn = (comment: string) =>
       sheet().funn!.map((g) => ({ ...g, blocks: g.blocks.map((b) => ({ ...b, comment })) }));
-    const count = (comment: string) => text({ funn: funn(comment) }).split('Tiltak 1').length - 1;
-    expect(count('Tiltak 1.')).toBe(1);
-    expect(count('Difor: Tiltak 1.')).toBe(2);
+    expect(text({ funn: funn('Tiltak 1.') })).toContain('Vi tilrår: Tiltak 1.');
+    expect(text({ funn: funn('Difor: Tiltak 1.') })).not.toContain('Vi tilrår:');
   });
 });

@@ -9,11 +9,19 @@ import { PrivacyService } from '../privacy/privacy.service.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import { type Due, SECTIONS, type Section, type Status } from './report-input.js';
-import { activeItems, composeSheet, type SheetItem, type SheetRound } from './report-sheet.js';
+import {
+  activeItems,
+  composeSheet,
+  type Sheet,
+  type SheetItem,
+  type SheetRound,
+} from './report-sheet.js';
 import { type Resolved, ReportSources, type TechSource } from './report-sources.js';
 import type { SinceView } from './report-since.js';
 import { ReportSince } from './report-since.service.js';
+import { keptOf, stands } from './report-versions.js';
 import { readPoints } from '../plans/tech-checks.js';
+import { osloDay } from '../reports/report-parts.js';
 
 export type Tx = Prisma.TransactionClient;
 export type Client = { id: string; slug: string; name: string };
@@ -65,6 +73,7 @@ const reviewOf = ({ review: r }: TechSource) => ({
 /** An item of an earlier report that is taken into this one: with the words it had, to be read once more. */
 export const again = (r: Pick<ClientReportItem, 'comment_status'>) => ({
   closed_in: null,
+  position: null,
   included: true,
   ...(r.comment_status === 'godkjend'
     ? { comment_status: 'utkast', approved_by: null, approved_at: null, approved_mark: null }
@@ -122,13 +131,17 @@ export class ReportStore {
     return { report, rows: await this.rows(db, report.id) };
   }
 
-  /** The items of the report being worked on, in their one order (by when the highlight was made): the sheet
-   * lists items of one level in this order, so every reader of the rows must use it. */
+  /** The items of the report being worked on, in their one order (as somebody put them, else as they were chosen):
+   * the sheet lists items of one level in this order, so every reader of the rows must use it. */
   rows(db: Pick<Tx, 'clientReportItem'>, report: string): Promise<Row[]> {
     return db.clientReportItem.findMany({
       where: { report_id: report, closed_in: null },
       include: { highlight: true },
-      orderBy: [{ highlight: { created_at: 'asc' } }, { id: 'asc' }],
+      orderBy: [
+        { position: { sort: 'asc', nulls: 'last' } },
+        { highlight: { created_at: 'asc' } },
+        { id: 'asc' },
+      ],
     });
   }
 
@@ -211,7 +224,22 @@ export class ReportStore {
       sprak: await reader.sprak(),
       intro: report.intro,
       since,
+      next: await this.next(client.id),
     });
+  }
+
+  /** What comes after the report (2.42): whether the measures are followed up in a plan, and the next meeting. No
+   * count of the plan: it changes from day to day, and the report does not. */
+  private async next(client: string) {
+    const [plan, measures] = await Promise.all([
+      this.prisma.clientPlan.findUnique({
+        where: { client_id: client },
+        select: { next_review_on: true },
+      }),
+      this.prisma.planAction.count({ where: { client_id: client, status: { not: 'dropped' } } }),
+    ]);
+    const day = plan?.next_review_on?.toISOString().slice(0, 10) ?? null;
+    return { planned: measures > 0, meeting: day && day >= osloDay(new Date()) ? day : null };
   }
 
   /** One reading per request and set of rows: a request composes the sheet more than once. */
@@ -245,7 +273,8 @@ export class ReportStore {
    * this sheet, and the export prints it only while it still has the fingerprint that was read. The sheet
    * carries the portal's words and what the client gets, so a change of that setting is a new sheet. The
    * month on it is not: a report nobody has changed since it was saved as PDF keeps the month of that PDF
-   * (14.12; at every month turn it counted as changed, and could no longer be marked as sent). */
+   * (14.12; at every month turn it counted as changed, and could no longer be marked as sent), and what it says of
+   * the report before and of the plan (2.42, `stands`). */
   async print(
     client: Client,
     reader: Reader,
@@ -253,7 +282,9 @@ export class ReportStore {
     rows: readonly Row[],
     resolved: ReadonlyMap<string, Resolved>,
   ) {
-    const compose = async (at: Date) => {
+    const compose = async (
+      at: Date,
+    ): Promise<{ sheet: Sheet; mark: string; at: Date; kept?: boolean }> => {
       const sheet = await this.sheet(client, reader, report, rows, resolved, true, at);
       const mark = createHash('sha256').update(JSON.stringify(sheet)).digest('hex').slice(0, 32);
       return { sheet, mark, at };
@@ -261,6 +292,16 @@ export class ReportStore {
     if (report.exported_at && report.exported_mark) {
       const saved = await compose(report.exported_at);
       if (saved.mark === report.exported_mark) return saved;
+      // Until somebody takes «Eg har lese gjennom» away: then it is read, and saved, as it is today.
+      if (report.read_mark === report.exported_mark) {
+        const version = await this.prisma.clientReportExport.findFirst({
+          where: { report_id: report.id, number: report.number, mark: report.exported_mark },
+          orderBy: { version: 'desc' },
+        });
+        const kept = keptOf(version?.sheet ?? null);
+        if (kept && stands(saved.sheet, kept.sheet))
+          return { ...saved, sheet: kept.sheet, mark: report.exported_mark, kept: true };
+      }
     }
     return compose(new Date());
   }

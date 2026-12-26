@@ -41,6 +41,8 @@ export interface ClientReport {
     tal: string;
     text: string;
     action: string;
+    /** Why it matters, in the client's words (2.42); empty for a rule without them. */
+    why?: string;
   }[];
   questions: (Stats & { id: string; label: string; before: Stats | null })[];
   comparison: {
@@ -94,7 +96,7 @@ const nn = {
     other: 'For få svar til å vurdere resultatet av kartlegginga.',
     next: 'Vi kan avtale ei ny innsamling med dykk.',
   },
-  suggest: 'Kva vi føreslår',
+  suggest: 'Vi føreslår:',
   compare: (name: string) => `Samanlikna med ${name}`,
   before: 'Før',
   now: 'No',
@@ -142,7 +144,7 @@ const en: ReportTexts = {
     other: 'Too few responses to assess the survey results.',
     next: 'We can arrange another round of the survey with you.',
   },
-  suggest: 'What we suggest',
+  suggest: 'We suggest:',
   compare: (name) => `Compared with ${name}`,
   before: 'Before',
   now: 'Now',
@@ -189,7 +191,7 @@ const nb: ReportTexts = {
     other: 'For få svar til å vurdere resultatet av kartleggingen.',
     next: 'Vi kan avtale en ny innsamling med dere.',
   },
-  suggest: 'Hva vi foreslår',
+  suggest: 'Vi foreslår:',
   compare: (name) => `Sammenlignet med ${name}`,
   before: 'Før',
   now: 'Nå',

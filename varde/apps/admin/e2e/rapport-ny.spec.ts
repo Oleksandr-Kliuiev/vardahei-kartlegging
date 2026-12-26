@@ -14,6 +14,7 @@ test('a second report starts empty, compares with the first, and the first stays
   page,
 }, info) => {
   test.setTimeout(90_000);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.addInitScript(() => {
     window.print = () => undefined;
   });
@@ -61,12 +62,25 @@ test('a second report starts empty, compares with the first, and the first stays
     await klar.getByRole('checkbox', { name: 'Eg har lese gjennom rapporten' }).check();
     await klar.getByRole('button', { name: 'Lagre som PDF' }).click();
     await p.getByRole('button', { name: 'Eg har lagra PDF-en' }).click();
+    await klar.getByRole('button', { name: 'Kopier e-posttekst' }).click();
+    await expect(p.getByText('E-postteksten er kopiert. Les han før du sender.')).toBeVisible();
+    expect(await p.evaluate(() => navigator.clipboard.readText())).toContain(
+      `Her er rapporten «IT-status for ${name}».`,
+    );
     await klar.getByRole('button', { name: 'Merk som sendt' }).click();
     await expect(klar.getByRole('button', { name: 'Angre at rapporten er sendt' })).toBeVisible();
   };
   const sheet = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
   await expect(sheet).toContainText('Takk for ein fin dag hos dykk.');
   await expect(sheet).not.toContainText('Sidan førre rapport');
+  // Two measures as urgent and as serious: which of them comes first is ours to say (2.42).
+  const first = sheet.locator('.a-gjer tbody tr').nth(1);
+  await expect(first).toContainText('Del nettet i VLAN.');
+  await page.getByRole('button', { name: `Flytt opp: ${OLD}` }).click();
+  await expect(first).toContainText('Byt skrivaren.');
+  await expect(page.getByRole('button', { name: `Flytt ned: ${OLD}` })).toBeFocused();
+  await expect(sheet).toContainText(`Det viktigaste først: ${OLD}`);
+  await expect(sheet).toContainText('Vardahei IT · +47 930 94 567 · post@vardahei.no');
   await save(page);
   await expect(page.getByText(/^Rapporten vart send /)).toBeVisible();
 
@@ -101,9 +115,9 @@ test('a second report starts empty, compares with the first, and the first stays
   await expect(page.getByRole('textbox', { name: 'Innleiing' })).toHaveValue('');
   const since = sheet.locator('.a-sidan');
   await expect(since.getByRole('row').filter({ hasText: FLAT })).toContainText(
-    'RettaTiltaket er gjennomført 20. november 2026',
+    'Retta · 20. november 2026',
   );
-  await expect(since.getByRole('row').filter({ hasText: OLD })).toContainText('Står att');
+  await expect(since).toContainText(`Står att (1)${OLD}`);
   await expect(since).toContainText('1 punkt i denne rapporten er nytt.');
 
   // The first one is with the documents for the client, as it was given.

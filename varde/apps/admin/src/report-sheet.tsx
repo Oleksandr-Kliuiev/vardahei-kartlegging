@@ -156,8 +156,8 @@ function ContactBlock({ report, t }: { report: ClientReport; t: ReportTexts }) {
       <h2>{t.contact}</h2>
       <p>{t.contactLead}</p>
       <p>
-        <b>{c.name}</b> · {c.phone} · {c.email}
-        {hours ? ` · ${hours}` : ''}
+        <b>{c.name}</b>
+        {[c.phone, c.email, hours].map((x) => x && `\u00a0· ${x}`)}
       </p>
     </section>
   );
@@ -174,6 +174,13 @@ export function ReportSheet({ report, sprak: s }: { report: ClientReport; sprak:
   const zoneId = zone?.zone == null ? 'ingen' : zoneClass(zone.zone, s.ordsett);
   const hasResults = hasReportResults(report);
   const detail = hasResults && report.questions.length > 0;
+  // On the page of the numbers when there is one: the first page is for whoever decides (2.42).
+  const method = (
+    <section className="rapport-del rapport-metode">
+      <h2>{t.method}</h2>
+      <p>{hasResults ? t.methodText : t.tooFew}</p>
+    </section>
+  );
   return (
     <div className="rapport-ark" lang={lang}>
       <article className="rapport-side" aria-label={`${kicker} ${report.client.name}`}>
@@ -239,6 +246,10 @@ export function ReportSheet({ report, sprak: s }: { report: ClientReport; sprak:
                         <span className={`rapport-niva ${markClass(m)}`} lang={lang}>
                           {reportMarkWord(m, s.ordsett, lang)}
                         </span>
+                        {f.why && <p>{f.why}</p>}
+                        <p>
+                          <b lang={lang}>{t.suggest}</b> {f.action}
+                        </p>
                       </li>
                     );
                   })}
@@ -247,25 +258,10 @@ export function ReportSheet({ report, sprak: s }: { report: ClientReport; sprak:
                 <p>{t.noFindings}</p>
               )}
             </section>
-            {report.findings.length > 0 && (
-              <section className="rapport-del">
-                <h2>{t.suggest}</h2>
-                <ol className="rapport-forslag">
-                  {report.findings.map((f) => (
-                    <li key={f.key} lang={f.lang}>
-                      {f.action}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
             {report.comparison && <Comparison c={report.comparison} lang={lang} s={s} />}
           </>
         )}
-        <section className="rapport-del rapport-metode">
-          <h2>{t.method}</h2>
-          <p>{hasResults ? t.methodText : t.tooFew}</p>
-        </section>
+        {!detail && method}
         <ContactBlock report={report} t={t} />
         <Fjell />
       </article>
@@ -278,6 +274,7 @@ export function ReportSheet({ report, sprak: s }: { report: ClientReport; sprak:
             </span>
           </header>
           <Questions report={report} t={t} s={s} />
+          {method}
           <Fjell />
         </article>
       )}

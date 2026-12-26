@@ -95,7 +95,7 @@ export const STANDARD: Readonly<Record<string, ClientText>> = {
   'tryggleik.f11': t(
     'folk',
     {
-      nn: 'Hald ein kort gjennomgang på eit møte, og følg opp med ein test med ufarlege svindel-e-postar nokre veker etter.',
+      nn: 'Hald ein kort gjennomgang på eit møte, og følg opp med ein ufarleg svindeltest på e-post nokre veker etter.',
       en: 'Hold a short walkthrough at a meeting, and follow up with a test using harmless scam emails a few weeks later.',
     },
     {

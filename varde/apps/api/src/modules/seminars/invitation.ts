@@ -3,16 +3,10 @@
 // code made here (qrcode-generator, no outside service). Nothing is sent by Varde.
 import { FONT_FACE, FONT_FAMILY } from '../../home/home-page.js';
 import { LOGO_PNG_BASE64 } from '../../home/logo.js';
+import { VARDAHEI_CONTACT } from '../reports/contact.js';
 import { escapeHtml, qrSvg } from '../rounds/poster.js';
 import { topicOf } from './seminars.service.js';
 import { whenText, type WhenLang } from './when.js';
-
-/** The contact of Vardahei IT, as on the finish and error screens (test: equals the seed templates). */
-export const VARDAHEI_CONTACT = {
-  name: 'Vardahei IT',
-  phone: '+47 930 94 567',
-  email: 'post@vardahei.no',
-};
 
 export interface InvitationSeminar {
   topic_nn: string;

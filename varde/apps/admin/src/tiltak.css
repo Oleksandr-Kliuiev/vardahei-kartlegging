@@ -224,12 +224,11 @@
 .ark-endring td > span { display: block; margin-top: 3px; color: #4b4f53; }
 .kr-ark .ark-betre { color: #17683f; }
 .kr-ark .ark-svakare { color: #a3262a; }
-.ark-punkt { margin-top: 10px; padding-left: 8px; font-size: 12.5px; }
+.ark-punkt { margin-top: 10px; font-size: 12.5px; }
 .ark-punkt ul { margin: 4px 0 0; padding-left: 18px; columns: 2; column-gap: 28px; }
 .ark-punkt li { break-inside: avoid; margin-bottom: 3px; color: #3c4043; }
-.kr-ark .ark-merknad { margin-top: 8px; padding-left: 8px; font-size: 12px; color: #63666a; }
+.kr-ark .ark-merknad { margin-top: 8px; font-size: 12px; color: #63666a; }
 @media screen and (max-width: 640px) {
-  .ark-punkt, .kr-ark .ark-merknad { padding-left: 0; }
   .ark-punkt ul { columns: 1; }
   .plan-ark :is(.plan-tabell, .ark-endring) :is(td, th):nth-child(n) { width: auto; }
   .plan-ark :is(.plan-tabell, .ark-endring) td + td { margin-top: 6px; }
@@ -243,6 +242,7 @@
   .kr-ark.plan-ark > * + * { margin-top: 14px; }
   .plan-ark :is(.a-boks, .plan-tabell tr, .ark-endring tr, .ark-punkt, .ark-hovud) { break-inside: avoid; }
   .plan-ark h3 { break-after: avoid; }
+  .plan-ark .a-fot { break-before: avoid; break-inside: avoid; }
   :is(.plan-tabell, .ark-endring) thead { display: table-header-group; }
 }
 @media (prefers-reduced-motion: reduce) {

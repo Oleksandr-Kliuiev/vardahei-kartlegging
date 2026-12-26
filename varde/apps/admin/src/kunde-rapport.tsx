@@ -19,6 +19,9 @@ import { RapportTom } from './rapport-tom.js';
 import { Historikk } from './rapport-historikk.js';
 import { Klar } from './rapport-klar.js';
 import { Konflikt, RapportKort } from './rapport-kort.js';
+import { Rekkjefolgje } from './rapport-rekkjefolgje.js';
+import { EPOST_KOPIERT, kunderapportTekst } from './epost.js';
+import { copy } from './seminar-models.js';
 import { Dialog } from './samtale-start.js';
 import { type RapportLagring, useRapportLagring } from './rapport-lagring.js';
 import {
@@ -368,7 +371,7 @@ export function KundeRapport({
   const own = sprak.ordsett !== 'handling';
   const under = (s: Section, text: string) =>
     s === 'tiltak'
-      ? `${tiltak} tiltak, ${tiltak === 1 ? 'sortert' : 'sorterte'} etter kor mykje det hastar.`
+      ? `${tiltak} tiltak, det som hastar mest først.${tiltak > 1 ? ' Du kan byte om på dei som hastar like mykje og er like alvorlege.' : ''}`
       : s === 'funn' && own
         ? `Det som er merkt «${sprak.ord('kritisk')}» eller «${sprak.ord('bor')}», samla per område.`
         : s === 'bra' && own
@@ -500,6 +503,15 @@ export function KundeRapport({
                       </label>
                       <small>{under(s, text)}</small>
                     </div>
+                    {s === 'tiltak' && tiltak > 1 && (
+                      <Rekkjefolgje
+                        client={client}
+                        items={actions}
+                        busy={waiting}
+                        onDone={refresh}
+                        onError={(e) => toast(e.message)}
+                      />
+                    )}
                     {s === 'funn' &&
                       sections.funn &&
                       (groups.length
@@ -576,6 +588,7 @@ export function KundeRapport({
             }}
             onRead={(v) => void setRead(v)}
             onPdf={() => void pdf()}
+            onText={() => copy(kunderapportTekst(data.sheet), toast, EPOST_KOPIERT)}
             onNext={nextField}
           />
           <Historikk

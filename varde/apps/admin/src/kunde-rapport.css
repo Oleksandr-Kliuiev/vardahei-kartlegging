@@ -79,6 +79,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .rapport-bygg .sjekk .ok { color: var(--success-fg); }
 .rapport-bygg .sjekk .mangel { color: var(--warning-fg); }
 .rapport-bygg .klar-rad { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.klar-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
 .rapport-bygg .klar-hint { font-size: 13px; margin: 0; }
 .tom-handling { margin-top: 12px; }
 
@@ -99,6 +100,11 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .a-boks { padding: 10px 12px; border-radius: 6px; background: #f1f3f4; display: grid; gap: 2px; align-content: start; }
 .a-boks span { font-size: 12px; color: #63666a; }
 .a-boks b { font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* The figures stand on one line also where one label takes two. */
+@media (min-width: 641px) {
+  .kr-ark:not(.plan-ark) .a-boksar { grid-template-rows: repeat(4, auto); }
+  .kr-ark:not(.plan-ark) .a-boks { grid-row: span 4; grid-template-rows: subgrid; row-gap: 2px; }
+}
 .a-tabell-boks { overflow-x: auto; }
 .a-tabell { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .a-tabell th, .a-tabell td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid #e4e6e9; }
@@ -122,13 +128,26 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .a-linjer li { margin-bottom: 3px; }
 .a-sidan { display: grid; gap: 10px; }
 .a-sidan h3 { margin-bottom: -4px; }
-.kr-ark .a-brei td:first-child { white-space: normal; font-weight: 500; }
-.a-brei td > span { display: block; margin-top: 2px; color: #63666a; }
-.a-punkt :is(th, td):nth-child(2) { width: 42%; }
+/* 2.42: rows under a heading of their own (when, or how it went) instead of the same word on every row. */
+.a-gjer { table-layout: fixed; }
+.kr-ark .a-gjer td:first-child { white-space: normal; font-weight: 600; }
+.a-gjer td:nth-child(2) { color: #3c4043; }
+.a-kol-omr { width: 27%; } .a-kol-no { width: 38%; }
+.kr-ark .a-no td:first-child { font-weight: 500; }
+.a-gjer td > span { display: block; margin-top: 1px; font-weight: 400; color: #63666a; }
+.kr-ark .a-gruppe th { padding: 8px 8px 6px; font-size: 12.5px; font-weight: 700; color: #15171a; }
+.a-gjer tbody + tbody .a-gruppe th { border-top: 6px solid #fff; }
+.a-sone.gron { background: #e3f4ea; } .a-sone.gul { background: #fdf3d3; } .a-sone.oransje { background: #fde6d6; } .a-sone.raud { background: #fbe0dd; }
+.a-sone span { color: #4b4f53; }
+.rekkje { margin: 8px 0 4px; padding: 0; list-style: none; counter-reset: rekkje; }
+.rekkje li { counter-increment: rekkje; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 6px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-strong); }
+.rekkje li::before { content: counter(rekkje); font-weight: 650; color: var(--ink-muted); }
+.rekkje small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.rekkje .opp svg { transform: rotate(-90deg); } .rekkje .ned svg { transform: rotate(90deg); }
+.rekkje button:disabled { opacity: .35; }
 .a-merknad { font-size: 12px; color: #63666a; }
 .kr-ark :is(.ark-betre) { color: #17683f; }
 .kr-ark :is(.ark-svakare) { color: #a3262a; }
-.kr-ark :is(.ark-att) { color: #7a4d08; }
 
 /* A finished report: what is done here now is a new version of it, or the next one. */
 .rapport-ferdig { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; padding: 12px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
@@ -192,7 +211,8 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
   .rapport-utskrift .kr-ark > * + * { margin-top: 14px; }
   .rapport-utskrift .a-mangel, .rapport-utskrift .a-utkast { display: none; }
   .rapport-utskrift :is(.a-funn, .a-boks, .a-tabell tr, .ark-hovud, .a-linjer li) { break-inside: avoid; }
-  .rapport-utskrift :is(h3, h4) { break-after: avoid; }
+  .rapport-utskrift :is(h3, h4, .a-gruppe) { break-after: avoid; }
+  .rapport-utskrift .a-vidare { break-inside: avoid; }
   /* The foot never stands alone on a page of its own. */
   .rapport-utskrift .a-fot { break-before: avoid; break-inside: avoid; }
   .rapport-utskrift .a-tabell thead { display: table-header-group; }
@@ -204,7 +224,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 /* The app's tables have a minimum width for the wide lists; the sheet's table follows its page. */
 .kr-ark .a-tabell { min-width: 0; }
 /* An area of one's own keeps its words whole: the column takes the longest of them. */
-.kr-ark .a-tabell:not(.a-brei) td:nth-child(2) { overflow-wrap: break-word; }
+.kr-ark .a-tabell td:nth-child(2) { overflow-wrap: break-word; }
 /* «Skriv forslag»: white on the darker heather in both themes (the dark theme's own is 3.8:1). */
 .rapport-bygg .btn.ai { --btn-bg: var(--lyng-600); --btn-line: var(--lyng-600); }
 
@@ -252,9 +272,9 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
     font-size: 13px;
     color: #242729;
   }
-  .kr-ark .a-brei :is(td, th):nth-child(n) { width: auto; }
-  .a-brei td + td { margin-top: 6px; }
-  .a-brei td::before { content: attr(data-kolonne); display: block; font-size: 12px; font-weight: 600; color: #63666a; }
+  .kr-ark .a-gjer td:nth-child(n) { width: auto; }
+  .kr-ark .a-gjer td + td { margin-top: 2px; }
+  .kr-ark .a-gjer .a-gruppe th { display: block; }
   .a-kontroll td[data-kolonne]::before {
     content: attr(data-kolonne);
     color: #63666a;

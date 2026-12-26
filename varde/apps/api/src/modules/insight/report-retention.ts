@@ -179,7 +179,11 @@ export async function sentReportsCsv(
             ),
             ...(sheet.endring.note ? [row('Sidan førre rapport', '', sheet.endring.note)] : []),
             ...sheet.endring.points.map((p) =>
-              row('Sidan førre rapport', p.title, [p.word, p.now].filter(Boolean).join(': ')),
+              row(
+                'Sidan førre rapport',
+                p.title,
+                [p.word, p.now, p.where && `«${p.where}»`].filter(Boolean).join(' · '),
+              ),
             ),
           ]
         : []),
@@ -192,6 +196,7 @@ export async function sentReportsCsv(
       ...(sheet.bra ?? []).map((b) => row('Dette fungerer bra', b.title, b.comment ?? '')),
       ...(sheet.orden ?? []).map((t) => row('Dette fungerer bra', '', t)),
       ...(sheet.uvisst ?? []).map((t) => row('Ikkje kontrollert', '', t)),
+      ...(sheet.vidare ? [row('Vegen vidare', '', sheet.vidare.text)] : []),
       ...(sheet.grunnlag ? [row('Grunnlaget for rapporten', '', sheet.grunnlag)] : []),
     ];
   });

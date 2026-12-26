@@ -77,8 +77,9 @@
 .rapport-sone.raud i { background: var(--sone-raud); }
 .rapport-merk { color: var(--ink-muted); font-size: 9pt; }
 .rapport-del { display: grid; gap: 6px; }
-.rapport-funn, .rapport-forslag { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
-.rapport-funn li::marker, .rapport-forslag li::marker { font-weight: 700; color: var(--accent-text); }
+.rapport-funn { margin: 0; padding-left: 1.4em; display: grid; gap: 12px; }
+.rapport-funn p { margin: 2px 0 0; }
+.rapport-funn li::marker { font-weight: 700; color: var(--accent-text); }
 .rapport-niva { display: inline-block; vertical-align: 1px; margin-left: 4px; font-size: 9pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
 /* Eitt språk: the word of the level on its colour; an opportunity is no risk and has its own mark. */
 .rapport-niva.raud { background: var(--sone-raud-bg); color: #8f2520; }
@@ -115,12 +116,14 @@
      bottom; a longer page grows on to the next sheet instead of leaving a blank one. */
   .rapport-side { min-height: 262mm; padding: 0; gap: 12px; border-radius: 0; box-shadow: none; overflow: visible; break-after: page; }
   .rapport-side:last-child { break-after: auto; }
-  .rapport-del, .rapport-tal, .rapport-boks, .rapport-funn li, .rapport-forslag li, .rapport-tabell tr { break-inside: avoid; }
+  .rapport-del, .rapport-tal, .rapport-boks, .rapport-funn li, .rapport-tabell tr { break-inside: avoid; }
   .rapport-side h2 { break-after: avoid; }
   .rapport-tabell thead { display: table-header-group; }
   .rapport-tabell { font-size: 9pt; }
   .rapport-tabell th, .rapport-tabell td { padding: 4px 6px; }
-  .rapport-fjell { width: 100%; margin: auto 0 0; height: 11mm; }
+  /* A full page has no room for the band: it never starts a page of its own. */
+  .rapport-fjell { width: 100%; margin: auto 0 0; height: 11mm; break-before: avoid; }
+  .rapport-kontakt { break-inside: avoid; }
 }
 
 /* Reading mode flows in the available column. Print keeps the original A4 metrics. */

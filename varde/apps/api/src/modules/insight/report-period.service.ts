@@ -50,6 +50,7 @@ export class ReportPeriods {
           number: number + 1,
           intro: '',
           former_intro: now.intro,
+          vidare: true,
           exported_mark: null,
           exported_at: null,
           exported_by: null,

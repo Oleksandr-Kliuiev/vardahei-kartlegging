@@ -5,12 +5,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { findBokmal } from '@varde/schema/i18n/nn-stoplist';
 import { describe, expect, it } from 'vitest';
+import { VARDAHEI_CONTACT } from '../../src/modules/reports/contact.js';
 import { qrSvg } from '../../src/modules/rounds/poster.js';
 import {
   invitationText,
   readme,
   seminarPoster,
-  VARDAHEI_CONTACT,
   type InvitationSeminar,
 } from '../../src/modules/seminars/invitation.js';
 import { osloInstant } from '../../src/modules/seminars/when.js';
@@ -38,7 +38,12 @@ describe('invitation letter (3.10)', () => {
     expect(findBokmal(text)).toEqual([]);
   });
   it('English, and a digital seminar without clients', () => {
-    const text = invitationText({ ...seminar, format: 'digital', place: 'Teams', clients: [] }, 'en', LINK, 'varde.test');
+    const text = invitationText(
+      { ...seminar, format: 'digital', place: 'Teams', clients: [] },
+      'en',
+      LINK,
+      'varde.test',
+    );
     expect(text).toContain('Vardahei IT invites you to the seminar “Passwords and MFA”.');
     expect(text).toContain('When: Thursday 5 November 2026, 09:00–11:30');
     expect(text).toContain('Where: Online, Teams');
@@ -47,7 +52,11 @@ describe('invitation letter (3.10)', () => {
 });
 
 describe('A4 poster (3.10)', () => {
-  const html = seminarPoster({ ...seminar, topic_nn: 'Passord <script>alert(1)</script> & MFA' }, 'nn', LINK);
+  const html = seminarPoster(
+    { ...seminar, topic_nn: 'Passord <script>alert(1)</script> & MFA' },
+    'nn',
+    LINK,
+  );
   it('carries the QR code of the link, made here with qrcode-generator', () => {
     expect(html).toContain(qrSvg(LINK));
     expect(html).toContain(`<p class="lenkje">${LINK}</p>`);
@@ -75,7 +84,8 @@ describe('the package read-me and the contact', () => {
     for (const f of ['invitasjon.txt', 'lenkje-til-pamelding.txt', 'seminar.ics', 'plakat.html'])
       expect(nn).toContain(f);
     expect(nn).not.toContain('-en.');
-    for (const f of ['invitation-en.txt', 'seminar-en.ics', 'plakat-en.html']) expect(both).toContain(f);
+    for (const f of ['invitation-en.txt', 'seminar-en.ics', 'plakat-en.html'])
+      expect(both).toContain(f);
     expect(nn).toContain('Varde sender ingenting sjølv');
   });
   it('the contact equals intro.contact of every seed template', () => {

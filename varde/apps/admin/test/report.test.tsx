@@ -59,6 +59,7 @@ const report = (lang: 'nn' | 'en' | 'nb' = 'nn'): ClientReport => ({
       tal: lang === 'en' ? '5 of 12' : '5 av 12',
       text: lang === 'en' ? 'do not use MFA' : 'brukar ikkje MFA',
       action: lang === 'en' ? 'Turn on MFA.' : 'Slå på MFA.',
+      why: lang === 'en' ? 'A stolen password is enough.' : 'Eit stole passord er nok.',
     },
   ],
   questions: [
@@ -92,7 +93,7 @@ describe('A4 sheet', () => {
     expect(text).toMatch(/omtrentleg/);
     expect(text).toContain('Spørsmål om rapporten? Ta kontakt med oss.');
     expect(text).toContain(
-      'Vardahei IT · +47 930 94 567 · post@vardahei.no · Måndag til fredag 08–16',
+      'Vardahei IT\u00a0· +47 930 94 567\u00a0· post@vardahei.no\u00a0· Måndag til fredag 08–16',
     );
     const hiddenRow = [...view.div.querySelectorAll('tbody tr')].find((r) =>
       r.textContent?.startsWith('Opplevd svindelforsøk'),
@@ -108,6 +109,12 @@ describe('A4 sheet', () => {
     for (const zone of zones) expect(zone.textContent).toBe('Bør rettast');
     expect(view.div.querySelectorAll('button, input, select, a')).toHaveLength(0);
     expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(2);
+  });
+  it('says why and what we suggest under the finding itself, not in a list of its own (2.42)', () => {
+    view = mount(<ReportSheet report={report()} sprak={POENG} />);
+    const [li] = view.div.querySelectorAll('.rapport-funn li');
+    expect(li!.textContent).toMatch(/Eit stole passord er nok\.Vi føreslår: Slå på MFA\.$/);
+    expect(view.div.querySelectorAll('ol')).toHaveLength(1);
   });
   it('Poeng: points 0–100 where higher is better, the share with high risk, the set’s words', () => {
     view = mount(<ReportSheet report={report()} sprak={POENG} />);
@@ -249,7 +256,7 @@ describe('A4 sheet', () => {
     expect(view.div.querySelectorAll('.rapport-side')).toHaveLength(1);
     expect(text).toContain('Questions about the report? Get in touch.');
     expect(text).toContain('Monday to Friday 08–16');
-    expect(text).not.toMatch(/\d+ of \d+|What we suggest|Compared with/);
+    expect(text).not.toMatch(/\d+ of \d+|We suggest|Compared with/);
   });
   it('keeps published results when the total is hidden, and distinguishes a valid round without findings', () => {
     const r = report();

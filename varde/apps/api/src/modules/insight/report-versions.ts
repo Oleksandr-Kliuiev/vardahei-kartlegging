@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { type ClientReportExport, Prisma } from '@prisma/client';
 import { SECTIONS } from './report-input.js';
 import type { Sheet } from './report-sheet.js';
 
-type Print = { mark: string; sheet: Sheet };
+/** `kept`: the sheet is the one that was saved, though the world around it has moved on (`stands`). */
+type Print = { mark: string; sheet: Sheet; kept?: boolean };
 
 /** What is kept of a saved version (2.41, decision of 24.12): the sheet the client was given, and what was known
  * by then, for the next report to compare with. `format` is for a sheet that will look otherwise some day. */
@@ -16,6 +18,32 @@ export interface Kept {
 }
 export const keptOf = (json: Prisma.JsonValue | null): Kept | null =>
   (json as { format?: unknown } | null)?.format === 1 ? (json as unknown as Kept) : null;
+
+/** What a sheet says of the world around the report, which goes on after it is saved: what became of the report
+ * before, and what comes next. */
+export const around = ({ samandrag, tal, endring, vidare }: Sheet) => ({
+  samandrag,
+  tal,
+  endring,
+  vidare,
+});
+/** The rest of it: what somebody chose and wrote, and what the sources say. */
+function chosen(sheet: Sheet) {
+  const { endring, vidare, tal, samandrag, ...rest } = JSON.parse(JSON.stringify(sheet)) as Sheet;
+  const good = endring?.good;
+  return {
+    ...rest,
+    // Whether the section is there is a choice.
+    endring: !!endring,
+    vidare: !!vidare,
+    tal: tal && { ...tal, zone_before: null },
+    samandrag:
+      good && samandrag?.endsWith(good) ? samandrag.slice(0, -good.length).trim() : samandrag,
+  };
+}
+/** Nobody has changed the report since it was saved: a measure that is done since, a later round or a new date in
+ * the plan is news for the next report, and does not make this one another than the PDF the client has. */
+export const stands = (now: Sheet, saved: Sheet) => isDeepStrictEqual(chosen(now), chosen(saved));
 
 /** Of a version saved before sheets were kept: the points to follow up that were in it, written down when the
  * report was ended. Enough to say what became of them; not a sheet to open. */
@@ -69,7 +97,7 @@ export function versionView(
     previous_sent_at: current?.sent_at ? null : (own.find((v) => v.sent_at)?.sent_at ?? null),
     exported: current ? { by: current.exported_by, at: current.exported_at } : null,
     sent: current?.sent_at ? { by: current.sent_by, at: current.sent_at } : null,
-    parts: parts(fingerprints(print.sheet)),
+    parts: parts(print.kept && own[0] ? own[0].parts : fingerprints(print.sheet)),
     history: history.map((v) => ({
       version: v.version,
       number: v.number,

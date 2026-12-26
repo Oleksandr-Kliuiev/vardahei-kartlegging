@@ -21,6 +21,7 @@ export function Klar({
   sending,
   onRead,
   onPdf,
+  onText,
   onNext,
 }: {
   gate: ReturnType<typeof klar>;
@@ -29,6 +30,8 @@ export function Klar({
   sending: Sending;
   onRead: (v: boolean) => void;
   onPdf: () => void;
+  /** Copies the words for the e-mail (2.42). */
+  onText: () => void;
   onNext: () => void;
 }) {
   const line = (ok: boolean, text: string) => (
@@ -112,16 +115,23 @@ export function Klar({
               {sent && <Icon name="hake" small />}
               {sent ? `Sendt ${longDate(new Date(sent.at))}` : 'Ikkje sendt'}
             </span>
-            {/* One button that changes its word, so the focus stays where it was. */}
-            <button
-              type="button"
-              className={sent ? 'linkbtn' : 'btn sm'}
-              disabled={sending.busy}
-              aria-label={sent ? 'Angre at rapporten er sendt' : undefined}
-              onClick={() => sending.onSent(!sent)}
-            >
-              {sent ? 'Angre' : 'Merk som sendt'}
-            </button>
+            <div className="klar-knappar">
+              {!sent && (
+                <button type="button" className="btn sm" onClick={onText}>
+                  Kopier e-posttekst
+                </button>
+              )}
+              {/* One button that changes its word, so the focus stays where it was. */}
+              <button
+                type="button"
+                className={sent ? 'linkbtn' : 'btn sm'}
+                disabled={sending.busy}
+                aria-label={sent ? 'Angre at rapporten er sendt' : undefined}
+                onClick={() => sending.onSent(!sent)}
+              >
+                {sent ? 'Angre' : 'Merk som sendt'}
+              </button>
+            </div>
           </div>
         )}
       </div>

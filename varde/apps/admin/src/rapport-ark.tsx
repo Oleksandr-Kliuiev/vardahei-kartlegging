@@ -6,7 +6,9 @@ import { useEffect, useRef } from 'react';
 import { reduced } from '@varde/ui/motion';
 import logo from './logo.png';
 import type { Sheet, SheetBlock, Shown } from './rapport-models.js';
-import { Linjer, Sidan } from './rapport-sidan.js';
+import { Linjer, Sidan, Tiltak, Vidare } from './rapport-sidan.js';
+import { TEXTS } from './report-texts.js';
+import { zoneClass } from './sprak.js';
 
 const plain = (t: string) =>
   t
@@ -23,7 +25,7 @@ function Blokk({
   b: SheetBlock;
   shown: Shown | undefined;
   focus: boolean;
-  /** Its line under «Prioriterte tiltak»: a comment that says the same is not said once more. */
+  /** Its line under «Prioriterte tiltak»: a comment that says the same is said as what we advise. */
   said: string | undefined;
 }) {
   const title = shown?.title.trim() || b.title;
@@ -37,18 +39,20 @@ function Blokk({
         <b>{title}</b>
       </p>
       <p className="a-kjelde">{b.source}</p>
-      {!twice && (
-        <p className="a-kom">
-          {!comment.trim() ? (
-            <span className="a-mangel">Kommentar manglar</span>
-          ) : (
-            <>
-              {draft && <span className="a-utkast">Utkast</span>}
-              {comment}
-            </>
-          )}
-        </p>
-      )}
+      <p className="a-kom">
+        {twice ? (
+          <>
+            <b>Vi tilrår:</b> {comment}
+          </>
+        ) : !comment.trim() ? (
+          <span className="a-mangel">Kommentar manglar</span>
+        ) : (
+          <>
+            {draft && <span className="a-utkast">Utkast</span>}
+            {comment}
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -113,10 +117,13 @@ export function RapportArk({
           {/* A round without a zone (no scored questions) or without a released count has no tile:
               a tile that only says «–» tells the client nothing. */}
           {sheet.tal.zone !== null && (
-            <div className="a-boks">
+            <div
+              className={`a-boks a-sone ${zoneClass(sheet.tal.zone, sheet.sprak?.ordsett ?? 'handling')}`}
+            >
               <span>{sheet.tal.zone_label}</span>
               <b>{sheet.tal.zone_word}</b>
               {sheet.tal.zone_note && <span>{sheet.tal.zone_note}</span>}
+              {sheet.tal.zone_before && <span>Førre gong: {sheet.tal.zone_before.text}</span>}
             </div>
           )}
           {sheet.tal.respondents !== null && (
@@ -131,6 +138,11 @@ export function RapportArk({
           </div>
         </div>
       )}
+      {sheet.tal?.zone_note && sheet.sprak?.kunde === 'poeng' && (
+        <p className="a-merknad">{TEXTS.nn.scale.poeng}</p>
+      )}
+      <Tiltak sheet={sheet} shown={shown} />
+      {sheet.endring && <Sidan e={sheet.endring} />}
       {sheet.kontroll && (
         <div>
           <h3>Dette kontrollerte vi</h3>
@@ -151,32 +163,6 @@ export function RapportArk({
                     <td data-kolonne="I orden">{k.ok}</td>
                     <td data-kolonne="Avvik">{k.avvik}</td>
                     <td data-kolonne="Ikkje kontrollert">{k.ukjent}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {sheet.endring && <Sidan e={sheet.endring} />}
-      {sheet.tiltak && (
-        <div>
-          <h3>Prioriterte tiltak</h3>
-          <div className="a-tabell-boks">
-            <table className="a-tabell">
-              <thead>
-                <tr>
-                  <th scope="col">Når</th>
-                  <th scope="col">Område</th>
-                  <th scope="col">Tilrådd oppfølging</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sheet.tiltak.map((t) => (
-                  <tr key={t.item}>
-                    <td>{t.due}</td>
-                    <td>{t.area}</td>
-                    <td>{shown?.get(t.item)?.action.trim() || t.action}</td>
                   </tr>
                 ))}
               </tbody>
@@ -208,6 +194,7 @@ export function RapportArk({
           <Linjer list={sheet.uvisst} />
         </div>
       )}
+      {sheet.vidare && <Vidare v={sheet.vidare} />}
       {sheet.grunnlag !== null && (
         <div>
           <h3>Grunnlaget for rapporten</h3>

@@ -18,6 +18,7 @@ import { parseInput } from '../dashboard/dashboard.controller.js';
 import { actor } from './insight.controller.js';
 import { PeriodInput, ReportPeriods, VersionSentInput } from './report-period.service.js';
 import {
+  OrderInput,
   parseApprove,
   parseExpect,
   parseItemField,
@@ -60,6 +61,10 @@ export class ReportController {
     @Req() req: AdminRequest,
   ) {
     return this.report.saveItem(id, item, parseItemField(body), actor(req));
+  }
+  @Put('order')
+  order(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @Req() req: AdminRequest) {
+    return this.report.order(id, parseInput(OrderInput, body).items, actor(req));
   }
   @Post('items/:item/approve')
   @HttpCode(200)

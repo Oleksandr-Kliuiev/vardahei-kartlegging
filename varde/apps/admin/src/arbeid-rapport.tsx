@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
 import { Sagt, Val, type WorkOf } from './arbeid-delar.js';
+import { EPOST_KOPIERT, rundeTekst } from './epost.js';
 import { Icon } from './icons.js';
 import type { RoundClient } from './models.js';
 import { follow } from './nav.js';
@@ -14,6 +15,8 @@ import { Panel } from './panel.js';
 import { ErrorMessage, useRounds } from './queries.js';
 import { ReportSheet } from './report-sheet.js';
 import { type ClientReport, LANGUAGE_NAMES, type ReportLang } from './report-texts.js';
+import { copy } from './seminar-models.js';
+import { useToast } from './shell.js';
 import { useSprak } from './sprak-val.js';
 import { Seg } from './widgets.js';
 import './report.css';
@@ -40,6 +43,7 @@ export function RapportPanel({ job, said, finish, turn, onClose }: WorkOf<'repor
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
   const sprak = useSprak();
+  const toast = useToast();
   const kunde = { ordsett: sprak.ordsett, kunde: sprak.kunde };
   const report = useQuery({
     queryKey: ['report', chosen, lang ?? ''],
@@ -130,6 +134,15 @@ export function RapportPanel({ job, said, finish, turn, onClose }: WorkOf<'repor
               </button>
             )}
             {print}
+            {saved && data && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => copy(rundeTekst(data, kunde), toast, EPOST_KOPIERT)}
+              >
+                Kopier e-posttekst
+              </button>
+            )}
             {!read && <small className="under">Les gjennom først.</small>}
             {saved && (
               <small className="under">Du sender fila sjølv. Varde sender ingenting.</small>

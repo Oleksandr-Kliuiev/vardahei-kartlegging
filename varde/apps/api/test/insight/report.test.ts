@@ -4,6 +4,7 @@
 // result, «Godkjenn», editing after approval (a draft again, the read-through mark gone), every refusal of
 // the export and its AuditLog, the note «Til oss» never on the sheet, and a theme privacy hides that can be
 // neither drafted nor included. The portal's words are «Handling» and the client gets points (2.29).
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RoundInsight } from '../../src/modules/reports/round-insight.js';
 import { dashboardFixture, type DashboardFixture } from '../dashboard/fixture.js';
@@ -141,6 +142,7 @@ describe('the report of a client (2.24)', () => {
       funn: true,
       bra: true,
       uvisst: true,
+      vidare: true,
       grunnlag: true,
     });
     // The first report of a client: nothing to compare with, and nothing says so on the sheet.
@@ -358,6 +360,26 @@ describe('the report of a client (2.24)', () => {
     expect(logged.length).toBeGreaterThanOrEqual(4);
     for (const a of logged)
       expect(Object.keys(a.details as object).sort()).toEqual(['highlight', 'item', 'report']);
+  });
+
+  it('keeps the order somebody puts the points in, and takes the read-through mark away (2.42)', async () => {
+    const ids = async () => (await get()).items.map((i) => i.id);
+    const order = (items: string[], cookie?: Record<string, string>) =>
+      call('PUT', `${base()}/order`, { items }, cookie);
+    const [a, b] = await ids();
+    expect((await get()).report.read).not.toBeNull();
+    expect((await order([b!, a!])).statusCode).toBe(200);
+    expect(await ids()).toEqual([b, a]);
+    expect((await get()).report.read).toBeNull();
+    // One that is not named keeps its place after those that are.
+    expect((await order([a!])).statusCode).toBe(200);
+    expect(await ids()).toEqual([a, b]);
+    expect((await order([a!, a!])).statusCode).toBe(409);
+    expect((await order([randomUUID()])).statusCode).toBe(409);
+    expect((await order([])).statusCode).toBe(400);
+    expect((await order([a!], {})).statusCode).toBe(401);
+    expect(await ids()).toEqual([a, b]);
+    expect((await markRead()).statusCode).toBe(200);
   });
 
   it('the export refuses each missing step on the server, then stamps it and logs ids and counts', async () => {

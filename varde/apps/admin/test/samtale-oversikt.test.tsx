@@ -274,14 +274,31 @@ it('writes the referat on two sheets: Manglar before Forbetring, every answer, n
   expect(fix).toEqual(['3Privat e-post✕ManglarReglar', '2Endringar!ForbetringspotensialFast sak']);
   expect(one!.textContent).toContain('Dette er på plassAnsvar');
   expect(one!.textContent).toContain('Tilbod innan 2. desember.');
-  expect(two!.querySelectorAll('tbody tr')).toHaveLength(4);
-  expect(two!.querySelector('tbody tr:last-child')!.textContent).toBe('4Deling–');
+  // A question nobody has come to is no row of dashes: it is named under the table (2.42).
+  expect(two!.querySelectorAll('tbody tr')).toHaveLength(3);
+  expect(two!.textContent).toContain('Ikkje gått gjennom enno (1)Deling');
   expect(two!.textContent).toContain('Eigne notat frå Vardahei er ikkje med.');
   // The day of a document never breaks over two lines.
   expect(fullDate('2026-01-05')).toBe('5.\u00a0januar\u00a02026');
   expect([...one!.querySelectorAll('.sm-ark-side')].map((s) => s.textContent)).toEqual([
     'Side 1 av 2',
   ]);
+});
+
+it('leaves out a column nobody has written in, and says whom to ask', () => {
+  const r = referat();
+  r.contact = { name: 'Vardahei IT', phone: '+47 00 00 00 00', email: 'post@example.no' };
+  r.questions = r.questions.map((q) => ({ ...q, answer: ' ', action: '', catalog: [] }));
+  view = mount(<Ark r={r} ordsett="tilstand" />);
+  const [one, two] = [...view.div.querySelectorAll('article.sm-ark')];
+  expect([...two!.querySelectorAll('th')].map((h) => h.textContent)).toEqual([
+    'Nr',
+    'Spørsmål',
+    'Vurdering',
+  ]);
+  expect(one!.textContent).toContain(
+    'Spørsmål om referatet? Vardahei IT\u00a0· +47 00 00 00 00\u00a0· post@example.no',
+  );
 });
 
 it('the referat page warns when a point to look at has no action: the client would get an empty cell', async () => {

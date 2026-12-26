@@ -12,7 +12,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
-import { latestVersion, recordVersion, versionView } from './report-versions.js';
+import { around, latestVersion, recordVersion, versionView } from './report-versions.js';
 import type { Level } from './insight-input.js';
 import { type Actor } from './insight.service.js';
 import {
@@ -117,7 +117,10 @@ export class ReportService {
           updated_at: r.updated_at,
         };
       }),
-      sheet: await this.store.sheet(client, reader, report, rows, resolved, false, print.at),
+      sheet: {
+        ...(await this.store.sheet(client, reader, report, rows, resolved, false, print.at)),
+        ...(print.kept ? around(print.sheet) : {}),
+      },
     };
   }
 
@@ -253,6 +256,26 @@ export class ReportService {
     });
     this.events.changed('innsikt');
     return out;
+  }
+
+  /** The order of the points (2.42): what comes first is what the summary calls the most important. The sheet still
+   * puts the more serious before the less; among equals this decides. */
+  async order(id: string, items: readonly string[], actor: Actor) {
+    const client = await this.store.client(id);
+    const { report } = await this.store.load(client);
+    await this.prisma.$transaction(async (tx) => {
+      await this.store.lock(tx, report.id);
+      const rows = await this.store.rows(tx, report.id);
+      const known = new Set(rows.map((r) => r.id));
+      if (new Set(items).size !== items.length || items.some((i) => !known.has(i)))
+        throw new ConflictException(STALE);
+      const rest = rows.filter((r) => !items.includes(r.id)).map((r) => r.id);
+      for (const [position, item] of [...items, ...rest].entries())
+        await tx.clientReportItem.update({ where: { id: item }, data: { position } });
+      await this.store.touch(tx, report.id, actor, true);
+    });
+    this.events.changed('innsikt');
+    return { items };
   }
 
   /** «Godkjenn»: the comment the screen shows is the one the client reads. */

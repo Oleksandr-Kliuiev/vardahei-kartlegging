@@ -100,6 +100,13 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
     ...r.questions.filter((q) => q.rating === 'forbetring'),
   ];
   const ok = r.questions.filter((q) => q.rating === 'ivaretatt');
+  // A question nobody has come to is no row of dashes: it is named under the table. A column nobody has written in is
+  // left out (2.42).
+  const has = (q: Referat['questions'][number]) => !!q.action.trim() || !!q.catalog?.length;
+  const told = r.questions.filter((q) => q.rating || q.answer.trim() || has(q));
+  const left = r.questions.filter((q) => !told.includes(q));
+  const answers = told.some((q) => q.answer.trim());
+  const actions = told.some(has);
   const ours = r.interviewers.join(' og ');
   const meta = [fullDate(r.held_on), peopleText(r.interviewees), ours && `frå Vardahei IT: ${ours}`]
     .filter(Boolean)
@@ -148,7 +155,7 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
                     <th>Nr</th>
                     <th>Spørsmål</th>
                     <th>Vurdering</th>
-                    <th>Tiltak</th>
+                    {fix.some(has) && <th>Tiltak</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -159,9 +166,11 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
                       <td data-kolonne="Vurdering">
                         <Vurdering r={q.rating} ordsett={ordsett} />
                       </td>
-                      <td className="sm-ark-tekst" data-kolonne="Tiltak">
-                        <ReferatTiltak action={q.action} catalog={q.catalog} />
-                      </td>
+                      {fix.some(has) && (
+                        <td className="sm-ark-tekst" data-kolonne="Tiltak">
+                          <ReferatTiltak action={q.action} catalog={q.catalog} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -184,8 +193,14 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
             <p className="sm-ark-tekst">{r.agreed}</p>
           </section>
         )}
+        {r.contact && (
+          <p>
+            Spørsmål om referatet? <b>{r.contact.name}</b>
+            {`${DOT}${r.contact.phone}${DOT}${r.contact.email}`}
+          </p>
+        )}
         <footer className="sm-ark-fot">
-          <span>Vardahei IT · Varde</span>
+          <span>Vardahei IT</span>
           <span className="sm-ark-side">Side 1 av 2</span>
         </footer>
       </article>
@@ -203,30 +218,40 @@ export function Ark({ r, ordsett }: { r: Referat; ordsett: Ordsett }) {
               <tr>
                 <th>Nr</th>
                 <th>Spørsmål</th>
-                <th>Kva de fortalde</th>
+                {answers && <th>Kva de fortalde</th>}
                 <th>Vurdering</th>
-                <th>Tiltak</th>
+                {actions && <th>Tiltak</th>}
               </tr>
             </thead>
             <tbody>
-              {r.questions.map((q) => (
+              {told.map((q) => (
                 <tr key={q.id}>
                   <td data-kolonne="Nr">{q.no}</td>
                   <td data-kolonne="Spørsmål">{q.short}</td>
-                  <td className="sm-ark-tekst" data-kolonne="Kva de fortalde">
-                    {q.answer}
-                  </td>
+                  {answers && (
+                    <td className="sm-ark-tekst" data-kolonne="Kva de fortalde">
+                      {q.answer}
+                    </td>
+                  )}
                   <td data-kolonne="Vurdering">
                     <Vurdering r={q.rating} ordsett={ordsett} />
                   </td>
-                  <td className="sm-ark-tekst" data-kolonne="Tiltak">
-                    <ReferatTiltak action={q.action} catalog={q.catalog} />
-                  </td>
+                  {actions && (
+                    <td className="sm-ark-tekst" data-kolonne="Tiltak">
+                      <ReferatTiltak action={q.action} catalog={q.catalog} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {left.length > 0 && (
+          <section className="sm-ark-del">
+            <h3>Ikkje gått gjennom enno ({left.length})</h3>
+            <p>{left.map((q) => q.short).join(DOT)}</p>
+          </section>
+        )}
         <footer className="sm-ark-fot">
           <span>Eigne notat frå Vardahei er ikkje med.</span>
           <span className="sm-ark-side">Side 2 av 2</span>
@@ -300,7 +325,7 @@ export function ReferatPage({ id }: { id: string }) {
   }, [r]);
   const clientView = new URLSearchParams(window.location.search).get('vis') === 'kunde';
   const back = `/admin/samtalar/${id}/oppsummering${clientView ? '?vis=kunde' : ''}`;
-  // A point to look at with neither a written action nor one from the catalogue prints an empty cell.
+  // A point to look at with neither a written action nor one from the catalogue says nothing of what to do.
   const bare = (r?.questions ?? []).filter(
     (x) =>
       (x.rating === 'manglar' || x.rating === 'forbetring') &&
@@ -348,8 +373,8 @@ export function ReferatPage({ id }: { id: string }) {
         <div className="sm-melding sm-varsel" role="note">
           <Icon name="varsel" small />
           <p>
-            <b>{bare === 1 ? 'Eitt punkt' : `${bare} punkt`} har ikkje tiltak.</b> Ruta «Tiltak»
-            står tom i referatet kunden får.{' '}
+            <b>{bare === 1 ? 'Eitt punkt' : `${bare} punkt`} har ikkje tiltak.</b> Kunden ser då
+            ikkje kva vi tilrår.{' '}
             <a href={back} onClick={(e) => follow(e, back)}>
               Skriv tiltak
             </a>{' '}

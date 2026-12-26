@@ -86,7 +86,7 @@ describe('a question of a conversation', () => {
     expect(await rows()).toEqual([]);
     await talk('2026-11-10', guide, 'ivaretatt');
     expect(await points(talks)).toMatchObject([
-      { became: 'betre', now: 'Vurdert som «i orden» i samtalen 10. november 2026' },
+      { became: 'betre', now: '«I orden» i samtalen 10. november 2026' },
     ]);
   }, 60_000);
 });

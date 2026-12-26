@@ -6,7 +6,8 @@ import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import { LEVELS } from './insight-input.js';
 
-/** «endring» is «Sidan førre rapport», «uvisst» «Ikkje kontrollert og opne spørsmål» (2.41). */
+/** «endring» is «Sidan førre rapport», «uvisst» «Ikkje kontrollert og opne spørsmål» (2.41), «vidare» «Vegen
+ * vidare» (2.42). */
 export const SECTIONS = [
   'samandrag',
   'tal',
@@ -15,6 +16,7 @@ export const SECTIONS = [
   'funn',
   'bra',
   'uvisst',
+  'vidare',
   'grunnlag',
 ] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -34,7 +36,9 @@ export const OMR = {
 /** One of the seven, or a name of its own (23.12): what a client needs is not always foreseen. */
 export type Area = string;
 export const AREAS: readonly Area[] = Object.keys(OMR);
-export const areaName = (area: Area): string => (OMR as Record<string, string>)[area] ?? area;
+/** A name of one's own is a heading like the others, however it was typed. */
+export const areaName = (area: Area): string =>
+  (OMR as Record<string, string>)[area] ?? area.charAt(0).toUpperCase() + area.slice(1);
 /** The areas in use in the order they are shown: the known ones, then the own names, «Anna» last. */
 export function sortAreas(used: Iterable<Area>): Area[] {
   const own = new Set(used);
@@ -104,6 +108,9 @@ export const ItemFieldInput = z.discriminatedUnion('field', [
   z.strictObject({ field: z.literal('note'), value: text(LONG), expect: text(LONG) }),
 ]);
 export type ItemFieldInput = z.infer<typeof ItemFieldInput>;
+
+/** The points to follow up in the order somebody wants them (2.42), all of them. */
+export const OrderInput = z.strictObject({ items: z.array(z.uuid()).min(1).max(500) });
 
 /** «Skriv forslag» names the comment the screen shows, so a stale screen is refused. */
 export const ExpectComment = z.strictObject({ expect: text(LONG) });

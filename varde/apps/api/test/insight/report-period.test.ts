@@ -248,7 +248,8 @@ describe('one report after the other (2.41)', () => {
       if (again)
         expect(p).toMatchObject({
           became: 'att',
-          now: `${again.tal} i «${second.name}»`,
+          now: again.tal,
+          where: second.name,
           word: 'Står att',
         });
       else {
@@ -313,7 +314,7 @@ describe('one report after the other (2.41)', () => {
     expect(sheet.endring!.points[0]).toEqual({
       title: 'Eitt flatt nett',
       became: 'retta',
-      now: 'Tiltaket er gjennomført 3. desember 2026',
+      now: '3. desember 2026',
       word: 'Retta',
     });
     expect(sheet.samandrag).toContain('Sidan førre rapport er ');
@@ -321,6 +322,45 @@ describe('one report after the other (2.41)', () => {
     expect(out.version).toBe(2);
     expect(out.sheet.endring!.points).toHaveLength(first.findings.length + 1);
     expect((await ok<{ sheet: SheetView }>('GET', base('/versions/1'))).sheet).toEqual(given);
+  });
+
+  it('stays the PDF that was saved while the plan goes on, until somebody reads it anew (2.42)', async () => {
+    const saved = await get();
+    expect(saved.report).toMatchObject({ version: 2 });
+    const done = await f.prisma.planAction.findFirstOrThrow({
+      where: { client_id: client.id, status: 'done' },
+    });
+    const net = (sheet: SheetView) =>
+      sheet.endring!.points.find((p) => p.title === 'Eitt flatt nett')!.became;
+    const goOn = async (status: string, done_on: Date | null, next_review_on: Date | null) => {
+      await f.prisma.planAction.update({ where: { id: done.id }, data: { status, done_on } });
+      await f.prisma.clientPlan.upsert({
+        where: { client_id: client.id },
+        create: { client_id: client.id, next_review_on },
+        update: { next_review_on },
+      });
+    };
+    await goOn('open', null, new Date('2099-01-12'));
+    const later = await get();
+    expect(later.report).toMatchObject({ version: 2, mark: saved.report.mark });
+    expect(later.report.read).not.toBeNull();
+    expect(later.report.parts).toEqual(later.report.history[0]!.parts);
+    expect(later.sheet).toEqual(saved.sheet);
+    const again = await ok<{ mark: string; sheet: SheetView }>('POST', base('/export'));
+    expect(again.mark).toBe(saved.report.mark);
+    expect(net(again.sheet)).toBe('retta');
+    // What is chosen in it is another matter: that is a change of the report.
+    await ok('PUT', base(), { field: 'uvisst', value: false, expect: true });
+    expect((await get()).report.version).toBeNull();
+    await ok('PUT', base(), { field: 'uvisst', value: true, expect: false });
+    // Read anew: as it is today.
+    const today = await get();
+    expect(net(today.sheet)).toBe('att');
+    expect(today.sheet.vidare!.text).toContain('Neste statusmøte er 12. januar 2099.');
+    await goOn('done', done.done_on, null);
+    const { mark } = (await get()).report;
+    expect(mark).toBe(saved.report.mark);
+    await ok('PUT', base(), { field: 'read', value: true, expect: false, seen: mark });
   });
 
   it('marks a kept version as sent whenever somebody remembers it', async () => {

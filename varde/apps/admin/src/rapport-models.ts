@@ -8,7 +8,7 @@ import type { Ordsett, Visning } from './sprak.js';
 
 /** `endring` and `uvisst` (2.41) are only offered when there is something to say (`Report.has`). */
 export type Section =
-  'samandrag' | 'tal' | 'endring' | 'tiltak' | 'funn' | 'bra' | 'uvisst' | 'grunnlag';
+  'samandrag' | 'tal' | 'endring' | 'tiltak' | 'funn' | 'bra' | 'uvisst' | 'vidare' | 'grunnlag';
 export type Tone = 'kort' | 'lang';
 export type Status = 'tom' | 'utkast' | 'godkjend';
 
@@ -25,11 +25,13 @@ export const OMR = {
 /** One of the seven, or a name of its own (23.12). */
 export type Area = string;
 export const AREAS: readonly Area[] = Object.keys(OMR);
-export const areaName = (a: Area): string => (OMR as Record<string, string>)[a] ?? a;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** A name of one's own is a heading like the others, however it was typed. */
+export const areaName = (a: Area): string => (OMR as Record<string, string>)[a] ?? cap(a);
 /** «Nettverk» by its name is the known area; anything else is a name of its own. */
 export const areaKey = (name: string): Area =>
   Object.entries(OMR).find(([, n]) => n.toLowerCase() === name.trim().toLowerCase())?.[0] ??
-  name.trim();
+  cap(name.trim());
 /** The areas in use as they are shown: the known ones in order, then the own names, «Anna» last. */
 export function sortAreas(used: Iterable<Area>): Area[] {
   const own = new Set(used);
@@ -67,6 +69,7 @@ export const SECTIONS: readonly [Section, string, string][] = [
     'Ikkje kontrollert',
     'Opne spørsmål frå den tekniske gjennomgangen. Du endrar dei der.',
   ],
+  ['vidare', 'Vegen vidare', 'Neste statusmøte frå tiltaksplanen, og kven kunden kan kontakte.'],
   ['grunnlag', 'Grunnlaget for rapporten', 'Kva rapporten byggjer på, og kva som ikkje er med.'],
 ];
 
@@ -116,6 +119,8 @@ export interface Sheet {
     /** Under the word, as the client gets it: «59 av 100 poeng» or «37 % av svara har høg risiko». */
     zone_note: string | null;
     respondents: number | null;
+    /** The same in the round before, when the client has had a report since (2.42). */
+    zone_before?: { text: string; when: string };
     follow: number;
   } | null;
   /** What was looked at in the technical review the report uses, by area (2.30); absent without one. */
@@ -135,9 +140,11 @@ export interface Sheet {
     }[];
     points: {
       title: string;
-      became: 'betre' | 'retta' | 'att' | 'ukjent';
+      became: 'betre' | 'retta' | 'att' | 'uvisst' | 'ukjent';
       now: string;
       turn?: 'betre' | 'svakare';
+      /** The round or review that says so (2.42). */
+      where?: string;
       word: string;
     }[];
     note: string | null;
@@ -148,6 +155,8 @@ export interface Sheet {
   /** Lines of the technical review: what is in order, and what nobody could check (2.41). */
   orden?: string[];
   uvisst?: string[];
+  /** What comes next, and whom to ask (2.42). */
+  vidare?: { text: string; contact: { name: string; phone: string; email: string } };
   grunnlag: string | null;
   footer: readonly [string, string];
   print: boolean;

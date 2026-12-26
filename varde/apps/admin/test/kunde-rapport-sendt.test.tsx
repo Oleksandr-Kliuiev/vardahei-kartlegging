@@ -46,6 +46,7 @@ function report(over: Partial<Report['report']> = {}): Report {
         funn: true,
         bra: true,
         uvisst: true,
+        vidare: true,
         grunnlag: true,
       },
       tone: 'kort',

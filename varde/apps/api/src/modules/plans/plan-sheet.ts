@@ -3,6 +3,7 @@
 // client has accepted. Pure. Vardahei's own note is never an input, so it cannot reach the sheet. The
 // numbers are counts of the plan's own rows and of the control points of the reviews — never a score.
 import { areaName } from '../insight/report-input.js';
+import { VARDAHEI_CONTACT } from '../reports/contact.js';
 import type { Changes } from './plan-change.js';
 import type { CheckCount } from './tech-checks.js';
 import { PARTIES, PENDING, PLAN_STATUS, type Party, type PlanStatus } from './plan-input.js';
@@ -96,6 +97,21 @@ export interface PlanSheetInput {
   changes: Changes | null;
 }
 
+/** The first sentence: a plan that has just begun says what it holds, not «0 av 6». */
+function standing({ total, done, all, left }: ReturnType<typeof progressOf>) {
+  const hog = all.hog;
+  if (!done)
+    return total === 1
+      ? `Planen har eitt tiltak${hog ? ' med høg prioritet' : ''}. Det er ikkje gjennomført enno.`
+      : `Planen har ${total} tiltak${!hog ? '' : hog === total ? ', alle med høg prioritet' : `, ${hog} av dei med høg prioritet`}. Ingen er gjennomførte enno.`;
+  const high = !hog
+    ? ''
+    : left.hog
+      ? ` ${left.hog} av ${hog} tiltak med høg prioritet står att.`
+      : ' Ingen tiltak med høg prioritet står att.';
+  return `${done} av ${total} tiltak er ${done === 1 ? 'gjennomført' : 'gjennomførte'}.${high}`;
+}
+
 export function composePlanSheet(input: PlanSheetInput) {
   const p = progressOf(input.rows, input.today);
   const row = (r: PlanRow) => ({
@@ -119,15 +135,10 @@ export function composePlanSheet(input: PlanSheetInput) {
   const agreed = input.agreed_on
     ? `Planen vart avtalt ${input.agreed_with ? `med ${input.agreed_with} ` : ''}${longDay(input.agreed_on)}.`
     : null;
-  const high = p.all.hog
-    ? ` Av ${p.all.hog} tiltak med høg prioritet står det att ${p.left.hog || 'ingen'}.`
-    : '';
   return {
     title: `Tiltaksplan for ${input.client}`,
     meta: `${input.client} · Status per ${longDay(input.today)}`,
-    intro: p.total
-      ? `${p.done} av ${p.total} tiltak er ${p.done === 1 ? 'gjennomført' : 'gjennomførte'}.${high}`
-      : 'Planen har ingen tiltak enno.',
+    intro: p.total ? standing(p) : 'Planen har ingen tiltak enno.',
     agreed,
     next: input.next_review_on ? `Neste statusmøte: ${longDay(input.next_review_on)}.` : null,
     progress: p,
@@ -146,6 +157,7 @@ export function composePlanSheet(input: PlanSheetInput) {
       ...group('accepted', 'Risiko kunden har akseptert', of('accepted').sort(byDue)),
       ...group('dropped', 'Teke ut av planen', of('dropped').sort(byDue)),
     ],
+    contact: VARDAHEI_CONTACT,
     footer: ['Vardahei IT', `Tiltaksplan · ${input.client}`] as const,
   };
 }

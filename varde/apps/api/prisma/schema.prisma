@@ -801,9 +801,10 @@ model ClientReport {
   funn          Boolean              @default(true)
   bra           Boolean              @default(true)
   grunnlag      Boolean              @default(true)
-  /// «Sidan førre rapport» and «Ikkje kontrollert» (2.41).
+  /// «Sidan førre rapport», «Ikkje kontrollert» and «Vegen vidare» (2.41, 2.42).
   endring       Boolean              @default(true)
   uvisst        Boolean              @default(true)
+  vidare        Boolean              @default(true)
   /// Which report of the client is being worked on (2.41): the ones before it are ended.
   number        Int                  @default(1)
   /// Vardahei's own words first on the sheet; `former_intro` is that of the report before, for «Angre».
@@ -878,6 +879,8 @@ model ClientReportItem {
   approved_mark  String?
   /// The number of the report it was in when that was ended (2.41); null: the one being worked on.
   closed_in      Int?
+  /// The order somebody has put the points in (2.42); null: as they were chosen.
+  position       Int?
   updated_by     String?
   updated_at     DateTime        @default(now()) @db.Timestamptz(6)
 

@@ -5,7 +5,7 @@
 UPDATE "client_report_item" SET "included" = false WHERE "closed_in" IS NOT NULL;
 DROP TABLE IF EXISTS "finding_client_text";
 ALTER TABLE "client_report_export" DROP COLUMN "sheet", DROP COLUMN "number";
-ALTER TABLE "client_report_item" DROP COLUMN "closed_in";
+ALTER TABLE "client_report_item" DROP COLUMN "position", DROP COLUMN "closed_in";
 ALTER TABLE "client_report"
-  DROP COLUMN "uvisst", DROP COLUMN "endring", DROP COLUMN "former_intro", DROP COLUMN "intro", DROP COLUMN "number";
+  DROP COLUMN "vidare", DROP COLUMN "uvisst", DROP COLUMN "endring", DROP COLUMN "former_intro", DROP COLUMN "intro", DROP COLUMN "number";
 DELETE FROM "_prisma_migrations" WHERE migration_name = '20261224100000_report_periods';

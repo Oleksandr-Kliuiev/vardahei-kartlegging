@@ -204,6 +204,7 @@ describe('composeSheet', () => {
     funn: true,
     bra: true,
     uvisst: true,
+    vidare: true,
     grunnlag: true,
   };
   const item = (id: string, over: Partial<SheetItem> = {}): SheetItem => ({
@@ -239,6 +240,32 @@ describe('composeSheet', () => {
       print,
       sprak,
     });
+
+  it('ends with the way on: the plan, the next meeting and whom to ask; not in a report without points', () => {
+    const vidare = (items: SheetItem[], next: { planned: boolean; meeting: string | null }) =>
+      composeSheet({
+        client: 'ZZ Test AS',
+        now: new Date('2026-12-08T10:00:00Z'),
+        sections: ALL,
+        items,
+        latest: null,
+        rounds: new Map(),
+        k: 3,
+        print: true,
+        sprak: HANDLING,
+        next,
+      }).vidare;
+    expect(vidare([item('a')], { planned: true, meeting: '2027-01-12' })).toMatchObject({
+      text: 'Tiltaka følgjer vi opp i ein tiltaksplan, med ansvar og frist for kvart av dei. Neste statusmøte er 12. januar 2027.',
+      contact: { name: 'Vardahei IT' },
+    });
+    expect(vidare([item('a')], { planned: false, meeting: null })!.text).toBe(
+      'Vi går gjerne gjennom rapporten saman med dykk, så de kan velje kva som skal gjerast først.',
+    );
+    expect(vidare([], { planned: true, meeting: null })).toBeUndefined();
+    // A sheet composed without it is the sheet it was: its fingerprint holds.
+    expect(sheet([item('a')], true)).not.toHaveProperty('vidare');
+  });
 
   it('counts the active documents once per source without exposing their identifiers', () => {
     const doc = (id: string, document: string, over: Partial<SheetItem> = {}) =>

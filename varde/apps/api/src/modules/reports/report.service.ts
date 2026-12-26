@@ -140,6 +140,7 @@ export class ReportService {
         lang: ruleLang(lang),
         ...text,
         action: words.get(rule.key)?.action[ruleLang(lang)] ?? text.action,
+        why: words.get(rule.key)?.why[ruleLang(lang)] ?? '',
       };
     });
   }

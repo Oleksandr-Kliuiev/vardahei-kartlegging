@@ -6,8 +6,14 @@ ALTER TABLE "client_report"
   ADD COLUMN "intro" TEXT NOT NULL DEFAULT '',
   ADD COLUMN "former_intro" TEXT NOT NULL DEFAULT '',
   ADD COLUMN "endring" BOOLEAN NOT NULL DEFAULT true,
-  ADD COLUMN "uvisst" BOOLEAN NOT NULL DEFAULT true;
-ALTER TABLE "client_report_item" ADD COLUMN "closed_in" INTEGER CHECK ("closed_in" > 0);
+  ADD COLUMN "uvisst" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN "vidare" BOOLEAN NOT NULL DEFAULT true;
+-- «Vegen vidare» is on every sheet that has it ticked: a report that is saved already stays the sheet it was.
+UPDATE "client_report" SET "vidare" = false WHERE "exported_at" IS NOT NULL;
+-- `position`: the order somebody has put the points in; null: as they were chosen.
+ALTER TABLE "client_report_item"
+  ADD COLUMN "closed_in" INTEGER CHECK ("closed_in" > 0),
+  ADD COLUMN "position" INTEGER;
 ALTER TABLE "client_report_export"
   ADD COLUMN "number" INTEGER NOT NULL DEFAULT 1 CHECK ("number" > 0),
   ADD COLUMN "sheet" JSONB;

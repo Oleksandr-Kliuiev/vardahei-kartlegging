@@ -19,8 +19,10 @@ const ORDER: readonly Became[] = ['retta', 'betre', 'att', 'uvisst', 'ukjent'];
 export interface Since {
   title: string;
   became: Became;
-  /** What says so: «6 av 14 i «Tryggleik haust 2026»»; empty when the word is all there is. */
+  /** What says so: «6 av 14»; empty when the word is all there is. */
   now: string;
+  /** The round that says it. */
+  where?: string;
   /** A point that stands, on another level than it was: less serious now, or more. */
   turn?: 'betre' | 'svakare';
 }

@@ -9,6 +9,7 @@ import type { Rating } from './interview-input.js';
 import { overviewCsv, overviewOf, type RoundRow } from './interview-overview.js';
 import { countRatings, guideQuestions } from './interview-view.js';
 import type { Actor } from './interviews.service.js';
+import { VARDAHEI_CONTACT } from '../reports/contact.js';
 
 const day = (d: Date | null) => (d === null ? null : d.toISOString().slice(0, 10));
 /** The actions of the catalogue chosen for an answer (2.22b): what they are called and their topic. */
@@ -133,6 +134,7 @@ export class InterviewReportService {
       interviewers: i.interviewers,
       summary: i.summary,
       agreed: i.agreed,
+      contact: VARDAHEI_CONTACT,
       counts: countRatings(questions, i.answers),
       questions: questions.map((q, n) => {
         const a = byId.get(q.id);

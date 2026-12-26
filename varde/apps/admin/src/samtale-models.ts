@@ -199,6 +199,8 @@ export interface Referat {
   interviewers: string[];
   summary: string;
   agreed: string;
+  /** Whom to ask (2.42). */
+  contact?: { name: string; phone: string; email: string };
   counts: Counts;
   questions: {
     id: string;

@@ -20,7 +20,8 @@ import {
   type Status,
 } from './report-input.js';
 import { listText } from './report-draft.js';
-import type { SinceView } from './report-since.js';
+import { longDay, type SinceView } from './report-since.js';
+import { VARDAHEI_CONTACT } from '../reports/contact.js';
 import { byGroup, lastSeen, type Point } from '../plans/tech-checks.js';
 import {
   type DocSprak,
@@ -87,6 +88,8 @@ export interface SheetInput {
   intro?: string;
   /** What became of the report before; null when there is none. */
   since?: SinceView | null;
+  /** What comes after the report (2.42). */
+  next?: { planned: boolean; meeting: string | null };
 }
 export interface SheetBlock {
   item: string;
@@ -239,7 +242,9 @@ export function composeSheet(input: SheetInput) {
             : []),
         ...(material ? [material] : []),
       ];
-      const first = [...funn].sort(byLevel)[0];
+      // The most serious, and of those the most urgent; among equals the order somebody put them in.
+      const urgent = (h: SheetItem) => (h.due ? DUES.indexOf(h.due) : DUES.length);
+      const first = [...funn].sort((x, y) => byLevel(x, y) || urgent(x) - urgent(y))[0];
       samandrag = [
         sources.length ? `Rapporten byggjer på ${listText(sources)}.` : '',
         countsText(count, ordsett),
@@ -263,6 +268,8 @@ export function composeSheet(input: SheetInput) {
       : zoned.critical !== null
         ? riskText(zoned.critical)
         : null;
+  const was = input.since?.rows.find((r) => r.key === latest?.id);
+  const before = was && zoned ? { text: was.before, when: was.before_when } : null;
   const tal = input.sections.tal
     ? {
         zone: latest?.zone ?? null,
@@ -270,6 +277,8 @@ export function composeSheet(input: SheetInput) {
         zone_word: zoned ? zoneWord(zoned.zone!, ordsett) : '–',
         zone_note: note,
         respondents: latest?.respondents ?? null,
+        /** The same number in the round before, when the client has had a report since (2.42). */
+        ...(before ? { zone_before: before } : {}),
         follow: count('kritisk') + count('bor'),
       }
     : null;
@@ -346,6 +355,23 @@ export function composeSheet(input: SheetInput) {
   const orden = input.sections.bra ? linesOf(reviews.map((r) => r.in_order)) : [];
   const uvisst = input.sections.uvisst ? linesOf(reviews.map((r) => r.unchecked)) : [];
   const intro = input.intro?.trim();
+  const { next } = input;
+  const vidare =
+    input.sections.vidare && next && a.length
+      ? {
+          text: [
+            next.planned
+              ? 'Tiltaka følgjer vi opp i ein tiltaksplan, med ansvar og frist for kvart av dei.'
+              : '',
+            next.meeting
+              ? `Neste statusmøte er ${longDay(next.meeting)}.`
+              : 'Vi går gjerne gjennom rapporten saman med dykk, så de kan velje kva som skal gjerast først.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          contact: VARDAHEI_CONTACT,
+        }
+      : null;
   return {
     title: `IT-status for ${input.client}`,
     meta: [input.client, monthOf(input.now), ...(input.print ? [] : ['Utkast'])].join(' · '),
@@ -359,6 +385,7 @@ export function composeSheet(input: SheetInput) {
     bra: input.sections.bra && bra.length ? bra.map(block) : null,
     ...(orden.length ? { orden } : {}),
     ...(uvisst.length ? { uvisst } : {}),
+    ...(vidare ? { vidare } : {}),
     grunnlag,
     footer: ['Vardahei IT', `IT-status · ${input.client}`] as const,
     print: input.print,
