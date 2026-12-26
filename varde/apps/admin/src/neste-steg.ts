@@ -130,7 +130,7 @@ export function nextStep(inputs: Inputs): Step | null {
   const mine = rounds
     .filter((r) => r.status === 'open' || r.status === 'draft')
     .flatMap((r) => r.round_clients.filter((c) => c.client_id === client).map((rc) => ({ r, rc })));
-  const place = (r: Round, query: string) => `/admin/rounds/${r.id}/utsending?${query}`;
+  const place = (r: Round, query: string) => `/admin/rounds/${r.id}/kundar?${query}`;
   const open = mine.filter((x) => x.r.status === 'open' && x.rc.status === 'open');
   const late = open.find((x) => (daysTo(x.rc.deadline ?? null) ?? 0) < 0);
   if (late)
@@ -146,7 +146,7 @@ export function nextStep(inputs: Inputs): Step | null {
       title: 'Sjekk invitasjonen',
       detail: `${silent.r.name} · ingen svar enno`,
       action: 'Hent invitasjonen',
-      to: place(silent.r, `kunde=${silent.rc.id}&tekst=invitasjon`),
+      to: place(silent.r, `vald=${silent.rc.id}&gjer=invitasjon`),
     };
   const shut = mine.find((x) => x.rc.status === 'draft');
   if (shut)

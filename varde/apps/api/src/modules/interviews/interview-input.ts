@@ -17,7 +17,7 @@ export const RATINGS = ['ivaretatt', 'forbetring', 'manglar', 'ikkje_aktuelt'] a
 export type Rating = (typeof RATINGS)[number];
 
 export const RoundInput = z.strictObject({
-  name: line(120).pipe(z.string().min(1, { message: 'Gi runda eit namn.' })),
+  name: line(120).pipe(z.string().min(1, { message: 'Gi runden eit namn.' })),
   template_version_id: z.uuid(),
   clients: z.array(z.uuid()).max(200).default([]),
 });
@@ -25,7 +25,7 @@ export type RoundInput = z.infer<typeof RoundInput>;
 
 /** A new name for a round that exists (10.11): the same rule as the name it was made with. */
 export const RoundNameInput = z.strictObject({
-  name: line(120).pipe(z.string().min(1, { message: 'Gi runda eit namn.' })),
+  name: line(120).pipe(z.string().min(1, { message: 'Gi runden eit namn.' })),
 });
 export type RoundNameInput = z.infer<typeof RoundNameInput>;
 
@@ -108,11 +108,11 @@ export type InterviewFieldInput = z.infer<typeof InterviewFieldInput>;
  * conversations going on count too (`in_progress=true`). */
 export const OverviewQuery = z.object({
   rounds: z
-    .string({ message: 'Vel ei samtalerunde.' })
+    .string({ message: 'Vel ein samtalerunde.' })
     .transform((s) => s.split(',').filter(Boolean))
     .pipe(
       z
-        .array(z.uuid({ message: 'Vel ei samtalerunde.' }))
+        .array(z.uuid({ message: 'Vel ein samtalerunde.' }))
         .min(1)
         .max(50),
     ),

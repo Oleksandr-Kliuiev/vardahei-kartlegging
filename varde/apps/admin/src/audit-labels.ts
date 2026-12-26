@@ -91,7 +91,7 @@ const WHAT: Record<string, string> = {
   'plan.action.status': 'Status på eit tiltak endra',
   'plan.action.delete': 'Tiltak sletta frå planen',
   'interviews.round.create': 'Samtalerunde oppretta',
-  'interviews.round.clients': 'Fleire kundar i samtalerunda',
+  'interviews.round.clients': 'Fleire kundar i samtalerunden',
   'interviews.round.rename': 'Samtalerunde fekk nytt namn',
   'interviews.round.close': 'Samtalerunde avslutta',
   'interviews.round.reopen': 'Samtalerunde opna att',

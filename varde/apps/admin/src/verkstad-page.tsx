@@ -646,7 +646,7 @@ function Verkstad({
             // (a round of «Rundar») or the guides (a round of conversations) again.
             if (saved.content.audience === 'interview') {
               void queries.invalidateQueries({ queryKey: ['samtalar', 'guides'] });
-              goTo(`/admin/samtalar?ny=${saved.id}`);
+              goTo(`/admin/rounds?slag=samtalar&ny=${saved.id}`);
               return;
             }
             void queries.invalidateQueries({ queryKey: ['rounds', 'versions'] });

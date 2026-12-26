@@ -369,7 +369,7 @@ it('offers the clients of the round not started only in «Endre», the one it ha
   // The name of the field is the label alone, and the hint says what it is for.
   const hint = document.getElementById(kunde()!.getAttribute('aria-describedby')!)!;
   expect(hint.textContent).toBe(
-    'Starta med feil kunde? Vel den rette her. Berre kundar i runda som ikkje har starta, kan veljast.',
+    'Starta med feil kunde? Vel den rette her. Berre kundar i runden som ikkje har starta, kan veljast.',
   );
 });
 
@@ -433,7 +433,7 @@ it('stays open with the reason when the server refuses, and asks for a fresh vie
     'fetch',
     vi.fn(() =>
       Promise.resolve(
-        new Response(JSON.stringify({ message: 'Denne kunden har alt ein samtale i runda.' }), {
+        new Response(JSON.stringify({ message: 'Denne kunden har alt ein samtale i runden.' }), {
           status: 409,
         }),
       ),
@@ -462,6 +462,6 @@ it('stays open with the reason when the server refuses, and asks for a fresh vie
   await settle();
   expect(refused).toHaveBeenCalledTimes(1);
   expect(done).not.toHaveBeenCalled();
-  expect(view.div.textContent).toContain('Denne kunden har alt ein samtale i runda.');
+  expect(view.div.textContent).toContain('Denne kunden har alt ein samtale i runden.');
   expect(view.div.querySelector('[role="dialog"]')).not.toBeNull();
 });

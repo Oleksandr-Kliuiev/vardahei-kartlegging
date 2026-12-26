@@ -1,0 +1,54 @@
+/* The clients of a round as one table (2.36). */
+.rundetabell { overflow: hidden; margin-bottom: 20px; }
+.rundetabell > div { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px 124px 208px; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 16px; }
+.rundetabell.ferdig > div { grid-template-columns: minmax(0, 1fr) 70px 140px 208px; }
+.rundetabell > div + div { border-top: 1px solid var(--line); }
+.rundetabell > .rundetabell-hovud { min-height: 0; padding-block: 11px; font-size: 13.5px; color: var(--ink-muted); }
+.rundetabell-rad:hover { background: var(--surface-hover); }
+.rundetabell-rad[data-vald] { background: var(--surface-selected); }
+.rundetabell small { font-size: 13.5px; color: var(--ink-muted); }
+.rt-namn { min-width: 0; }
+.rt-namn a { display: inline-block; padding-block: 8px; color: var(--ink-strong); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.rt-namn a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rt-svar, .rt-frist, .rt-inv, .rt-rapport { font-variant-numeric: tabular-nums; }
+.rt-svar b { color: var(--ink-strong); }
+.rt-frist.sein { color: var(--danger-fg); font-weight: 600; }
+.rt-smal { display: none; }
+.rt-gjer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.rt-gjer > .btn { min-height: 40px; padding-inline: 14px; font-size: 14.5px; white-space: nowrap; }
+.rt-gjer > .meny-knapp { width: 40px; padding: 0 0 6px; font-size: 20px; }
+.rt-paminna { display: inline-flex; align-items: center; gap: 5px; color: var(--success-fg); font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 1000px) {
+  .rundetabell > div { grid-template-columns: minmax(0, 1fr) 54px 84px 208px; }
+  .rundetabell:not(.ferdig) > div > :nth-child(4) { display: none; }
+  .rundetabell.ferdig > div { grid-template-columns: minmax(0, 1fr) 54px 110px 208px; }
+}
+@media (max-width: 700px) {
+  .rundetabell > .rundetabell-hovud { display: none; }
+  .rundetabell > .rundetabell-hovud + div { border-top: 0; }
+  .rundetabell > .rundetabell-rad, .rundetabell.ferdig > .rundetabell-rad { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; }
+  .rt-namn a { padding-block: 4px; }
+  .rt-svar { text-align: end; }
+  .rt-smal { display: inline; }
+  .rt-gjer > .btn { min-height: 44px; }
+  .rt-gjer > .meny-knapp { width: 44px; }
+}
+
+.runde-manglar { margin: 0 0 14px; }
+
+/* Under the table: what is looked up now and then. */
+.side .runde-meir { margin: 0 0 12px; padding: 14px 18px; }
+.runde-meir summary h2 { font-size: 15.5px; font-weight: 650; }
+.runde-meir .del, .runde-meir .kort { box-shadow: none; }
+
+/* One client of a round, in the panel: how it stands, and what can be done with it. */
+.rk-fakta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.rk-fakta dt { color: var(--ink-muted); }
+.rk-fakta dd { margin: 0; color: var(--ink-strong); font-weight: 600; }
+.rk-del { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rk-del > h3 { margin: 0; font-size: 15.5px; font-weight: 650; }
+.rk-del > p { margin: 0; color: var(--ink-muted); font-size: 14px; }
+.rk-del .sendt-liste { padding-top: 0; border-top: 0; }
+.rk-knappar { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-spor { flex: 1 1 100%; display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--danger-bg); color: var(--danger-fg); }
+.rk-spor p { margin: 0; }

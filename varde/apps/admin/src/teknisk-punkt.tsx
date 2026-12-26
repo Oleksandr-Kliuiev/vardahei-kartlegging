@@ -200,7 +200,7 @@ function ListeEndring({
       if (keep.trim()) {
         await mutate('/api/admin/check-lists', 'POST', { name: keep, content: text });
         setKeep('');
-        toast(`«${keep.trim()}» ligg no under Innstillingar · Sjekklister.`);
+        toast(`«${keep.trim()}» ligg no under Skjema og lister · Sjekklister.`);
       }
       await onSave(text, expect);
       draft.finish();

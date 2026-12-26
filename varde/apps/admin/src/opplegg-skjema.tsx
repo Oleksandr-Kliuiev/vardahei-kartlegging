@@ -11,6 +11,7 @@ import { type ClientActivity, KIND, type Kind, KINDS } from './opplegg-models.js
 import { useSurveys } from './queries.js';
 import { Dialog } from './samtale-start.js';
 import { plural } from './tiltak-models.js';
+import './tiltak.css';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Noko gjekk gale. Prøv igjen.');
 /** A whole number of months from what was typed; null is once. */

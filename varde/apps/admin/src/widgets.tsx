@@ -1,4 +1,4 @@
-// Small shared pieces of the admin in the Vardestien style: a response ring, a hold-to-confirm button,
+// Small shared pieces of the admin in the Vardestien style: a rolling number, a hold-to-confirm button,
 // a segmented control and the same control as links between the views of one place (2.17).
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { countTo, formatNumber } from '@varde/ui/motion';
@@ -25,15 +25,6 @@ export function rollTo(
     return;
   }
   void countTo(el as HTMLElement, value, opts);
-}
-
-// There is no head count, so response counts are never a percentage.
-export function ResponseCount({ value, label }: { value: number | null; label: string }) {
-  return (
-    <span className="svar-tal tnum" aria-label={label}>
-      {value === null ? '–' : value} svar
-    </span>
-  );
 }
 
 /**
@@ -193,14 +184,17 @@ export function Faner({
   label,
   items,
   current,
+  look = 'faner',
 }: {
   label: string;
   items: readonly (readonly [href: string, text: ReactNode])[];
   current: string;
+  /** `seg`: kinds of one list, looking as the choice they are; else the views of one thing, underlined. */
+  look?: 'faner' | 'seg';
 }) {
   const { box, thumb } = useThumb('a[aria-current="page"]', current);
   return (
-    <nav className="faner" aria-label={label} ref={box}>
+    <nav className={look === 'seg' ? 'seg seg-lenkjer' : 'faner'} aria-label={label} ref={box}>
       <span className="seg-thumb" ref={thumb} aria-hidden="true" />
       {items.map(([href, text]) => (
         <a

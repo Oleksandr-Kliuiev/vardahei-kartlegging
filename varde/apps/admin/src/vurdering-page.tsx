@@ -327,7 +327,7 @@ function Funn({ family, survey }: { family: Family; survey: VurderingSurvey }) {
       )}
       <p className="inn-hint">
         Reglane, grensene og tiltaka endrar du under{' '}
-        <Lenkje to="/admin/surveys/funn">Funn-reglar</Lenkje>.
+        <Lenkje to="/admin/surveys/funn">Funn og tiltak</Lenkje>.
       </p>
     </section>
   );
@@ -367,7 +367,7 @@ function Endre() {
           <b>Grenser for sonene:</b> blir berre endra etter avgjerd frå Asbjørn, som laga modellen.
         </li>
         <li>
-          <b>Funn:</b> under <Lenkje to="/admin/surveys/funn">Funn-reglar</Lenkje>. Kvar endring
+          <b>Funn:</b> under <Lenkje to="/admin/surveys/funn">Funn og tiltak</Lenkje>. Kvar endring
           blir ein ny versjon.
         </li>
       </ul>

@@ -227,9 +227,9 @@ describe('«I dag»', () => {
       job: { type: 'message', kind: 'reminder', rc: 'done', queue: ['done', 'soon'] },
     });
     // Past the deadline the card of the client opens, not the text of a reminder.
-    expect(items[0]!.to).toBe('/admin/rounds/open/utsending?vald=late');
-    expect(items[2]!.to).toBe('/admin/rounds/open/utsending?kunde=soon');
-    expect(items[3]!.to).toBe('/admin/rounds/open/utsending?kunde=far&tekst=invitasjon');
+    expect(items[0]!.to).toBe('/admin/rounds/open/kundar?vald=late');
+    expect(items[2]!.to).toBe('/admin/rounds/open/kundar?vald=soon');
+    expect(items[3]!.to).toBe('/admin/rounds/open/kundar?vald=far');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
     expect(items[5]!.text).toBe('2 ting att før publisering.');
   });
@@ -323,8 +323,8 @@ describe('«I dag»', () => {
       ['Daco', 'Invitasjonen er ikkje merkt som send'],
     ]);
     expect(items.map((t) => t.to)).toEqual([
-      '/admin/rounds/open/utsending?oppgave=opne',
-      '/admin/rounds/open/utsending?kunde=c&tekst=invitasjon',
+      '/admin/rounds/open/kundar',
+      '/admin/rounds/open/kundar?vald=c',
     ]);
   });
   it('has only one next step for an unconfirmed invitation and no suggested reminder on error', () => {
@@ -338,7 +338,7 @@ describe('«I dag»', () => {
     const list = todos({ ...input, progress: new Map([answered('check', 0)]) });
     expect(list).toHaveLength(1);
     expect(list[0]!.text).toContain('Sjekk om invitasjonen');
-    expect(list[0]!.to).toContain('kunde=check&tekst=invitasjon');
+    expect(list[0]!.to).toContain('kundar?vald=check');
     expect(todos({ ...input, progress: new Map() })).toHaveLength(0);
   });
   it('an open round nobody can answer any more is there to be ended, or no report comes', () => {

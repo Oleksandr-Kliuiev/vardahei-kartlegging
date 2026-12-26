@@ -30,7 +30,7 @@ export function DashboardRound({
 }: {
   round: string;
   clients: { client_id: string; client: { name: string } }[];
-  /** The client in the address (the round page): it follows to «Rapportar» and survives a reload. */
+  /** The client in the address (the round page): it follows to «Kundar» and survives a reload. */
   client?: string;
   onClient?: (client: string) => void;
 }) {
@@ -145,6 +145,6 @@ export function thresholdText(
   ordsett: Ordsett = 'handling',
 ): string {
   if (!t || t.min_count === null || t.medium === null || t.high === null)
-    return 'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn-reglar» under Skjema).';
+    return 'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn og tiltak» under Skjema og lister).';
   return `Funn rekna ut frå svara: minst ${t.min_count} personar og minst ${percentText(t.medium)} av svara. Ein risiko frå ${percentText(t.high)} er «${levelWord('kritisk', ordsett)}», under det «${levelWord('bor', ordsett)}».`;
 }

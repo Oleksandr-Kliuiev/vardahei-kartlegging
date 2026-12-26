@@ -46,7 +46,7 @@ export class InterviewReportService {
         },
       },
     });
-    if (rounds.length !== wanted.length) throw new NotFoundException('Samtalerunda finst ikkje.');
+    if (rounds.length !== wanted.length) throw new NotFoundException('Samtalerunden finst ikkje.');
     return rounds.map(({ interviews, ...r }) => ({
       ...r,
       conversations: interviews.map((i) => ({

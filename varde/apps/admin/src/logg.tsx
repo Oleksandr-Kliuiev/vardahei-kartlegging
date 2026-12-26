@@ -42,12 +42,15 @@ export function Logg({
   title = 'Siste hendingar',
   round,
   filter = false,
+  bare = false,
 }: {
   title?: string;
   /** Only the entries of this round and its clients. */
   round?: string;
   /** Search one area of the journal and load more in batches. */
   filter?: boolean;
+  /** The block it stands in says what it is: no heading and no card of its own. */
+  bare?: boolean;
 }) {
   const [area, setArea] = useState<Area>('alle');
   const audit = useInfiniteQuery({
@@ -61,11 +64,16 @@ export function Logg({
   const rows = audit.data?.pages.flatMap((page) => page.items) ?? [];
   const names = { rounds: rounds.data ?? [], clients: clients.data ?? [] };
   return (
-    <section className={filter ? 'del logg-del heil' : 'del logg-del'} aria-label={title}>
-      <div className="logg-topp">
-        <h2>{title}</h2>
-        {filter && <Seg label="Område" value={area} options={AREAS} onChange={setArea} />}
-      </div>
+    <section
+      className={bare ? 'logg-del' : filter ? 'del logg-del heil' : 'del logg-del'}
+      aria-label={title}
+    >
+      {!bare && (
+        <div className="logg-topp">
+          <h2>{title}</h2>
+          {filter && <Seg label="Område" value={area} options={AREAS} onChange={setArea} />}
+        </div>
+      )}
       <ErrorMessage error={audit.error} />
       {/* The list scrolls inside its card, so the keyboard needs a way in and a name for it. */}
       <ol className="logg" tabIndex={0} aria-label="Loggen">

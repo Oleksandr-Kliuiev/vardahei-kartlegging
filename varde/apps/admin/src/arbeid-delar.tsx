@@ -68,6 +68,11 @@ export function useKept(kept: Map<string, string>, key: string) {
   };
 }
 
+/** A new link or another day: what was typed with the old one would send people to a page that is shut. */
+export function forgetTexts(kept: Map<string, string>, rc: string) {
+  for (const key of [...kept.keys()]) if (key.split(':')[1] === rc) kept.delete(key);
+}
+
 /** Somebody else was first, or it is settled in another way: what it is now, and on. */
 export function Avklart({
   children,

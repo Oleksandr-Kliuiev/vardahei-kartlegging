@@ -105,7 +105,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url.endsWith('/start')) {
         posts.push(JSON.parse(init.body as string) as { client?: string });
-        if (refuse) return res({ message: 'Denne kunden har alt ein samtale i runda.' }, 409);
+        if (refuse) return res({ message: 'Denne kunden har alt ein samtale i runden.' }, 409);
         side = B_SIDE;
         return res({ id: 'iv1' }, 201);
       }
@@ -254,7 +254,7 @@ it('reads who is free when the dialog opens, and again when the server says no',
   choose('c-b');
   await lagre();
   await settle();
-  expect(dialog().textContent).toContain('Denne kunden har alt ein samtale i runda.');
+  expect(dialog().textContent).toContain('Denne kunden har alt ein samtale i runden.');
   expect(rounds()).toBeGreaterThan(opened);
 });
 

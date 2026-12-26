@@ -336,6 +336,6 @@ it('names the thresholds of the rules in the words of the set, or points to «Fu
   );
   for (const t of [{ min_count: 2, medium: null, high: 0.3 }, undefined])
     expect(thresholdText(t)).toBe(
-      'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn-reglar» under Skjema).',
+      'Funn rekna ut frå svara etter tersklane i kvar regel (sjå «Funn og tiltak» under Skjema og lister).',
     );
 });

@@ -4,8 +4,8 @@ import { login, menu, state } from './support.js';
 
 async function openRules(page: Page) {
   await login(page);
-  await menu(page, 'Skjema');
-  await page.getByRole('link', { name: 'Funn-reglar', exact: true }).click();
+  await menu(page, 'Skjema og lister');
+  await page.getByRole('link', { name: 'Funn og tiltak', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Funnet, nynorsk', exact: true });
   await expect(input).toBeVisible();
   return input;
@@ -35,7 +35,7 @@ test('an edit survives dismissing sidebar, tab, command palette and back navigat
   await menu(page, 'Kundar');
   await keep(1);
   await page
-    .getByRole('navigation', { name: 'Skjema' })
+    .getByRole('navigation', { name: 'Skjema og lister' })
     .getByRole('link', { name: 'Skjema', exact: true })
     .click();
   await keep(2);

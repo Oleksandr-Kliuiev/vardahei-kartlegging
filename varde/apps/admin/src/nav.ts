@@ -145,8 +145,9 @@ export function goTo(href: string, asked = false) {
   move(href, false, asked);
 }
 
-export function replaceTo(href: string) {
-  move(href, true);
+/** `asked`: as for `goTo`. */
+export function replaceTo(href: string, asked = false) {
+  move(href, true, asked);
 }
 
 /** A link inside the app: a plain click stays in the page, a modified click opens a tab as usual. */
@@ -159,12 +160,12 @@ export function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
 /** The tab title of a page with its own heading (a round, a client): «<name> – Varde». */
 /** A form asked for in the address («?ny=…», from «Nytt»): it opens also on the page that is on the screen
  * already, once for each time it is asked for. `keep`: the page itself takes the question out of the address. */
-export function useAskedFor(open: (params: URLSearchParams) => void, keep = false) {
+export function useAskedFor(open: (params: URLSearchParams) => void, keep = false, name = 'ny') {
   const seen = useRef<string | null>(null);
   useEffect(() => {
     const { search, pathname } = window.location;
     const params = new URLSearchParams(search);
-    if (!params.has('ny')) {
+    if (!params.has(name)) {
       seen.current = null;
       return;
     }
@@ -172,7 +173,7 @@ export function useAskedFor(open: (params: URLSearchParams) => void, keep = fals
     seen.current = search;
     open(params);
     if (keep) return;
-    params.delete('ny');
+    params.delete(name);
     const rest = params.toString();
     window.history.replaceState(window.history.state, '', pathname + (rest ? `?${rest}` : ''));
     seen.current = null;

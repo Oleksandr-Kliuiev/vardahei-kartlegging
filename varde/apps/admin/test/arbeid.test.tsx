@@ -171,6 +171,7 @@ afterEach(() => {
 const word: Record<Job['type'], string> = {
   message: 'Påminning',
   deadline: 'Steng eller flytt',
+  client: 'Meir',
   measure: 'Oppdater',
   report: 'Les og send',
   start: 'Start runde',

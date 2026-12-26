@@ -99,7 +99,7 @@ it('the library is searched, the trash has its own address, and a card copies th
   view = mount(<SurveysPage />, true);
   await settle();
   const div = view.div;
-  expect(div.querySelector('.bib-tal')?.textContent).toBe('2 skjema');
+  expect(div.querySelector('[role=status]')?.textContent).toBe('2 skjema');
   const search = div.querySelector<HTMLInputElement>('input[type="search"]')!;
   act(() => {
     Reflect.set(Object.getPrototypeOf(search) as object, 'value', 'seminar', search);

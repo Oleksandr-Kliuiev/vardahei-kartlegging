@@ -3,14 +3,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { login, menu, state } from './support.js';
 
-/** «Funn-reglar» is a view of «Skjema» (2.17): the rules belong to the surveys. */
+/** «Funn og tiltak» is a part of «Skjema og lister» (2.36). */
 async function funnReglar(page: Page) {
-  await menu(page, 'Skjema');
+  await menu(page, 'Skjema og lister');
   await page
-    .getByRole('navigation', { name: 'Skjema' })
-    .getByRole('link', { name: 'Funn-reglar', exact: true })
+    .getByRole('navigation', { name: 'Skjema og lister' })
+    .getByRole('link', { name: 'Funn og tiltak', exact: true })
     .click();
-  await expect(page.getByRole('heading', { name: 'Funn-reglar', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reglar', exact: true })).toBeVisible();
 }
 async function openF8(page: Page) {
   await login(page);

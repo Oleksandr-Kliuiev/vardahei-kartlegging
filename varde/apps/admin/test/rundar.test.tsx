@@ -1,9 +1,10 @@
-// The list of rounds (the tester pass, 09.12): a version is named as «Skjema» names it, and reports
-// nobody has marked as sent are said on the round's line, also after «I dag» stops naming them.
+// «Rundar» (2.36): surveys and conversations in one list. A version is named as «Skjema» names it, and reports
+// nobody has marked as sent are said on the round's line (the tester pass, 09.12).
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activateSession, clearSession } from '../src/draft-session.js';
 import { RundarPage } from '../src/rundar-page.js';
+import { NewProvider } from '../src/shell.js';
 import { button, mount, settle } from './support.js';
 
 const rc = (n: number, more: object) => ({
@@ -37,7 +38,26 @@ const rounds = [
   // Imported history was never opened in Varde: nothing to send.
   round('c', { opened_at: null, round_clients: [rc(6, ready)] }),
   round('d', { round_clients: [rc(7, sent)] }),
+  ...['e', 'f', 'g'].map((id) => round(id, {})),
 ];
+const talks = [
+  {
+    id: 't1',
+    name: 'Nøkkelpersonar',
+    status: 'open',
+    created_at: '2026-11-10T08:00:00Z',
+    guide: { id: 'g1', label: 'v1', title: 'Samtaleguide' },
+    counts: { planned: 1, in_progress: 1, done: 2, total: 4 },
+  },
+];
+const answers = (url: string) =>
+  url === '/api/admin/rounds'
+    ? rounds
+    : url === '/api/admin/versions'
+      ? versions
+      : url === '/api/admin/interview-rounds'
+        ? talks
+        : [];
 const versions = [
   { id: 'v2', label: '2026-10-13', version_no: 2, template: { key: 'tryggleik' } },
   { id: 'v1', label: 'runde1-forms-2026-01', version_no: 1, template: { key: 'tryggleik' } },
@@ -47,59 +67,94 @@ afterEach(() => {
   view?.close();
   view = undefined;
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
+const serve = (reply: (url: string) => unknown = answers) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(reply(url))))),
+  );
 // Wait for both the rounds and their independently loaded version labels.
 async function showRounds() {
   const mounted = mount(<RundarPage />, true);
   view = mounted;
   await vi.waitFor(async () => {
     await settle();
-    expect(mounted.div.querySelector('.rad-hovud small')?.textContent).toContain(
-      'IT-tryggleik · v2',
-    );
+    expect(mounted.div.querySelector('.rundar')?.textContent).toContain('IT-tryggleik · v2');
   });
   return mounted;
 }
 
 it('says which closed rounds have reports not marked as sent, and names the version «v2»', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) =>
-      Promise.resolve(
-        new Response(
-          JSON.stringify(
-            url === '/api/admin/rounds' ? rounds : url === '/api/admin/versions' ? versions : [],
-          ),
-        ),
-      ),
-    ),
-  );
+  serve();
   view = await showRounds();
   const rows = [...view.div.querySelectorAll('.rad-lenkje')].map((row) => [
     row.querySelector('b')?.textContent,
     row.querySelector('[data-usende]')?.textContent ?? '',
   ]);
   expect(rows).toEqual([
-    ['Runde a', '2 rapportar ikkje sende'],
-    ['Runde b', '1 rapport ikkje send'],
-    ['Runde c', ''],
-    ['Runde d', ''],
+    ['Nøkkelpersonar', ''],
+    ['Runde a', '2 rapportar er ikkje sende'],
+    ['Runde b', '1 rapport er ikkje send'],
+    ...['c', 'd', 'e', 'f', 'g'].map((id) => [`Runde ${id}`, '']),
   ]);
 });
 
-it('filters by round, survey or client name and restores all rounds on clear', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) =>
-      Promise.resolve(
-        new Response(
-          JSON.stringify(
-            url === '/api/admin/rounds' ? rounds : url === '/api/admin/versions' ? versions : [],
-          ),
-        ),
-      ),
-    ),
+it('has both kinds, open first, and the filter in the address', async () => {
+  serve();
+  view = await showRounds();
+  const list = () =>
+    [...view!.div.querySelectorAll('section')].map((g) => [
+      g.querySelector('h2')?.textContent,
+      g.querySelectorAll('li').length,
+    ]);
+  expect(list()).toEqual([
+    ['Opne 1', 1],
+    ['Avslutta 7', 7],
+  ]);
+  const talk = view.div.querySelector<HTMLAnchorElement>('.rad-lenkje')!;
+  expect(talk.getAttribute('href')).toBe('/admin/samtalar/runde/t1');
+  expect(talk.querySelector('small')?.textContent).toBe(
+    'Samtalar · 4 kundar · 2 av 4 fullførte · 1 pågår',
   );
+  act(() => button(view!.div, 'Samtalar').click());
+  expect(window.location.search).toBe('?slag=samtalar');
+  view.close();
+  view = mount(<RundarPage />, true);
+  await settle();
+  expect(list()).toEqual([['Opne 1', 1]]);
+  // No guide is published: said where a conversation is asked for, with the way to make one.
+  expect(view.div.textContent).toContain('ingen er publisert enno');
+  view.close();
+  window.history.replaceState(null, '', '/admin/rounds?slag=undersokingar');
+  view = mount(<RundarPage />, true);
+  await settle();
+  expect(list()).toEqual([['Avslutta 7', 7]]);
+});
+
+it('asks which kind of round, unless the filter has said it', async () => {
+  serve();
+  const make = vi.fn();
+  view = mount(
+    <NewProvider value={make}>
+      <RundarPage />
+    </NewProvider>,
+    true,
+  );
+  await settle();
+  act(() => button(view!.div, 'Ny runde').click());
+  expect(make).toHaveBeenCalledWith('runde');
+  view.close();
+  window.history.replaceState(null, '', '/admin/rounds?slag=undersokingar');
+  view = mount(<RundarPage />, true);
+  await settle();
+  act(() => button(view!.div, 'Ny runde').click());
+  await settle();
+  expect(view.div.querySelector('.start-runde form')).not.toBeNull();
+});
+
+it('filters by round, survey or client name and restores all rounds on clear', async () => {
+  serve();
   view = await showRounds();
   const input = view.div.querySelector<HTMLInputElement>('input[type="search"]')!;
   const search = (text: string) => {
@@ -111,9 +166,9 @@ it('filters by round, survey or client name and restores all rounds on clear', a
   };
   expect(search(' KUNDE 5 ')).toEqual(['Runde b']);
   expect(search('Runde C')).toEqual(['Runde c']);
-  expect(search('tryggleik')).toHaveLength(4);
+  expect(search('tryggleik')).toHaveLength(7);
   expect(search('ingen treff')).toEqual([]);
-  expect(search('')).toHaveLength(4);
+  expect(search('')).toHaveLength(8);
 });
 
 describe('the wizard from «Ny runde» and from the workshop', () => {

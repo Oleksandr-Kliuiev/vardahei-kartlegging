@@ -193,7 +193,7 @@ export class EditorService {
       if (rounds + talks > 0)
         throw new ConflictException(
           talks > 0
-            ? `Skjemaet er brukt i ${talks} ${talks === 1 ? 'samtalerunde' : 'samtalerunder'}. Slett dei først.`
+            ? `Skjemaet er brukt i ${talks} ${talks === 1 ? 'samtalerunde' : 'samtalerundar'}. Slett dei først.`
             : `Skjemaet er brukt i ${rounds} ${rounds === 1 ? 'runde' : 'rundar'}, så det kan ikkje slettast.`,
         );
       await this.unplanned(tx, id);

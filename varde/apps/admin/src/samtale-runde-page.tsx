@@ -1,22 +1,21 @@
-// The page of one round of conversations (10.11, variant B), laid out like the page of a round in
-// «Rundar»: «Kundar» to find the client at the table and start or go on, «Oversikt» across its finished
-// conversations, «Innstillingar» for the name, the end of the round and its deletion. The round is
-// chosen once, by opening it; nothing on these tabs asks for it again. A finished conversation shows its
-// points, or with «Ord» how many points must be followed up, in the portal's words (2.28).
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+// The page of one round of conversations (10.11), laid out as a round of surveys (2.36): «Kundar» to find the
+// client at the table and start or go on, «Resultat» across its finished conversations; the name, the end of the
+// round and its deletion at the top. A finished conversation shows its points, or with «Ord» how many points must
+// be followed up, in the portal's words (2.28).
+import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
-import { Monogram } from './rom-element.js';
 import { Icon } from './icons.js';
 import { Tilstand } from './kunde-samtalar.js';
-import { follow, goTo, useDraftGuard, useTitle } from './nav.js';
+import { follow, goTo, useTitle } from './nav.js';
 import { byNorsk } from './norsk.js';
 import { ErrorMessage, useClients } from './queries.js';
-import { framdrift, rundeStatus } from './samtalar-page.js';
+import { kortDag } from './runde-frist.js';
+import { RundeTopp, UtanRunde } from './runde-topp.js';
 import { LeggTilKundar } from './samtale-dialogar.js';
 import { Fordeling } from './samtale-felt.js';
 import {
-  dmy,
+  framdrift,
   type InterviewRow,
   peopleText,
   rated,
@@ -35,9 +34,8 @@ import { Faner, HoldButton, Seg, useModal } from './widgets.js';
 import './samtale.css';
 
 const TABS = [
-  ['kundar', 'Kundar i runda'],
-  ['oversikt', 'Oversikt'],
-  ['innstillingar', 'Innstillingar'],
+  ['kundar', 'Kundar'],
+  ['oversikt', 'Resultat'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -54,6 +52,10 @@ const sorted = (rows: readonly InterviewRow[]) =>
           : b.updated_at.localeCompare(a.updated_at)),
   );
 
+/** Where a round of conversations lies in the API, and where its page is. */
+const api = (id: string) => `/api/admin/interview-rounds/${id}`;
+const side = (id: string) => `/admin/samtalar/runde/${id}`;
+
 export function SamtaleRundePage({
   id,
   tab,
@@ -63,70 +65,107 @@ export function SamtaleRundePage({
   tab: string | undefined;
   search: string;
 }) {
+  const queries = useQueryClient();
   const rounds = useInterviewRounds();
+  const clients = useClients();
   const summary = rounds.data?.find((r) => r.id === id);
   // Read only while the round is in the list: a round just deleted is not asked for again (a 404).
   const view = useInterviewRound(summary ? id : undefined);
   const fane: Tab = TABS.find(([k]) => k === tab)?.[0] ?? 'kundar';
   const label = TABS.find(([k]) => k === fane)![1];
+  const [asked, ask] = useState<null | 'legg-til' | 'avslutt' | 'slett'>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useModal(asked === 'legg-til', opener, '.sm-runde > :not(.sm-skuff, .sm-slor)');
   useTitle(summary ? `${label} · ${summary.name}` : undefined);
-  const back = (
-    <a className="rom-tilbake" href="/admin/samtalar" onClick={(e) => follow(e, '/admin/samtalar')}>
-      <Icon name="tilbake" small />
-      Alle samtalerunder
-    </a>
-  );
   if (!summary)
-    return (
-      <div className="rom-topp">
-        {back}
-        <ErrorMessage error={rounds.error} />
-        <p role="status">
-          {rounds.data && !rounds.isFetching
-            ? 'Samtalerunda finst ikkje.'
-            : 'Hentar samtalerunda …'}
-        </p>
-      </div>
-    );
-  const [status, chip] = rundeStatus(summary.status);
-  const base = `/admin/samtalar/runde/${summary.id}`;
+    return <UtanRunde error={rounds.error} gone={!!rounds.data && !rounds.isFetching} />;
+  const refresh = () => void queries.invalidateQueries({ queryKey: ['samtalar'] });
+  const add = () => {
+    opener.current = document.activeElement as HTMLElement | null;
+    ask('legg-til');
+  };
   const guide = view.data?.guide;
-  const facts = [
-    guide
-      ? `${guide.title} · ${guide.label} · ${guide.question_count} spørsmål`
-      : `${summary.guide.title} · ${summary.guide.label}`,
-    framdrift(summary.counts),
-  ];
+  const open = summary.status === 'open';
+  const known = new Set((view.data?.interviews ?? []).map((r) => r.client.id));
+  const left = summary.counts.total - summary.counts.done;
   return (
-    <>
-      <div className="rom-topp">
-        {back}
-        <div className="sidetittel">
-          <div>
-            <h1>{summary.name}</h1>
-            <p>{facts.join(' · ')}</p>
-            {summary.counts.total > 0 && (
-              <span className="sm-maalar" aria-hidden="true">
-                <i style={{ width: `${(summary.counts.done * 100) / summary.counts.total}%` }} />
-              </span>
-            )}
-          </div>
-          <span className="handlingar">
-            <span className={chip}>{status}</span>
-          </span>
-        </div>
-      </div>
+    <div className="sm-runde">
+      <RundeTopp
+        round={summary}
+        facts={[
+          `${summary.guide.title} · ${summary.guide.label}`,
+          guide && `${guide.question_count} spørsmål`,
+          framdrift(summary.counts),
+        ]}
+        url={api(summary.id)}
+        hint="Kunden ser namnet i referatet. Samtalane blir ikkje rørte."
+        onSaved={refresh}
+        chips={!open && <span className="chip">Avslutta</span>}
+        more={(close) => (
+          <button
+            type="button"
+            className="btn fare"
+            onClick={() => {
+              close();
+              ask('slett');
+            }}
+          >
+            <Icon name="slett" small />
+            Slett runden
+          </button>
+        )}
+      >
+        {open && (
+          <button type="button" className="btn" disabled={!view.data} onClick={add}>
+            <Icon name="pluss" small />
+            Legg til kundar
+          </button>
+        )}
+        {open ? (
+          <button
+            type="button"
+            // Every conversation is held: to end the round is what is left to do.
+            className={summary.counts.total && !left ? 'btn primary' : 'btn'}
+            onClick={() => ask('avslutt')}
+          >
+            Avslutt runden
+          </button>
+        ) : (
+          <OpneAtt round={summary} onDone={refresh} />
+        )}
+      </RundeTopp>
       <Faner
-        label="Samtalerunda"
-        items={TABS.map(([k, text]) => [`${base}/${k}`, text] as const)}
-        current={`${base}/${fane}`}
+        label="Runden"
+        items={TABS.map(([k, text]) => [`${side(summary.id)}/${k}`, text] as const)}
+        current={`${side(summary.id)}/${fane}`}
       />
-      {fane === 'kundar' && (
-        <Kundar key={summary.id} summary={summary} view={view.data} error={view.error} />
+      {fane === 'kundar' ? (
+        <Kundar
+          key={summary.id}
+          summary={summary}
+          view={view.data}
+          error={view.error}
+          onAdd={add}
+        />
+      ) : (
+        <OversiktPage round={summary.id} search={search} />
       )}
-      {fane === 'oversikt' && <OversiktPage round={summary.id} search={search} />}
-      {fane === 'innstillingar' && <Innstillingar key={summary.id} round={summary} />}
-    </>
+      {asked === 'legg-til' && view.data && (
+        <LeggTilKundar
+          round={summary}
+          clients={(clients.data ?? []).filter((c) => !c.archived_at && !known.has(c.id))}
+          onClose={() => ask(null)}
+          onDone={() => {
+            ask(null);
+            refresh();
+          }}
+        />
+      )}
+      {asked === 'avslutt' && (
+        <Avslutt round={summary} onClose={() => ask(null)} onDone={refresh} />
+      )}
+      {asked === 'slett' && <SlettRunde round={summary} onClose={() => ask(null)} />}
+    </div>
   );
 }
 
@@ -137,13 +176,15 @@ function Kundar({
   summary,
   view,
   error,
+  onAdd,
 }: {
   summary: RoundSummary;
   view: RoundView | undefined;
   error: Error | null;
+  /** More clients for the round. */
+  onAdd: () => void;
 }) {
   const queries = useQueryClient();
-  const clients = useClients();
   const key = ['work', 'interview-list', summary.id];
   const last = queries.getQueryData<{ find: string; filter: Filter }>(key);
   const [find, setFind] = useState(last?.find ?? '');
@@ -153,17 +194,12 @@ function Kundar({
     setFilter(status);
     queries.setQueryData(key, { find: next, filter: status });
   };
-  const [panel, setPanel] = useState<null | 'kundar' | InterviewRow | { slett: InterviewRow }>(
-    null,
-  );
-  const opener = useRef<HTMLElement | null>(null);
-  useModal(panel !== null, opener, '.sm-rundeside > :not(.sm-skuff, .sm-slor, .sm-dlg-slor)');
+  const [panel, setPanel] = useState<null | InterviewRow | { slett: InterviewRow }>(null);
   const me = queries.getQueryData<{ name: string | null }>(['session'])?.name ?? null;
   const v = useVurdering();
   const rows = useMemo(() => sorted(view?.interviews ?? []), [view]);
   const isOpen = summary.status === 'open';
   const total = view?.guide.question_count ?? 0;
-  const known = new Set(rows.map((r) => r.client.id));
   const words = find.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
@@ -171,10 +207,6 @@ function Kundar({
       (!words || r.client.name.toLowerCase().includes(words)),
   );
   const count = (s: Status) => rows.filter((r) => r.status === s).length;
-  const open = (p: 'kundar' | InterviewRow | { slett: InterviewRow }) => {
-    opener.current = document.activeElement as HTMLElement | null;
-    setPanel(p);
-  };
   const refresh = () => void queries.invalidateQueries({ queryKey: ['samtalar'] });
 
   const row = (r: InterviewRow) => {
@@ -199,10 +231,7 @@ function Kundar({
     return (
       <li key={r.id} className="sm-kunderad">
         <span className="sm-rundnamn">
-          <b className="rad-profil">
-            <Monogram name={r.client.name} />
-            {r.client.name}
-          </b>
+          <b>{r.client.name}</b>
           {meta && <span>{meta}</span>}
         </span>
         <span className="sm-kunderad-status">
@@ -215,7 +244,7 @@ function Kundar({
           {r.held_on && (
             <>
               <span className="sr-only">Dato </span>
-              {dmy(r.held_on)}
+              {kortDag(r.held_on)}
             </>
           )}
         </span>
@@ -231,7 +260,7 @@ function Kundar({
         <span className="sm-kunderad-gjer">
           {r.status === 'planned' ? (
             // A closed round takes no new conversation, so the press is not offered either.
-            <button type="button" className="btn sm" disabled={!isOpen} onClick={() => open(r)}>
+            <button type="button" className="btn sm" disabled={!isOpen} onClick={() => setPanel(r)}>
               Start samtale
             </button>
           ) : (
@@ -252,7 +281,7 @@ function Kundar({
             className="ikonknapp sm-slett"
             aria-label={`Slett samtalen med ${r.client.name}`}
             title="Slett samtalen"
-            onClick={() => open({ slett: r })}
+            onClick={() => setPanel({ slett: r })}
           >
             <Icon name="slett" small />
           </button>
@@ -265,17 +294,10 @@ function Kundar({
     <div className="sm-rundeside">
       <ErrorMessage error={error} />
       {!isOpen && (
-        <div className="sm-melding sm-info" role="status">
-          <span>
-            Runda er avslutta. Du kan ikkje starte nye samtalar eller leggje til kundar.{' '}
-            <a
-              href={`/admin/samtalar/runde/${summary.id}/innstillingar`}
-              onClick={(e) => follow(e, `/admin/samtalar/runde/${summary.id}/innstillingar`)}
-            >
-              Opne runda att
-            </a>
-          </span>
-        </div>
+        <p className="under" role="status">
+          Runden er avslutta. Du kan ikkje starte nye samtalar eller leggje til kundar før du opnar
+          han att.
+        </p>
       )}
       {view && rows.length > 0 && (
         <div className="sm-verktoy">
@@ -301,18 +323,10 @@ function Kundar({
             ]}
             onChange={(v) => remember(find, v)}
           />
-          <span className="sm-verktoy-hogre">
-            {isOpen && (
-              <button type="button" className="btn sm" onClick={() => open('kundar')}>
-                <Icon name="pluss" small />
-                Legg til kundar
-              </button>
-            )}
-          </span>
         </div>
       )}
       {view && rows.length > 0 && (
-        <section className="kort sm-gruppekort" aria-label="Kundane i runda">
+        <section className="kort sm-gruppekort" aria-label="Kundane i runden">
           <div className="sm-kunderad sm-kunderad-hovud" aria-hidden="true">
             <span>Kunde</span>
             <span>Status</span>
@@ -326,7 +340,7 @@ function Kundar({
           ) : (
             <p className="muted sm-ingen-treff" role="status">
               {words
-                ? `Ingen kundar i runda passar til «${find.trim()}».`
+                ? `Ingen kundar i runden passar til «${find.trim()}».`
                 : 'Ingen kundar med denne statusen.'}
             </p>
           )}
@@ -335,34 +349,23 @@ function Kundar({
       {view && !rows.length && (
         <section className="kort sm-gruppekort">
           <div className="kort-innhald sm-tomt">
-            <h2>Ingen kundar i runda enno</h2>
+            <h2>Ingen kundar i runden enno</h2>
             {isOpen ? (
               <>
                 <p>Legg til kundane de skal snakke med.</p>
-                <button type="button" className="btn primary" onClick={() => open('kundar')}>
+                <button type="button" className="btn primary" onClick={onAdd}>
                   <Icon name="pluss" small />
                   Legg til kundar
                 </button>
               </>
             ) : (
-              <p>Runda er avslutta, så du kan ikkje leggje til fleire.</p>
+              <p>Runden er avslutta, så du kan ikkje leggje til fleire.</p>
             )}
           </div>
         </section>
       )}
-      {!view && !error && <p role="status">Hentar kundane i runda …</p>}
-      {panel === 'kundar' && (
-        <LeggTilKundar
-          round={summary}
-          clients={(clients.data ?? []).filter((c) => !known.has(c.id))}
-          onClose={() => setPanel(null)}
-          onDone={() => {
-            setPanel(null);
-            refresh();
-          }}
-        />
-      )}
-      {panel !== null && typeof panel === 'object' && 'slett' in panel && (
+      {!view && !error && <p role="status">Hentar kundane i runden …</p>}
+      {panel && 'slett' in panel && (
         <SlettSamtale
           row={panel.slett}
           onClose={() => setPanel(null)}
@@ -372,7 +375,7 @@ function Kundar({
           }}
         />
       )}
-      {panel !== null && typeof panel === 'object' && !('slett' in panel) && (
+      {panel && !('slett' in panel) && (
         <StartSamtale
           row={panel}
           guide={view?.guide ?? null}
@@ -415,7 +418,7 @@ function SlettSamtale({
       .then(() => {
         toast(
           planned
-            ? `${row.client.name} er teken ut av runda.`
+            ? `${row.client.name} er teken ut av runden.`
             : `Samtalen med ${row.client.name} er sletta.`,
         );
         onDone();
@@ -455,7 +458,7 @@ function SlettSamtale({
     >
       <p className="sm-dlg-tekst">
         {planned
-          ? 'Samtalen er ikkje starta, så det er ingenting skrive i henne. Kunden blir teken ut av runda, og du kan leggje han til att seinare.'
+          ? 'Samtalen er ikkje starta, så det er ingenting skrive i han. Kunden blir teken ut av runden, og du kan leggje han til att seinare.'
           : `${row.status === 'done' ? 'Samtalen er fullført.' : 'Samtalen er i gang.'} Svara, vurderingane, tiltaka, notata og referatet blir sletta for godt, og samtalen forsvinn frå oversikta og kundesida. Det kan ikkje angrast.`}
       </p>
       <ErrorMessage error={error} />
@@ -463,183 +466,168 @@ function SlettSamtale({
   );
 }
 
-/**
- * «Innstillingar» (the panel «Endre runda» of 10.11, now a tab): the name of the round, the end of the
- * tour and the deletion of the round, conversations and all. Closing deletes nothing and opening the round
- * again undoes it, so the page says as much.
- */
-function Innstillingar({ round }: { round: RoundSummary }) {
-  const queries = useQueryClient();
-  const [name, setName] = useState(round.name);
+/** One request at a time from a button or a dialog, with what went wrong. */
+function useSend() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [written, setWritten] = useState(false);
-  useDraftGuard(written && name.trim() !== round.name);
-  const open = round.status === 'open';
-  const left = round.counts.total - round.counts.done;
-  const pending = `/admin/samtalar/runde/${round.id}/kundar`;
-  // Nobody has sat down in it yet: it can go. One conversation, and the round keeps everything.
-  const untouched = round.counts.done === 0 && round.counts.in_progress === 0;
-  const run = (work: Promise<unknown>, after?: () => void) => {
+  const send = async (work: () => Promise<unknown>, done: () => void) => {
     setBusy(true);
     setError(null);
-    setSaved(false);
-    work
-      .then(() => {
-        after?.();
-        void queries.invalidateQueries({ queryKey: ['samtalar'] });
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err : new Error('Noko gjekk gale.')))
-      .finally(() => setBusy(false));
+    try {
+      await work();
+      done();
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error('Noko gjekk gale.'));
+    } finally {
+      setBusy(false);
+    }
   };
-  const rename = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    run(
-      mutate(`/api/admin/interview-rounds/${round.id}/name`, 'PUT', { name: name.trim() }),
-      () => {
-        setSaved(true);
-        setWritten(false);
-      },
-    );
-  };
+  return { busy, error, send };
+}
+
+/** A round of conversations that is over can go on: ending it deletes nothing. */
+function OpneAtt({ round, onDone }: { round: RoundSummary; onDone: () => void }) {
+  const { busy, error, send } = useSend();
+  const toast = useToast();
   return (
-    <div className="sm-innstillingar">
+    <>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={() =>
+          void send(
+            () => mutate(`${api(round.id)}/reopen`, 'POST'),
+            () => {
+              toast('Runden er open att.');
+              onDone();
+            },
+          )
+        }
+      >
+        Opne runden att
+      </button>
       <ErrorMessage error={error} />
-      <section className="kort" aria-labelledby="sm-runde-namn">
-        <div className="kort-hovud">
-          <h2 id="sm-runde-namn">Namn på runda</h2>
-        </div>
-        <form className="kort-innhald sm-rundestell" onSubmit={rename} noValidate>
-          <div className="sm-namnrad">
-            <input
-              className="input"
-              aria-labelledby="sm-runde-namn"
-              value={name}
-              readOnly={busy}
-              onChange={(e) => {
-                setName(e.target.value);
-                setWritten(true);
-                setSaved(false);
-              }}
-            />
-            <button
-              className="btn primary"
-              disabled={busy || !name.trim() || name.trim() === round.name}
-            >
-              Lagre namnet
-            </button>
-          </div>
-          {saved && (
-            <p className="forklaring" role="status">
-              Namnet er lagra.
-            </p>
-          )}
-        </form>
-      </section>
-      <section className="kort" aria-labelledby="sm-runde-slutt">
-        <div className="kort-hovud">
-          <h2 id="sm-runde-slutt">{open ? 'Avslutt runda' : 'Runda er avslutta'}</h2>
-        </div>
-        <div className="kort-innhald sm-rundestell">
-          <p className="forklaring">
-            {open
-              ? `Runda blir ikkje sletta. Du kan korkje leggje til kundar eller starte nye samtalar i
-                 henne. Samtalar som alt er i gang gjer du ferdig som før, og referata er like lesbare.
-                 Du kan opne runda att når som helst.`
-              : 'Du kan ikkje starte nye samtalar i henne. Opne henne att for å halde fram.'}
-          </p>
-          {left > 0 && (
-            <p className="forklaring">
-              {left} av {round.counts.total}{' '}
-              {round.counts.total === 1
-                ? 'samtale er ikkje fullført'
-                : 'samtalar er ikkje fullførte'}
-              . {round.counts.in_progress} i gang, {round.counts.planned} ikkje starta.{' '}
-              <a
-                className="lenkje"
-                href={pending}
-                onClick={(e) => {
-                  queries.setQueryData(['work', 'interview-list', round.id], {
-                    find: '',
-                    filter: round.counts.in_progress ? 'in_progress' : 'planned',
-                  });
-                  follow(e, pending);
-                }}
-              >
-                {round.counts.in_progress
-                  ? 'Sjå samtalane som er i gang'
-                  : 'Sjå samtalane som ikkje er starta'}
-              </a>
-            </p>
-          )}
-          <button
-            type="button"
-            className={open ? 'btn sm fare' : 'btn sm'}
-            disabled={busy}
-            onClick={() =>
-              run(
-                mutate(
-                  `/api/admin/interview-rounds/${round.id}/${open ? 'close' : 'reopen'}`,
-                  'POST',
-                ),
-              )
-            }
-          >
-            {open ? 'Avslutt runda' : 'Opne runda att'}
+    </>
+  );
+}
+
+/** The end of the round, and what is left in it. It can be opened again. */
+function Avslutt({
+  round,
+  onClose,
+  onDone,
+}: {
+  round: RoundSummary;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { busy, error, send } = useSend();
+  const toast = useToast();
+  const c = round.counts;
+  const left = c.total - c.done;
+  return (
+    <Dialog
+      title={`Avslutt «${round.name}»?`}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send(
+          () => mutate(`${api(round.id)}/close`, 'POST'),
+          () => {
+            toast('Runden er avslutta.');
+            onDone();
+            onClose();
+          },
+        );
+      }}
+      footer={
+        <div className="sm-dlg-knappar">
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Avbryt
+          </button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            Avslutt runden
           </button>
         </div>
-      </section>
-      <section className="kort" aria-labelledby="sm-runde-slett">
-        <div className="kort-hovud">
-          <h2 id="sm-runde-slett">Slett runda</h2>
-        </div>
-        <div className="kort-innhald sm-rundestell">
-          <p className="forklaring">
-            {untouched
-              ? `Ingen har sett seg ned i henne enno, så runda og dei ${round.counts.total} ${
-                  round.counts.total === 1 ? 'planlagde samtalen' : 'planlagde samtalane'
-                } blir borte for godt. Det kan ikkje angrast.`
-              : `Runda og alle dei ${round.counts.total} samtalane i henne blir sletta for godt, også det som er skrive: ${[
-                  round.counts.done ? `${round.counts.done} fullførte` : '',
-                  round.counts.in_progress ? `${round.counts.in_progress} i gang` : '',
-                ]
-                  .filter(Boolean)
-                  .join(
-                    ' og ',
-                  )}. Svar, referat og tala i oversikta forsvinn òg. Det kan ikkje angrast. Vil du berre rydde, avslutt runda i staden.`}
-          </p>
+      }
+    >
+      <p className="sm-dlg-tekst">
+        {left > 0 &&
+          `${left} av ${c.total} ${c.total === 1 ? 'samtale er ikkje fullført' : 'samtalar er ikkje fullførte'}: ${c.in_progress} i gang, ${c.planned} ikkje starta. `}
+        Du kan korkje leggje til kundar eller starte nye samtalar. Samtalar som er i gang, gjer du
+        ferdig som før, og ingenting blir sletta. Du kan opne runden att når som helst.
+      </p>
+      <ErrorMessage error={error} />
+    </Dialog>
+  );
+}
+
+/** The round and every conversation in it, for good: the press has to be held. */
+function SlettRunde({ round, onClose }: { round: RoundSummary; onClose: () => void }) {
+  const queries = useQueryClient();
+  const { busy, error, send } = useSend();
+  const c = round.counts;
+  // Nobody has sat down in it yet.
+  const untouched = c.done === 0 && c.in_progress === 0;
+  const written = [
+    c.done ? `${c.done} fullførte` : '',
+    c.in_progress ? `${c.in_progress} i gang` : '',
+  ]
+    .filter(Boolean)
+    .join(' og ');
+  return (
+    <Dialog
+      title={`Slett «${round.name}»?`}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={(e) => e.preventDefault()}
+      footer={
+        <div className="sm-dlg-knappar">
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Avbryt
+          </button>
           <HoldButton
             className="fare"
-            label="Slett runda"
+            label="Slett runden"
             hint={
               untouched
-                ? 'Hald inne knappen i over eitt sekund. Runda er tom og blir borte.'
-                : 'Hald inne knappen i over eitt sekund. Runda og alle samtalane i henne blir borte.'
+                ? 'Hald inne knappen i over eitt sekund. Runden er tom og blir borte.'
+                : 'Hald inne knappen i over eitt sekund. Runden og alle samtalane i han blir borte.'
             }
             disabled={busy}
-            onConfirm={() => {
-              setBusy(true);
-              setError(null);
-              mutate(`/api/admin/interview-rounds/${round.id}`, 'DELETE')
-                .then(() => {
-                  // Out of the list at once: a refetch alone would ask the server for the round
-                  // that is gone and answer itself with a 404 on the way to the page without it.
+            onConfirm={() =>
+              void send(
+                () => mutate(api(round.id), 'DELETE'),
+                () => {
+                  // Out of the list at once: a refetch alone would ask the server for the round that is gone
+                  // and answer itself with a 404 on the way to the page without it.
                   queries.setQueryData<RoundSummary[]>(['samtalar', 'rounds'], (old) =>
                     (old ?? []).filter((r) => r.id !== round.id),
                   );
                   queries.removeQueries({ queryKey: ['samtalar', 'round', round.id] });
-                  goTo('/admin/samtalar');
+                  goTo('/admin/rounds?slag=samtalar');
                   void queries.invalidateQueries({ queryKey: ['samtalar'] });
-                })
-                .catch((err: unknown) =>
-                  setError(err instanceof Error ? err : new Error('Noko gjekk gale.')),
-                )
-                .finally(() => setBusy(false));
-            }}
+                },
+              )
+            }
           />
         </div>
-      </section>
-    </div>
+      }
+    >
+      <p className="sm-dlg-tekst">
+        {!c.total
+          ? 'Runden er tom og blir borte. Det kan ikkje angrast.'
+          : untouched
+            ? `Ingen har sett seg ned i runden enno, så runden og ${
+                c.total === 1 ? 'den planlagde samtalen' : `dei ${c.total} planlagde samtalane`
+              } blir borte for godt. Det kan ikkje angrast.`
+            : `Runden og ${
+                c.total === 1 ? 'samtalen' : `alle dei ${c.total} samtalane`
+              } i han blir sletta for godt, også det som er skrive: ${written}. Svar, referat og tala i oversikta forsvinn òg. Det kan ikkje angrast. Vil du berre rydde, avslutt runden i staden.`}
+      </p>
+      <ErrorMessage error={error} />
+    </Dialog>
   );
 }

@@ -43,11 +43,6 @@
 }
 
 /* The round view uses the same aggregate and path as I dag. */
-.runde-land { container-type:inline-size; }
-.runde-land .fjell-info h2 { font-size:clamp(24px,3cqi,35px); }
-.runde-land .fjell { min-height:clamp(224px,25cqi,294px); }
-.runde-land .fjell-info { width:47%; }
-@container (max-width:805px) { .runde-land .fjell-info { width:100%; } }
 .side .talkort { border-radius:18px; }
 .side .talkort .stort { letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
 .side .talkort .etikett .icon { color:var(--accent-text); }
@@ -86,19 +81,9 @@
 .live-kort .poll-rad .bar span { transition: transform var(--t-spring) var(--ease-sti); }
 
 /* Interviews, highlights and customer reports. Keep the printed sheets independent. */
-.samtale-sum {
-  display:grid; gap:12px; padding:18px 20px; background:var(--surface);
-  border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-1);
-}
-.samtale-sum > div { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:5px; }
-.samtale-sum > div span { font-size:14px; color:var(--ink-muted); }
-.samtale-sum .sm-maalar { height:9px; margin:0; }
 .side .sm-maalar i { transform-origin:left; animation:band-inn var(--t-spring) var(--ease-sti); transition:width var(--t-move) var(--ease-sti); }
 @keyframes band-inn { from { scale:0 1; } }
-.sm-kunderad .rad-profil { gap:9px; }
-.sm-kunderad .rad-symbol { width:32px; height:32px; border-radius:10px; }
 .side .sm-kunderad:not(.sm-kunderad-hovud):hover { background:var(--surface-hover); }
-.sm-kunderad:has(.rad-profil) .sm-rundnamn > span:not(.rad-profil) { margin-left:41px; }
 @media screen {
   .side .sm-sjaa, .side .sm-intern { border-radius:var(--r-lg); }
   .bygg .kort:focus-within { border-color:var(--accent); }

@@ -1,9 +1,9 @@
-// The keyboard in dialogs and in «Søk og hopp» (14.12): Tab stays in the dialog, the focus goes back to
+// The keyboard in dialogs and in the search (14.12): Tab stays in the dialog, the focus goes back to
 // what opened it, and the search shows the hit the arrows have chosen.
 import { act, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Dialog } from '../src/samtale-start.js';
-import { Palette } from '../src/shell.js';
+import { Palette } from '../src/sok.js';
 import { button, mount, settle } from './support.js';
 
 let view: ReturnType<typeof mount> | undefined;
@@ -86,7 +86,13 @@ function Search() {
   return (
     <>
       <button onClick={() => setOpen(true)}>Søk</button>
-      <Palette open={open} onClose={() => setOpen(false)} go={() => undefined} />
+      <Palette
+        open={open}
+        path="/admin"
+        onClose={() => setOpen(false)}
+        go={() => undefined}
+        onMake={() => undefined}
+      />
     </>
   );
 }
@@ -110,9 +116,9 @@ it('the search keeps the focus, follows the arrows and gives the focus back', as
   // A press outside still closes it.
   expect(view.div.querySelector<HTMLElement>('.palett-bakgrunn')!.inert).toBeFalsy();
   for (let i = 0; i < 3; i++) key(field, 'ArrowDown');
-  expect(seen).toHaveBeenLastCalledWith('palett-3');
-  expect(field.getAttribute('aria-activedescendant')).toBe('palett-3');
-  expect(view.div.querySelector('#palett-3')!.getAttribute('aria-selected')).toBe('true');
+  expect(seen).toHaveBeenLastCalledWith('palett-2');
+  expect(field.getAttribute('aria-activedescendant')).toBe('palett-2');
+  expect(view.div.querySelector('#palett-2')!.getAttribute('aria-selected')).toBe('true');
   key(field, 'Escape');
   expect(view.div.querySelector('[role=dialog]')).toBeNull();
   expect(document.activeElement).toBe(opener);
@@ -123,6 +129,7 @@ it('names the report of a client once, also of an archived one when reports are 
   view = mount(<Search />, true);
   await settle();
   act(() => button(view!.div, 'Søk').click());
+  await settle();
   const field = view.div.querySelector<HTMLInputElement>('[aria-label="Søk"]')!;
   const hits = (text: string) => {
     act(() => {

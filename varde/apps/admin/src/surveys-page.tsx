@@ -1,9 +1,10 @@
-// «Skjema» (2.16): the library of surveys by their titles, and «Nytt skjema» from a start for each
-// kind (decisions 3, 5 and 6 of 17.10). A card opens the survey's draft when there is one, else its
+// «Skjema» and «Samtaleguidar» (2.16; two parts of «Skjema og lister» since 2.36): the library by title, and a new
+// one from a start for each kind (decisions 3, 5 and 6 of 17.10). A card opens the survey's draft when there is one, else its
 // newest version; the workshop does the rest.
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
+import { Bibliotek } from './bibliotek.js';
 import { Kort } from './bibliotek-kort.js';
 import { Finn } from './rom-element.js';
 import { NyttSkjema } from './nytt-skjema.js';
@@ -11,33 +12,34 @@ import { Icon } from './icons.js';
 import { Seg } from './widgets.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave } from './nav.js';
+import { goTo, mayLeave, useAskedFor } from './nav.js';
 import { byNorsk, flatNorsk } from './norsk.js';
 import { longDate } from './overview.js';
 import { ErrorMessage, surveysQuery, trashQuery } from './queries.js';
 import { useToast } from './shell.js';
 import { AUDIENCE, type SurveySummary, type TrashedDraft } from './survey-models.js';
 import { Etterlatne } from './verkstad-sletta.js';
-import './bibliotek.css';
 import './kundar.css';
 
-export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg' }) {
+export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'guidar' | 'papirkorg' }) {
+  const guides = view === 'guidar';
+  const [en, two] = guides ? ['samtaleguide', 'samtaleguidar'] : ['skjema', 'skjema'];
   // Asked anew at every visit: nothing tells an open page that somebody else has made, deleted or emptied a
   // survey, and what the tab keeps of a survey that is gone is shown by the list (15.12).
   const surveys = useQuery({ ...surveysQuery, refetchOnMount: 'always' });
   const trash = useQuery({ ...trashQuery, refetchOnMount: 'always' });
-  const [interview, setInterview] = useState(
-    () =>
-      view === 'skjema' && new URLSearchParams(window.location.search).get('ny') === 'interview',
-  );
-  const slot = useFormSlot('survey');
+  const slot = useFormSlot(guides ? 'interview' : 'survey');
   useListPosition(!!surveys.data);
-  const [making, setMaking] = useState(interview);
+  const [making, setMaking] = useState(false);
+  useAskedFor(() => setMaking(true));
   const [copyOf, setCopyOf] = useState<string | null>(null);
   const [find, setFind] = useListState('survey-search', '');
   const [phase, setPhase] = useListState<'all' | 'draft' | 'published'>('phase', 'all');
   const words = flatNorsk(find.trim());
-  const all = [...(surveys.data ?? [])].sort((a, b) => byNorsk(a.title ?? a.key, b.title ?? b.key));
+  const every = [...(surveys.data ?? [])].sort((a, b) =>
+    byNorsk(a.title ?? a.key, b.title ?? b.key),
+  );
+  const all = every.filter((s) => (s.audience === 'interview') === guides);
   // The search looks at what is on the card: the name and the kind of survey.
   const matching = all.filter(
     (s) =>
@@ -49,61 +51,39 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
     (s) => phase === 'all' || (phase === 'draft' ? s.draft : published(s)),
   );
   const trashed = trash.data ?? [];
+  const loaded = view === 'papirkorg' ? !!trash.data : !!surveys.data;
+  const filtered = view !== 'papirkorg' && (!!words || phase !== 'all');
   return (
-    <>
-      <div className="bib-topp">
-        <p className="bib-tal" role="status">
-          {view === 'papirkorg'
-            ? trash.data
-              ? `${trashed.length} sletta utkast`
-              : 'Hentar papirkorga …'
-            : !surveys.data
-              ? 'Hentar skjema …'
-              : words || phase !== 'all'
-                ? `${list.length} av ${all.length} skjema`
-                : `${all.length} skjema`}
-        </p>
-        <div className="bib-topp-handlingar">
-          {view === 'papirkorg' ? (
-            <button type="button" className="btn" onClick={() => goTo('/admin/surveys')}>
-              Tilbake til skjema
-            </button>
-          ) : (
-            <>
-              <a
-                className="btn ghost"
-                href="/admin/surveys/funn#tiltakskatalog"
-                onClick={(e) => follow(e, e.currentTarget.href)}
-              >
-                Tiltakskatalog
-              </a>
-              {/* The trash has its own address and stays reachable when it is empty (wave C). */}
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => goTo('/admin/surveys/papirkorg')}
-              >
-                <Icon name="slett" small />
-                Papirkorg{trashed.length > 0 ? ` (${trashed.length})` : ''}
+    <Bibliotek
+      current={guides ? '/admin/surveys/guidar' : '/admin/surveys'}
+      {...(view === 'papirkorg' ? { title: 'Papirkorg' } : {})}
+      action={
+        view === 'papirkorg' ? (
+          <button type="button" className="btn" onClick={() => goTo('/admin/surveys')}>
+            Tilbake til skjema
+          </button>
+        ) : (
+          <>
+            {!making && (
+              <button type="button" className="btn primary" onClick={() => setMaking(true)}>
+                <Icon name="pluss" small />
+                {slot.has()
+                  ? `Hald fram med ${en}${guides ? 'n' : 'et'}`
+                  : `${guides ? 'Ny' : 'Nytt'} ${en}`}
               </button>
-              {!making && (
-                <button type="button" className="btn primary" onClick={() => setMaking(true)}>
-                  <Icon name="pluss" small />
-                  {slot.has() ? 'Hald fram med skjemaet' : 'Nytt skjema'}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {view === 'skjema' && (all.length > 1 || !!words || phase !== 'all') && (
+            )}
+          </>
+        )
+      }
+    >
+      {view !== 'papirkorg' && (all.length > 1 || filtered) && (
         <div className="kundar-verktoy">
           <Finn>
             <input
               className="input kundar-sok"
               type="search"
-              placeholder="Finn skjema"
-              aria-label="Finn skjema"
+              placeholder={`Finn ${en}`}
+              aria-label={`Finn ${en}`}
               value={find}
               onChange={(e) => setFind(e.target.value)}
             />
@@ -120,20 +100,23 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
           />
         </div>
       )}
-      {view === 'skjema' && making && (
+      <p className={filtered || view === 'papirkorg' ? 'bib-tal' : 'sr-only'} role="status">
+        {!loaded
+          ? 'Hentar …'
+          : view === 'papirkorg'
+            ? `${trashed.length} sletta utkast`
+            : filtered
+              ? `${list.length} av ${all.length} ${two}`
+              : `${all.length} ${all.length === 1 ? en : two}`}
+      </p>
+      {view !== 'papirkorg' && making && (
         <NyttSkjema
           key={copyOf ?? 'new'}
-          interview={interview}
+          interview={guides}
           // The copy source is every survey, not only the ones the search box leaves standing.
-          surveys={all}
+          surveys={every}
           {...(copyOf === null ? {} : { copyFrom: copyOf })}
           onClose={() => {
-            if (interview) {
-              setInterview(false);
-              const url = new URL(window.location.href);
-              url.searchParams.delete('ny');
-              window.history.replaceState(window.history.state, '', url);
-            }
             setMaking(false);
             setCopyOf(null);
           }}
@@ -141,34 +124,47 @@ export function SurveysPage({ view = 'skjema' }: { view?: 'skjema' | 'papirkorg'
       )}
       <ErrorMessage error={view === 'papirkorg' ? trash.error : surveys.error} />
       {surveys.data && trash.data && (
-        <Etterlatne surveys={[...all.map((s) => s.id), ...trashed.map((t) => t.template_id)]} />
+        <Etterlatne surveys={[...every.map((s) => s.id), ...trashed.map((t) => t.template_id)]} />
       )}
-      {view === 'skjema' ? (
-        <ul className="bib-rutenett">
-          {surveys.data && list.length === 0 && (
-            <li className="bib-tom">
-              {all.length === 0
-                ? 'Ingen skjema enno. Lag det første med «Nytt skjema».'
-                : 'Ingen skjema passar. Prøv eit anna ord eller vel «Alle».'}
-            </li>
-          )}
-          {list.map((s) => (
-            <li key={s.id}>
-              <Kort
-                s={s}
-                onCopy={() => {
-                  if (making && !mayLeave('skjema')) return;
-                  setCopyOf(s.id);
-                  setMaking(true);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
+      {view !== 'papirkorg' ? (
+        <>
+          <ul className="bib-rutenett">
+            {surveys.data && list.length === 0 && (
+              <li className="bib-tom">
+                {all.length === 0
+                  ? guides
+                    ? 'Ingen samtaleguidar enno. Lag den første med «Ny samtaleguide».'
+                    : 'Ingen skjema enno. Lag det første med «Nytt skjema».'
+                  : `Ingen ${two} passar. Prøv eit anna ord eller vel «Alle».`}
+              </li>
+            )}
+            {list.map((s) => (
+              <li key={s.id}>
+                <Kort
+                  s={s}
+                  onCopy={() => {
+                    if (making && !mayLeave('skjema')) return;
+                    setCopyOf(s.id);
+                    setMaking(true);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+          {/* The trash has its own address and stays reachable when it is empty (wave C). */}
+          <button
+            type="button"
+            className="btn sm bib-papirkorg"
+            onClick={() => goTo('/admin/surveys/papirkorg')}
+          >
+            <Icon name="slett" small />
+            Papirkorg{trashed.length > 0 ? ` (${trashed.length})` : ''}
+          </button>
+        </>
       ) : (
         <Papirkorg items={trashed} loaded={!!trash.data} />
       )}
-    </>
+    </Bibliotek>
   );
 }
 

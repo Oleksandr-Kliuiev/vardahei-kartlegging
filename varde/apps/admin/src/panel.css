@@ -4,7 +4,7 @@
 .panel.vid { width: min(640px, 100%); }
 .panel-topp { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 10px; }
 .panel-topp h2 { margin: 0; padding-top: 4px; font-size: 21px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
-.panel-innhald { position: relative; display: grid; grid-auto-rows: max-content; align-content: start; gap: 14px; padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.panel-innhald { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 14px; padding: 4px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
 .panel-innhald > p { margin: 0; }
 .panel-fot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
@@ -21,6 +21,8 @@
 .nytt-val :is(a, button) { display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; min-height: 60px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: none; color: var(--ink-strong); font-size: 15px; font-weight: 600; line-height: 1.25; text-align: start; text-decoration: none; }
 .nytt-val :is(a, button):hover { border-color: var(--accent); background: var(--surface-hover); }
 .nytt-val .icon { color: var(--accent-text); }
+.nytt-val.ei { grid-template-columns: minmax(0, 1fr); }
+.nytt-val small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 13.5px; font-weight: 400; }
 .nytt-kundar { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-md); }
 .nytt-kundar li + li { border-top: 1px solid var(--line); }
 .nytt-kundar a { display: block; min-height: 44px; padding: 10px 14px; color: var(--ink-strong); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }

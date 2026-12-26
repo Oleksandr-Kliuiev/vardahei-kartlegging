@@ -1,6 +1,6 @@
 // The side panels of «Samtalar» (2.20): a new round of conversations and more clients for a round, each
 // with a long list of clients to tick. The start of one conversation is a dialog (samtale-start.tsx);
-// the name and the end of a round live on its «Innstillingar» tab (samtale-runde-page.tsx).
+// the name and the end of a round stand at the top of its page (samtale-runde-page.tsx).
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
@@ -88,7 +88,7 @@ export function NyRunde(p: {
         <>
           <ErrorMessage error={error} />
           <button className="btn primary" disabled={busy || !name.trim() || !guide}>
-            Lag runda
+            Lag runden
           </button>
         </>
       }
@@ -157,7 +157,7 @@ export function LeggTilKundar(p: {
       {p.clients.length ? (
         <Kundeval clients={p.clients} chosen={chosen} onChange={setChosen} legend="Kundar" />
       ) : (
-        <p className="muted">Alle kundane er alt med i runda.</p>
+        <p className="muted">Alle kundane er alt med i runden.</p>
       )}
     </Skuff>
   );

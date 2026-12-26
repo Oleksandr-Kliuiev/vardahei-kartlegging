@@ -1,6 +1,6 @@
-// The pages of the admin by address (2.17, decision 1 of 17.10): five places for the work and two
-// below, each round and client with its own page, so nothing asks for the round or the client again.
-// Addresses from before 2.17 lead to their new place without a new history entry.
+// The pages of the admin by address (2.17; seven places since 2.36): five for the work and two below, each round and
+// client with its own page, so nothing asks for the round or the client again. Every address there has been leads to
+// where its page is now, without a new history entry.
 import { lazy, useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { IdagPage } from './idag-page.js';
 import { replaceTo } from './nav.js';
@@ -62,7 +62,6 @@ const KundarPage = pageOnDemand(async () => (await import('./kundar-page.js')).K
 const KundePage = pageOnDemand(async () => (await import('./kunde-page.js')).KundePage);
 const RundarPage = pageOnDemand(async () => (await import('./rundar-page.js')).RundarPage);
 const RundePage = pageOnDemand(async () => (await import('./runde-page.js')).RundePage);
-const SamtalarPage = pageOnDemand(async () => (await import('./samtalar-page.js')).SamtalarPage);
 const OppsummeringPage = pageOnDemand(
   async () => (await import('./samtale-oppsummering.js')).OppsummeringPage,
 );
@@ -74,7 +73,6 @@ const SamtaleRundePage = pageOnDemand(
 );
 const SeminarPage = pageOnDemand(async () => (await import('./seminar-page.js')).SeminarPage);
 const SurveysPage = pageOnDemand(async () => (await import('./surveys-page.js')).SurveysPage);
-const TiltakPage = pageOnDemand(async () => (await import('./tiltak-page.js')).TiltakPage);
 const SjekklisterPage = pageOnDemand(
   async () => (await import('./sjekklister-page.js')).SjekklisterPage,
 );
@@ -97,19 +95,47 @@ export interface Page {
 const ID = '([0-9a-f-]{36})';
 const match = (path: string, pattern: string) => new RegExp(`^${pattern}$`, 'i').exec(path);
 
-/** Where an address from before 2.17 leads now, when the new place is known without data. */
+/** An address with these questions; those without an answer are left out. */
+function ask(path: string, questions: Record<string, string | null | undefined>) {
+  const q = new URLSearchParams(
+    Object.entries(questions).filter((e): e is [string, string] => typeof e[1] === 'string'),
+  ).toString();
+  return path + (q && `?${q}`);
+}
+
+/** Where an earlier address leads now, when the new place is known without data. */
 export function moved(path: string, search: string): string | null {
   const q = new URLSearchParams(search);
-  const rule = q.get('rule');
-  if (path === '/admin/findings')
-    return `/admin/surveys/funn${rule ? `?rule=${encodeURIComponent(rule)}` : ''}`;
+  if (path === '/admin/findings') return ask('/admin/surveys/funn', { rule: q.get('rule') });
+  // Until 2.36: «Samtalar» and «Tiltak» had places of their own, check lists were a setting, and a guide for
+  // conversations was one of the surveys.
+  if (path === '/admin/tiltak') return ask('/admin', { vis: 'kjem', ny: q.get('ny') });
+  if (path === '/admin/settings/sjekklister') return '/admin/surveys/sjekklister';
+  if (path === '/admin/surveys' && q.get('ny') === 'interview') return '/admin/surveys/guidar?ny=1';
+  const ended = match(path, `/admin/samtalar/runde/${ID}/innstillingar`);
+  if (ended) return `/admin/samtalar/runde/${ended[1]}/kundar`;
+  // The tabs of a round until 2.36. The client they were about is marked, and its text is in the panel.
+  const tab = match(path, `/admin/rounds/${ID}/(framdrift|utsending|rapportar)`);
+  if (tab) {
+    const kunde = q.get('kunde');
+    return ask(`/admin/rounds/${tab[1]}/kundar`, {
+      vald: kunde ?? q.get('vald'),
+      gjer:
+        tab[2] !== 'utsending' || !kunde || q.get('oppgave') === 'opne'
+          ? null
+          : q.get('tekst') === 'invitasjon' || q.get('oppgave') === 'invitasjon'
+            ? 'invitasjon'
+            : 'paminning',
+      vis: tab[2] === 'framdrift' ? 'framdrift' : null,
+    });
+  }
   // «Innsikt» and the findings of a seminar's client became «Funn» (2.34).
   const client = match(path, `/admin/clients/${ID}(/innsikt)?`);
-  if (client && (client[2] || q.has('funn') || q.has('runde'))) {
-    const round = q.get('runde');
-    const rest = [round && `runde=${encodeURIComponent(round)}`, !client[2] && 'fokus=1'];
-    return `/admin/clients/${client[1]}/funn${rest.some(Boolean) ? `?${rest.filter(Boolean).join('&')}` : ''}`;
-  }
+  if (client && (client[2] || q.has('funn') || q.has('runde')))
+    return ask(`/admin/clients/${client[1]}/funn`, {
+      runde: q.get('runde') || null,
+      fokus: client[2] ? null : '1',
+    });
   if (path === '/admin/export') return '/admin/personvern/eksport';
   if (path === '/admin/deletion') return '/admin/personvern/sletting';
   const round = q.get('round');
@@ -122,6 +148,8 @@ export function moved(path: string, search: string): string | null {
     if (path === '/admin/samtalar/oversikt')
       return `/admin/samtalar/runde/${runde}/oversikt${q.get('pagaande') === '1' ? '?pagaande=1' : ''}`;
   }
+  if (path === '/admin/samtalar')
+    return ask('/admin/rounds', { slag: 'samtalar', ny: q.get('ny'), kundar: q.get('kundar') });
   return null;
 }
 
@@ -154,7 +182,7 @@ function FlyttRunde({ kind, rc }: { kind: 'resultat' | 'rapportar'; rc?: string 
                 r.round_clients.some((c) => c.released),
             );
     to = round
-      ? `/admin/rounds/${round.id}/${kind}${rc && round.round_clients.some((c) => c.id === rc) ? `/${rc}` : ''}`
+      ? `/admin/rounds/${round.id}/${kind === 'rapportar' && !rc ? 'kundar' : kind}${rc && round.round_clients.some((c) => c.id === rc) ? `/${rc}` : ''}`
       : '/admin/rounds';
   }
   if (rounds.error) to = '/admin/rounds';
@@ -163,13 +191,7 @@ function FlyttRunde({ kind, rc }: { kind: 'resultat' | 'rapportar'; rc?: string 
 
 const INNSTILLINGAR_FANER = [
   ['/admin/settings', 'Innstillingar'],
-  ['/admin/settings/sjekklister', 'Sjekklister'],
   ['/admin/settings/vurdering', 'Korleis vi vurderer'],
-] as const;
-
-const SKJEMA_FANER = [
-  ['/admin/surveys', 'Skjema'],
-  ['/admin/surveys/funn', 'Funn-reglar'],
 ] as const;
 
 /** The page of an address, or a pointer to where it moved. */
@@ -189,36 +211,14 @@ export function resolve(path: string, search: string): Page {
   const report = match(path, `/admin/reports(?:/${ID})?`);
   if (report) return page(<FlyttRunde kind="rapportar" rc={report[1]} />, { title: 'Flyttar …' });
   if (path === '/admin') return page(<IdagPage search={search} />, null);
-  if (path === '/admin/surveys')
-    return page(
-      <>
-        <Faner label="Skjema" items={SKJEMA_FANER} current={path} />
-        <SurveysPage />
-      </>,
-    );
-  if (path === '/admin/surveys/funn')
-    return page(
-      <>
-        <Faner label="Skjema" items={SKJEMA_FANER} current={path} />
-        <FindingsPage />
-      </>,
-      {
-        title: 'Funn-reglar',
-        intro:
-          'Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon, og du ser med ein gong kva ho gjer med tala i ein runde.',
-      },
-    );
+  // «Skjema og lister» (2.36): each part writes the heading they share, with its own button beside it.
+  if (path === '/admin/surveys') return page(<SurveysPage key="skjema" />, null);
+  if (path === '/admin/surveys/guidar')
+    return page(<SurveysPage key="guidar" view="guidar" />, null);
   if (path === '/admin/surveys/papirkorg')
-    return page(
-      <>
-        <Faner label="Skjema" items={SKJEMA_FANER} current="/admin/surveys" />
-        <SurveysPage view="papirkorg" />
-      </>,
-      {
-        title: 'Papirkorg',
-        intro: 'Utkast du har sletta. Hent dei attende, eller slett dei for godt.',
-      },
-    );
+    return page(<SurveysPage key="papirkorg" view="papirkorg" />, null);
+  if (path === '/admin/surveys/sjekklister') return page(<SjekklisterPage />, null);
+  if (path === '/admin/surveys/funn') return page(<FindingsPage />, null);
   // The server and what the workshop keeps for a version know its id in small letters, whatever the address.
   const workshop = match(path, `/admin/surveys/${ID}`)?.[1]?.toLowerCase();
   if (workshop)
@@ -227,7 +227,12 @@ export function resolve(path: string, search: string): Page {
       heading: null,
       wide: true,
     };
-  if (path === '/admin/rounds') return page(<RundarPage key={search} />);
+  if (path === '/admin/rounds') {
+    // Another kind of round is another list on the same page; a new round asked for is a page of its own.
+    const own = new URLSearchParams(search);
+    own.delete('slag');
+    return page(<RundarPage key={own.toString()} search={search} />, null);
+  }
   const round = match(path, `/admin/rounds/${ID}(?:/([a-z]+)(?:/${ID})?)?`);
   if (round)
     return page(
@@ -235,7 +240,6 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />, null);
-  if (path === '/admin/tiltak') return page(<TiltakPage />);
   // Deep links to the client's overview, findings, conversations, reviews, report, plan and documents.
   const client = match(
     path,
@@ -249,16 +253,15 @@ export function resolve(path: string, search: string): Page {
   const seminar = match(path, `/admin/seminars(?:/${ID})?`);
   // One seminar has its own heading and tab title, the topic, as a round and a client have.
   if (seminar) return page(<SeminarPage id={seminar[1]} />, seminar[1] ? null : undefined);
-  // Samtalar (2.20): the rounds; one round has its own page with «Kundar», «Oversikt» and «Innstillingar»
-  // (10.11, variant B), as a round in «Rundar» has. One conversation and its summary write their own
-  // heading and fill the window (focus mode of the concept); the referat is in the normal frame.
-  if (path === '/admin/samtalar') return page(<SamtalarPage />);
+  // Conversations (2.20) are a kind of round (2.36): one round has its own page with «Kundar» and «Resultat», as a
+  // round of surveys has. One conversation and its summary write their own heading and fill the window (focus mode
+  // of the concept); the referat is in the normal frame.
   if (path === '/admin/samtalar/oversikt')
     return page(<OversiktPage search={search} />, {
-      title: 'Oversikt over alle samtalerunder',
+      title: 'Oversikt over alle samtalane',
       intro:
         'Berre fullførte samtalar, med mindre du tek med dei som pågår. Klikk på ei rute for å opne svaret.',
-      doc: 'Oversikt · Samtalar',
+      doc: 'Oversikt over samtalane',
     });
   const samtaleRunde = match(path, `/admin/samtalar/runde/${ID}(?:/([a-z]+))?`);
   if (samtaleRunde)
@@ -297,19 +300,6 @@ export function resolve(path: string, search: string): Page {
         <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
         <SettingsPage />
       </>,
-    );
-  if (path === '/admin/settings/sjekklister')
-    return page(
-      <>
-        <Faner label="Innstillingar" items={INNSTILLINGAR_FANER} current={path} />
-        <SjekklisterPage />
-      </>,
-      {
-        title: 'Sjekklister',
-        intro:
-          'Punkta ein teknisk gjennomgang kan starte med. Lag så mange lister du treng. Ein gjennomgang tek ein kopi, så det du endrar her, endrar ikkje dei som finst.',
-        doc: 'Sjekklister · Innstillingar',
-      },
     );
   if (path === '/admin/settings/vurdering')
     return page(

@@ -323,7 +323,7 @@ test('a changed frozen question publishes only with a choice, and the choice is 
 
 test('a survey from a start is published without a line of JSON (2.16)', async ({ page }) => {
   await login(page);
-  await menu(page, 'Skjema');
+  await menu(page, 'Skjema og lister');
   await page.getByRole('button', { name: 'Nytt skjema', exact: true }).click();
   await page.getByLabel(/^Etter seminaret/).check();
   await page.getByLabel('Namn på skjemaet', { exact: true }).fill(`Etter seminaret ${Date.now()}`);

@@ -22,7 +22,7 @@ describe('«Publisert»', () => {
   it('offers a round of conversations for a guide', () => {
     const view = mount(<Publiser {...panel('interview')} />);
     expect(view.div.querySelector('.btn.primary')?.textContent).toBe('Ny samtalerunde med v2');
-    expect(view.div.textContent).toContain('Samtalerunder som alt er i gang');
+    expect(view.div.textContent).toContain('Samtalerundar som alt er i gang');
     view.close();
   });
 });

@@ -1,12 +1,11 @@
 // Admin frame (Vardestien; the portal concept of 23.12): the menu with search, «Nytt», the places and the
-// person's own choices; a bottom bar on a phone; ⌘K palette to jump anywhere; toasts. There is no top line:
-// a page starts with its own heading.
+// person's own choices; a bottom bar on a phone; toasts. There is no top line: a page starts with its own heading.
+// The search over it all is sok.tsx.
 import {
   Fragment,
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,10 +16,7 @@ import { animate, ease } from '@varde/ui/motion';
 import { Profil } from './profil.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
-import { useInterviewRounds } from './samtale-models.js';
-import { useClients, useRounds, useSurveys } from './queries.js';
 import { VentarTal } from './ventar-tal.js';
-import { holdFocus } from './widgets.js';
 
 export interface Section {
   url: string;
@@ -33,32 +29,15 @@ export interface Section {
   intro?: string;
   /** Has pages below its URL (`/admin/rounds/<round>`). */
   sub?: boolean;
+  /** Where else its pages lie: a conversation keeps its address, and belongs to «Rundar». */
+  also?: string;
 }
-/** Seven workspaces and two sections below. Each object has its own page. */
+/** Five places for the work and two below (2.36, the portal concept of 23.12). Conversations are a kind of round,
+ * measures wait on «I dag», and check lists stand with the surveys. */
 export const SECTIONS: Section[] = [
   { url: '/admin', label: 'I dag', icon: 'heim' },
-  {
-    url: '/admin/surveys',
-    label: 'Skjema',
-    icon: 'skjema',
-    intro:
-      'Skjema og reglane for funn. Eit skjema opnar utkastet om det finst, elles den nyaste versjonen.',
-    sub: true,
-  },
-  {
-    url: '/admin/rounds',
-    label: 'Rundar',
-    icon: 'flagg',
-    intro:
-      'Ein runde er eitt skjema hos ein eller fleire kundar. Opne ein runde for framdrift, utsending, resultat og rapportar.',
-    sub: true,
-  },
-  {
-    url: '/admin/clients',
-    label: 'Kundar',
-    icon: 'bygg',
-    sub: true,
-  },
+  { url: '/admin/clients', label: 'Kundar', icon: 'bygg', sub: true },
+  { url: '/admin/rounds', label: 'Rundar', icon: 'flagg', sub: true, also: '/admin/samtalar' },
   {
     url: '/admin/seminars',
     label: 'Seminar',
@@ -66,23 +45,7 @@ export const SECTIONS: Section[] = [
     intro: 'Påmelding, materiell og invitasjon. Varde sender ingenting av seg sjølv.',
     sub: true,
   },
-  {
-    // 2.20 (decision 1 of 06.11): conversations with key people at the client's table.
-    url: '/admin/samtalar',
-    label: 'Samtalar',
-    icon: 'prat',
-    intro:
-      'Samtalar med nøkkelpersonar hos kundane, runde for runde. Opne runda for å finne kunden og starte samtalen.',
-    sub: true,
-  },
-  {
-    // 2.31: what is done about the findings, for every client.
-    url: '/admin/tiltak',
-    label: 'Tiltak',
-    icon: 'tiltak',
-    intro:
-      'Kva som er planlagt for kundane, og tiltaka de har avtalt: kva som er over tida, og kva som kjem.',
-  },
+  { url: '/admin/surveys', label: 'Skjema og lister', icon: 'skjema', sub: true },
   {
     url: '/admin/personvern',
     label: 'Personvern',
@@ -106,13 +69,18 @@ export const SECTIONS: Section[] = [
 export function sectionOf(path: string): Section | undefined {
   return (
     SECTIONS.find((s) => s.url === path) ??
-    SECTIONS.find((s) => s.sub === true && path.startsWith(`${s.url}/`))
+    SECTIONS.find(
+      (s) =>
+        (s.sub === true && path.startsWith(`${s.url}/`)) ||
+        (s.also !== undefined && (path === s.also || path.startsWith(`${s.also}/`))),
+    )
   );
 }
 
 /* ---------- «Nytt» ---------- */
-/** Opens «Nytt» from a page: on a client's page it is for that client. */
-const NewContext = createContext<() => void>(() => undefined);
+/** Opens «Nytt» from a page: on a client's page it is for that client. `only` narrows it to one kind of thing. */
+export type MakeNew = (only?: 'runde') => void;
+const NewContext = createContext<MakeNew>(() => undefined);
 export const NewProvider = NewContext.Provider;
 export const useNew = () => useContext(NewContext);
 
@@ -274,9 +242,9 @@ export function Sidebar({
           <Icon name="lukk" />
         </button>
       </div>
-      <button type="button" className="sok" title="Søk eller hopp til … (⌘K)" onClick={onSearch}>
+      <button type="button" className="sok" title="Søk eller gjer noko (⌘K)" onClick={onSearch}>
         <Icon name="sok" small />
-        <span className="sok-lang">Søk eller hopp til …</span>
+        <span className="sok-lang">Søk eller gjer noko</span>
         <span className="sok-kort" aria-hidden="true">
           Søk
         </span>
@@ -361,196 +329,5 @@ export function Botnlinje({
         <span aria-hidden="true">Meny</span>
       </button>
     </nav>
-  );
-}
-
-/* ---------- ⌘K palette ---------- */
-interface Hit {
-  label: string;
-  hint: string;
-  to: string;
-  icon: IconName;
-}
-/** Views inside the places, found by their old names too (2.17: «Funn», «Eksport» and «Sletting» moved). */
-const PLACES: Hit[] = [
-  { label: 'Funn-reglar', hint: 'Skjema', to: '/admin/surveys/funn', icon: 'lyspare' },
-  { label: 'Ny runde', hint: 'Rundar', to: '/admin/rounds?ny=1', icon: 'flagg' },
-  { label: 'Rapportar', hint: 'Vel kunde', to: '/admin/clients', icon: 'dok' },
-  {
-    label: 'Tiltakskatalog',
-    hint: 'Skjema',
-    to: '/admin/surveys/funn#tiltakskatalog',
-    icon: 'lyspare',
-  },
-  { label: 'Eksport', hint: 'Personvern', to: '/admin/personvern/eksport', icon: 'ned' },
-  { label: 'Sletting', hint: 'Personvern', to: '/admin/personvern/sletting', icon: 'slett' },
-  { label: 'Kontaktar', hint: 'Personvern', to: '/admin/personvern/kontaktar', icon: 'folk' },
-  { label: 'Logg', hint: 'Personvern', to: '/admin/personvern/logg', icon: 'dok' },
-];
-export function Palette({
-  open,
-  onClose,
-  go,
-}: {
-  open: boolean;
-  onClose: () => void;
-  go: (to: string) => void;
-}) {
-  const [q, setQ] = useState('');
-  const [sel, setSel] = useState(0);
-  const talks = useInterviewRounds(open);
-  const clients = useClients(),
-    rounds = useRounds(),
-    surveys = useSurveys();
-  const box = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLInputElement>(null),
-    list = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    setQ('');
-    setSel(0);
-    const back = holdFocus(box.current!, document.activeElement, '.palett-bakgrunn');
-    input.current?.focus();
-    void animate(
-      box.current,
-      [
-        { opacity: 0, transform: 'translateX(-50%) scale(.97) translateY(-6px)' },
-        { opacity: 1, transform: 'translateX(-50%)' },
-      ],
-      {
-        duration: 380,
-        easing: ease.fjor,
-        fill: 'none',
-      },
-    );
-    return back;
-  }, [open]);
-  useEffect(() => {
-    list.current?.children[sel]?.scrollIntoView?.({ block: 'nearest' });
-  }, [sel]);
-  if (!open) return null;
-  const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const wantReport = terms.some((word) => word.startsWith('rapport'));
-  const hits: Hit[] = [
-    ...SECTIONS.map((s) => ({ label: s.label, hint: 'Side', to: s.url, icon: s.icon })),
-    ...PLACES,
-    ...(clients.data ?? []).map((c) => ({
-      label: c.name,
-      hint: 'Kunde',
-      to: `/admin/clients/${c.id}`,
-      icon: 'bygg' as const,
-    })),
-    ...(rounds.data ?? []).map((r) => ({
-      label: r.name,
-      hint: 'Runde',
-      to: `/admin/rounds/${r.id}`,
-      icon: 'flagg' as const,
-    })),
-    ...(Array.isArray(talks.data) ? talks.data : []).map((r) => ({
-      label: r.name,
-      hint: 'Samtalerunde',
-      to: `/admin/samtalar/runde/${r.id}`,
-      icon: 'flagg' as const,
-    })),
-    ...(q.trim()
-      ? (rounds.data ?? [])
-          .filter((r) => r.status === 'closed' || r.status === 'archived')
-          .map((r) => ({
-            label: `Rapport frå runden · ${r.name}`,
-            hint: 'Rapportar',
-            to: `/admin/rounds/${r.id}/rapportar`,
-            icon: 'dok' as const,
-          }))
-      : []),
-    ...(q.trim()
-      ? (clients.data ?? [])
-          .filter((c) => wantReport || !c.archived_at)
-          .map((c) => ({
-            label: `Samla kunderapport · ${c.name}`,
-            hint: 'Rapportar',
-            to: `/admin/clients/${c.id}/rapport`,
-            icon: 'dok' as const,
-          }))
-      : []),
-    // A survey opens where it is worked on: the draft when there is one, else the newest version.
-    ...(surveys.data ?? []).flatMap((s) => {
-      const target = s.draft?.id ?? s.versions[0]?.id;
-      return target
-        ? [
-            {
-              label: s.title ?? s.key,
-              hint: 'Skjema',
-              to: `/admin/surveys/${target}`,
-              icon: 'skjema' as const,
-            },
-          ]
-        : [];
-    }),
-  ].filter((h) => {
-    const words = [h.label];
-    if (h.to === '/admin/rounds?ny=1') words.push('Start ein runde');
-    if (h.to.endsWith('/rapport')) words.push('Rapportar');
-    const text = words.join(' ').toLowerCase();
-    return terms.every((term) => text.includes(term));
-  });
-  const pick = (h: Hit | undefined) => {
-    if (!h) return;
-    onClose();
-    go(h.to);
-  };
-  return (
-    <>
-      <div className="palett-bakgrunn" onClick={onClose} />
-      <div className="palett" role="dialog" aria-modal="true" aria-label="Søk og hopp" ref={box}>
-        <div className="palett-sok">
-          <Icon name="sok" />
-          <input
-            ref={input}
-            type="text"
-            value={q}
-            placeholder="Søk etter kunde, runde, samtale eller rapport"
-            aria-label="Søk"
-            aria-controls="palett-liste"
-            aria-activedescendant={hits[sel] && `palett-${sel}`}
-            autoComplete="off"
-            onChange={(e) => {
-              setQ(e.target.value);
-              setSel(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') setSel((s) => Math.min(s + 1, hits.length - 1));
-              else if (e.key === 'ArrowUp') setSel((s) => Math.max(s - 1, 0));
-              else if (e.key === 'Enter') pick(hits[sel]);
-              else if (e.key === 'Escape') onClose();
-              else return;
-              e.preventDefault();
-            }}
-          />
-          <kbd>Esc</kbd>
-        </div>
-        <ul className="palett-liste" id="palett-liste" role="listbox" aria-label="Treff" ref={list}>
-          {hits.length === 0 && (
-            <li className="palett-tom" role="status">
-              Ingen treff. Søk etter ein kunde, ein runde, eit skjema eller ei side.
-            </li>
-          )}
-          {hits.map((h, i) => (
-            <li
-              key={`${h.hint}:${h.to}`}
-              id={`palett-${i}`}
-              role="option"
-              aria-selected={i === sel}
-              // Not when the list scrolls under a pointer that is still.
-              onMouseMove={(e) => (e.movementX || e.movementY) && setSel(i)}
-              onClick={() => pick(h)}
-            >
-              <Icon name={h.icon} small />
-              <span>{h.label}</span>
-              <small>{h.hint}</small>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </>
   );
 }

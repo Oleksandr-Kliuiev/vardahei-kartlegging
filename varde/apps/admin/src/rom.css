@@ -22,12 +22,21 @@
 .faner .seg-thumb { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); transition: transform var(--t-move) var(--ease-sti), width var(--t-move) var(--ease-sti); }
 
 /* Toppen på sida til ei runde eller ein kunde: tilbake, namn, fakta og status */
+/* The kinds of one list as links that look like the choice they are (2.36). */
+.seg-lenkjer { display: flex; width: fit-content; margin-bottom: 16px; }
+.seg-lenkjer > a { position: relative; z-index: 1; display: inline-grid; flex: none; place-items: center; min-height: 32px; padding: 5px 12px; border-radius: var(--r-full); color: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.seg-lenkjer > a[aria-current="page"] { color: var(--ink-strong); }
+.seg-lenkjer > a:hover:not([aria-current]) { background: color-mix(in oklab, var(--ink-strong) 7%, transparent); color: var(--ink-strong); }
+.seg-lenkjer > a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .rom-topp { display: grid; gap: 4px; }
 .rom-topp .sidetittel { margin-top: 0; margin-bottom: 18px; }
 .rom-topp .sidetittel h1 { overflow-wrap: anywhere; }
 .rom-handlingar { display: flex; flex: none; gap: 8px; }
 /* The bottom bar has «Nytt» on a phone. */
 @media (max-width: 700px) { .rom-handlingar .rom-nytt { display: none; } .rom-topp .sidetittel:has(.rom-handlingar) { flex-wrap: nowrap; align-items: flex-start; } }
+/* What is done with a whole round stands beside its name, and under it on a phone. */
+.runde-handlingar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 700px) { .rom-topp .sidetittel:has(.runde-handlingar) { gap: 10px; } .runde-handlingar { flex: 1 1 100%; } .runde-handlingar > .btn { padding-inline: 13px; } .runde-handlingar .meny:last-child { margin-left: auto; } }
 .runde-namn { display: flex; align-items: center; gap: 6px; }
 .runde-namn .ikonknapp { flex: none; }
 /* While the name is being changed, the status chip stays up by the field, not down by the buttons. */
@@ -59,22 +68,18 @@
 .idag-tal { font-size: 13px; color: var(--ink-muted); }
 
 /* Lister over rundar og kundar: heile rada er lenkja */
-.rad-liste > h2 { margin-bottom: 8px; }
-.rad-liste ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
 .rad-lenkje { display: grid; grid-template-columns: minmax(min(14rem, 100%), 1fr) minmax(0, auto) auto; align-items: center; gap: 8px 16px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color var(--t-quick), background-color var(--t-quick); }
 .rad-lenkje:hover { border-color: var(--accent); background: var(--surface-hover); }
 .rad-lenkje:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .rad-hovud { display: grid; gap: 2px; min-width: 0; }
 .rad-hovud b { color: var(--ink-strong); font-weight: 700; overflow-wrap: anywhere; }
 .rad-hovud small { color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }
-.rad-tal { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; min-width: 0; }
 /* A long round name beside a client wraps in its own column; the client's name keeps 14rem (19.11). */
-.rad-tal > small { min-width: 0; overflow-wrap: anywhere; text-align: end; }
-.rad-tal small { color: var(--ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
 .rad-gaa { color: var(--ink-muted); display: grid; place-items: center; }
 @media (max-width: 560px) {
   .rad-lenkje { grid-template-columns: minmax(0, 1fr) auto; }
-  .rad-tal { grid-column: 1; grid-row: 2; justify-content: flex-start; }
   .rad-gaa { grid-column: 2; grid-row: 1 / span 2; }
 }
 
@@ -121,12 +126,3 @@
 @media print {
   .rom-topp, .faner { display: none !important; }
 }
-
-.rundar-sok { display: flex; flex: 1 1 310px; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.rundar-liste .rad-lenkje { padding: 16px 18px; border-radius: 15px; }
-.rundar-liste .rad-hovud b { font-size: 16px; letter-spacing: -.015em; }
-.rundar-frist, .rundar-spor { display: flex; align-items: center; gap: 6px; }
-.rundar-spor { margin-top: 5px; gap: 10px; flex-wrap: wrap; }
-.rundar-spor .svar-stolpe { width: min(104px, 100%); height: 6px; }
-.rundar-liste .rad-gaa { transition: transform var(--t-move) var(--ease-fjor); }
-.rundar-liste .rad-lenkje:hover .rad-gaa { transform: translateX(3px); }

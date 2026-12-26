@@ -276,7 +276,7 @@ describe('a conversation started with the wrong client', () => {
       expect(r.statusCode, r.body).toBe(code);
       expect(json<{ message: string }>(r).message).toMatch(text);
     };
-    await refused(outside, 404, /ikkje med i denne runda/);
+    await refused(outside, 404, /ikkje med i denne runden/);
     // In another round of the same guide is not in this one.
     const other = await t.call('POST', '/api/admin/interview-rounds', {
       name: `Flytt annan ${t.mark}`,
@@ -284,7 +284,7 @@ describe('a conversation started with the wrong client', () => {
       clients: [outside],
     });
     expect(other.statusCode, other.body).toBe(201);
-    await refused(outside, 404, /ikkje med i denne runda/);
+    await refused(outside, 404, /ikkje med i denne runden/);
     const started = (await of(d)).id;
     expect((await start(started)).statusCode).toBe(201);
     await refused(d, 409, /har alt ein samtale/);

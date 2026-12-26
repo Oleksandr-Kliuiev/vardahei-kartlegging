@@ -25,8 +25,9 @@ import {
 } from './nav.js';
 import { resolve } from './routes.js';
 import { Arbeid } from './arbeid.js';
-import { Nytt } from './nytt.js';
-import { Botnlinje, NewProvider, Palette, Sidebar, Toasts, sectionOf, useToast } from './shell.js';
+import { Nytt, type Slag } from './nytt.js';
+import { Botnlinje, NewProvider, Sidebar, Toasts, sectionOf, useToast } from './shell.js';
+import { Palette } from './sok.js';
 import './rom.css';
 
 const NAV_KEY = 'varde:meny';
@@ -91,12 +92,14 @@ function Shell({ name }: { name: string | null }) {
     storeNavClosed(!collapsed);
   };
   const [palette, setPalette] = useState(false);
-  const [making, setMaking] = useState(false);
-  const make = () => {
+  /** «Nytt» is open: from the start, for one kind of thing, or with that chosen already. */
+  const [making, setMaking] = useState<{ start?: Slag; only?: 'runde' | undefined } | null>(null);
+  const make = (only?: 'runde') => {
     setMenu(false);
-    setMaking(true);
+    setMaking({ only });
   };
-  const main = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null),
+    frame = useRef<HTMLDivElement>(null);
   // A layout effect, so the listener is there before any page's effect moves an old address on.
   useLayoutEffect(() => {
     const exit = (ev: Event) => {
@@ -113,7 +116,7 @@ function Shell({ name }: { name: string | null }) {
         );
       } else presentation.current = id;
       setPalette(false);
-      setMaking(false);
+      setMaking(null);
       setMenu(false);
       setWhere(where());
     };
@@ -129,7 +132,8 @@ function Shell({ name }: { name: string | null }) {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (!presentation.current) setPalette(true);
+        // Under an open work panel the search could not be reached: that work comes first.
+        if (!presentation.current && !frame.current?.inert) setPalette(true);
       } else if (e.key === 'Escape') setMenu(false);
     };
     window.addEventListener('keydown', key);
@@ -139,7 +143,10 @@ function Shell({ name }: { name: string | null }) {
   }, []);
   // A new place enters in reading order; the first view is shown as it is, and moving between the
   // views of one round or of «Personvern» keeps the page still.
-  const place = path.replace(/^(\/admin\/(?:rounds\/[0-9a-f-]{36}|personvern))\/.*$/i, '$1');
+  const place = path.replace(
+    /^(\/admin\/(?:rounds\/[0-9a-f-]{36}|samtalar\/runde\/[0-9a-f-]{36}|personvern))\/.*$/i,
+    '$1',
+  );
   const first = useRef(true);
   useLayoutEffect(() => {
     if (first.current) {
@@ -212,59 +219,63 @@ function Shell({ name }: { name: string | null }) {
   // Focus mode: a conversation at the table and its summary fill the window; their own bar leads back.
   const focus = page.focus === true || !!customerRoute();
   return (
-    <div className="skal" data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}>
-      <a
-        className="hopp"
-        href="#innhald"
-        onClick={(e) => {
-          // Not a new address: that asked about leaving a form that stays right where it is.
-          e.preventDefault();
-          const el = main.current!;
-          el.tabIndex = -1;
-          el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
-          el.focus();
-        }}
+    <Arbeid where={path + search}>
+      <div
+        ref={frame}
+        className="skal"
+        data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}
       >
-        Hopp til innhald
-      </a>
-      {!focus && (
-        <Sidebar
-          path={path}
-          go={follow}
-          name={name}
-          connected={connected}
-          open={menu}
-          onClose={() => setMenu(false)}
-          onCollapse={toggleMenu}
-          rail={wide && collapsed}
-          onSearch={() => {
-            setMenu(false);
-            setPalette(true);
+        <a
+          className="hopp"
+          href="#innhald"
+          onClick={(e) => {
+            // Not a new address: that asked about leaving a form that stays right where it is.
+            e.preventDefault();
+            const el = main.current!;
+            el.tabIndex = -1;
+            el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+            el.focus();
           }}
-          onNew={make}
-          onLogout={() => {
-            void logout();
-          }}
-        />
-      )}
-      {menu && !focus && <div className="slor" onClick={() => setMenu(false)} />}
-      <div className="hovud">
-        <main
-          className={page.wide ? 'side side-vid' : 'side'}
-          id="innhald"
-          data-rom={section?.icon}
-          ref={main}
         >
-          {page.heading && (
-            <div className="sidetittel">
-              <div>
-                <h1>{page.heading.title}</h1>
-                {page.heading.intro && <p>{page.heading.intro}</p>}
+          Hopp til innhald
+        </a>
+        {!focus && (
+          <Sidebar
+            path={path}
+            go={follow}
+            name={name}
+            connected={connected}
+            open={menu}
+            onClose={() => setMenu(false)}
+            onCollapse={toggleMenu}
+            rail={wide && collapsed}
+            onSearch={() => {
+              setMenu(false);
+              setPalette(true);
+            }}
+            onNew={() => make()}
+            onLogout={() => {
+              void logout();
+            }}
+          />
+        )}
+        {menu && !focus && <div className="slor" onClick={() => setMenu(false)} />}
+        <div className="hovud">
+          <main
+            className={page.wide ? 'side side-vid' : 'side'}
+            id="innhald"
+            data-rom={section?.icon}
+            ref={main}
+          >
+            {page.heading && (
+              <div className="sidetittel">
+                <div>
+                  <h1>{page.heading.title}</h1>
+                  {page.heading.intro && <p>{page.heading.intro}</p>}
+                </div>
               </div>
-            </div>
-          )}
-          <NewProvider value={make}>
-            <Arbeid where={path + search}>
+            )}
+            <NewProvider value={make}>
               <Suspense
                 fallback={
                   <p className="under" role="status">
@@ -274,16 +285,37 @@ function Shell({ name }: { name: string | null }) {
               >
                 {page.element}
               </Suspense>
-            </Arbeid>
-          </NewProvider>
-        </main>
+            </NewProvider>
+          </main>
+        </div>
+        {!focus && (
+          <Botnlinje
+            path={path}
+            go={follow}
+            open={menu}
+            onNew={() => make()}
+            onMenu={() => setMenu(!menu)}
+          />
+        )}
+        {making && (
+          <Nytt
+            key={making.start?.label ?? making.only ?? 'alt'}
+            path={path}
+            {...making}
+            onClose={() => setMaking(null)}
+          />
+        )}
+        <Palette
+          open={palette}
+          path={path}
+          // At the client's table: what waits for others is not shown before somebody asks for it.
+          quiet={focus}
+          onClose={() => setPalette(false)}
+          go={goTo}
+          onMake={(start) => setMaking({ start })}
+        />
       </div>
-      {!focus && (
-        <Botnlinje path={path} go={follow} open={menu} onNew={make} onMenu={() => setMenu(!menu)} />
-      )}
-      {making && <Nytt path={path} onClose={() => setMaking(false)} />}
-      <Palette open={palette} onClose={() => setPalette(false)} go={goTo} />
-    </div>
+    </Arbeid>
   );
 }
 

@@ -108,19 +108,22 @@ export function Topp(p: {
   onView: (view: 'verkstad' | 'omsetjing') => void;
   onVersions: () => void;
 }) {
+  // Guides for conversations stand in a list of their own (2.36).
+  const guide = p.saved.content.audience === 'interview';
+  const list = guide ? '/admin/surveys/guidar' : '/admin/surveys';
   return (
     <header className="vk-topp">
       <div className="vk-tittel">
         <a
-          href="/admin/surveys"
+          href={list}
           className="vk-smule"
           onClick={(e) => {
             if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
-            goTo('/admin/surveys');
+            goTo(list);
           }}
         >
-          Skjema
+          {guide ? 'Samtaleguidar' : 'Skjema'}
         </a>
         <span aria-hidden="true">/</span>
         <h1>{p.title}</h1>

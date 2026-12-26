@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { word } from '../../api/test/insight/document-files.js';
-import { login, menu, scenario } from './support.js';
+import { login, menu, scenario, startRound } from './support.js';
 
 test('unsent text follows its person through a new login, and never a namesake at the same desk', async ({
   page,
@@ -98,7 +98,7 @@ test('several tabs: they sign in again at once, and another account stops the wo
       .catch(() => undefined);
   await expect(page.getByRole('heading', { name: 'Rundar', level: 1 })).toBeVisible();
   await expect(other.getByRole('heading', { name: 'Kundar', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Start ein runde' }).click();
+  await startRound(page);
   await page.getByLabel('Namn på den nye runden').fill('Halvskriven runde');
 
   await scenario(undefined, 'other-operator');
@@ -114,7 +114,6 @@ test('several tabs: they sign in again at once, and another account stops the wo
   await page.getByRole('button', { name: 'Vel konto' }).click();
   await expect(page.getByRole('heading', { name: 'Rundar', level: 1 })).toBeVisible();
   await expect(other.getByRole('heading', { name: 'Ein annan konto er logga inn' })).toBeVisible();
-  await page.getByRole('button', { name: 'Hald fram med runden' }).click();
   await expect(page.getByLabel('Namn på den nye runden')).toHaveValue('Halvskriven runde');
 });
 
@@ -145,8 +144,8 @@ test('a page that could not be fetched comes when the network is back', async ({
   // And by itself while the message is on the screen.
   await menu(page, 'I dag');
   await context.setOffline(true);
-  await menu(page, 'Samtalar');
+  await menu(page, 'Skjema og lister');
   await expect(alert).toContainText('Vi fekk ikkje lasta inn sida');
   await context.setOffline(false);
-  await expect(page.getByRole('button', { name: 'Ny samtalerunde' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nytt skjema' })).toBeVisible();
 });

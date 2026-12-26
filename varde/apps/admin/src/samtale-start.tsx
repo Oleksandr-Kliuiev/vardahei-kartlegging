@@ -318,7 +318,7 @@ export function StartSamtale(p: {
           <p className="sm-dlg-hint" id={`${uid}-kunde`} role="status">
             {moving
               ? `Samtalen og alt som er skrive, blir flytta til ${moving.name}. ${p.row.client.name} står att som ikkje starta.`
-              : 'Starta med feil kunde? Vel den rette her. Berre kundar i runda som ikkje har starta, kan veljast.'}
+              : 'Starta med feil kunde? Vel den rette her. Berre kundar i runden som ikkje har starta, kan veljast.'}
           </p>
         </div>
       )}

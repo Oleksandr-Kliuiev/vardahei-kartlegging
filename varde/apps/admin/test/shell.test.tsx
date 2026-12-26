@@ -82,7 +82,7 @@ describe('admin shell', () => {
     await settle();
     expect(count()).toBe(before + 1);
   });
-  it('loads the member name with same-origin credentials and navigates nine places using history', async () => {
+  it('loads the member name with same-origin credentials and navigates seven places using history', async () => {
     view = mount(<App />);
     await settle();
     expect(view.div.textContent).toContain('Syntetisk admin');
@@ -93,12 +93,10 @@ describe('admin shell', () => {
     const links = [...view.div.querySelectorAll('nav[aria-label="Hovudmeny"] a')];
     expect(links.map((a) => a.textContent)).toEqual([
       'I dag',
-      'Skjema',
-      'Rundar',
       'Kundar',
+      'Rundar',
       'Seminar',
-      'Samtalar',
-      'Tiltak',
+      'Skjema og lister',
       'Personvern',
       'Innstillingar',
     ]);
@@ -113,8 +111,8 @@ describe('admin shell', () => {
         expect(view!.div.querySelector('h1')?.textContent).toMatch(
           new RegExp(`^${link.textContent}`),
         );
-      // «Kundar» has its buttons beside its own heading, which comes with its file.
-      if (link.textContent === 'Kundar')
+      // These have their buttons beside their own heading, which comes with their file.
+      if (['Kundar', 'Rundar', 'Skjema og lister'].includes(link.textContent))
         await vi.waitFor(async () => {
           await settle();
           heading();
@@ -123,10 +121,10 @@ describe('admin shell', () => {
       expect(link.getAttribute('aria-current')).toBe('page');
     }
     act(() => {
-      window.history.replaceState(null, '', '/admin/rounds');
+      window.history.replaceState(null, '', '/admin/seminars');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(view.div.querySelector('h1')?.textContent).toBe('Rundar');
+    expect(view.div.querySelector('h1')?.textContent).toBe('Seminar');
   });
   it('«Hopp til innhald» moves the focus and leaves the address alone', async () => {
     view = mount(<App />);
@@ -140,6 +138,22 @@ describe('admin shell', () => {
     act(() => main.blur());
     expect(main.hasAttribute('tabindex')).toBe(false);
   });
+  it('⌘K waits while a work panel is open: under it the search would be out of reach', async () => {
+    view = mount(<App />);
+    await settle();
+    const press = () =>
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
+      });
+    const frame = view.div.querySelector<HTMLElement>('.skal')!;
+    // What an open panel does to everything beside it (holdFocus).
+    frame.inert = true;
+    press();
+    expect(view.div.querySelector('.palett')).toBeNull();
+    frame.inert = false;
+    press();
+    expect(view.div.querySelector('.palett')).not.toBeNull();
+  });
   it('old addresses lead to their new places without a new history entry (2.17)', async () => {
     view = mount(<App />);
     await settle();
@@ -152,6 +166,10 @@ describe('admin shell', () => {
         '/admin/dashboard?round=00000000-0000-4000-8000-000000000001',
         '/admin/rounds/00000000-0000-4000-8000-000000000001/resultat',
       ],
+      // Until 2.36.
+      ['/admin/tiltak', '/admin?vis=kjem'],
+      ['/admin/samtalar', '/admin/rounds?slag=samtalar'],
+      ['/admin/settings/sjekklister', '/admin/surveys/sjekklister'],
     ] as const) {
       act(() => {
         window.history.replaceState(null, '', from);

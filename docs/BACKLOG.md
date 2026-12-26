@@ -13,8 +13,8 @@
 8. **PostgreSQL на VPS** (общий с Atlas, был 17.6): **сделано 15.12.2026**, `atlas-db-1` работает на `postgres:17.12-bookworm`; запись в `docs/varde/evidence/stage-5/pg-17.12-evidence.md`. Было: обновить до 17.12. Формат данных тот же, нужен короткий перезапуск; Atlas в это время тоже стоит. Миграции и 619 интеграционных тестов Varde прошли на 17.12 (14.12, образ alpine). Вместе с сервером сменить версию в `varde/infra/compose.dev.yml`, `.github/workflows/varde.yml`, `local-ci.sh` и тестах, а образ бэкапа собрать заново.
 
 Добавлено 23.12.2026 (2h, ветка `varde/tiltaksplan`):
-- свои «Sjekklister» под разные осмотры (Innstillingar → Sjekklister); предложение Varde из 24 пунктов — только заготовка;
-- «Opplegg» клиентам: «Tiltak» → «Planlegg for fleire kundar»;
+- свои «Sjekklister» под разные осмотры (Skjema og lister → Sjekklister); предложение Varde из 24 пунктов — только заготовка;
+- «Opplegg» клиентам: «I dag» → «Kva som kjem» → «Planlegg for fleire kundar»;
 - вычитка нюношка новых экранов, предложенного списка и листа «Tiltaksplan»;
 - перенос прежних отчётов: загрузить в «Dokument» и прочитать кнопкой «Ny gjennomgang».
 

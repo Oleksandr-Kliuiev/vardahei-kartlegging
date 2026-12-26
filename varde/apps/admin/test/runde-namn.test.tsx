@@ -62,7 +62,7 @@ const typeInto = (field: HTMLInputElement, text: string) =>
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
 async function openForm() {
-  view = mount(<RundePage id="r1" tab="utsending" rc={undefined} search="" />, true);
+  view = mount(<RundePage id="r1" tab="kundar" rc={undefined} search="" />, true);
   await settle();
   const pencil = view.div.querySelector<HTMLButtonElement>(
     'button[aria-label="Endre namn på Tilsettundersøkelse"]',

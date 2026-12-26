@@ -41,6 +41,7 @@
 
 /* Runden: skjemaet er framleis eit val så lenge runden er eit utkast (bølgje B). */
 .runde-versjon { display: grid; gap: 6px; max-width: 520px; font-size: 13px; font-weight: 700; color: var(--ink-strong); }
+.runde-legg-til { display: grid; gap: 14px; }
 .runde-versjon select { font-weight: 400; min-height: 40px; width: 100%; }
 
 /* Kundelista: søk og filter over lista, merkelappane i rada. */

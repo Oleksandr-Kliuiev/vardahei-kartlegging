@@ -124,7 +124,7 @@ describe('the name of a conversation round', () => {
       name: `Kartlegging ${t.mark}`,
     });
     expect(clash.statusCode).toBe(409);
-    expect(clash.body).toContain('alt ei samtalerunde med dette namnet');
+    expect(clash.body).toContain('alt ein samtalerunde med dette namnet');
     expect((await roundRow(other))?.name).toBe(`Vår ${t.mark}`);
   });
 
@@ -206,7 +206,7 @@ describe('closing a conversation round', () => {
       clients: [clientB],
     });
     expect(addClient.statusCode).toBe(409);
-    expect(addClient.body).toContain('Samtalerunda er avslutta');
+    expect(addClient.body).toContain('Samtalerunden er avslutta');
 
     const start = await t.call('POST', `/api/admin/interviews/${first}/start`, {
       held_on: '2026-11-10',
@@ -215,7 +215,7 @@ describe('closing a conversation round', () => {
       client: clientA,
     });
     expect(start.statusCode).toBe(409);
-    expect(start.body).toContain('Samtalerunda er avslutta');
+    expect(start.body).toContain('Samtalerunden er avslutta');
   });
 
   it('leaves a conversation that is already going writable, and opening the round undoes it all', async () => {

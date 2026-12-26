@@ -43,11 +43,12 @@ test('a conversation at the table is saved field by field, through a reload and 
   await login(page);
   const s = await state(page);
   const title = `Kartlegging nøkkelpersonar ${s.mark}`;
-  await menu(page, 'Skjema');
-  await page.getByRole('button', { name: 'Nytt skjema' }).click();
-  await page.getByRole('radio', { name: /^Samtale med nøkkelpersonar/ }).check();
-  await page.getByLabel('Namn på skjemaet').fill(title);
-  await page.getByRole('button', { name: 'Lag skjemaet' }).click();
+  await menu(page, 'Skjema og lister');
+  await page.getByRole('link', { name: 'Samtaleguidar' }).click();
+  await page.getByRole('button', { name: 'Ny samtaleguide' }).click();
+  await expect(page.getByRole('radio', { name: /^Samtale med nøkkelpersonar/ })).toBeChecked();
+  await page.getByLabel('Namn på guiden').fill(title);
+  await page.getByRole('button', { name: 'Lag guiden' }).click();
   await page.getByRole('button', { name: /Gjer klar til publisering/ }).click();
   await page.getByRole('button', { name: 'Eg har lese korrektur' }).click();
   await page.getByRole('button', { name: 'Hald inne for å publisere v1' }).click({ delay: 1400 });
@@ -57,7 +58,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(ny.getByLabel('Samtaleguide').locator('option:checked')).toContainText(title);
   await ny.getByLabel('Finn kunde').fill('Syntetisk admin kunde');
   await ny.getByRole('checkbox', { name: 'Syntetisk admin kunde' }).check();
-  await ny.getByRole('button', { name: 'Lag runda' }).click();
+  await ny.getByRole('button', { name: 'Lag runden' }).click();
   // A new round opens on its own page (10.11), with the client to start.
   await expect(page.getByRole('heading', { name: `Haust ${s.mark}`, level: 1 })).toBeVisible();
 
@@ -194,7 +195,7 @@ test('a conversation at the table is saved field by field, through a reload and 
   await expect(page.getByRole('link', { name: 'Spørsmål' })).toHaveCount(0);
   await expect(page.getByText('Kandidat for beredskapspakken.')).toHaveCount(0);
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog', { name: 'Søk og hopp' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Søk eller gjer noko' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sjå heile referatet' }).click();
   await expect(page.locator('article .sm-ark-utkast')).toHaveCount(2);
   await expect(page.getByRole('article', { name: 'Side 2 av referatet' })).toContainText(
@@ -233,9 +234,9 @@ test('a conversation at the table is saved field by field, through a reload and 
   // Oversikt shows the finished conversation; its CSV has the answer and not the note.
   await page.getByRole('link', { name: 'Oppsummering' }).click();
   await page.getByRole('link', { name: 'Til oversikta' }).click();
-  // «Til oversikta» opens the round's own «Oversikt» tab (10.11).
+  // «Til oversikta» opens the round's own «Resultat» (10.11, 2.36).
   await expect(
-    page.getByRole('navigation', { name: 'Samtalerunda' }).getByRole('link', { name: 'Oversikt' }),
+    page.getByRole('navigation', { name: 'Runden' }).getByRole('link', { name: 'Resultat' }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     page.getByRole('link', {

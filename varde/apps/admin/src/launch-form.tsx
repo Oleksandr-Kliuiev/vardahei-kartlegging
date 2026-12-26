@@ -30,7 +30,7 @@ export function LaunchForm({
   /** The clients and the name from what was planned for them («Opplegg», 2.32); all can be changed. */
   preset?: { clients: string[]; name: string } | undefined;
   onLaunched?: () => void;
-  /** The round page takes over (its «Utsending» has the invitations); without it they show here. */
+  /** The round page takes over (its table has the invitations); without it they show here. */
   onCreated?: (id: string, open: boolean) => void;
 }) {
   const [launched, setLaunched] = useState<{ id: string; name: string; deadline: string }[]>([]);
@@ -296,7 +296,7 @@ export function LaunchForm({
         {!empty && !open && (
           <p className="forklaring">
             {seminar ? 'Undersøkinga' : 'Runden'} blir oppretta, men ikkje opna: ingen kan svare før
-            du opnar kundane under «Utsending».
+            du opnar kundane på sida til runden.
           </p>
         )}
         {empty && (

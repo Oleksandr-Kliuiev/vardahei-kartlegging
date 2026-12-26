@@ -29,9 +29,9 @@ export async function moveToClient(
   const [place] = await tx.$queryRaw<{ id: string; status: string }[]>`
     SELECT id, status FROM interview
     WHERE interview_round_id = ${round}::uuid AND client_id = ${client}::uuid FOR UPDATE`;
-  if (!place) throw new NotFoundException('Kunden er ikkje med i denne runda.');
+  if (!place) throw new NotFoundException('Kunden er ikkje med i denne runden.');
   if (place.status !== 'planned')
-    throw new ConflictException('Denne kunden har alt ein samtale i runda.');
+    throw new ConflictException('Denne kunden har alt ein samtale i runden.');
   // A follow-up belongs to the client it was made for: it is undone on purpose, not moved along.
   const followed = await tx.interviewAction.count({
     where: { interview_id: i.id, OR: [{ closed: true }, { seminar_id: { not: null } }] },

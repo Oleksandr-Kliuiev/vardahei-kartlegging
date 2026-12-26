@@ -1,92 +1,144 @@
-// «Rundar» (2.17): every round with its state, and the one wizard to start a new one. A round opens
-// its own page with «Framdrift», «Utsending», «Resultat» and «Rapportar».
-import { useState } from 'react';
+// «Rundar» (2.17; one list since 2.36, the portal concept of 23.12): surveys sent out and conversations held, open
+// first, each with how far it has come, and the way to a new one of either kind. A round opens its own page.
+import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Finn } from './rom-element.js';
-import { Icon } from './icons.js';
-import { LaunchForm } from './launch-form.js';
-import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
 import { useFormSlot } from './form-draft.js';
+import { Icon, type IconName } from './icons.js';
+import { LaunchForm } from './launch-form.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave, replaceTo, useAskedFor } from './nav.js';
+import { type Round, unsentReports, type Version, versionNo, versionTitle } from './models.js';
+import { follow, goTo, mayLeave, replaceTo, useAskedFor, useTitle } from './nav.js';
 import { flatNorsk } from './norsk.js';
+import { Sti } from './opne-rundar.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
+import { Finn } from './rom-element.js';
 import { deadlineText, nextDeadline } from './runde-frist.js';
-import { ROUND_STATUS, roundWhen, useAnswers } from './runde-page.js';
+import { roundWhen, useAnswers } from './runde-page.js';
+import { NyRunde } from './samtale-dialogar.js';
+import {
+  framdrift,
+  longDate,
+  type RoundSummary,
+  useGuides,
+  useInterviewRounds,
+} from './samtale-models.js';
+import { useNew } from './shell.js';
+import { Seg, useModal } from './widgets.js';
 import './bibliotek.css';
+import './kundar.css';
+import './rundar.css';
+import './samtale.css';
 
-function RundeRad({
-  round,
-  version,
-  answers,
-}: {
-  round: Round;
-  version: Version | undefined;
-  answers: ReturnType<typeof useAnswers>;
-}) {
-  const to = `/admin/rounds/${round.id}`;
-  const [status, chip] = ROUND_STATUS[round.status] ?? ['Avslutta', 'chip'];
-  const n = round.round_clients.length;
-  const open = round.status === 'open';
-  const known = round.round_clients.filter((rc) => rc.status !== 'draft');
-  const svar = known.every((rc) => answers.counts.has(rc.id))
-    ? known.reduce((s, rc) => s + answers.counts.get(rc.id)!, 0)
-    : null;
-  const ready = svar !== null && !answers.pending.has(round.id) && !answers.errors.has(round.id);
+type Slag = 'alle' | 'undersokingar' | 'samtalar';
+const SLAG: readonly (readonly [Slag, string])[] = [
+  ['alle', 'Alle'],
+  ['undersokingar', 'Undersøkingar'],
+  ['samtalar', 'Samtalar'],
+];
+const slagOf = (params: URLSearchParams): Slag =>
+  SLAG.find(([k]) => k === params.get('slag'))?.[0] ?? 'alle';
+const addressOf = (slag: Slag) => `/admin/rounds${slag === 'alle' ? '' : `?slag=${slag}`}`;
+/** So many can be read at a glance; the search over everything finds a round too. */
+const FEW = 7;
+const kundar = (n: number) => `${n} ${n === 1 ? 'kunde' : 'kundar'}`;
+
+/** One round of either kind, as the list shows it. */
+interface Rad {
+  key: string;
+  to: string;
+  icon: IconName;
+  name: string;
+  facts: string[];
+  going: boolean;
+  /** How far an open round has come; null while that is not known. */
+  part?: number | null;
+  note?: string;
+  chip?: string;
+  /** By this it stands among the others, newest first. */
+  at: string;
+  /** What the search looks through. */
+  words: string[];
+}
+
+function undersoking(
+  r: Round,
+  version: Version | undefined,
+  answers: ReturnType<typeof useAnswers>,
+): Rad {
+  const n = r.round_clients.length;
+  const open = r.status === 'open';
+  const known = r.round_clients.filter((rc) => rc.status !== 'draft');
+  // A failed request is never a count of zero.
+  const counted =
+    open &&
+    !answers.pending.has(r.id) &&
+    !answers.errors.has(r.id) &&
+    known.every((rc) => answers.counts.has(rc.id));
   const reached = known.filter((rc) => (answers.counts.get(rc.id) ?? 0) > 0).length;
-  const deadline = open && nextDeadline(round);
-  const unsent = unsentReports(round).length;
-  const facts = [
-    version ? `${versionTitle(version)} · ${versionNo(version)}` : '',
-    `${n} ${n === 1 ? 'kunde' : 'kundar'}`,
-    roundWhen(round),
-  ].filter(Boolean);
+  const deadline = open && nextDeadline(r);
+  const unsent = unsentReports(r).length;
+  const survey = version ? `${versionTitle(version)} · ${versionNo(version)}` : '';
+  return {
+    key: r.id,
+    to: `/admin/rounds/${r.id}`,
+    icon: 'flagg',
+    name: r.name,
+    facts: [
+      r.type === 'post_seminar' ? 'Undersøking etter seminar' : 'Undersøking',
+      survey,
+      counted && n ? `${reached} av ${kundar(n)} med svar` : kundar(n),
+      open && answers.errors.has(r.id) ? 'svara er ikkje henta' : '',
+      deadline ? deadlineText(deadline) : roundWhen(r),
+    ].filter(Boolean),
+    going: open || r.status === 'draft',
+    ...(open ? { part: counted && n ? reached / n : null } : {}),
+    ...(r.status === 'draft' ? { chip: 'Ikkje opna' } : {}),
+    ...(unsent
+      ? { note: unsent === 1 ? '1 rapport er ikkje send' : `${unsent} rapportar er ikkje sende` }
+      : {}),
+    at: (open || r.status === 'draft' ? null : r.closed_at) ?? r.created_at ?? '',
+    words: [r.name, survey, ...r.round_clients.map((c) => c.client.name)],
+  };
+}
+function samtalar(r: RoundSummary): Rad {
+  const open = r.status === 'open';
+  const c = r.counts;
+  return {
+    key: r.id,
+    to: `/admin/samtalar/runde/${r.id}`,
+    icon: 'prat',
+    name: r.name,
+    facts: [
+      'Samtalar',
+      kundar(c.total),
+      framdrift(c),
+      open ? '' : `oppretta ${longDate(r.created_at)}`,
+    ].filter(Boolean),
+    going: open,
+    ...(open ? { part: c.total ? c.done / c.total : 0 } : {}),
+    at: r.created_at,
+    words: [r.name, r.guide.title],
+  };
+}
+
+function RundeRad({ r }: { r: Rad }) {
   return (
-    <a className="rad-lenkje" href={to} onClick={(e) => follow(e, to)}>
-      <span className="rad-profil">
-        <span className="rad-symbol" data-farge={round.status} aria-hidden="true">
-          <Icon name={open ? 'flagg' : round.status === 'draft' ? 'blyant' : 'hake'} />
-        </span>
-        <span className="rad-hovud">
-          <b>{round.name}</b>
-          <small>{facts.join(' · ')}</small>
-          {open && ready && n > 0 && (
-            <span className="rundar-spor">
-              <span className="svar-stolpe" aria-hidden="true">
-                <i style={{ transform: `scaleX(${reached / n})` }} />
-              </span>
-              <small>
-                {reached} av {n} {n === 1 ? 'kunde' : 'kundar'} med svar
-              </small>
-            </span>
-          )}
-        </span>
+    <a className="rad-lenkje runde-rad" href={r.to} onClick={(e) => follow(e, r.to)}>
+      <span className="ting-ikon" aria-hidden="true">
+        <Icon name={r.icon} small />
       </span>
-      <span className="rad-tal">
-        {deadline && (
-          <small className="rundar-frist">
-            <Icon name="kalender" small />
-            {deadlineText(deadline)}
-          </small>
-        )}
-        {round.status === 'open' && (
-          <small>
-            {answers.pending.has(round.id)
-              ? 'Hentar svar …'
-              : answers.errors.has(round.id) || svar === null
-                ? 'Svar ikkje tilgjengelege'
-                : `${svar} svar`}
-          </small>
-        )}
-        {unsent > 0 && (
-          <small data-usende>
-            {unsent === 1 ? '1 rapport ikkje send' : `${unsent} rapportar ikkje sende`}
-          </small>
-        )}
-        {round.type === 'post_seminar' && <span className="chip accent">Etter seminar</span>}
-        <span className={chip}>{status}</span>
+      <span className="rad-hovud">
+        <b>{r.name}</b>
+        <small>{r.facts.join(' · ')}</small>
       </span>
+      {(r.part != null || r.note || r.chip) && (
+        <span className="runde-rad-ende">
+          {r.note && <small data-usende>{r.note}</small>}
+          {r.chip && <span className="chip">{r.chip}</span>}
+          {r.part != null && <Sti part={r.part} />}
+        </span>
+      )}
       <span className="rad-gaa" aria-hidden="true">
         <Icon name="chev" small />
       </span>
@@ -94,13 +146,18 @@ function RundeRad({
   );
 }
 
-export function RundarPage() {
+export function RundarPage({ search = window.location.search }: { search?: string }) {
+  useTitle('Rundar');
   const rounds = useRounds(),
+    talks = useInterviewRounds(),
+    guides = useGuides(),
     clients = useClients(),
     versions = useVersions();
   const queries = useQueryClient();
-  // «Start ein runde med v3» (the workshop) and «Start ein runde» («I dag») open the wizard.
+  const makeNew = useNew();
+  // «Start ein runde med v3» (the workshop), «Nytt» and the search ask for a new round in the address.
   const [params, setParams] = useState(() => new URLSearchParams(window.location.search));
+  const slag = slagOf(new URLSearchParams(search));
   const asked = params.get('ny');
   // From «Opplegg» (2.32): the clients, the survey and the name are known.
   const asks = params.get('kundar');
@@ -109,88 +166,88 @@ export function RundarPage() {
       .filter((v) => key !== null && v.template.key === key)
       .sort((a, b) => (b.version_no ?? 0) - (a.version_no ?? 0))[0]?.id;
   const slot = useFormSlot('round');
+  const [making, setMaking] = useState<'undersoking' | 'samtale' | null>(
+    asked === null ? null : slag === 'samtalar' ? 'samtale' : 'undersoking',
+  );
   // Asked for while the list is on the screen; a wizard somebody is filling in stays as it is.
   useAskedFor((p) => {
     if (making) return;
     setParams(p);
-    setMaking(true);
+    setMaking(slagOf(p) === 'samtalar' ? 'samtale' : 'undersoking');
   }, true);
-  useListPosition(!!rounds.data);
-  const [making, setMaking] = useState(asked !== null);
+  const ready = !!rounds.data && Array.isArray(talks.data);
+  useListPosition(ready);
   // The wizard waits once, for the version that was just published. Later fetches leave it standing.
   const [fresh, setFresh] = useState(asked === null);
-  if (!fresh && !versions.isFetching) setFresh(true);
-  const list = rounds.data ?? [];
-  const answers = useAnswers(list);
-  const versionOf = (r: Round) => versions.data?.find((v) => v.id === r.template_version_id);
+  if (!fresh && !versions.isFetching && !guides.isFetching) setFresh(true);
+  const answers = useAnswers(rounds.data ?? []);
   const [filter, setFilter] = useListState('round-search', '');
   const term = flatNorsk(filter.trim());
-  const visible = term
-    ? list.filter((r) => {
-        const version = versionOf(r);
-        return [
-          r.name,
-          version ? versionTitle(version) : '',
-          ...r.round_clients.map((c) => c.client.name),
-        ].some((s) => flatNorsk(s).includes(term));
-      })
-    : list;
-  const active = visible.filter((r) => ['draft', 'open'].includes(r.status));
-  const done = visible.filter((r) => !['draft', 'open'].includes(r.status));
-  const group = (title: string, items: Round[], empty: string) => (
-    <section className="del rad-liste rundar-liste" aria-label={title}>
-      <h2>{title}</h2>
-      {rounds.data && items.length === 0 && (
-        <p className="under">{term ? 'Ingen treff.' : empty}</p>
-      )}
-      <ul>
-        {items.map((r) => (
-          <li key={r.id}>
-            <RundeRad round={r} version={versionOf(r)} answers={answers} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  const every: Rad[] = [
+    ...(slag === 'samtalar'
+      ? []
+      : (rounds.data ?? []).map((r) =>
+          undersoking(
+            r,
+            versions.data?.find((v) => v.id === r.template_version_id),
+            answers,
+          ),
+        )),
+    ...(slag === 'undersokingar'
+      ? []
+      : (Array.isArray(talks.data) ? talks.data : []).map(samtalar)),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const list = term ? every.filter((r) => r.words.some((w) => flatNorsk(w).includes(term))) : every;
+  const noGuide = Array.isArray(guides.data) && guides.data.length === 0;
+  const opener = useRef<HTMLElement | null>(null);
+  const talking = making === 'samtale' && fresh && !!guides.data?.length && !!clients.data;
+  const add = useRef<HTMLButtonElement>(null);
+  // Asked for in the address, nothing was pressed: the focus goes to the button that does the same.
+  if (talking) opener.current ??= add.current;
+  useModal(talking, opener, '.rundar > :not(.sm-skuff, .sm-slor)');
+  /** The address asks for the form no more, so «Ny runde» in the search opens it again. */
+  const stop = () => {
+    flushSync(() => setMaking(null));
+    if (asked !== null) replaceTo(addressOf(slag));
+  };
+  const start = () => {
+    opener.current = document.activeElement as HTMLElement | null;
+    if (slot.has() && slag !== 'samtalar') setMaking('undersoking');
+    else if (slag === 'alle') makeNew('runde');
+    else setMaking(slag === 'samtalar' ? 'samtale' : 'undersoking');
+  };
+  const group = (title: string, items: Rad[]) =>
+    items.length > 0 && (
+      <section className="idag-gruppe" aria-label={title}>
+        <h2>
+          {title} <span className="idag-tal">{items.length}</span>
+        </h2>
+        <ul className="kort ting-kort">
+          {items.map((r) => (
+            <li key={r.key}>
+              <RundeRad r={r} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  const none = term
+    ? 'Ingen rundar passar. Prøv eit anna ord.'
+    : slag === 'samtalar'
+      ? 'Ingen samtalar enno. Ein runde er éin samtaleguide og kundane de skal snakke med.'
+      : 'Ingen rundar enno. Lag den første med «Ny runde».';
   return (
-    <>
-      {answers.errors.size > 0 && (
-        <p role="alert">
-          Fekk ikkje henta svara.{' '}
-          <button type="button" className="linkbtn" onClick={answers.retry}>
-            Prøv igjen
-          </button>
-        </p>
-      )}
-      <div className="bib-topp">
-        <div className="rundar-sok">
-          <Finn>
-            <input
-              className="input"
-              type="search"
-              placeholder="Søk etter runde, skjema eller kunde"
-              aria-label="Søk etter runde, skjema eller kunde"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            />
-          </Finn>
-          <p className="bib-tal" role="status">
-            {rounds.data
-              ? term
-                ? `${visible.length} av ${list.length}`
-                : `${list.length} ${list.length === 1 ? 'runde' : 'rundar'}`
-              : 'Hentar rundar …'}
-          </p>
-        </div>
-        {!making && (
-          <button type="button" className="btn primary" onClick={() => setMaking(true)}>
+    <div className="rundar">
+      <div className="sidetittel kundar-topp">
+        <h1>Rundar</h1>
+        {making !== 'undersoking' && (
+          <button type="button" className="btn primary" ref={add} onClick={start}>
             <Icon name="pluss" small />
-            {slot.has() ? 'Hald fram med runden' : 'Start ein runde'}
+            {slot.has() && slag !== 'samtalar' ? 'Hald fram med runden' : 'Ny runde'}
           </button>
         )}
       </div>
-      <ErrorMessage error={rounds.error ?? clients.error ?? versions.error} />
-      {making && clients.data && versions.data && fresh && (
+      {making === 'undersoking' && clients.data && versions.data && fresh && (
         <div className="rom-ny">
           <LaunchForm
             clients={clients.data}
@@ -204,28 +261,108 @@ export function RundarPage() {
             onCreated={(id) => {
               void queries
                 .invalidateQueries({ queryKey: ['rounds'] })
-                .then(() => goTo(`/admin/rounds/${id}/utsending`));
+                .then(() => goTo(`/admin/rounds/${id}/kundar`));
             }}
           />
           <button
             type="button"
             className="btn"
             onClick={() => {
-              if (mayLeave()) {
-                // The filled-in wizard has no draft of its own; the one kept here is of another round.
-                if (!asks) slot.discard();
-                flushSync(() => setMaking(false));
-                // The address asks for the wizard no more, so «Ny runde» in the search opens it again.
-                if (asked !== null) replaceTo('/admin/rounds');
-              }
+              if (!mayLeave()) return;
+              // The filled-in wizard has no draft of its own; the one kept here is of another round.
+              if (!asks) slot.discard();
+              stop();
             }}
           >
             Avbryt
           </button>
         </div>
       )}
-      {group('Opne og nye', active, 'Ingen rundar er opne no.')}
-      {group('Avslutta', done, 'Ingen avslutta rundar enno.')}
-    </>
+      <div className="kundar-verktoy">
+        <Seg
+          label="Slag runde"
+          value={slag}
+          options={SLAG}
+          onChange={(s) => {
+            // A wizard that is filled in is asked about, as on any other way out of it; its draft is kept.
+            if (s === slag || !mayLeave()) return;
+            flushSync(() => setMaking(null));
+            replaceTo(addressOf(s), true);
+          }}
+        />
+        {(every.length > FEW || term) && (
+          <Finn>
+            <input
+              className="input kundar-sok"
+              type="search"
+              placeholder="Finn runde eller kunde"
+              aria-label="Finn runde, skjema eller kunde"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </Finn>
+        )}
+        {slag === 'samtalar' && every.length > 1 && (
+          <a
+            className="lenkje"
+            href="/admin/samtalar/oversikt"
+            onClick={(e) => follow(e, '/admin/samtalar/oversikt')}
+          >
+            Oversikt over alle samtalane
+          </a>
+        )}
+      </div>
+      <p className={term ? 'bib-tal' : 'sr-only'} role="status">
+        {ready
+          ? `${term ? `${list.length} av ` : ''}${every.length} ${every.length === 1 ? 'runde' : 'rundar'}`
+          : 'Hentar rundar …'}
+      </p>
+      <ErrorMessage
+        error={rounds.error ?? talks.error ?? guides.error ?? clients.error ?? versions.error}
+      />
+      {answers.errors.size > 0 && slag !== 'samtalar' && (
+        <p role="alert">
+          Fekk ikkje henta svara.{' '}
+          <button type="button" className="linkbtn" onClick={answers.retry}>
+            Prøv igjen
+          </button>
+        </p>
+      )}
+      {!ready && !rounds.error && !talks.error && <p>Hentar rundane …</p>}
+      {ready && list.length === 0 && <p className="kort tom">{none}</p>}
+      {noGuide && (slag === 'samtalar' || making === 'samtale') && (
+        <p className="kort tom">
+          Ein samtale følgjer ein samtaleguide, og ingen er publisert enno.{' '}
+          <a
+            href="/admin/surveys/guidar?ny=1"
+            onClick={(e) => follow(e, '/admin/surveys/guidar?ny=1')}
+          >
+            Lag ein samtaleguide
+          </a>
+        </p>
+      )}
+      {group(
+        'Opne',
+        list.filter((r) => r.going),
+      )}
+      {group(
+        'Avslutta',
+        list.filter((r) => !r.going),
+      )}
+      {talking && (
+        <NyRunde
+          guides={guides.data!}
+          clients={clients.data}
+          guide={asked}
+          chosen={asks?.split(',')}
+          onClose={stop}
+          onCreated={(id) => {
+            setMaking(null);
+            void queries.invalidateQueries({ queryKey: ['samtalar'] });
+            goTo(`/admin/samtalar/runde/${id}`);
+          }}
+        />
+      )}
+    </div>
   );
 }

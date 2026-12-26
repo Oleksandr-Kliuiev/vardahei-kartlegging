@@ -2,7 +2,7 @@
 
 Сводка на одну страницу. Подробно: [`sonemodell.md`](sonemodell.md) (откуда модель и чем отличается от таблицы шефа) и [ADR-026](varde/adr/ADR-026-zone-model-and-findings-inventory.md) (как она устроена в Varde). Модель зон — решение Asbjørn по Master_Analyse.xlsx (12.10.2026).
 
-В самой Varde то же самое на живых данных: **Innstillingar → «Korleis vi vurderer»** (`/admin/settings/vurdering`), туда ведут ссылки «Korleis blir dette rekna?» из «Samla vurdering», Funn-reglar и Innsikt клиента. Эта страница — для чтения вне Varde.
+В самой Varde то же самое на живых данных: **Innstillingar → «Korleis vi vurderer»** (`/admin/settings/vurdering`), туда ведут ссылки «Korleis blir dette rekna?» из «Samla vurdering», «Funn og tiltak» и Funn клиента. Эта страница — для чтения вне Varde.
 
 Сверено с кодом Varde 17.12.2026. Баллы в «Tryggleik haust 2026» (`docs/varde/kampanjar/haust-2026/tryggleik-haust-2026.json`) совпадают с seed.
 

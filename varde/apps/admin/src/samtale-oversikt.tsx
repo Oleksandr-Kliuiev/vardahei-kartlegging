@@ -265,7 +265,7 @@ function Kundar({ o }: { o: Overview }) {
   );
 }
 
-/** The overview of one round (its «Oversikt» tab) or, without `round`, of every round together. */
+/** The overview of one round (its «Resultat») or, without `round`, of every round together. */
 export function OversiktPage({ round, search }: { round?: string; search: string }) {
   const rounds = useInterviewRounds();
   const q = new URLSearchParams(search);
@@ -283,8 +283,8 @@ export function OversiktPage({ round, search }: { round?: string; search: string
       {rounds.data && !list.length && (
         <section className="kort">
           <div className="kort-innhald sm-tomt">
-            <h2>Ingen samtalerunder enno</h2>
-            <p>Oversikta kjem når de har fullført samtalar i ei samtalerunde.</p>
+            <h2>Ingen samtalerundar enno</h2>
+            <p>Oversikta kjem når de har fullført samtalar i ein samtalerunde.</p>
           </div>
         </section>
       )}

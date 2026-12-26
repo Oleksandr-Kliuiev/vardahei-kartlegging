@@ -243,7 +243,7 @@ const forms: [string, () => ReactNode, (() => Promise<void> | void) | null, stri
   ],
   [
     'a new name of a round',
-    () => <RundePage id="r1" tab="utsending" rc={undefined} search="" />,
+    () => <RundePage id="r1" tab="kundar" rc={undefined} search="" />,
     () => tap('button[title="Endre namn"]'),
     '.runde-namnskjema input',
   ],
@@ -255,9 +255,9 @@ const forms: [string, () => ReactNode, (() => Promise<void> | void) | null, stri
   ],
   [
     'a new name of a round of conversations',
-    () => <SamtaleRundePage id="r1" tab="innstillingar" search="" />,
-    null,
-    '.sm-namnrad input',
+    () => <SamtaleRundePage id="r1" tab="kundar" search="" />,
+    () => tap('button[title="Endre namn"]'),
+    '.runde-namnskjema input',
   ],
 ];
 it.each(forms)('%s: written in, it is counted; as it was, it is not', async (_, form, open, at) => {
@@ -283,7 +283,7 @@ it.each([
       <NyRunde guides={[guide]} clients={[client]} onClose={nothing} onCreated={done} />
     ),
     () => write('input.input', 'Haust'),
-    'Lag runda',
+    'Lag runden',
   ],
   [
     'more clients',

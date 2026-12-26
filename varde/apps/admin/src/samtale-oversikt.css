@@ -2,7 +2,6 @@
    the themes, the clients and the conclusions that recur. The scale keeps its glyph beside the colour. */
 /* The breakpoints measure the page's own width (a container), not the window: the menu takes 256 px. */
 .sm-oversikt { container: sm-oversikt / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.sm-runde-namn { font-size: 14.5px; color: var(--ink-strong); overflow-wrap: anywhere; }
 .sm-med { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--ink-strong); cursor: pointer; }
 .sm-verktoy .seg button[aria-pressed="true"], .sm-kart-val .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-1), var(--edge); }
 
@@ -74,7 +73,7 @@ table.sm-tabell { min-width: 640px; font-size: 14px; }
 .sm-kundetabell td:first-child { white-space: normal; min-width: 160px; }
 .sm-kundetabell .sm-bar { width: 150px; }
 /* The round name wraps, so date, points and the rest fit at tablet width (19.11). */
-.sm-kundetabell td.sm-kt-runde { white-space: normal; min-width: 120px; max-width: 220px; overflow-wrap: anywhere; }
+.sm-kundetabell td.sm-kt-runde { white-space: normal; min-width: 130px; max-width: 220px; overflow-wrap: break-word; }
 /* On a phone each client is a card: name on top, the figures labelled under it, no sideways scroll. */
 @media (max-width: 600px) {
   table.sm-kundetabell { min-width: 0; width: 100%; }

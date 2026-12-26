@@ -3,11 +3,10 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, mutate } from './api.js';
-import { Avklart, Sagt, useKept, Val, type WorkOf } from './arbeid-delar.js';
+import { Avklart, forgetTexts, Sagt, useKept, Val, type WorkOf } from './arbeid-delar.js';
 import { weekday } from './idag-saker.js';
 import { Icon } from './icons.js';
 import type { Invitation, Round, RoundClient } from './models.js';
-import { follow } from './nav.js';
 import { daysTo, longDate, todayValue } from './overview.js';
 import { Panel } from './panel.js';
 import { progressQuery } from './progress-page.js';
@@ -17,15 +16,20 @@ import { deadlineText } from './runde-frist.js';
 import { Seg } from './widgets.js';
 
 /** A client in a round, by its id in the round, with its answers when they are known. */
-function useDeltakar(id: string) {
+export function useDeltakar(id: string) {
   const rounds = useRounds();
   const round = rounds.data?.find((r) => r.round_clients.some((c) => c.id === id));
   const rc = round?.round_clients.find((c) => c.id === id);
-  const progress = useQuery({ ...progressQuery(round?.id ?? ''), enabled: !!round });
-  const answers = progress.data?.clients.find((c) => c.round_client_id === id)?.responses_total;
+  // A round nobody can answer yet has nothing to tell.
+  const query = useQuery({
+    ...progressQuery(round?.id ?? ''),
+    enabled: !!round && round.status !== 'draft',
+  });
+  const progress = query.data?.clients.find((c) => c.round_client_id === id);
+  const answers = progress?.responses_total;
   const find = (other: string) =>
     rounds.data?.flatMap((r) => r.round_clients).find((c) => c.id === other);
-  return { round, rc, answers, find, error: rounds.error };
+  return { round, rc, progress, answers, find, asked: rounds.isSuccess, error: rounds.error };
 }
 /** Two presses closer than this are one. */
 const DOUBLE = 400;
@@ -96,7 +100,6 @@ export function MeldingPanel({ job, said, finish, turn, onClose, kept }: WorkOf<
       setBusy(false);
     }
   }
-  const page = round && `/admin/rounds/${round.id}/utsending?vald=${job.rc}`;
   const nextName = next && (find(next)?.client.name ?? 'neste');
   return (
     <Panel
@@ -193,17 +196,21 @@ export function MeldingPanel({ job, said, finish, turn, onClose, kept }: WorkOf<
           }}
         />
       </label>
-      {page && (
-        <a className="lenkje" href={page} onClick={(e) => follow(e, page)}>
-          Lenkja åleine, plakat med QR-kode og resten av kunden i runden
-        </a>
-      )}
+      <button
+        type="button"
+        className="linkbtn arb-meir"
+        disabled={busy}
+        onClick={() => turn({ type: 'client', rc: job.rc })}
+      >
+        Lenkja åleine, plakat med QR-kode og resten av kunden i runden
+      </button>
     </Panel>
   );
 }
 
-const inDays = (n: number) => {
-  const d = new Date();
+/** So many days after a day, today unless another is given. */
+const inDays = (n: number, from?: string) => {
+  const d = from ? new Date(`${from.slice(0, 10)}T12:00:00`) : new Date();
   d.setDate(d.getDate() + n);
   return todayValue(d);
 };
@@ -217,26 +224,41 @@ async function moveBack(id: string, from: string, to: string) {
   return mutate(`/api/admin/round-clients/${id}/deadline`, 'PATCH', { deadline: to });
 }
 
-export function FristPanel({ job, said, finish, onClose }: WorkOf<'deadline'>) {
+export function FristPanel({ job, said, finish, onClose, kept }: WorkOf<'deadline'>) {
   const { round, rc, answers, error } = useDeltakar(job.rc);
-  const [choice, setChoice] = useState<'3' | '7' | 'day' | 'close'>('3');
+  const [choice, setChoice] = useState<'short' | 'long' | 'day' | 'close'>(
+    job.close ? 'close' : 'short',
+  );
   const [day, setDay] = useState('');
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
   const name = rc?.client.name ?? 'Kunden';
+  const shut = rc?.status === 'draft';
+  const over = (daysTo(rc?.deadline ?? null) ?? -1) < 0;
   // Moved or closed on another screen: there is nothing to decide here.
   const settled =
     !rc || busy
       ? null
-      : rc.status !== 'open'
+      : rc.status !== 'open' && !(shut && job.any)
         ? 'Kunden er alt stengd for svar.'
-        : (daysTo(rc.deadline) ?? 0) >= 0
+        : !over && !job.any
           ? `Fristen er alt flytta til ${weekday(rc.deadline!)}.`
           : null;
-  const to = choice === 'day' ? day : inDays(Number(choice === '7' ? 7 : 3));
+  // From today when the day is over, else from the day it is: a new deadline is a later one.
+  const [short, long] = over
+    ? [inDays(3), inDays(7)]
+    : [inDays(7, rc!.deadline!), inDays(14, rc!.deadline!)];
+  const to = choice === 'day' ? day : choice === 'long' ? long : short;
   const wrong = choice === 'day' && (!day || (daysTo(day) ?? 0) < 0);
-  const n = answers === undefined ? 'Svara' : `Dei ${answers} svara`;
+  const counted =
+    answers === undefined
+      ? 'Svara er med i resultatet.'
+      : answers === 0
+        ? 'Ingen har svart enno.'
+        : answers === 1
+          ? 'Det eine svaret er med i resultatet.'
+          : `Dei ${answers} svara er med i resultatet.`;
   async function save() {
     if (wrong) {
       setAsked(true);
@@ -253,6 +275,7 @@ export function FristPanel({ job, said, finish, onClose }: WorkOf<'deadline'>) {
         await finish({ text: `${name} er stengd for svar.` });
       } else {
         await mutate(`${url}/deadline`, 'PATCH', { deadline: to });
+        forgetTexts(kept, job.rc);
         await finish({
           text: `Ny frist for ${name}: ${weekday(to)}.`,
           undo: before ? () => moveBack(job.rc, to, before) : undefined,
@@ -268,10 +291,10 @@ export function FristPanel({ job, said, finish, onClose }: WorkOf<'deadline'>) {
     checked: choice === value,
     onChange: () => setChoice(value),
   });
-  const same = 'Den same lenkja verkar att.';
+  const same = shut ? undefined : over ? 'Den same lenkja verkar att.' : 'Lenkja er den same.';
   return (
     <Panel
-      title={settled ? name : `${name}: fristen er ute`}
+      title={settled ? name : over && !shut ? `${name}: fristen er ute` : `Frist for ${name}`}
       busy={busy}
       still={!!said}
       onClose={onClose}
@@ -302,15 +325,19 @@ export function FristPanel({ job, said, finish, onClose }: WorkOf<'deadline'>) {
           <p>
             {rc?.deadline && `${deadlineText(rc.deadline)}. `}
             {answers !== undefined && round && `${answers} svar i «${round.name}». `}
-            Folk kan ikkje svare før du flyttar fristen.
+            {shut
+              ? 'Kunden er ikkje opna for svar enno.'
+              : over
+                ? 'Folk kan ikkje svare før du flyttar fristen.'
+                : ''}
           </p>
           <fieldset className="arb-gruppe">
             <legend>Kva vil du gjere?</legend>
-            <Val {...radio('3')} note={same}>
-              Flytt til {weekday(inDays(3))}
+            <Val {...radio('short')} note={same}>
+              Flytt til {weekday(short)}
             </Val>
-            <Val {...radio('7')} note={same}>
-              Flytt til {weekday(inDays(7))}
+            <Val {...radio('long')} note={same}>
+              Flytt til {weekday(long)}
             </Val>
             <Val {...radio('day')} note={same}>
               Vel ein annan dag
@@ -335,12 +362,14 @@ export function FristPanel({ job, said, finish, onClose }: WorkOf<'deadline'>) {
                 )}
               </label>
             )}
-            <Val
-              {...radio('close')}
-              note={`Lenkja sluttar å verke, og kan ikkje opnast att i denne runden. ${n} er med i resultatet.`}
-            >
-              Steng for svar
-            </Val>
+            {!shut && (
+              <Val
+                {...radio('close')}
+                note={`Lenkja sluttar å verke, og kan ikkje opnast att i denne runden. ${counted}`}
+              >
+                Steng for svar
+              </Val>
+            )}
           </fieldset>
         </>
       )}

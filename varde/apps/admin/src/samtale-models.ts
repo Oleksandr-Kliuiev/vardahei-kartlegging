@@ -42,6 +42,12 @@ export interface RoundSummary {
   guide: { id: string; label: string; title: string };
   counts: { planned: number; in_progress: number; done: number; total: number };
 }
+/** «2 av 48 fullførte · 1 pågår»: how far a round has come, in conversations. */
+export const framdrift = (c: RoundSummary['counts']) =>
+  [`${c.done} av ${c.total} fullførte`, c.in_progress > 0 ? `${c.in_progress} pågår` : '']
+    .filter(Boolean)
+    .join(' · ');
+
 export interface InterviewRow {
   id: string;
   client: { id: string; name: string };

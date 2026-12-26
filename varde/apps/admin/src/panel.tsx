@@ -25,7 +25,10 @@ export function Panel(p: {
   useLayoutEffect(() => holdFocus(box.current!, opener), [opener]);
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !busy) onClose();
+      if (e.key !== 'Escape' || e.defaultPrevented || busy) return;
+      // A question in it, or another layer over it, is closed first.
+      if (box.current?.querySelector('[role=dialog]') || box.current?.closest('[inert]')) return;
+      onClose();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

@@ -1,6 +1,6 @@
 // Keeping a conversation round tidy (10.11): its name, and the end of the tour. Until now a round
 // could only be made — a typo in its name stood for good, and a round that was over kept its place
-// in the chooser beside the one in use. «Samtalerunda er avslutta» was already the server's answer
+// in the chooser beside the one in use. «Samtalerunden er avslutta» was already the server's answer
 // to a client added to a closed round; what was missing was a way to close one. Deleting a round or
 // one conversation in it, written ones included, came the same evening.
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -26,7 +26,7 @@ export class InterviewRoundsAdmin {
           where: { id },
           select: { name: true },
         });
-        if (before === null) throw new NotFoundException('Samtalerunda finst ikkje.');
+        if (before === null) throw new NotFoundException('Samtalerunden finst ikkje.');
         if (before.name === name) return { name };
         const after = await tx.interviewRound.update({ where: { id }, data: { name } });
         await tx.auditLog.create({
@@ -44,7 +44,7 @@ export class InterviewRoundsAdmin {
       return round;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ConflictException('Det finst alt ei samtalerunde med dette namnet.');
+        throw new ConflictException('Det finst alt ein samtalerunde med dette namnet.');
       throw error;
     }
   }
@@ -63,7 +63,7 @@ export class InterviewRoundsAdmin {
         where: { id },
         include: { interviews: { select: { id: true, status: true, client_id: true } } },
       });
-      if (round === null) throw new NotFoundException('Samtalerunda finst ikkje.');
+      if (round === null) throw new NotFoundException('Samtalerunden finst ikkje.');
       const started = round.interviews.filter((i) => i.status !== 'planned');
       const byClient = new Map<string, string[]>();
       for (const i of started)
@@ -145,11 +145,11 @@ export class InterviewRoundsAdmin {
         where: { id },
         include: { interviews: { select: { status: true } } },
       });
-      if (round === null) throw new NotFoundException('Samtalerunda finst ikkje.');
+      if (round === null) throw new NotFoundException('Samtalerunden finst ikkje.');
       const wanted = open ? 'open' : 'closed';
       if (round.status === wanted)
         throw new ConflictException(
-          open ? 'Samtalerunda er open alt.' : 'Samtalerunda er avslutta alt.',
+          open ? 'Samtalerunden er open alt.' : 'Samtalerunden er avslutta alt.',
         );
       await tx.interviewRound.update({
         where: { id },

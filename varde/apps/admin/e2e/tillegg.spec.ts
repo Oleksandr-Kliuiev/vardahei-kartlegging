@@ -1,10 +1,10 @@
-// 2.18: what went out by hand is marked on the client card and in the round's journal; a note on a
+// 2.18: what went out by hand is marked on the client of the round and in the round's journal; a note on a
 // question stays, marks the trail and can be solved; «Hent» puts a ready question into the survey.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { login, newSurvey, state } from './support.js';
+import { clientPanel, clientRow, login, newSurvey, state, unfold } from './support.js';
 
-test('a sent invitation is marked on the client card and in the round journal, and can be taken back', async ({
+test('a sent invitation is marked on the client and in the round journal, and can be taken back', async ({
   page,
 }) => {
   await login(page);
@@ -20,12 +20,19 @@ test('a sent invitation is marked on the client card and in the round journal, a
   expect(made.status()).toBe(201);
   const { id } = (await made.json()) as { id: string };
   await page.goto(`/admin/rounds/${id}/utsending`);
-  const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });
+  await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/kundar$`));
+  const row = clientRow(page, 'Syntetisk admin kunde');
+  await expect(row).toContainText('Ikkje merkt');
+  let card = await clientPanel(page, 'Syntetisk admin kunde');
   await card
     .getByRole('button', { name: 'Merk invitasjonen til Syntetisk admin kunde som sendt' })
     .click();
   await expect(card.locator('.sendt-ja')).toContainText('Sendt');
+  await page.keyboard.press('Escape');
+  await expect(row).toContainText(/Sendt \d+\. /);
+  await unfold(page, 'Hendingar i runden');
   await expect(page.locator('.logg')).toContainText('Merkt som sendt');
+  card = await clientPanel(page, 'Syntetisk admin kunde');
   await card
     .getByRole('button', { name: 'Angre at invitasjonen til Syntetisk admin kunde er sendt' })
     .click();

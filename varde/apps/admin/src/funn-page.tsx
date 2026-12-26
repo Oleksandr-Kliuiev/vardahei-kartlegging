@@ -1,9 +1,11 @@
-// Funn (2.5): the rules behind the findings in the dashboard. Choose the questionnaire and the part,
+// «Funn og tiltak» (2.5; in «Skjema og lister» since 2.36): the rules behind the findings in the dashboard, and the
+// measures under them. Choose the questionnaire and the part,
 // then a rule; edit it beside a live preview and save it as a new version.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { mayLeave } from './nav.js';
 import { api } from './api.js';
+import { Bibliotek } from './bibliotek.js';
 import { RuleEditor } from './funn-editor.js';
 import { Tiltakskatalog } from './funn-tiltak.js';
 import {
@@ -79,7 +81,11 @@ export function FindingsPage() {
     if (window.matchMedia?.('(max-width: 860px)').matches) setJump((n) => n + 1);
   }
   return (
-    <>
+    <Bibliotek current="/admin/surveys/funn">
+      <p className="under bib-ingress">
+        Reglane bak funna under «Resultat» i kvar runde. Ei endring blir lagra som ein ny versjon,
+        og du ser med ein gong kva ho gjer med tala i ein runde.
+      </p>
       <div className="funn-filter">
         <Seg
           label="Skjema"
@@ -202,6 +208,6 @@ export function FindingsPage() {
         </div>
       </div>
       <Tiltakskatalog />
-    </>
+    </Bibliotek>
   );
 }

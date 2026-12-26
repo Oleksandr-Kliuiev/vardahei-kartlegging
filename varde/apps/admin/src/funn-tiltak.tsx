@@ -1,4 +1,4 @@
-// «Tiltakskatalog» under the rules on «Skjema → Funn-reglar» (2.22b): the actions Vardahei can propose,
+// «Tiltakskatalog» under the rules on «Skjema og lister → Funn og tiltak» (2.22b): the actions Vardahei can propose,
 // each with the seminar topic it leads to (the Action of 3.1, which had only an API), and «Nytt tiltak».
 // A conversation chooses from it under «Konklusjon og tiltak»; Oversikt groups by it; the client page
 // follows the chosen ones up under «Funn». A new action is in AuditLog (`findings.action.create`). The

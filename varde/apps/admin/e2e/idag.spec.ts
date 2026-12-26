@@ -1,8 +1,8 @@
-// «I dag» (2.17): what waits now links to where the work is done — a deadline within a week opens the
-// reminder on the round page — and «Hald fram» opens the survey on the question where work stopped.
+// «I dag» (2.17, 2.36): what waits links to where the work is done — a deadline within a week to the line of the
+// client in its round — and «Hald fram» opens the survey on the question where work stopped.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { login, menu, newSurvey, state } from './support.js';
+import { clientRow, login, menu, newSurvey, state } from './support.js';
 
 /** A local calendar date `n` days from today, as the deadline field writes it. */
 function inDays(n: number) {
@@ -32,44 +32,40 @@ test('a deadline checks the invitation first, then offers the reminder after it 
   };
   const rc = round_client_ids[0]!;
   await page.reload();
-  const invitation = page.locator(
-    `a.ting-tekst[href="/admin/rounds/${id}/utsending?kunde=${rc}&tekst=invitasjon"]`,
-  );
+  const line = page
+    .locator('.ting')
+    .filter({ has: page.locator(`a.ting-tekst[href="/admin/rounds/${id}/kundar?vald=${rc}"]`) });
   const original = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(invitation).toHaveCount(1);
-  await expect(invitation).toContainText('Sjekk om invitasjonen er send');
-  await invitation.click();
-  const company = page.getByRole('article', { name: 'Syntetisk admin kunde' });
-  await expect(company.getByRole('button', { name: 'Invitasjon', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(company.getByLabel('Tekst til tilsette')).toBeVisible();
-  await expect(company).toBeFocused();
-  const heading = (await company.locator('.kundekort-topp').boundingBox())!;
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText('Sjekk om invitasjonen er send');
+  await line.locator('a.ting-tekst').click();
+  // The line leads to the client in its round: marked, and not under the bar at the bottom.
+  const row = clientRow(page, 'Syntetisk admin kunde');
+  await expect(row).toHaveAttribute('data-vald', 'true');
+  const box = (await row.boundingBox())!;
   const bar = (await page.locator('.botnlinje').boundingBox())!;
-  expect(heading.y).toBeGreaterThanOrEqual(0);
-  expect(heading.y + heading.height).toBeLessThanOrEqual(bar.y);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
   await page.setViewportSize(original);
-  await company
-    .getByRole('button', { name: 'Merk invitasjonen til Syntetisk admin kunde som sendt' })
-    .click();
-  await expect(company.locator('.sendt-ja')).toContainText('Sendt');
+  await row.getByRole('button', { name: 'Invitasjon: Syntetisk admin kunde' }).click();
+  const panel = page.getByRole('dialog', { name: 'Invitasjon til Syntetisk admin kunde' });
+  await expect(panel.getByRole('textbox', { name: 'Tekst', exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Alt sendt' }).click();
+  await expect(panel).toBeHidden();
+  await expect(row).toContainText(/Sendt \d+\. /);
+  // The next thing on the same line is the reminder; and «I dag» says the same.
+  await expect(row.getByRole('button', { name: 'Påminning: Syntetisk admin kunde' })).toBeVisible();
   await menu(page, 'I dag');
-  const item = page.locator(`a.ting-tekst[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
-  await expect(item).toContainText(/Syntetisk admin kunde · Fristen er \S+dag \d+\. /);
-  await expect(item).toContainText(/\d+ svar i «.+»\./);
-  await item.click();
-  await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/utsending\\?kunde=${rc}$`));
-  const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });
-  await expect(card.getByRole('button', { name: 'Påminning', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(card.getByLabel('Tekst til tilsette')).toHaveValue(
+  await expect(line).toContainText(/Syntetisk admin kunde · Fristen er \S+dag \d+\. /);
+  await expect(line).toContainText(/\d+ svar i «.+»\./);
+  // An address from before 2.36 opens the text it asked for, over the same line.
+  await page.goto(`/admin/rounds/${id}/utsending?kunde=${rc}`);
+  const reminder = page.getByRole('dialog', { name: 'Påminning til Syntetisk admin kunde' });
+  await expect(reminder.getByRole('textbox', { name: 'Tekst', exact: true })).toHaveValue(
     /^Hugs å svare på undersøkinga innan/,
   );
+  await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/kundar\\?vald=${rc}$`));
 });
 
 test('«Hald fram» opens the survey on the question where the work stopped', async ({ page }) => {

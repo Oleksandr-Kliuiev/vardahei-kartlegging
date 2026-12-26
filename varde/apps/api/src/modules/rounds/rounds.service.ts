@@ -61,7 +61,7 @@ export class RoundsService {
       throw new BadRequestException('Vel ein publisert versjon.');
     // A conversation guide (2.20) is filled in by Vardahei in «Samtalar»; no respondent gets it.
     if (version.template.audience === 'interview')
-      throw new BadRequestException('Ein samtaleguide blir brukt i «Samtalar», ikkje i ein runde.');
+      throw new BadRequestException('Ein samtaleguide blir brukt i ein samtalerunde, ikkje i ei undersøking.');
     return version;
   }
 

@@ -82,10 +82,10 @@ export function KundeSamtalar({ client, full = false }: { client: string; full?:
         {full && (
           <a
             className="btn sm"
-            href="/admin/samtalar"
-            onClick={(e) => follow(e, '/admin/samtalar')}
+            href="/admin/rounds?slag=samtalar"
+            onClick={(e) => follow(e, '/admin/rounds?slag=samtalar')}
           >
-            Alle samtalerunder
+            Alle samtalerundar
             <Icon name="pil" small />
           </a>
         )}
@@ -132,7 +132,7 @@ export function KundeSamtalar({ client, full = false }: { client: string; full?:
                     href={to}
                     onClick={(e) => follow(e, to)}
                   >
-                    {planned ? 'Til runda' : 'Opne samtalen'}
+                    {planned ? 'Til runden' : 'Opne samtalen'}
                   </a>
                 </span>
               </li>

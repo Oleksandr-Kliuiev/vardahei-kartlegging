@@ -82,7 +82,7 @@ export function StartPanel({ job, said, finish, onClose, kept }: WorkOf<'start'>
         text: `«${title.trim()}» er open hos ${plural(chosen.length, 'kunde', 'kundar')}.`,
         on: {
           label: 'Hent invitasjonane',
-          run: () => goTo(`/admin/rounds/${made.id}/utsending`),
+          run: () => goTo(`/admin/rounds/${made.id}/kundar`),
         },
       });
       name.drop();

@@ -1,5 +1,5 @@
-// «Rapportar» of a round (5.1, ADR-025; on the round page since 2.17): choose a client of the closed
-// round, read the A4 preview, then save a PDF with the browser's print dialog and send it yourself.
+// The report of one client of a closed round (5.1, ADR-025; a page below the round since 2.36, for the A4 sheet and
+// what the work panel leaves out): read the A4 preview, then save a PDF with the browser's print dialog and send it yourself.
 // Varde sends nothing. Only the A4 pages are printed (report.css). The preview is what the client gets
 // (Eitt språk, 2.29): the portal's words and «Kunden får», whatever the person sees on the screens.
 import { useEffect, useRef, useState } from 'react';
@@ -68,23 +68,23 @@ function useFit() {
   return ref;
 }
 
-/** The reports of one round; `rc` is the client in the address (`…/rapportar/<round client>`). */
-export function RoundReports({ round, rc }: { round: Round; rc: string | undefined }) {
+/** The report of one client of a round, by its id in the round (`…/rapportar/<round client>`), and the way to the
+ * other clients. */
+export function RoundReports({ round, rc }: { round: Round; rc: string }) {
   const ready = round.round_clients.filter((c) => c.released);
   const closed = ['closed', 'archived'].includes(round.status);
-  if (!closed || !ready.length)
+  if (!closed || !ready.some((c) => c.id === rc))
     return (
       <section className="del">
-        <h2>Rapportar</h2>
+        <h2>Ingen rapport</h2>
         <p className="under">
           {closed
-            ? 'Runden har ingen publiserte tal, så det finst ingen rapport å lage.'
+            ? 'Kunden har ingen publiserte tal i denne runden, så det finst ingen rapport å lage.'
             : 'Rapportane kjem når runden er avslutta. Då blir tala publiserte, og du kan lese gjennom og lagre ein PDF for kvar kunde.'}
         </p>
       </section>
     );
-  const selected = ready.some((c) => c.id === rc) ? rc! : '';
-  return <ReportView key={selected} round={round} selected={selected} />;
+  return <ReportView key={rc} round={round} selected={rc} />;
 }
 
 function ReportView({ round, selected }: { round: Round; selected: string }) {
@@ -106,9 +106,8 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
       api<ClientReport>(
         `/api/admin/round-clients/${selected}/report${lang ? `?lang=${lang}` : ''}`,
       ),
-    enabled: selected !== '',
   });
-  const data = selected ? report.data : undefined;
+  const data = report.data;
   // The title becomes the suggested file name of the PDF.
   useEffect(() => {
     if (!data) return;
@@ -119,7 +118,6 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
     };
   }, [data]);
   const base = `/admin/rounds/${round.id}/rapportar`;
-  const choose = (rc: string) => goTo(rc ? `${base}/${rc}` : base);
   const chosen = round.round_clients.find((rc) => rc.id === selected);
   const limited = data ? !hasReportResults(data) : chosen?.report_has_results === false;
   return (
@@ -141,8 +139,11 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
           <div className="kort-innhald">
             <label className="field">
               <span>Kunde</span>
-              <select aria-label="Kunde" value={selected} onChange={(e) => choose(e.target.value)}>
-                <option value="">Vel kunde</option>
+              <select
+                aria-label="Kunde"
+                value={selected}
+                onChange={(e) => goTo(`${base}/${e.target.value}`)}
+              >
                 {round.round_clients
                   .filter((rc) => rc.released)
                   .map((rc) => (
@@ -250,13 +251,11 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
               ))}
             </div>
           )}
-          <ErrorMessage error={selected ? report.error : null} />
+          <ErrorMessage error={report.error} />
           {data ? (
             <ReportSheet report={data} sprak={kunde} />
           ) : (
-            <div className="rapport-tom">
-              <p>{selected ? 'Hentar rapporten …' : 'Vel ein kunde for å sjå rapporten.'}</p>
-            </div>
+            <div className="rapport-tom">{!report.error && <p>Hentar rapporten …</p>}</div>
           )}
         </section>
       </div>

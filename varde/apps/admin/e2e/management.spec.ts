@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { login, menu, newSurvey, state } from './support.js';
+import { clientPanel, clientRow, login, menu, newSurvey, startRound, state } from './support.js';
 
 test('a new client gets its page; the wizard launches an open round whose page has the invitation; closed clients have no reopen action', async ({
   page,
@@ -17,8 +17,7 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await form.getByRole('button', { name: 'Opprett kunde', exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('0 rundar', { exact: true })).toBeVisible();
-  await menu(page, 'Rundar');
-  await page.getByRole('button', { name: 'Start ein runde', exact: true }).click();
+  await startRound(page);
   const wizard = page
     .locator('section.del')
     .filter({ has: page.getByRole('heading', { name: 'Start ein runde', exact: true }) });
@@ -29,20 +28,24 @@ test('a new client gets its page; the wizard launches an open round whose page h
   await wizard.getByLabel(`Frist for ${name}`, { exact: true }).fill('2099-01-01');
   await wizard.getByLabel('Opne med ein gong', { exact: true }).check();
   await wizard.getByRole('button', { name: 'Start runden', exact: true }).click();
-  // The round page takes over on «Utsending»: the round is chosen once, by opening it (2.17).
+  // The round page takes over: the round is chosen once, by opening it (2.17).
   await expect(page.getByRole('heading', { name: roundName, level: 1 })).toBeVisible();
-  await expect(page).toHaveURL(/\/utsending$/);
-  const customer = page.getByRole('article', { name, exact: true });
-  await expect(customer).not.toContainText('tilsette i denne runden');
-  await customer.getByRole('button', { name: 'Hent invitasjon' }).click();
-  await expect(customer.getByLabel('Lenkje til kartlegginga')).toHaveValue(/\/r\?c=/);
-  await customer.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  await expect(page).toHaveURL(/\/kundar$/);
+  const row = clientRow(page, name);
+  await expect(row).not.toContainText('tilsette i denne runden');
+  const panel = await clientPanel(page, name);
+  await expect(panel.getByLabel('Lenkje til kartlegginga')).toHaveValue(/\/r\?c=/);
+  await panel.getByRole('button', { name: 'Steng for svar', exact: true }).click();
   await page
-    .getByRole('dialog')
+    .getByRole('dialog', { name: `Frist for ${name}` })
     .getByRole('button', { name: 'Steng for svar', exact: true })
     .click();
-  await expect(customer.getByText('Stengd for svar', { exact: true })).toBeVisible();
-  await expect(customer.getByRole('button', { name: 'Opne', exact: true })).toHaveCount(0);
+  await expect(row).toContainText('Stengd');
+  await expect(row.getByRole('button', { name: /^Opne for svar/ })).toHaveCount(0);
+  // Nobody can answer any more: to end the round is what is left, and its reports wait for it.
+  await expect(page.getByRole('button', { name: 'Avslutt runden', exact: true })).toHaveClass(
+    /primary/,
+  );
   // The client's own page lists the round on its timeline.
   await menu(page, 'Kundar');
   await page.getByRole('table', { name: 'Kundar' }).getByRole('link', { name }).click();

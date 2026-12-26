@@ -1,12 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { login, menu, newSurvey, state } from './support.js';
+import { clientRow, login, menu, newSurvey, startRound, state } from './support.js';
 
 test('each create form can cancel navigation and preserve the input', async ({ page }) => {
   await login(page);
   const cases = [
-    ['Rundar', 'Start ein runde', 'Namn på den nye runden', 'Hald fram med runden'],
     ['Seminar', 'Nytt seminar', 'Tema', 'Hald fram med seminaret'],
-    ['Skjema', 'Nytt skjema', 'Namn på skjemaet', 'Hald fram med skjemaet'],
+    ['Skjema og lister', 'Nytt skjema', 'Namn på skjemaet', 'Hald fram med skjemaet'],
     ['Kundar', 'Ny kunde', 'Kundenamn', 'Hald fram med kunden'],
     ['Kundar', 'Legg til fleire', 'Eitt namn per linje', 'Hald fram med kundelista'],
   ] as const;
@@ -36,7 +35,18 @@ test('each create form can cancel navigation and preserve the input', async ({ p
     await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
     await expect(page.getByRole('button', { name: action, exact: true })).toBeVisible();
   }
-  expect(dialogs).toEqual(Array(15).fill('confirm'));
+  expect(dialogs).toEqual(Array(12).fill('confirm'));
+  // A round asks first which kind it is; the wizard that is filled in is then one press away.
+  await startRound(page);
+  const field = page.getByRole('textbox', { name: 'Namn på den nye runden', exact: true });
+  await field.fill('Prøve på utkast');
+  leave = true;
+  await menu(page, 'I dag');
+  await menu(page, 'Rundar');
+  await page.getByRole('button', { name: 'Hald fram med runden', exact: true }).click();
+  await expect(field).toHaveValue('Prøve på utkast');
+  await page.getByRole('button', { name: 'Avbryt', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ny runde', exact: true })).toBeVisible();
 });
 
 test('round tabs fit without sideways scrolling and all retain the chosen company', async ({
@@ -51,9 +61,9 @@ test('round tabs fit without sideways scrolling and all retain the chosen compan
   const tabs = page.getByRole('navigation', { name: 'Runden', exact: true });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
-    for (const name of ['Utsending', 'Framdrift', 'Rapportar', 'Resultat']) {
+    for (const name of ['Kundar', 'Resultat']) {
       const links = tabs.getByRole('link');
-      await expect(links).toHaveCount(4);
+      await expect(links).toHaveCount(2);
       expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const link of await links.all()) {
         const box = (await link.boundingBox())!;
@@ -162,7 +172,7 @@ test('journal switches to the requested area and follows the next page', async (
   expect(requests.at(-1)).toBe('seminar+');
 });
 
-test('the palette combines a client and a report, and the survey list links to actions', async ({
+test('the search combines a client and a report, and opens the catalogue and a new round', async ({
   page,
 }) => {
   await login(page);
@@ -175,11 +185,12 @@ test('the palette combines a client and a report, and the survey list links to a
   await expect(match).toBeVisible();
   await match.click();
   await expect(page).toHaveURL(/\/admin\/clients\/[0-9a-f-]+\/rapport$/);
-  await menu(page, 'Skjema');
-  await page.getByRole('link', { name: 'Tiltakskatalog', exact: true }).click();
+  await page.keyboard.press('Control+k');
+  await search.fill('tiltakskatalog');
+  await page.keyboard.press('Enter');
   await expect(page.locator('#tiltakskatalog')).toBeFocused();
   await page.keyboard.press('Control+k');
-  await search.fill('start runde');
+  await search.fill('ny undersøking');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Namn på den nye runden' })).toBeVisible();
 });
@@ -208,6 +219,10 @@ test('the keyboard stays in a dialog and in the search, and the skip link asks n
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
   const chosen = page.locator('.palett-liste [aria-selected=true]');
   await expect(chosen).toBeInViewport({ ratio: 1 });
+  // A long name of a round is cut at the edge, and does not push the lines out of the box.
+  expect(
+    await page.locator('.palett-liste').evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBe(0);
   // Measured when the box has opened: until then its animation scales the box, and the measures with it.
   await page
     .locator('.palett')
@@ -222,8 +237,9 @@ test('the keyboard stays in a dialog and in the search, and the skip link asks n
   await page.locator('.palett-bakgrunn').click({ position: { x: 5, y: 5 } });
   await expect(page.locator('.palett')).toHaveCount(0);
 
-  await page.goto(`/admin/rounds/${f.id}/utsending?vald=${f.rc}`);
-  const close = page.getByRole('button', { name: 'Steng for svar' }).first();
+  await page.goto(`/admin/rounds/${f.id}/kundar?vald=${f.rc}`);
+  await expect(clientRow(page, 'Syntetisk admin kunde').first()).toBeVisible();
+  const close = page.getByRole('button', { name: 'Avslutt runden', exact: true });
   await close.click();
   const dialog = page.getByRole('dialog');
   for (let i = 0; i < 6; i++) {

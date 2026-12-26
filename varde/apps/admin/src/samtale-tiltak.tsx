@@ -21,7 +21,7 @@ export interface CatalogAction {
   seminar_topic: string;
 }
 
-/** Where the catalogue is kept: «Skjema → Funn-reglar», under the rules (funn-tiltak.tsx). */
+/** Where the catalogue is kept: «Skjema og lister → Funn og tiltak», under the rules (funn-tiltak.tsx). */
 export const KATALOG = '/admin/surveys/funn#tiltakskatalog';
 
 /** The catalogue (3.1), read once and kept for the visit: a chip keeps its name when the network goes. */
@@ -291,7 +291,7 @@ export function KatalogTiltak({
         !chosen.length && <p className="sm-katalog-tom">Ingen tiltak frå katalogen er valde.</p>
       ) : empty && !chosen.length ? (
         <p className="sm-katalog-tom">
-          Katalogen er tom. Tiltak lagar du under Skjema → Funn-reglar.{' '}
+          Katalogen er tom. Tiltak lagar du under Skjema og lister → Funn og tiltak.{' '}
           <a href={KATALOG} onClick={(e) => follow(e, KATALOG)}>
             Til katalogen
           </a>

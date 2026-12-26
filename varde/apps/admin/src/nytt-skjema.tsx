@@ -54,7 +54,13 @@ export function NyttSkjema({
   onClose: () => void;
 }) {
   const queries = useQueryClient();
-  const copies = surveys.filter((s) => s.versions.some((v) => v.status === 'published'));
+  // A guide is copied from a guide, a survey from a survey: they stand in two lists (2.36).
+  const copies = surveys.filter(
+    (s) =>
+      (s.audience === 'interview') === interview &&
+      s.versions.some((v) => v.status === 'published'),
+  );
+  const starts = STARTS.filter((s) => s.id === 'copy' || (s.id === 'interview') === interview);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const draft = useFormDraft(
@@ -68,7 +74,7 @@ export function NyttSkjema({
       title: null as string | null,
     },
     busy,
-    (v) => (STARTS.some((s) => s.id === v.start) ? v : null),
+    (v) => (starts.some((s) => s.id === v.start) ? v : null),
     'skjema',
   );
   const { start, initials, english, withRole, copyOf, title } = draft.value;
@@ -114,13 +120,13 @@ export function NyttSkjema({
   }
   return (
     <section className="del bib-ny" aria-labelledby="bib-ny-tittel">
-      <h2 id="bib-ny-tittel">Nytt skjema</h2>
+      <h2 id="bib-ny-tittel">{interview ? 'Ny samtaleguide' : 'Nytt skjema'}</h2>
       {draft.notice}
       <form onSubmit={create}>
         <fieldset className="bib-startar">
-          <legend>Kva slags skjema?</legend>
+          <legend>{interview ? 'Kva vil du starte frå?' : 'Kva slags skjema?'}</legend>
           <div className="bib-rutenett">
-            {STARTS.map((s) => (
+            {starts.map((s) => (
               <label key={s.id} className="bib-start">
                 <input
                   type="radio"
@@ -155,7 +161,7 @@ export function NyttSkjema({
             </label>
           )}
           <div className="bib-namnfelt">
-            <label htmlFor="bib-namn">Namn på skjemaet</label>
+            <label htmlFor="bib-namn">{interview ? 'Namn på guiden' : 'Namn på skjemaet'}</label>
             <input
               id="bib-namn"
               key={start === 'copy' ? `kopi-${copyOf}` : 'ny'}
@@ -169,7 +175,11 @@ export function NyttSkjema({
               onChange={(e) => setTitle(e.target.value)}
               aria-describedby="bib-namn-hint"
             />
-            <small id="bib-namn-hint">Tittelen dei som svarar ser. Han kan endrast seinare.</small>
+            <small id="bib-namn-hint">
+              {interview
+                ? 'Står i samtalen. Han kan endrast seinare.'
+                : 'Tittelen dei som svarar ser. Han kan endrast seinare.'}
+            </small>
           </div>
           {start === 'client_survey' && (
             <fieldset className="bib-val">
@@ -211,7 +221,7 @@ export function NyttSkjema({
         <ErrorMessage error={error} />
         <div className="knappar">
           <button type="submit" className="btn primary" disabled={busy}>
-            Lag skjemaet
+            {interview ? 'Lag guiden' : 'Lag skjemaet'}
           </button>
           <button
             type="button"

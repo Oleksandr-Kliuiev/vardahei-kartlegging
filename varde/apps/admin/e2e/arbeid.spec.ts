@@ -152,3 +152,26 @@ test('a deadline that is over is moved from the line, and a wrong day is refused
   // Nothing is late any more; nobody has answered, so the invitation is what is left.
   await expect(line(page, `«${name}»`)).toContainText('Invitasjonen er ikkje merkt som send');
 });
+
+test('«Kva som kjem» opened by its address: what is planned by month, and planning for several clients', async ({
+  page,
+}) => {
+  await login(page);
+  const f = await state(page);
+  await page.goto('/admin?vis=kjem');
+  await page.getByRole('button', { name: 'Planlegg for fleire kundar' }).click();
+  const dialog = page.getByRole('dialog');
+  // The form has its own looks here too, where no other page has brought them.
+  await expect(dialog.locator('.op-felt').first()).toHaveCSS('display', 'grid');
+  for (const client of ['Syntetisk admin kunde', 'Syntetisk andre kunde'])
+    await dialog.getByRole('checkbox', { name: client, exact: true }).first().check();
+  await dialog.getByLabel('Namn: Noko anna').fill(`Kurs ${f.mark}`);
+  await dialog.getByLabel(`Neste dag: Kurs ${f.mark}`).fill(inDays(40));
+  await dialog.getByRole('button', { name: 'Legg til' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(line(page, `Kurs ${f.mark}`)).toHaveCount(2);
+  await page.reload();
+  await expect(line(page, `Kurs ${f.mark}`)).toHaveCount(2);
+  await page.getByRole('button', { name: /^Ventar på deg/ }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});

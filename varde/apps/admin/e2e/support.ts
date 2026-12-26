@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { editorFixture } from '../test/editor-fixture.js';
 import { ADMIN_GROUP } from './global-setup.js';
@@ -44,7 +44,7 @@ export async function profil(page: Page) {
   await expect(group).toBeVisible();
   return group;
 }
-/** A place in the main menu (2.17: I dag · Skjema · Rundar · Kundar · Seminar · Personvern · Innstillingar). */
+/** A place in the main menu (2.36: I dag · Kundar · Rundar · Seminar · Skjema og lister · Personvern · Innstillingar). */
 export async function menu(page: Page, label: string) {
   await page
     .getByRole('navigation', { name: 'Hovudmeny' })
@@ -52,7 +52,7 @@ export async function menu(page: Page, label: string) {
     .getByRole('link', label === 'I dag' ? { name: /^I dag/ } : { name: label, exact: true })
     .click();
 }
-/** The page of one round, opened from «Rundar» (2.17); `tab` is one of its four views. */
+/** The page of one round, opened from «Rundar» (2.17); `tab` is «Kundar» or «Resultat» (2.36). */
 export async function openRound(page: Page, name: string, tab?: string) {
   await menu(page, 'Rundar');
   const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
@@ -66,6 +66,35 @@ export async function openRound(page: Page, name: string, tab?: string) {
       .getByRole('navigation', { name: 'Runden' })
       .getByRole('link', { name: tab, exact: true })
       .click();
+}
+/** The wizard for a round of surveys: «Ny runde» asks which kind of round (2.36). */
+export async function startRound(page: Page) {
+  await menu(page, 'Rundar');
+  await page.getByRole('button', { name: 'Ny runde', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Ny runde' })
+    .getByRole('link', { name: 'Undersøking' })
+    .click();
+  await expect(page.getByLabel('Namn på den nye runden')).toBeVisible();
+}
+/** The line of one client in the table of a round (2.36). */
+export const clientRow = (page: Page, name: string): Locator =>
+  page
+    .getByRole('table', { name: 'Kundar i runden' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name, exact: true }) });
+/** Everything about one client in its round: the panel behind «…». */
+export async function clientPanel(page: Page, name: string): Promise<Locator> {
+  await clientRow(page, name)
+    .getByRole('button', { name: `Meir om ${name} i runden` })
+    .click();
+  const panel = page.getByRole('dialog', { name, exact: true });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+/** What is folded under the table of a round. */
+export async function unfold(page: Page, title: 'Framdrift' | 'Hendingar i runden') {
+  await page.locator('summary').filter({ hasText: title }).click();
 }
 /** A view of «Personvern» (Eksport, Sletting, Kontaktar, Logg). */
 export async function personvern(page: Page, tab: string) {
@@ -100,15 +129,16 @@ export async function submit(page: Page, code: string, duration_s = 120) {
 }
 export async function selectProgress(page: Page, label: string) {
   const f = (await state(page)).rounds[label]!;
-  await openRound(page, f.name, 'Framdrift');
-  await expect(page.getByRole('heading', { name: `Framdrift i ${f.name}` })).toBeVisible();
+  await openRound(page, f.name);
+  await unfold(page, 'Framdrift');
+  await expect(page.getByRole('heading', { name: 'Økter og svartid' })).toBeVisible();
   return f;
 }
 
 /** A synthetic survey made with «Nytt skjema», filled through the API and opened in the workshop (2.15). */
 export async function newSurvey(page: Page, questions?: TemplateContent['questions']) {
   await login(page);
-  await menu(page, 'Skjema');
+  await menu(page, 'Skjema og lister');
   await page.getByRole('button', { name: 'Nytt skjema', exact: true }).click();
   await page.getByLabel('Utan namn', { exact: true }).check();
   await page.getByLabel('Namn på skjemaet', { exact: true }).fill(`E2E ${randomUUID()}`);

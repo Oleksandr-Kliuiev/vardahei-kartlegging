@@ -8,6 +8,7 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -57,7 +58,11 @@ export const useArbeid = () => useContext(ArbeidContext);
  * heading does. */
 function giveBack(to: Element) {
   requestAnimationFrame(() => {
-    if (to instanceof HTMLElement && to.isConnected) return to.focus({ preventScroll: true });
+    if (to instanceof HTMLElement && to.isConnected && to !== document.body) {
+      to.focus({ preventScroll: true });
+      // A heading takes no focus by itself.
+      if (document.activeElement === to) return;
+    }
     const h1 = document.querySelector<HTMLElement>('main h1');
     if (!h1) return;
     h1.tabIndex = -1;
@@ -86,8 +91,9 @@ export function Arbeid({ where, children }: { where: string; children: ReactNode
     setSaid(what);
   };
   const close = () => show(null);
-  // Another page is another place: the panel belongs to the one it was opened from.
-  useEffect(close, [where]);
+  // Another page is another place: the panel belongs to the one it was opened from. Before the page's own effects:
+  // its address may ask for a panel of its own.
+  useLayoutEffect(close, [where]);
   useEffect(() => {
     if (job || !opener.current) return;
     const back = opener.current;

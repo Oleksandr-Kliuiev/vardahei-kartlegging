@@ -24,12 +24,14 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
   page.on('pageerror', (error) => errors.push(error.message));
   const sections = [
     'surveys',
+    'surveys/guidar',
+    'surveys/sjekklister',
     'surveys/funn',
     'surveys/papirkorg',
     'rounds',
     'clients',
     'seminars',
-    'samtalar',
+    'samtalar/oversikt',
     'personvern',
     'personvern/sletting',
     'personvern/kontaktar',
@@ -60,7 +62,7 @@ test('section titles, tools and the client workspace fit desktop and narrow phon
           'surveys/funn',
           'settings',
           'personvern',
-          'samtalar',
+          'surveys/sjekklister',
           'seminars',
         ].includes(path)
       )
@@ -166,7 +168,7 @@ test('survey filters, safe preview, finding search and conversation guide shortc
   page,
 }) => {
   await login(page);
-  await menu(page, 'Skjema');
+  await menu(page, 'Skjema og lister');
   const filters = page.getByRole('group', { name: 'Skjemastatus' });
   await filters.getByRole('button', { name: /Publiserte/ }).click();
   await expect(page.locator('.bib-kort').first()).toBeVisible();
@@ -175,7 +177,7 @@ test('survey filters, safe preview, finding search and conversation guide shortc
   await expect(preview).toHaveAttribute('rel', 'noopener');
   await filters.getByRole('button', { name: /Med utkast/ }).click();
   await expect(page.locator('.bib-kort:not(.har-utkast)')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Funn-reglar' }).click();
+  await page.getByRole('link', { name: 'Funn og tiltak' }).click();
   const current = page.locator('.regel-rad[aria-current="true"]');
   await expect(current).toBeVisible();
   const text = await current.innerText();
@@ -185,7 +187,8 @@ test('survey filters, safe preview, finding search and conversation guide shortc
   await expect(page.locator('#funn-redigering')).toBeVisible();
   await search.fill('');
   expect(await current.innerText()).toBe(text);
-  await menu(page, 'Samtalar');
+  await menu(page, 'Rundar');
+  await page.getByRole('button', { name: 'Samtalar', exact: true }).click();
   await page.getByRole('link', { name: 'Lag ein samtaleguide' }).click();
   await expect(page.getByRole('radio', { name: /Samtale med nøkkelpersonar/ })).toBeChecked();
 });

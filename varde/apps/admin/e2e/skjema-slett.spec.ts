@@ -35,7 +35,7 @@ test('a published survey nobody uses is deleted whole, also after a short press'
 
 test('a survey used in a round has no way to be deleted', async ({ page }) => {
   await login(page);
-  await menu(page, 'Skjema');
+  await menu(page, 'Skjema og lister');
   const used = page
     .locator('.bib-kortvegg')
     .filter({ hasText: /Brukt i \d+ rund/ })

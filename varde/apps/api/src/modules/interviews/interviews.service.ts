@@ -139,7 +139,7 @@ export class InterviewsService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ConflictException('Det finst alt ei samtalerunde med dette namnet.');
+        throw new ConflictException('Det finst alt ein samtalerunde med dette namnet.');
       throw error;
     }
   }
@@ -152,8 +152,8 @@ export class InterviewsService {
         where: { id },
         include: { interviews: { select: { client_id: true } } },
       });
-      if (round === null) throw new NotFoundException('Samtalerunda finst ikkje.');
-      if (round.status !== 'open') throw new ConflictException('Samtalerunda er avslutta.');
+      if (round === null) throw new NotFoundException('Samtalerunden finst ikkje.');
+      if (round.status !== 'open') throw new ConflictException('Samtalerunden er avslutta.');
       const known = new Set(round.interviews.map((i) => i.client_id));
       const added = [...new Set(clients)].filter((c) => !known.has(c));
       await this.requireClients(tx, added);
@@ -187,7 +187,7 @@ export class InterviewsService {
         },
       },
     });
-    if (r === null) throw new NotFoundException('Samtalerunda finst ikkje.');
+    if (r === null) throw new NotFoundException('Samtalerunden finst ikkje.');
     const questions = guideQuestions(r.template_version.content);
     return {
       id: r.id,
@@ -324,7 +324,7 @@ export class InterviewsService {
           where: { id: i.interview_round_id },
           select: { status: true },
         });
-        if (round?.status !== 'open') throw new ConflictException('Samtalerunda er avslutta.');
+        if (round?.status !== 'open') throw new ConflictException('Samtalerunden er avslutta.');
       }
       const another = input.client === i.client_id ? undefined : input.client;
       if (another) await moveToClient(tx, i, { client: another, from: input.from }, actor.audit);

@@ -1,0 +1,15 @@
+/* «Rundar» (2.36): both kinds of round as lines of one list. */
+.rundar .ting-kort .runde-rad { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; margin: 0; padding: 12px 14px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.rundar .ting-kort .runde-rad:hover { background: var(--surface-hover); }
+.rundar .runde-rad:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.rundar .runde-rad:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+.runde-rad-ende { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+.runde-rad-ende small { color: var(--ink-muted); font-size: 13.5px; }
+.runde-rad-ende .sti { width: 150px; height: 26px; }
+@media (max-width: 700px) {
+  .rundar .ting-kort .runde-rad { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .runde-rad-ende { grid-column: 2; justify-content: flex-start; }
+  .runde-rad-ende .sti { display: none; }
+  .runde-rad-ende:not(:has(small, .chip)) { display: none; }
+  .rundar .rad-gaa { grid-column: 3; grid-row: 1; }
+}

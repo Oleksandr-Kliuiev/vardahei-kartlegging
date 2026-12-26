@@ -1,5 +1,6 @@
+.side .bib-ingress { margin: 0 0 16px; max-width: 72ch; }
 /* Skjema (2.16): biblioteket med kort, «Nytt skjema» og «Innstillingar». */
-.bib-topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+
 .bib-topp-handlingar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bib-korg { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .bib-korg-rad { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 14px 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1), var(--edge); }
@@ -9,6 +10,7 @@
 .bib-korg-sporsmal { grid-column: 1 / -1; margin: 0; font-size: 13.5px; color: var(--danger-fg); font-weight: 600; }
 .bib-korg-note, .bib-korg-feil { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--ink-muted); }
 .bib-korg-feil { color: var(--danger-fg); font-weight: 600; }
+.bib-papirkorg { margin-top: 16px; }
 .bib-tom { margin: 24px 0; max-width: 56ch; color: var(--ink-muted); font-size: 14.5px; }
 @media (max-width: 560px) { .bib-korg-rad { grid-template-columns: 1fr; } .bib-korg-handling { justify-content: flex-start; } }
 .bib-tal { margin: 0; color: var(--ink-muted); font-size: 14px; }

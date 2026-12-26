@@ -146,7 +146,7 @@ export function KundePage({
           {!editing && (
             <div className="rom-handlingar">
               {!client.archived_at && (
-                <button type="button" className="btn rom-nytt" onClick={makeNew}>
+                <button type="button" className="btn rom-nytt" onClick={() => makeNew()}>
                   <Icon name="pluss" small />
                   Nytt
                 </button>

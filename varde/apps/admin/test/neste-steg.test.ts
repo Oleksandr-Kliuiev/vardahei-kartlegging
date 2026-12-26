@@ -51,7 +51,7 @@ it('distinguishes read-through, export and actual manual delivery', () => {
 it('picks a real destination for a new client, an open round and a pending interview', () => {
   expect(nextStep(base)?.to).toBe('/admin/clients/demo/dokument');
   const rounds = [round({})];
-  expect(nextStep({ ...base, rounds })?.to).toBe('/admin/rounds/r/utsending?vald=rc');
+  expect(nextStep({ ...base, rounds })?.to).toBe('/admin/rounds/r/kundar?vald=rc');
   const talks = [{ status: 'in_progress', id: 't', round: { name: 'Runde' } }] as ClientInterview[];
   expect(nextStep({ ...base, rounds, talks })?.to).toBe('/admin/samtalar/t');
 });
@@ -79,10 +79,10 @@ it('says the same about a round as «I dag», and opens the client in it', () =>
     });
   expect(step({}, 0)).toMatchObject({
     title: 'Sjekk invitasjonen',
-    to: '/admin/rounds/r/utsending?kunde=rc&tekst=invitasjon',
+    to: '/admin/rounds/r/kundar?vald=rc&gjer=invitasjon',
   });
   // An answer, a mark or a reminder says that the invitation has arrived.
-  const follow = { title: 'Følg med på svara', to: '/admin/rounds/r/utsending?vald=rc' };
+  const follow = { title: 'Følg med på svara', to: '/admin/rounds/r/kundar?vald=rc' };
   expect(step({}, 3)).toMatchObject(follow);
   expect(step({}, 3)?.detail).toContain('3 svar');
   expect(step({ invitation_sent_at: '2026-12-01' }, 0)).toMatchObject(follow);
@@ -91,7 +91,7 @@ it('says the same about a round as «I dag», and opens the client in it', () =>
   expect(step({})).toMatchObject(follow);
   expect(step({ deadline: day(-1) }, 3)).toMatchObject({
     title: 'Steng for svar eller flytt fristen',
-    to: '/admin/rounds/r/utsending?vald=rc',
+    to: '/admin/rounds/r/kundar?vald=rc',
   });
   for (const over of [{}, { status: 'draft' }])
     expect(step({ status: 'draft' }, undefined, over)?.title).toBe('Opne for svar');

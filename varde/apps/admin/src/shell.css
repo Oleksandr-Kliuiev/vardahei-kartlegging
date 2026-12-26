@@ -55,7 +55,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .handlingar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .flate { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .s12 { grid-column: span 12; } .s8 { grid-column: span 8; } .s7 { grid-column: span 7; } .s6 { grid-column: span 6; } .s5 { grid-column: span 5; } .s4 { grid-column: span 4; } .s3 { grid-column: span 3; }
-@media (max-width: 1180px) { .s8, .s7, .s5, .s4.kol { grid-column: span 12; } .s3 { grid-column: span 6; } .s6 { grid-column: span 12; } }
+@media (max-width: 1180px) { .s8, .s7, .s5 { grid-column: span 12; } .s3 { grid-column: span 6; } .s6 { grid-column: span 12; } }
 @media (max-width: 900px) { .s4 { grid-column: span 12; } }
 @media (max-width: 360px) { .s3 { grid-column: span 12; } }
 .kort { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--shadow-1); }
@@ -157,11 +157,21 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 .palett { position: fixed; z-index: 71; left: 50%; top: 12vh; width: min(620px, calc(100vw - 24px)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-3); overflow: hidden; }
 .palett-sok { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--ink-muted); }
 .palett-sok input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: var(--ink-strong); outline: none; }
-.palett-liste { list-style: none; margin: 0; padding: 8px; max-height: min(50vh, 420px); overflow-y: auto; display: grid; gap: 2px; }
+.palett-liste { list-style: none; margin: 0; padding: 8px 8px 20px; max-height: min(60vh, 430px); overflow-y: auto; scroll-padding-bottom: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); }
 .palett-liste li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--ink); }
-.palett-liste li small { margin-left: auto; color: var(--ink-muted); font-size: 12px; }
+.palett-liste li > .icon { flex: none; }
+.palett-liste li > span { min-width: 0; overflow-wrap: anywhere; }
+.palett-liste li small { flex: 0 1 auto; max-width: 50%; margin-left: auto; overflow: hidden; color: var(--ink-muted); font-size: 13px; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
 .palett-liste li[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
-.palett-liste .palett-tom { color: var(--ink-muted); cursor: default; }
+.palett-liste:empty { display: none; }
+@media (max-width: 700px) {
+  .palett-sok kbd { display: none; }
+  .palett-liste li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; }
+  .palett-liste li > .icon { grid-row: 1 / span 2; }
+  .palett-liste li small { grid-column: 2; max-width: 100%; margin: 0; text-align: start; }
+}
+.palett-tom { margin: 0; padding: 4px 20px 14px; color: var(--ink-muted); font-size: 14px; }
 
 /* Toast i admin: nede til høgre */
 .toasts { left: auto; right: 24px; bottom: calc(24px + var(--botn, env(safe-area-inset-bottom, 0px))); transform: none; width: min(420px, calc(100% - 48px)); }
@@ -227,26 +237,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-r
 }
 
 /* Kundar og rundar: kort per kunde med svarring, halde-knapp for å avslutte */
-.del.runde { display: grid; gap: 14px; }
-.del.runde > * { min-width: 0; margin: 0; }
-.del.runde > .hald-wrap { justify-self: start; }
-.runde-topp { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.runde-topp h2 { margin: 0; }
-.kundekort-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
-.kundekort { display: grid; gap: 12px; padding: 16px; align-content: start; }
-.kundekort-topp { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.kundekort-topp h3 { font-size: 16px; margin: 0; }
-.kundekort-topp small { color: var(--ink-muted); font-size: 12.5px; }
-.kundekort-midt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 14px; align-items: center; }
-.kundekort-midt dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; }
-.kundekort-midt dt { color: var(--ink-muted); }
-.kundekort-midt dd { margin: 0; color: var(--ink-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
-.kundekort .knappar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.kundekort .utsending { grid-column: 1 / -1; }
  .svar-tal { color: var(--ink-strong); font-size: 18px; font-weight: 730; }
-.arbeidsliste, .runde-avslutt, .runde-slutt { margin-block: 12px; padding: 14px; background: var(--surface); border-radius: var(--r-md); border: 1px solid var(--line); overflow-wrap: anywhere; }
-.arbeidsliste summary, .runde-avslutt summary { cursor: pointer; font-weight: 650; }
-.runde-slutt { display: grid; gap: 12px; justify-items: start; }
 .dok-start { display: grid; gap: 10px; margin-top: 12px; }
 .hald-wrap { display: inline-grid; gap: 6px; justify-items: start; }
 .hald { position: relative; overflow: hidden; }
@@ -305,13 +296,7 @@ button.fare, .knapp.fare { color: var(--danger-fg); border-color: var(--danger-l
 }
 
 /* Kompakte sider: oppsett og lister ved sida av kvarandre i staden for éin lang kolonne */
-.runder-oppsett { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.runder-oppsett .kol { display: grid; gap: 16px; min-width: 0; align-content: start; }
-.runder-oppsett .kol > .del, .runder-liste > .del, .kort-rutenett > .del { margin: 0; }
-.runder-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
-.runder-liste .kundekort-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
-@media (max-width: 1100px) { .runder-oppsett { grid-template-columns: minmax(0, 1fr); } }
-.kort-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+
 .skjema-versjonar { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .del.smal { max-width: 640px; display: grid; gap: 14px; align-content: start; }
 .del.smal > p { margin: 0; }
@@ -332,20 +317,15 @@ label:has(> input:not([type="checkbox"], [type="radio"]), > select, > textarea) 
 .knappar:has(> label) > .hald-wrap, .knappar:has(> label) > button { margin-bottom: 0; }
 
 /* Kundekort: fristen øvst over heile breidda, knappane under (ingen linjeskift i knappeteksten) */
-.kundekort > .knappar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
-.kundekort > .knappar > label { flex: 1 1 100%; }
-.kundekort > .knappar > label input { width: 100%; }
 
 /* Feil ved eit felt: står under feltet det gjeld, ikkje under den siste knappen */
 .felt-feil { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--danger-fg); }
 input[aria-invalid='true'] { border-color: var(--danger-fg); }
 .felt-hjelp { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 400; color: var(--ink-muted); }
-.kundekort > .knappar > :is(button, .knapp) { flex: 1 1 auto; white-space: nowrap; justify-content: center; text-align: center; }
 
 /* Skjema i ei rad: felta deler breidda likt i staden for å få ulik lengd etter innhaldet */
 form.knappar > label { flex: 1 1 200px; min-width: 0; }
 form.knappar > label > :is(input, select, textarea) { width: 100%; }
-.kundekort-grid + form.knappar, .runde > form.knappar { align-items: flex-end; }
 
 /* Avkryssing og radioval: 18px (nettlesaren gir 13px), same aksentfarge som resten */
 input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
@@ -360,14 +340,6 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 }
 
 /* Avslutta rundar: éi linje, opnast med klikk */
-.runde.samla > details > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
-.runde.samla > details > summary::-webkit-details-marker { display: none; }
-.runde.samla > details > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border-right: 2px solid var(--ink-muted); border-bottom: 2px solid var(--ink-muted); transform: rotate(-45deg); transition: transform var(--t-quick); }
-.runde.samla > details[open] > summary::before { transform: rotate(45deg); }
-.runde.samla > details > summary .runde-topp { flex: 1; min-width: 0; }
-.runde.samla .runde-innhald { display: grid; gap: 14px; margin-top: 14px; }
-.runde-tal { color: var(--ink-muted); font-size: 12.5px; }
-.runde.samla h2 { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 
 /* Hopp over menyen: synleg berre når han får tastaturfokus */
 .hopp { position: fixed; left: 12px; top: -64px; z-index: 100; padding: 10px 16px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; transition: top var(--t-quick); }

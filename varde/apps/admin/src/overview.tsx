@@ -350,7 +350,7 @@ export function ClientTrails({ round, clients }: { round: Round; clients: Progre
         <p className="forklaring">
           {done
             ? 'Runden er avslutta. Svara per person ligg under «Resultat» og blir logga når nokon opnar dei.'
-            : 'Aktive økter (folk som svarar akkurat no) under 3 blir ikkje viste («–»). Svara per person ligg under «Resultat» og blir logga når nokon opnar dei. Varde har inga liste over kven som skal svare, og veit difor ikkje kven som manglar: be leiaren hos kunden minne på undersøkinga (fana «Utsending»: Påminning).'}
+            : 'Aktive økter (folk som svarar akkurat no) under 3 blir ikkje viste («–»). Svara per person ligg under «Resultat» og blir logga når nokon opnar dei. Varde har inga liste over kven som skal svare, og veit difor ikkje kven som manglar: be leiaren hos kunden minne på undersøkinga (påminninga hentar du i tabellen over).'}
         </p>
       </div>
     </section>

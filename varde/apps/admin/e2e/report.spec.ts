@@ -1,9 +1,9 @@
-// Client report (5.1; on the round page since 2.17): from the client card to the A4 preview; the human check gates the PDF;
+// Client report (5.1; a page below the round since 2.36): from the table of the round to the A4 preview; the human check gates the PDF;
 // print media shows only the sheet (no menu, buttons or preview notice); page.pdf() works.
 // The fixture round (e2e/server.cjs «report») has synthetic initials, leader answers with a free
 // text and a role group below k: none of it may reach the page.
 import { expect, test, type Page } from '@playwright/test';
-import { login, menu, openRound, state } from './support.js';
+import { clientPanel, clientRow, login, menu, openRound, startRound, state } from './support.js';
 
 const SECRETS = ['ZZRAP', 'ZZTEST', 'ZZLEIARTEKST', 'respondent_key', 'leaders_all'];
 
@@ -18,8 +18,7 @@ test.describe('client report (5.1)', () => {
   }, info) => {
     await login(page);
     const fixture = await state(page);
-    await menu(page, 'Rundar');
-    await page.getByRole('button', { name: 'Start ein runde' }).click();
+    await startRound(page);
     await page.getByLabel('Namn på den nye runden').fill('Prøverunde utan svar');
     await page
       .getByRole('combobox', { name: 'Versjon for den nye runden' })
@@ -35,15 +34,23 @@ test.describe('client report (5.1)', () => {
     await expect(page.getByLabel('Frist for Syntetisk andre kunde')).toHaveValue('2099-12-21');
     await page.getByRole('checkbox', { name: 'Opne med ein gong' }).check();
     await page.getByRole('button', { name: 'Start runden' }).click();
-    await page.getByRole('button', { name: 'Avslutt heile runden' }).click({ delay: 1400 });
-    await expect(page.locator('.rom-topp .chip')).toHaveText('Avslutta');
+    await page.getByRole('button', { name: 'Avslutt runden', exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Avslutt runden' })
+      .click({ delay: 1400 });
+    await expect(page.locator('.rom-topp')).toContainText('Avslutta');
     const tabs = page.getByRole('navigation', { name: 'Runden' });
     await tabs.getByRole('link', { name: 'Resultat' }).click();
     const chooser = page.getByRole('combobox', { name: 'Kunde' });
     await chooser.selectOption({ label: 'Syntetisk andre kunde' });
     await page.reload();
     await expect(chooser.locator('option:checked')).toHaveText('Syntetisk andre kunde');
-    await tabs.getByRole('link', { name: 'Rapportar' }).click();
+    await tabs.getByRole('link', { name: 'Kundar' }).click();
+    const row = clientRow(page, 'Syntetisk andre kunde');
+    await expect(row).toHaveAttribute('data-vald', 'true');
+    await expect(row).toContainText('For få svar');
+    await row.getByRole('link', { name: /^Sjå arket/ }).click();
     await expect(chooser.locator('option:checked')).toContainText('Syntetisk andre kunde');
     const sheet = page.getByRole('region', { name: 'Førehandsvising av rapporten' });
     await expect(
@@ -64,25 +71,31 @@ test.describe('client report (5.1)', () => {
     const task = page
       .getByRole('region', { name: /^Når det passar/ })
       .locator('.ting')
-      .filter({ has: page.locator(`a.ting-tekst[href^="${roundPath}/rapportar"]`) });
+      .filter({ has: page.locator(`a.ting-tekst[href="${roundPath}/kundar"]`) });
     await expect(task).toHaveCount(1);
     await expect(task).toContainText('Vurder om det trengst ei ny innsamling');
     await expect(task).not.toContainText('Les gjennom og send');
   });
 
-  test('round card → A4 preview; check before PDF; print shows only the sheet; PDF bytes', async ({
+  test('round table → A4 preview; check before PDF; print shows only the sheet; PDF bytes', async ({
     page,
   }, info) => {
     await login(page);
     const f = (await state(page)).rounds.report!;
-    await openRound(page, f.name, 'Utsending');
-    const card = page.getByRole('article', { name: 'Syntetisk admin kunde' });
-    await card.getByRole('link', { name: 'Rapport frå runden' }).click();
+    await openRound(page, f.name);
+    const panel = await clientPanel(page, 'Syntetisk admin kunde');
+    await panel.getByRole('link', { name: 'Rapport frå runden' }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/rounds/${f.id}/rapportar/${f.rc}$`));
-    await expect(page.getByRole('heading', { name: f.name, level: 1 })).toBeVisible();
-    await expect(
-      page.getByRole('navigation', { name: 'Runden' }).getByRole('link', { name: 'Rapportar' }),
-    ).toHaveAttribute('aria-current', 'page');
+    const title = page.getByRole('heading', {
+      name: 'Rapport til Syntetisk admin kunde',
+      level: 1,
+    });
+    await expect(title).toBeVisible();
+    // The way back is to the line of the client in its round.
+    await expect(page.locator('.rom-tilbake')).toHaveAttribute(
+      'href',
+      `/admin/rounds/${f.id}/kundar?vald=${f.rc}`,
+    );
     const sheet = page.locator('.rapport-ark');
     await expect(sheet.getByRole('heading', { name: 'Syntetisk admin kunde' })).toBeVisible();
     await expect(sheet).toContainText('IT-tryggleik hos');
@@ -131,7 +144,7 @@ test.describe('client report (5.1)', () => {
     await expect(page.getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByText('Førehandsvising', { exact: true })).toBeHidden();
-    await expect(page.getByRole('heading', { name: f.name, level: 1 })).toBeHidden();
+    await expect(title).toBeHidden();
     await expect(sheet).toBeVisible();
     const background = await page
       .locator('.rapport-side')
@@ -153,15 +166,11 @@ test.describe('client report (5.1)', () => {
     );
   });
 
-  test('«Rapportar» of the round: choose a client; English resets the check', async ({
-    page,
-  }, info) => {
+  test('the address of the report opens it; English resets the check', async ({ page }, info) => {
     await login(page);
     const f = (await state(page)).rounds.report!;
-    await openRound(page, f.name, 'Rapportar');
-    await expect(page.getByText('Vel ein kunde for å sjå rapporten.')).toBeVisible();
-    await page.getByLabel('Kunde', { exact: true }).selectOption(f.rc);
-    await expect(page).toHaveURL(new RegExp(`/admin/rounds/${f.id}/rapportar/${f.rc}$`));
+    await page.goto(`/admin/rounds/${f.id}/rapportar/${f.rc}`);
+    await expect(page.getByLabel('Kunde', { exact: true })).toHaveValue(f.rc);
     const sheet = page.locator('.rapport-ark');
     await expect(sheet).toContainText('IT-tryggleik hos');
     await page.getByText('Eg har lese gjennom rapporten').click();

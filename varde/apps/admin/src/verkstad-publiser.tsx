@@ -148,7 +148,7 @@ export function Publiser(p: PubliserProps) {
           <p>
             {p.content.intro.title.nn}
             {p.saved.published_at ? ` · ${time(p.saved.published_at)}` : ''}. Versjonen er låst.{' '}
-            {interview ? 'Samtalerunder' : 'Rundar'} som alt er i gang, held fram med versjonen dei
+            {interview ? 'Samtalerundar' : 'Rundar'} som alt er i gang, held fram med versjonen dei
             har.
           </p>
           <div className="vk-knappar">

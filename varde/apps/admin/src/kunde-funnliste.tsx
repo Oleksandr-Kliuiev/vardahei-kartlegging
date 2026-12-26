@@ -222,7 +222,7 @@ export function KundeFunnliste({
               Funn kjem frå undersøkingar, samtalar, tekniske gjennomgangar og rapportar du legg
               inn.
             </p>
-            <button type="button" className="btn primary" onClick={makeNew}>
+            <button type="button" className="btn primary" onClick={() => makeNew()}>
               <Icon name="pluss" small />
               Nytt
             </button>

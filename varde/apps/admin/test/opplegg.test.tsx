@@ -4,7 +4,6 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { comingTodos } from '../src/idag-saker.js';
 import { KundeTid } from '../src/kunde-tid.js';
-import { dueRounds } from '../src/opplegg-kjem.js';
 import {
   type ClientActivity,
   type Coming,
@@ -147,7 +146,6 @@ it('the same survey due for several clients is one round and one line of «I dag
       state: 'soon',
     }),
   ];
-  expect(dueRounds(list).map((g) => g.map((a) => a.client.id))).toEqual([['a', 'b'], ['d']]);
   expect(
     comingTodos(list, new Date('2026-12-23T08:00:00Z')).map((t) => [t.who, t.title, t.to]),
   ).toEqual([

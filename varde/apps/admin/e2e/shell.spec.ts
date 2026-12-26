@@ -12,33 +12,21 @@ test('non-member → 403 and no protected API access', async ({ page }) => {
   await expect(page.locator('body')).toContainText('Du har ikkje tilgang');
   expect((await page.request.get('/api/admin/rounds')).status()).toBe(401);
 });
-// 2.20 (decision 1 of 06.11): «Samtalar» joins the places of the work, after «Seminar».
-test('nine places in menu order, back navigation and direct reload (2.17)', async ({ page }) => {
+test('seven places in menu order, back navigation and direct reload (2.36)', async ({ page }) => {
   await login(page);
+  const places = [
+    'I dag',
+    'Kundar',
+    'Rundar',
+    'Seminar',
+    'Skjema og lister',
+    'Personvern',
+    'Innstillingar',
+  ];
   expect(
     await page.getByRole('navigation', { name: 'Hovudmeny' }).locator('a').allTextContents(),
-  ).toEqual([
-    'I dag',
-    'Skjema',
-    'Rundar',
-    'Kundar',
-    'Seminar',
-    'Samtalar',
-    'Tiltak',
-    'Personvern',
-    'Innstillingar',
-  ]);
-  for (const label of [
-    'Rundar',
-    'Skjema',
-    'Kundar',
-    'Seminar',
-    'Samtalar',
-    'Tiltak',
-    'Personvern',
-    'Innstillingar',
-    'I dag',
-  ]) {
+  ).toEqual(places);
+  for (const label of [...places.slice(1), 'I dag']) {
     await menu(page, label);
     await expect(
       page.getByRole('heading', { name: new RegExp(`^${label}`), level: 1 }),
@@ -62,10 +50,24 @@ test('old addresses open their new places; ⌘K opens a client page (2.17)', asy
   await expect(page).toHaveURL(/\/admin\/personvern\/sletting$/);
   await page.goto('/admin/findings');
   await expect(page).toHaveURL(/\/admin\/surveys\/funn$/);
-  await expect(page.getByRole('heading', { name: 'Funn-reglar', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Skjema og lister', level: 1 })).toBeVisible();
+  // Until 2.36.
+  for (const [from, to] of [
+    ['/admin/samtalar', /\/admin\/rounds\?slag=samtalar$/],
+    ['/admin/tiltak', /\/admin\?vis=kjem$/],
+    ['/admin/settings/sjekklister', /\/admin\/surveys\/sjekklister$/],
+    [`/admin/rounds/${report.id}/framdrift`, /\/kundar\?vis=framdrift$/],
+    [`/admin/rounds/${report.id}/rapportar`, /\/kundar$/],
+  ] as const) {
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+    await expect(page.locator('main h1')).toBeVisible();
+  }
   await page.goto(`/admin/reports/${report.rc}`);
   await expect(page).toHaveURL(new RegExp(`/admin/rounds/${report.id}/rapportar/${report.rc}$`));
-  await expect(page.getByRole('heading', { name: report.name, level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Rapport til Syntetisk admin kunde', level: 1 }),
+  ).toBeVisible();
   await page.goto(`/admin/dashboard?round=${report.id}`);
   await expect(page).toHaveURL(new RegExp(`/admin/rounds/${report.id}/resultat$`));
   await menu(page, 'I dag');

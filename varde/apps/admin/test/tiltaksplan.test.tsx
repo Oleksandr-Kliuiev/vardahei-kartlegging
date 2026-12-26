@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { planTodos } from '../src/idag-saker.js';
 import { KundeTiltaksplan } from '../src/kunde-tiltaksplan.js';
-import { TiltakPage } from '../src/tiltak-page.js';
+import { KvaKjem } from '../src/kva-kjem.js';
 import { PlanArk } from '../src/tiltaksplan-ark.js';
 import type { Plan, PlanAction, PlanOverview, PlanSheet } from '../src/tiltak-models.js';
 import { button, mount, pending, settle } from './support.js';
@@ -203,18 +203,26 @@ describe('the plan of a client', () => {
   });
 });
 
-it('«Tiltak» opens on what is late and counts the rest', async () => {
-  view = mount(<TiltakPage />, true);
+it('«Kva som kjem» has every measure that waits: one line per client and month, what is late first, no day last', async () => {
+  view = mount(<KvaKjem />, true);
   await settle();
   const { div } = view;
-  const titles = () => [...div.querySelectorAll('.tp-liste a')].map((a) => a.textContent);
-  expect(titles()).toEqual(['Del nettet i VLAN']);
-  expect(div.textContent).toContain('22 dagar over fristen');
-  act(() => button(div, 'Neste 30 dagar 1').click());
-  expect(titles()).toEqual(['Byt PC']);
-  act(() => button(div, 'Alle 3').click());
-  // Without a day last.
-  expect(titles()).toEqual(['Del nettet i VLAN', 'Byt PC', 'Øv på phishing']);
+  const groups = [...div.querySelectorAll('.idag-gruppe')].map((g) => [
+    g.querySelector('h2')!.textContent,
+    ...[...g.querySelectorAll('.ting')].map((t) => t.textContent),
+  ]);
+  const flat = groups.flat().join('\n');
+  expect(flat).toContain('Del nettet i VLAN');
+  expect(groups[0]!.slice(1).some((t) => t.endsWith('Over tida'))).toBe(true);
+  expect(flat).toContain('Byt PC');
+  expect(groups.at(-1)![0]).toBe('Utan frist 1');
+  expect(groups.at(-1)![1]).toContain('Øv på phishing');
+  // Each leads to the plan it belongs to.
+  expect(
+    [...div.querySelectorAll('.ting-tekst')].every((a) =>
+      a.getAttribute('href')!.endsWith('/tiltaksplan'),
+    ),
+  ).toBe(true);
 });
 
 it('«I dag» names a client once for what is late and once for what is due, and a status meeting within a week', () => {

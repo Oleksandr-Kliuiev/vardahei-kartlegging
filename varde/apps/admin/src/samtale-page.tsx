@@ -111,11 +111,11 @@ export function TomSide({ error }: { error: Error | null }) {
       {!error && <p role="status">Hentar samtalen …</p>}
       <a
         className={error ? 'lenkje' : 'lenkje sm-seinare'}
-        href="/admin/samtalar"
-        onClick={(e) => follow(e, '/admin/samtalar')}
+        href="/admin/rounds?slag=samtalar"
+        onClick={(e) => follow(e, '/admin/rounds?slag=samtalar')}
       >
         <Icon name="tilbake" small />
-        Til Samtalar
+        Til samtalane
       </a>
     </div>
   );

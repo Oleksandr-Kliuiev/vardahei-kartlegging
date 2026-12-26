@@ -1,7 +1,6 @@
 /* Small spatial cues, with one source of timing for the workspace. */
-.rad-symbol[data-monogram]::before { content:attr(data-monogram); }
 @media screen {
-  .side .seg-thumb { transition-duration:var(--t-move); transition-timing-function:var(--ease-fjor); }
+  :is(.side, .panel) .seg-thumb { transition-duration:var(--t-move); transition-timing-function:var(--ease-fjor); }
 
   .side :is(.bib-ny,.rom-ny,.bib-namnskjema,.bib-sporsmal,.vern-fane,.arkiv,.handover,.sem-fe-sporsmal) {
     animation: vis-rad var(--t-base) var(--ease-sti) backwards;
@@ -62,7 +61,7 @@
   .rapport-bygg .hake { align-items: center; }
   .rapport-bygg .hake input { flex-shrink: 0; }
   .dok-dialog select, #dok-tekst,
-  .side :is(input.input,textarea.input,select.input) { font-size: max(1rem, 16px); }
+  :is(.side, .panel) :is(input.input,textarea.input,select.input) { font-size: max(1rem, 16px); }
   .rapport-bygg .bk :is(textarea,select,input), .dok-sok-felt input {
     scroll-margin-block: calc(72px + env(safe-area-inset-top, 0px)) max(96px, 20dvh);
   }
@@ -74,8 +73,8 @@
 }
 /* No moving page, interrupted transition, initial hidden row or delay in reduced mode. */
 :root[data-motion="reduced"] :is(.side,.palett-bakgrunn,.slor),
-:root[data-motion="reduced"] .side * { animation:none !important; }
+:root[data-motion="reduced"] :is(.side *, .panel, .panel *) { animation:none !important; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion]) :is(.side,.palett-bakgrunn,.slor),
-  :root:not([data-motion]) .side * { animation:none !important; }
+  :root:not([data-motion]) :is(.side *, .panel, .panel *) { animation:none !important; }
 }

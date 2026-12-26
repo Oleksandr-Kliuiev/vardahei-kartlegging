@@ -1,9 +1,10 @@
-// «Sjekklister» under Innstillingar (2.30): the lists Vardahei starts a technical review from — one for a
+// «Sjekklister» (2.30; in «Skjema og lister» since 2.36): the lists Vardahei starts a technical review from — one for a
 // hotel, one for a shop, one for Microsoft 365, or none. A review takes a copy, so nothing here changes what
 // was looked at before.
 import { type FormEvent, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
+import { Bibliotek } from './bibliotek.js';
 import { useFormDraft } from './form-draft.js';
 import { Icon } from './icons.js';
 import { mayLeave } from './nav.js';
@@ -34,14 +35,22 @@ export function SjekklisterPage() {
   };
   const lists = query.data?.lists ?? [];
   return (
-    <>
+    <Bibliotek
+      current="/admin/surveys/sjekklister"
+      action={
+        <button type="button" className="btn primary" onClick={() => show('ny')}>
+          <Icon name="pluss" small />
+          Ny sjekkliste
+        </button>
+      }
+    >
+      <p className="under bib-ingress">
+        Punkta ein teknisk gjennomgang kan starte med. Lag så mange lister du treng. Ein gjennomgang
+        tek ein kopi, så det du endrar her, endrar ikkje dei som finst.
+      </p>
       <section className="kort" aria-labelledby="sl-tittel">
         <div className="kort-hovud">
           <h2 id="sl-tittel">Sjekklister ({lists.length})</h2>
-          <button type="button" className="btn primary" onClick={() => show('ny')}>
-            <Icon name="pluss" small />
-            Ny sjekkliste
-          </button>
         </div>
         <div className="kort-innhald">
           <ErrorMessage error={query.error ?? error} />
@@ -128,7 +137,7 @@ export function SjekklisterPage() {
           </ul>
         </div>
       </section>
-    </>
+    </Bibliotek>
   );
 }
 

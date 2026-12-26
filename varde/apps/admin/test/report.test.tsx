@@ -1,6 +1,5 @@
 // Client report in the admin (5.1): the A4 sheet shows hidden numbers as «–», the PDF button
-// needs the human check, a new language or client resets it, and the round card links to the
-// report only for a closed round with released snapshots. Eitt språk (2.29): the sheet speaks the
+// needs the human check, a new language or client resets it. Eitt språk (2.29): the sheet speaks the
 // portal's set of words in its language and gives points or not as «Kunden får» says, whatever the
 // person's own choice.
 import { act, useEffect, useState } from 'react';
@@ -10,7 +9,6 @@ import { RoundReports } from '../src/report-page.js';
 import type { Round } from '../src/models.js';
 import { ReportSheet, type ReportSprak } from '../src/report-sheet.js';
 import { type ClientReport, TEXTS } from '../src/report-texts.js';
-import { RoundClientCard } from '../src/round-client.js';
 import { button, mount, settle } from './support.js';
 
 const POENG: ReportSprak = { ordsett: 'handling', kunde: 'poeng' };
@@ -327,22 +325,15 @@ describe('Rapportar page', () => {
         window.addEventListener('popstate', pop);
         return () => window.removeEventListener('popstate', pop);
       }, []);
-      const rc = /\/rapportar\/([^/]+)$/.exec(path)?.[1];
+      const rc = /\/rapportar\/([^/]+)$/.exec(path)![1]!;
       return <RoundReports round={rounds[0] as Round} rc={rc} />;
     }
-    window.history.replaceState(null, '', '/admin/rounds/r/rapportar');
+    window.history.replaceState(null, '', '/admin/rounds/r/rapportar/rc-1');
     view = mount(<Page />, true);
     await settle();
     const [clientSelect, other] = [...view.div.querySelectorAll('select')];
     expect(other).toBeUndefined();
-    expect([...clientSelect!.options].map((o) => o.text)).toEqual(['Vel kunde', 'Syntetisk kunde']);
-    expect(fetcher.mock.calls.some(([p]) => p.includes('/report'))).toBe(false);
-    act(() => {
-      clientSelect!.value = 'rc-1';
-      clientSelect!.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await settle();
-    expect(window.location.pathname).toBe('/admin/rounds/r/rapportar/rc-1');
+    expect([...clientSelect!.options].map((o) => o.text)).toEqual(['Syntetisk kunde']);
     expect(fetcher).toHaveBeenCalledWith('/api/admin/round-clients/rc-1/report', expect.anything());
     expect(view.div.querySelector('.sjekk')?.textContent).toContain('Det viktigaste funnet');
     const save = button(view.div, 'Lagre som PDF');
@@ -425,26 +416,5 @@ describe('Rapportar page', () => {
     // The same as the person's own: nothing to explain.
     expect(note()).toBeUndefined();
     localStorage.removeItem('varde:sprak');
-  });
-});
-
-describe('round client card', () => {
-  const rc = {
-    id: 'rc-1',
-    client_id: 'c',
-    client: { name: 'Syntetisk kunde' },
-    status: 'closed',
-    deadline: null,
-    released: true,
-  };
-  it('links to the report only when the round is closed and released', () => {
-    view = mount(<RoundClientCard rc={rc} round="r" reportReady />, true);
-    const link = view.div.querySelector<HTMLAnchorElement>(
-      'a[href="/admin/rounds/r/rapportar/rc-1"]',
-    );
-    expect(link?.textContent).toBe('Rapport frå runden');
-    view.close();
-    view = mount(<RoundClientCard rc={rc} round="r" />, true);
-    expect(view.div.querySelector('a[href*="/rapportar"]')).toBeNull();
   });
 });

@@ -1,11 +1,11 @@
-// The rounds of «Samtalar» (10.11, variant B): a list of rounds, open first, and one round as a page with
-// «Kundar» (find a client by name, filter by state, the one thing to do next, a bin per conversation) and
-// «Innstillingar» (a name that can be corrected, the end of a tour, and the deletion of the round).
+// One round of conversations (10.11; laid out as a round of surveys since 2.36): «Kundar» (find a client by name,
+// filter by state, the one thing to do next, a bin per conversation), and at the top a name that can be corrected,
+// more clients, the end of the round and its deletion.
 // Closing deletes nothing, opening it again undoes it, and the page has to say so.
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SamtalarPage } from '../src/samtalar-page.js';
 import { SamtaleRundePage } from '../src/samtale-runde-page.js';
+import { Toasts } from '../src/shell.js';
 import { button, mount, settle } from './support.js';
 
 const counts = { planned: 1, in_progress: 0, done: 0, total: 1 };
@@ -91,7 +91,12 @@ afterEach(() => {
 });
 
 async function page(tab?: string) {
-  view = mount(<SamtaleRundePage id="r1" tab={tab} search="" />, true);
+  view = mount(
+    <Toasts>
+      <SamtaleRundePage id="r1" tab={tab} search="" />
+    </Toasts>,
+    true,
+  );
   // The page waits for several answers: one `settle()` is too short on a loaded machine.
   await vi.waitFor(async () => {
     await settle();
@@ -109,16 +114,18 @@ const names = (div: HTMLElement) =>
   [...div.querySelectorAll('.sm-rundliste .sm-rundnamn b')].map((b) => b.textContent);
 const search = (div: HTMLElement) => div.querySelector('input[type="search"]') as HTMLInputElement;
 
-it('lists the open rounds before the closed ones, each a link to its own page', async () => {
-  view = mount(<SamtalarPage />, true);
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+/** A press that lasts: a click on these buttons only says how they work. */
+async function hold(b: HTMLElement) {
+  act(() => {
+    b.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(1300);
+    await Promise.resolve();
+  });
   await settle();
-  const groups = [...view.div.querySelectorAll('section.rad-liste')];
-  expect(groups.map((g) => g.querySelector('h2')?.textContent)).toEqual(['Opne', 'Avslutta']);
-  expect(groups[0]!.textContent).toContain('Kartkegging');
-  expect(groups[0]!.textContent).toContain('0 av 1 fullførte');
-  expect(groups[1]!.textContent).toContain('Gamal runde');
-  expect(groups[0]!.querySelector('a')?.getAttribute('href')).toBe('/admin/samtalar/runde/r1');
-});
+}
 
 it('heads the page with the round, not with a chooser', async () => {
   const div = await page();
@@ -128,8 +135,8 @@ it('heads the page with the round, not with a chooser', async () => {
     await settle();
     expect(div.querySelector('.sidetittel p')?.textContent).toContain('27 spørsmål');
   });
-  const tabs = [...div.querySelectorAll('nav[aria-label="Samtalerunda"] a')];
-  expect(tabs.map((a) => a.textContent)).toEqual(['Kundar i runda', 'Oversikt', 'Innstillingar']);
+  const tabs = [...div.querySelectorAll('nav[aria-label="Runden"] a')];
+  expect(tabs.map((a) => a.textContent)).toEqual(['Kundar', 'Resultat']);
   expect(tabs[0]!.getAttribute('aria-current')).toBe('page');
 });
 
@@ -145,7 +152,7 @@ it('finds a client by name and filters by state, going on first', async () => {
   typeInto(search(div), 'aus');
   expect(names(div)).toEqual(['Austre Hotell']);
   typeInto(search(div), 'xyz');
-  expect(div.textContent).toContain('Ingen kundar i runda passar til «xyz».');
+  expect(div.textContent).toContain('Ingen kundar i runden passar til «xyz».');
   typeInto(search(div), '');
   act(() => button(div, 'Fullførte 1').click());
   expect(names(div)).toEqual(['Søre Tre']);
@@ -170,99 +177,95 @@ it('invites an open and empty round to add clients, and not a closed one', async
   div = await page();
   await vi.waitFor(async () => {
     await settle();
-    expect(div.textContent).toContain('Runda er avslutta, så du kan ikkje leggje til fleire.');
+    expect(div.textContent).toContain('Runden er avslutta, så du kan ikkje leggje til fleire.');
   });
   expect([...div.querySelectorAll('button')].some((b) => b.textContent === 'Legg til kundar')).toBe(
     false,
   );
 });
 
-it('corrects the name of the round under «Innstillingar»', async () => {
-  const div = await page('innstillingar');
-  const field = div.querySelector('input.input') as HTMLInputElement;
+it('corrects the name of the round where it stands', async () => {
+  const div = await page();
+  act(() => div.querySelector<HTMLButtonElement>('button[title="Endre namn"]')!.click());
+  const field = div.querySelector<HTMLInputElement>('.runde-namnskjema input')!;
   expect(field.value).toBe('Kartkegging');
+  expect(div.textContent).toContain('Kunden ser namnet i referatet.');
   typeInto(field, 'Kartlegging');
   act(() => button(div, 'Lagre namnet').click());
   await settle();
   expect(sent).toEqual([
     { url: '/api/admin/interview-rounds/r1/name', method: 'PUT', body: { name: 'Kartlegging' } },
   ]);
-  expect(div.textContent).toContain('Namnet er lagra.');
+  expect(div.querySelector('h1')?.textContent).toBe('Kartlegging');
 });
 
-it('closes the round, stops new conversations and opens it again', async () => {
-  let div = await page();
+it('closes the round after saying what is left, stops new conversations and opens it again', async () => {
+  const div = await page();
   expect(button(div, 'Start samtale').disabled).toBe(false);
-  view!.close();
-
-  div = await page('innstillingar');
-  expect(div.textContent).toContain('Runda blir ikkje sletta');
-  act(() => button(div, 'Avslutt runda').click());
+  act(() => button(div, 'Avslutt runden').click());
+  expect(dialog().textContent).toContain(
+    '1 av 1 samtale er ikkje fullført: 0 i gang, 1 ikkje starta.',
+  );
+  expect(dialog().textContent).toContain('Du kan opne runden att når som helst.');
+  expect(sent).toEqual([]);
+  act(() => {
+    dialog()
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await settle();
   await settle();
   expect(sent.at(-1)).toMatchObject({
     url: '/api/admin/interview-rounds/r1/close',
     method: 'POST',
   });
+  // The round says what it is now, and offers no new conversation and no more clients.
   expect(div.querySelector('.sidetittel .chip')?.textContent).toBe('Avslutta');
-  view!.close();
-
-  // The round that was closed says what it is now, and offers no new conversation.
-  div = await page();
-  expect(div.textContent).toContain('Runda er avslutta.');
+  expect(div.textContent).toContain('Runden er avslutta. Du kan ikkje starte nye samtalar');
   expect(button(div, 'Start samtale').disabled).toBe(true);
-  expect([...div.querySelectorAll('button')].some((b) => b.textContent === 'Legg til kundar')).toBe(
-    false,
-  );
-  view!.close();
-
-  div = await page('innstillingar');
-  act(() => button(div, 'Opne runda att').click());
+  expect(div.textContent).not.toContain('Legg til kundar');
+  act(() => button(div, 'Opne runden att').click());
+  await settle();
   await settle();
   expect(sent.at(-1)).toMatchObject({
     url: '/api/admin/interview-rounds/r1/reopen',
     method: 'POST',
   });
-  view!.close();
-  div = await page();
   expect(button(div, 'Start samtale').disabled).toBe(false);
 });
 
-it('offers to delete a round nobody has sat down in, and says so when it cannot', async () => {
+/** «…» → «Slett runden». */
+function askToDelete(div: HTMLElement) {
+  act(() => div.querySelector<HTMLButtonElement>('[aria-label="Meir om runden"]')!.click());
+  act(() => button(div, 'Slett runden').click());
+  return dialog();
+}
+
+it('deletes a round nobody has sat down in by a held press, and goes back to the list', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const div = await page('innstillingar');
-  expect(div.textContent).toContain('Ingen har sett seg ned i henne enno');
-  // «Slett runda» is a hold button: a click is not enough, the press has to last.
-  const hold = button(div, 'Slett runda');
+  const box = askToDelete(await page());
+  expect(box.textContent).toContain('Ingen har sett seg ned i runden enno');
   asked.length = 0;
-  act(() => {
-    hold.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-  });
-  await act(async () => {
-    vi.advanceTimersByTime(1300);
-    await Promise.resolve();
-  });
-  await settle();
+  await hold(button(box, 'Slett runden'));
   expect(sent.at(-1)).toMatchObject({ url: '/api/admin/interview-rounds/r1', method: 'DELETE' });
-  expect(window.location.pathname).toBe('/admin/samtalar');
+  expect(window.location.pathname + window.location.search).toBe('/admin/rounds?slag=samtalar');
   // Nothing asks the server for the round that is gone on the way back to the list.
   await settle();
   expect(asked).not.toContain('/api/admin/interview-rounds/r1');
   vi.useRealTimers();
 });
 
-it('deletes a round with written conversations too, by a held press that says what goes', async () => {
+it('says what goes when a round with written conversations is deleted', async () => {
   rounds = [
     {
       ...round('r1', 'Brukt', 'open'),
       counts: { planned: 1, in_progress: 1, done: 2, total: 4 },
     },
   ];
-  const div = await page('innstillingar');
-  expect(div.textContent).toContain('alle dei 4 samtalane i henne blir sletta for godt');
-  expect(div.textContent).toContain('2 fullførte og 1 i gang');
-  expect(div.textContent).toContain('avslutt runda i staden');
-  expect(div.textContent).not.toContain('Personvern');
-  expect(button(div, 'Slett runda')).toBeTruthy();
+  const text = askToDelete(await page()).textContent;
+  expect(text).toContain('alle dei 4 samtalane i han blir sletta for godt');
+  expect(text).toContain('2 fullførte og 1 i gang');
+  expect(text).toContain('avslutt runden i staden');
 });
 
 it('deletes a planned conversation from its row after one question', async () => {
@@ -272,10 +275,9 @@ it('deletes a planned conversation from its row after one question', async () =>
     'button[aria-label="Slett samtalen med Vestre Bygg"]',
   ) as HTMLButtonElement;
   act(() => bin.click());
-  const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain('Slett samtalen med Vestre Bygg?');
-  expect(dialog.textContent).toContain('ingenting skrive');
-  act(() => button(dialog as HTMLElement, 'Slett samtalen').click());
+  expect(dialog().textContent).toContain('Slett samtalen med Vestre Bygg?');
+  expect(dialog().textContent).toContain('ingenting skrive');
+  act(() => button(dialog(), 'Slett samtalen').click());
   await settle();
   expect(sent.at(-1)).toMatchObject({ url: '/api/admin/interviews/iv1', method: 'DELETE' });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -290,22 +292,13 @@ it('asks for a held press before a written conversation goes', async () => {
       div.querySelector('button[aria-label="Slett samtalen med Søre Tre"]') as HTMLButtonElement
     ).click(),
   );
-  const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-  expect(dialog.textContent).toContain('Samtalen er fullført.');
-  expect(dialog.textContent).toContain('Det kan ikkje angrast.');
-  const hold = button(dialog, 'Slett samtalen');
+  expect(dialog().textContent).toContain('Samtalen er fullført.');
+  expect(dialog().textContent).toContain('Det kan ikkje angrast.');
   // A click is not enough.
-  act(() => hold.click());
+  act(() => button(dialog(), 'Slett samtalen').click());
   await settle();
   expect(sent).toEqual([]);
-  act(() => {
-    hold.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-  });
-  await act(async () => {
-    vi.advanceTimersByTime(1300);
-    await Promise.resolve();
-  });
-  await settle();
+  await hold(button(dialog(), 'Slett samtalen'));
   expect(sent.at(-1)).toMatchObject({ url: '/api/admin/interviews/iv2', method: 'DELETE' });
   vi.useRealTimers();
 });

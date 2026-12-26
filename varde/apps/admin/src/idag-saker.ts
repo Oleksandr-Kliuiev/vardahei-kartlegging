@@ -24,7 +24,10 @@ export interface Ting {
 /** Work that is done in the panel over the page (arbeid.tsx), by what it is about; the panel reads the rest. */
 export type Job =
   | { type: 'message'; kind: 'invitation' | 'reminder'; rc: string; queue?: string[] }
-  | { type: 'deadline'; rc: string }
+  /** `any`: also one that is not over, or of a client that is not opened; `close`: to stop taking answers. */
+  | { type: 'deadline'; rc: string; any?: boolean; close?: boolean }
+  /** Everything about one client in its round. */
+  | { type: 'client'; rc: string }
   | { type: 'measure'; client: string; ids: string[] }
   | { type: 'report'; round: string; rc: string }
   | { type: 'start'; activities: string[] };
@@ -58,6 +61,12 @@ function deadlineTitle(deadline: string, d: number) {
   return `Fristen er ${d === 1 ? 'i morgon' : weekday(deadline)}`;
 }
 
+/** The table of a round, with the line of one client marked. */
+const lineOf = (r: Round, rc?: string) => `/admin/rounds/${r.id}/kundar${rc ? `?vald=${rc}` : ''}`;
+/** The report of one client, or the table with everybody's. */
+const reportOf = (r: Round, one: { id: string } | null) =>
+  one ? `/admin/rounds/${r.id}/rapportar/${one.id}` : lineOf(r);
+
 /** Everything that waits, in the order to do it: overdue and close deadlines first. */
 export function todos(input: {
   rounds: Round[];
@@ -90,14 +99,12 @@ export function todos(input: {
       const reminded = rc.reminder_sent_at ? new Date(rc.reminder_sent_at) : null;
       // Reminded this week: there is nothing more to do before the day itself.
       if (d >= 0 && reminded && (now - reminded.getTime()) / 86_400_000 <= DAYS_AHEAD) continue;
-      // Past the deadline there is nobody to remind: the client's card, where it is closed or moved.
-      const ask = d < 0 ? `vald=${rc.id}` : `kunde=${rc.id}${check ? '&tekst=invitasjon' : ''}`;
       const said = reminded ? ` Påminning sendt ${longDate(reminded)}.` : '';
       deadlines.push({
         d,
         t: {
           key: `frist:${rc.id}`,
-          to: `/admin/rounds/${r.id}/utsending?${ask}`,
+          to: lineOf(r, rc.id),
           nar: d < 0 ? 0 : 1,
           icon: 'flagg',
           who: rc.client.name,
@@ -124,7 +131,7 @@ export function todos(input: {
     )
       out.push({
         key: `avslutt:${r.id}`,
-        to: `/admin/rounds/${r.id}/utsending`,
+        to: lineOf(r),
         nar: 2,
         icon: 'flagg',
         who:
@@ -133,26 +140,25 @@ export function todos(input: {
             : kundar(r.round_clients.length),
         title: `«${r.name}» kan avsluttast`,
         text: 'Ingen kan svare lenger. Rapportane kjem når runden er avslutta.',
-        act: { word: 'Gå til runden', to: `/admin/rounds/${r.id}/utsending` },
+        act: { word: 'Gå til runden', to: lineOf(r) },
       });
   // The next step in an open round: a client still closed, an invitation nobody has answered or
   // marked as sent. Each invitation leads straight to the matching client.
   for (const r of input.rounds.filter((x) => x.status === 'open')) {
-    const to = (list: typeof r.round_clients, task: string) =>
-      `/admin/rounds/${r.id}/utsending?oppgave=${task}${list.length === 1 ? '&kunde=' + list[0]!.id : ''}`;
     const names = (list: typeof r.round_clients) =>
       list.length === 1 ? list[0]!.client.name : kundar(list.length);
     const shut = r.round_clients.filter((rc) => rc.status === 'draft');
+    const shutAt = lineOf(r, shut.length === 1 ? shut[0]!.id : undefined);
     if (shut.length)
       out.push({
         key: `uopna:${r.id}`,
-        to: to(shut, 'opne'),
+        to: shutAt,
         nar: 2,
         icon: 'flagg',
         who: names(shut),
         title: 'Ikkje opna for svar',
-        text: `«${r.name}» er open for dei andre. Opne under «Utsending», eller ta kunden ut av runden.`,
-        act: { word: 'Opne for svar', to: to(shut, 'opne') },
+        text: `«${r.name}» er open for dei andre. Opne for svar i runden, eller ta kunden ut av han.`,
+        act: { word: 'Opne for svar', to: shutAt },
       });
     const silent = r.round_clients.filter(
       (rc) => !addressed.has(rc.id) && uninvited(rc, input.progress.get(rc.id)?.responses_total),
@@ -160,7 +166,7 @@ export function todos(input: {
     for (const rc of silent)
       out.push({
         key: `invitasjon:${rc.id}`,
-        to: `/admin/rounds/${r.id}/utsending?kunde=${rc.id}&tekst=invitasjon`,
+        to: lineOf(r, rc.id),
         nar: 2,
         icon: 'send',
         who: rc.client.name,
@@ -192,20 +198,20 @@ export function todos(input: {
       const one = limited.length === 1 ? limited[0]! : null;
       out.push({
         key: `innsamling:${r.id}`,
-        to: `/admin/rounds/${r.id}/rapportar${one ? `/${one.id}` : ''}`,
+        to: reportOf(r, one),
         nar: 2,
         icon: 'varsel',
         who: one ? one.client.name : kundar(limited.length),
         title: 'For få svar til ei vurdering',
         text: `«${r.name}» er avslutta. Vurder om det trengst ei ny innsamling.`,
-        act: { word: 'Sjå arket', to: `/admin/rounds/${r.id}/rapportar${one ? `/${one.id}` : ''}` },
+        act: { word: one ? 'Sjå arket' : 'Gå til runden', to: reportOf(r, one) },
       });
     }
     if (!ready.length) continue;
     const one = ready.length === 1 ? ready[0]! : null;
     out.push({
       key: `rapport:${r.id}`,
-      to: `/admin/rounds/${r.id}/rapportar${one ? `/${one.id}` : ''}`,
+      to: reportOf(r, one),
       nar: 2,
       icon: 'dok',
       who: one ? one.client.name : kundar(ready.length),
@@ -228,14 +234,14 @@ export function todos(input: {
   for (const r of input.rounds.filter((x) => x.status === 'draft'))
     out.push({
       key: `runde:${r.id}`,
-      to: `/admin/rounds/${r.id}/utsending`,
+      to: lineOf(r),
       nar: 2,
       icon: 'flagg',
       title: `«${r.name}» er ikkje opna enno`,
       text: r.round_clients.length
         ? `${kundar(r.round_clients.length)} er med. Opne for svar når invitasjonen er klar.`
         : 'Legg til kundar og opne for svar.',
-      act: { word: 'Gå til runden', to: `/admin/rounds/${r.id}/utsending` },
+      act: { word: 'Gå til runden', to: lineOf(r) },
     });
   if (input.contacts > 0)
     out.push({

@@ -162,13 +162,15 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
   // The same facts everywhere: what was done without being planned, every client's plans, and «I dag».
   await page.goto(`/admin/clients/${id}`);
   await expect(setup).toContainText('Teknisk gjennomgang · 15. des. 2026');
-  await menu(page, 'Tiltak');
-  await expect(page.getByRole('region', { name: /Kundar med plan/ })).toContainText(name);
+  await page.goto('/admin/tiltak');
+  await expect(page).toHaveURL(/\/admin\?vis=kjem$/);
+  await expect(page.getByRole('link', { name: new RegExp(`${name} · Statusmøte`) })).toBeVisible();
   await menu(page, 'I dag');
   await expect(page.getByText(new RegExp(`${name} · Statusmøte`))).toBeVisible();
 
   // The list is there for the next client, and can be changed.
   await page.goto('/admin/settings/sjekklister');
+  await expect(page).toHaveURL(/\/admin\/surveys\/sjekklister$/);
   await expect(page.getByRole('listitem').filter({ hasText: `Hotell ${name}` })).toContainText(
     '3 punkt',
   );

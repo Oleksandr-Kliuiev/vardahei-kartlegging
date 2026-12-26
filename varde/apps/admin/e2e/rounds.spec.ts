@@ -1,50 +1,68 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { login, menu, openRound, state } from './support.js';
+import { clientPanel, clientRow, login, openRound, startRound, state, unfold } from './support.js';
 
+const NAME = 'Syntetisk admin kunde';
+
+/** One client more in the round on the screen, not opened yet. */
+async function add(page: Page, client: string) {
+  await page.getByRole('button', { name: 'Legg til kunde', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Legg til kunde i runden' });
+  await panel.getByRole('combobox', { name: 'Kunde' }).selectOption(client);
+  await panel.getByLabel('Frist for svar').fill('2099-06-01');
+  await panel.getByRole('button', { name: 'Legg til kunden' }).click();
+  await expect(panel).toBeHidden();
+}
 /** A round without clients from the wizard (2.17), then one client added on its own page. */
 async function newRound(page: Page) {
   await login(page);
   const fixture = await state(page),
     name = `${fixture.mark}-${randomUUID()}`;
-  await menu(page, 'Rundar');
-  await page.getByRole('button', { name: 'Start ein runde', exact: true }).click();
+  await startRound(page);
   await page.getByLabel('Namn på den nye runden').fill(name);
   await page.getByLabel('Versjon for den nye runden').selectOption(fixture.version);
   await page.getByRole('button', { name: 'Opprett runden utan kundar' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  const round = page.getByRole('region', { name: 'Kundar i runden', exact: true });
-  await round.getByLabel('Kunde', { exact: true }).selectOption(fixture.client);
-  await round.getByLabel('Frist', { exact: true }).fill('2099-06-01');
-  await round.getByRole('button', { name: 'Legg til kunde' }).click();
-  const client = round.getByRole('article', { name: 'Syntetisk admin kunde' });
-  await expect(client.getByText('Ikkje opna', { exact: true })).toBeVisible();
-  return { fixture, round, client, name };
+  await add(page, fixture.client);
+  const row = clientRow(page, NAME);
+  await expect(row).toContainText('Ikkje opna');
+  return { fixture, row, name };
 }
-test('create from published version, add client, open → journal entry', async ({ page }) => {
-  const { client } = await newRound(page);
-  await client.getByRole('button', { name: 'Opne', exact: true }).click();
-  await expect(client.getByText('Open', { exact: true })).toBeVisible();
+async function open(page: Page) {
+  await clientRow(page, NAME)
+    .getByRole('button', { name: `Opne for svar: ${NAME}` })
+    .click();
+  await expect(page.getByText(`${NAME} er open for svar.`)).toBeVisible();
+}
+test('create from published version, add client, open → journal entry, and the invitation is next', async ({
+  page,
+}) => {
+  const { row } = await newRound(page);
+  await open(page);
+  await unfold(page, 'Hendingar i runden');
   await expect(page.locator('.logg')).toContainText('Kunde opna for svar');
-  await client.getByRole('button', { name: 'Hent invitasjon' }).click();
-  await expect(client.getByLabel('Tekst til tilsette')).toHaveValue(/Hei alle!/);
-  await expect(client.getByRole('link', { name: 'Plakat med QR-kode' })).toHaveAttribute(
+  // What to do next stands on the line: nobody has got the invitation yet.
+  await row.getByRole('button', { name: `Invitasjon: ${NAME}` }).click();
+  const text = page.getByRole('dialog', { name: `Invitasjon til ${NAME}` });
+  await expect(text.getByRole('textbox', { name: 'Tekst', exact: true })).toHaveValue(/Hei alle!/);
+  await text.getByRole('button', { name: /^Lenkja åleine/ }).click();
+  const panel = page.getByRole('dialog', { name: NAME, exact: true });
+  await expect(panel.getByRole('link', { name: 'Plakat med QR-kode på nynorsk' })).toHaveAttribute(
     'target',
     '_blank',
   );
 });
 test('Steng from UI → audit and runner avslutta', async ({ page, context }) => {
-  const { client } = await newRound(page);
-  await client.getByRole('button', { name: 'Opne', exact: true }).click();
-  await expect(client.getByRole('button', { name: 'Hent invitasjon' })).toBeVisible();
-  await client.getByRole('button', { name: 'Hent invitasjon' }).click();
-  const link = await client.getByLabel('Lenkje til kartlegginga').inputValue();
-  await client.getByRole('button', { name: 'Steng for svar', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Steng for svar', exact: true })
-    .click();
-  await expect(client.getByText('Stengd for svar', { exact: true })).toBeVisible();
+  const { row } = await newRound(page);
+  await open(page);
+  const panel = await clientPanel(page, NAME);
+  const link = await panel.getByLabel('Lenkje til kartlegginga').inputValue();
+  await panel.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  const choice = page.getByRole('dialog', { name: `Frist for ${NAME}` });
+  await expect(choice.getByRole('radio', { name: /^Steng for svar/ })).toBeChecked();
+  await choice.getByRole('button', { name: 'Steng for svar', exact: true }).click();
+  await expect(row).toContainText('Stengd');
+  await unfold(page, 'Hendingar i runden');
   await expect(page.locator('.logg')).toContainText('Kunde stengd');
   const runner = await context.newPage();
   await runner.goto(link);
@@ -55,26 +73,31 @@ test('Ny lenkje requires confirmation → audit, old link replaced, new link wor
   page,
   context,
 }) => {
-  const { client } = await newRound(page);
-  await client.getByRole('button', { name: 'Opne', exact: true }).click();
-  await expect(client.getByRole('button', { name: 'Hent invitasjon' })).toBeVisible();
-  await client.getByRole('button', { name: 'Hent invitasjon' }).click();
-  const linkField = client.getByLabel('Lenkje til kartlegginga');
-  const oldLink = await linkField.inputValue();
+  await newRound(page);
+  await open(page);
+  const panel = await clientPanel(page, NAME);
+  const field = panel.getByLabel('Lenkje til kartlegginga');
+  await expect(field).toHaveValue(/\/r\?c=/);
+  const old = await field.inputValue();
   const calls: string[] = [];
   page.on('request', (r) => {
     if (r.url().endsWith('/reissue')) calls.push(r.url());
   });
-  await client.getByRole('button', { name: 'Ny lenkje', exact: true }).click();
+  await panel.getByRole('button', { name: 'Lag ny lenkje', exact: true }).click();
+  const question = panel.getByRole('group', { name: 'Lag ny lenkje' });
+  await expect(question).toContainText('Den gamle lenkja sluttar å verke');
   expect(calls).toHaveLength(0);
-  await client.getByRole('button', { name: 'Gamle lenkjer sluttar å verke. Stadfest' }).click();
-  await expect(linkField).not.toHaveValue(oldLink);
+  await question.getByRole('button', { name: 'Lag ny lenkje' }).click();
+  await expect(field).not.toHaveValue(old);
   expect(calls).toHaveLength(1);
+  const link = await field.inputValue();
+  await page.keyboard.press('Escape');
+  await unfold(page, 'Hendingar i runden');
   await expect(page.locator('.logg')).toContainText('Ny lenkje laga');
   const runner = await context.newPage();
-  await runner.goto(oldLink);
+  await runner.goto(old);
   await expect(runner.locator('body')).toContainText('Lenkja er bytt ut');
-  await runner.goto(await linkField.inputValue());
+  await runner.goto(link);
   await expect(runner.locator('body')).not.toContainText('Lenkja er bytt ut');
   await expect(runner.getByRole('button', { name: /Start/ }).first()).toBeVisible();
   await runner.close();
@@ -83,9 +106,9 @@ test('the client page edits no head count, a new round client shows none, deadli
   page,
   context,
 }) => {
-  const { client, fixture, name } = await newRound(page);
+  const { fixture, name } = await newRound(page);
   // No head count anywhere (01.12): not on the client, not on a round client.
-  await expect(client).not.toContainText('tilsette i denne runden');
+  await expect(page.locator('main')).not.toContainText('tilsette i denne runden');
   await page.goto(`/admin/clients/${fixture.client}`);
   await page.getByRole('button', { name: 'Meir om kunden' }).click();
   await page.getByRole('button', { name: 'Endre kunden' }).click();
@@ -106,60 +129,68 @@ test('the client page edits no head count, a new round client shows none, deadli
   await page.getByRole('button', { name: 'Lagre kunde', exact: true }).click();
   await edited;
   await expect(page.locator('.rom-topp')).not.toContainText('tilsette');
-  await openRound(page, name, 'Utsending');
-  const first = page.getByRole('article', { name: 'Syntetisk admin kunde' });
+  // The same client in another round has a line of its own there.
+  await startRound(page);
   const other = `${fixture.mark}-${randomUUID()}`;
-  await menu(page, 'Rundar');
-  await page.getByRole('button', { name: 'Start ein runde', exact: true }).click();
   await page.getByLabel('Namn på den nye runden').fill(other);
   await page.getByLabel('Versjon for den nye runden').selectOption(fixture.version);
   await page.getByRole('button', { name: 'Opprett runden utan kundar' }).click();
-  const next = page.getByRole('region', { name: 'Kundar i runden', exact: true });
   await expect(page.getByRole('heading', { name: other, level: 1 })).toBeVisible();
-  await next.getByLabel('Kunde', { exact: true }).selectOption(fixture.client);
-  await next.getByLabel('Frist', { exact: true }).fill('2099-06-01');
-  await next.getByRole('button', { name: 'Legg til kunde' }).click();
-  await expect(next.getByRole('article', { name: 'Syntetisk admin kunde' })).toBeVisible();
-  await expect(next).not.toContainText('tilsette i denne runden');
-  await openRound(page, name, 'Utsending');
-  await first.getByRole('button', { name: 'Opne', exact: true }).click();
-  await first.getByLabel('Frist for Syntetisk admin kunde').fill('2099-07-01');
-  // A date that is only typed is not a deadline: the card says so, and leaving asks first.
-  await expect(first.getByText('Ikkje lagra enno. Gjeldande frist: 1. juni 2099.')).toBeVisible();
-  page.once('dialog', (d) => void d.dismiss());
-  await menu(page, 'Kundar');
-  await expect(first.getByLabel('Frist for Syntetisk admin kunde')).toHaveValue('2099-07-01');
-  await first.getByRole('button', { name: 'Lagre fristen' }).click();
-  await expect(page.getByText('Ny frist for Syntetisk admin kunde: 1. juli 2099.')).toBeVisible();
+  await add(page, fixture.client);
+  await expect(clientRow(page, NAME)).toBeVisible();
+
+  await openRound(page, name);
+  await open(page);
+  let panel = await clientPanel(page, NAME);
+  await panel.getByRole('button', { name: 'Endre fristen' }).click();
+  const deadline = page.getByRole('dialog', { name: `Frist for ${NAME}` });
+  await deadline.getByRole('radio', { name: /^Vel ein annan dag/ }).check();
+  await deadline.getByLabel('Ny frist').fill('2099-07-01');
+  await deadline.getByRole('button', { name: 'Flytt fristen' }).click();
+  await expect(page.getByText(`Ny frist for ${NAME}: onsdag 1. juli 2099.`)).toBeVisible();
+  await expect(clientRow(page, NAME)).toContainText('1. juli 2099');
+  await unfold(page, 'Hendingar i runden');
   await expect(page.locator('.logg')).toContainText('Frist endra');
-  await first.getByRole('button', { name: 'Hent invitasjon' }).click();
-  await first.getByRole('button', { name: 'English', exact: true }).click();
-  await expect(first.getByLabel('Tekst til tilsette')).toHaveValue(/Hi everyone,/);
+
+  await clientRow(page, NAME)
+    .getByRole('button', { name: `Invitasjon: ${NAME}` })
+    .click();
+  const text = page.getByRole('dialog', { name: `Invitasjon til ${NAME}` });
+  await text.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(text.getByRole('textbox', { name: 'Tekst', exact: true })).toHaveValue(
+    /Hi everyone,/,
+  );
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await first.getByRole('button', { name: 'Kopier tekst' }).click();
+  await text.getByRole('button', { name: 'Kopier teksten' }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toMatch(/Hi everyone,/);
-  await first.getByRole('button', { name: 'Kopier lenkje' }).click();
+  await page.keyboard.press('Escape');
+  panel = await clientPanel(page, NAME);
+  await panel.getByRole('button', { name: 'Kopier lenkja' }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe(await first.getByLabel('Lenkje til kartlegginga').inputValue());
+    .toBe(await panel.getByLabel('Lenkje til kartlegginga').inputValue());
   const popup = context.waitForEvent('page');
-  await first.getByRole('link', { name: 'Plakat med QR-kode' }).click();
+  await panel.getByRole('link', { name: 'Plakat med QR-kode på engelsk' }).click();
   const poster = await popup;
-  await expect(poster.locator('body')).toContainText('Syntetisk admin kunde');
+  await expect(poster.locator('body')).toContainText(NAME);
   await poster.close();
-  await expect(first).toBeVisible();
+  await expect(panel).toBeVisible();
 });
 test('closing a whole round needs a 1.2 s hold; a short press only explains', async ({ page }) => {
-  const { round, client } = await newRound(page);
-  await client.getByRole('button', { name: 'Opne', exact: true }).click();
-  await expect(client.getByText('Open', { exact: true })).toBeVisible();
-  const close = round.getByRole('button', { name: 'Avslutt heile runden' });
+  await newRound(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Avslutt runden', exact: true }).click();
+  const box = page.getByRole('dialog', { name: /^Avslutt «/ });
+  await expect(box).toContainText('Du kan ikkje opne runden att.');
+  const close = box.getByRole('button', { name: 'Avslutt runden' });
   await close.click();
-  await expect(round.getByRole('status')).toContainText('Hald inne knappen');
+  await expect(box.getByRole('status')).toContainText('Hald inne knappen');
   await page.waitForTimeout(1500);
-  await expect(page.locator('.rom-topp')).toContainText('Open');
+  await expect(box).toBeVisible();
   await close.click({ delay: 1400 });
+  await expect(box).toBeHidden();
   await expect(page.locator('.rom-topp')).toContainText('Avslutta');
+  await expect(page.getByRole('columnheader', { name: 'Rapport' })).toBeVisible();
 });
