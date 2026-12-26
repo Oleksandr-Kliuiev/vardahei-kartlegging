@@ -595,3 +595,12 @@
 ## Новые тексты на нюношке, ждут вычитки
 
 Меню ответов и дополнения вопроса (`verkstad-svar.tsx`, `verkstad-tillegg.tsx`, `verkstad-skala.tsx`), условия словами (`verkstad-vilkar.ts`, `verkstad-vilkar-felt.tsx`), находка у вопроса (`verkstad-funn.tsx`), советы (`verkstad-raad.tsx`), «Vel fleire» и секции (`verkstad-sti.tsx`, `verkstad-struktur.ts`), вставка текста (`verkstad-lim.ts`, `verkstad-bank.tsx`), предупреждения перед публикацией (`verkstad-merknader.ts`, `verkstad-publiser.tsx`, `schema-message.ts`), сообщение о старом переводе (`verkstad-omskrive.ts`).
+
+# Выкатка 26.12
+
+- По слову Oleksandr («да и деплой на VPS»): PR [#24](https://github.com/Oleksandr-Kliuiev/vardahei-kartlegging/pull/24), `main` = `3553446b04cf`, прежняя версия `38f0aa6e8763`. GitHub Actions [51920530304](https://github.com/Oleksandr-Kliuiev/vardahei-kartlegging/actions/runs/51920530304): check, integration, e2e, image, secrets — зелёные. Первый прогон упал на линтере: в тесте схемы две неиспользованные переменные.
+- До выкатки — репетиция на копии рабочей базы в отдельном временном контейнере на том же сервере: три миграции вперёд, назад и снова вперёд, числа строк те же; новый код прочитал всех клиентов, раунды и версии опросников (281 чтение, ошибок нет). Контейнер и копия удалены.
+- После: `/health`, `/health/ready`, `/health/retention` — 200, ошибок в логе нет, строк столько же. В портале открыты «I dag», «Kundar», клиент, «Til kunden», «Rundar», мастерская.
+- Откат: `bash infra/ops/rollback.sh 38f0aa6e8763 20261224160000_survey_findings 20261224100000_report_periods 20261223120000_tech_review_and_plan`. Он удаляет осмотры, планы и сохранённые отчёты, сделанные после выкатки; перед ним закрыть раунды опросников с находками.
+- Отступление от runbook: имя образа `atlas-db-1` прочитано через `docker inspect` (один раз, только `Config.Image`), что `infra/README.md` запрещает.
+
