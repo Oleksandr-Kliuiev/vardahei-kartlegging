@@ -604,3 +604,10 @@
 - Откат: `bash infra/ops/rollback.sh 38f0aa6e8763 20261224160000_survey_findings 20261224100000_report_periods 20261223120000_tech_review_and_plan`. Он удаляет осмотры, планы и сохранённые отчёты, сделанные после выкатки; перед ним закрыть раунды опросников с находками.
 - Отступление от runbook: имя образа `atlas-db-1` прочитано через `docker inspect` (один раз, только `Config.Image`), что `infra/README.md` запрещает.
 
+# Выкатка 26.12, вторая: пакеты и отступ
+
+- По слову Oleksandr («Да, выложить»): PR [#25](https://github.com/Oleksandr-Kliuiev/vardahei-kartlegging/pull/25), `main` = `f0210545065d`, прежняя версия `3553446b04cf`. GitHub Actions [51931333926](https://github.com/Oleksandr-Kliuiev/vardahei-kartlegging/actions/runs/51931333926): все шесть заданий зелёные.
+- Что внутри: vite 8.3.8, cron-parser 5.10.7 для pg-boss (через `patches/pg-boss@10.4.2.patch`), semver 7.8.6 и 6.3.2; кнопка «Planlegg for fleire kundar» отстоит от карточки на 22 px. Предупреждения Dependabot 25–30 закрыты, открытых нет. `parse5` (только тесты) ждёт новой major-версии jsdom.
+- Разбор расписаний старым и новым cron-parser сравнён на 3384 случаях, расхождений нет. На сервере очередь задач поднялась: пока расписания `0 * * * *` и `0 3 * * *` не разобраны, `/health/ready` отвечает 503, а он отвечает 200. Сами ночные задачи новой версии ещё не наблюдались.
+- После: `/health`, `/health/ready`, `/health/retention` — 200, ошибок в логе нет. В портале открыты «Kva som kjem» (отступ измерен: 22 px), «Kundar», «Rundar», «Skjema og lister» и предпросмотр анкеты.
+- Миграций нет. Откат: `bash infra/ops/rollback.sh 3553446b04cf`.
