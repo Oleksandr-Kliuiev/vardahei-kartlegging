@@ -1,11 +1,10 @@
-// The client page (2.17): the contacts load only on request and leave with «Skjul»; the findings
-// open on the newest round that has any, each with its follow-up — open, taken up at a seminar
-// (with a link to it) or done — and a change goes to the saved finding; an open round has no
-// follow-up yet.
+// «Status» on the client page (2.34): what waits, how the client stands, what was found, how far the plan is,
+// what is planned and done, and what matters most; and the contacts (2.17), which load only on request and
+// leave with «Skjul».
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { KundePage } from '../src/kunde-page.js';
-import { statusBody, type FindingFollowUp } from '../src/kunde-funn.js';
+import type { FindingRow } from '../src/funnliste-models.js';
 import { button, mount, settle } from './support.js';
 
 const C = 'c1';
@@ -35,100 +34,145 @@ const round = (id: string, name: string, status = 'closed') => ({
   closed_at: status === 'closed' ? '2026-10-16T10:00:00.000Z' : null,
   round_clients: [{ ...rc, id: `rc-${id}`, status }],
 });
-const finding = (key: string, tal: string, text: string) => ({
+const finding = (key: string, over: Partial<FindingRow> = {}): FindingRow => ({
   key,
-  n: 10,
-  count: 4,
-  share: 0.4,
-  level: 'high',
-  text,
-  action: 'Gjer noko med det.',
-  severity: 'risk',
-  tal,
+  kind: 'finding',
+  ref: { finding: key },
+  level: 'kritisk',
+  opportunity: false,
+  title: `Funn ${key}`,
+  advice: 'Gjer noko med det.',
+  place: '',
+  detail: '',
+  source: { id: 'r2', name: 'Runde 2', day: '2026-10-16T10:00:00.000Z' },
+  highlight: null,
+  in_report: false,
+  plan: null,
+  saved: null,
+  due_on: '2027-01-23',
+  ...over,
 });
-const dashboard = (findings: unknown[]) => ({
-  template: 'tryggleik',
-  mode: 'initials',
-  source: 'released',
-  roles: [],
-  suppression_note: '',
-  findings,
-  zones: null,
-  questions: [],
+const scored = {
+  id: 'r2',
+  name: 'Runde 2',
+  closed: '2026-10-16T10:00:00.000Z',
+  respondents: 14,
+  zone: { mean: 1.42, zone: 1, critical: 0.37 },
+  change: { before: 1.71, now: 1.42, round: 'Vår 2026' },
+  hidden_themes: 0,
+  hidden_groups: [],
+};
+// A survey about AI has no score: the latest one that has says how the client stands.
+const unscored = {
+  ...scored,
+  id: 'ki',
+  name: 'KI 2026-10-12',
+  zone: { mean: null, zone: null, critical: null },
+  change: null,
+};
+const progress = { total: 0, done: 0, doing: 0, open: 0, overdue: 0 };
+const activity = (over: object = {}) => ({
+  id: 'a1',
+  kind: 'anna',
+  title: 'Øving på dataangrep',
+  template: null,
+  every_months: 12,
+  next_on: null,
+  last_on: null,
+  paused: false,
+  last: null,
+  by_hand: false,
+  next: '2026-10-20',
+  state: 'late',
+  note: '',
+  version: '2026-10-20T10:00:00.000Z',
+  ...over,
 });
-const follow: FindingFollowUp[] = [
-  {
-    id: 'f-12',
-    round: 'r2',
-    rule_key: 'tryggleik.f12',
-    status: 'in_seminar',
-    seminar: { id: 's1', topic: seminar.topic_nn, starts_at: seminar.starts_at },
-    changed_by: 'Syntetisk admin',
-    changed_at: '2026-10-17T12:00:00.000Z',
-  },
-  {
-    id: 'f-14',
-    round: 'r2',
-    rule_key: 'tryggleik.f14',
-    status: 'open',
-    seminar: null,
-    changed_by: null,
-    changed_at: null,
-  },
-];
-let extra: FindingFollowUp[] = [];
+let rows: FindingRow[] = [];
+let activities: object[] = [];
+let plan: object = { plan: {}, progress, actions: [], candidates: [] };
+let sprak: object = {};
+let broken = '';
+let waits: object[] = [];
 let rounds = [round('ki', 'KI 2026-10-12'), round('r2', 'Runde 2')];
 let counted = { total: 2, review: 1 };
+const contacts = {
+  rows: [
+    {
+      id: 'k1',
+      name: 'ZZ Kari Syntetisk',
+      email: 'kari@example.test',
+      role: 'dagleg leiar',
+      invite: true,
+      last_confirmed_at: '2026-10-16T10:00:00.000Z',
+      review: false,
+      seminars: [{ id: 's1', topic: seminar.topic_nn, starts_at: seminar.starts_at }],
+    },
+    {
+      id: 'k2',
+      name: 'ZZ Ola Syntetisk',
+      email: 'ola@example.test',
+      role: null,
+      invite: false,
+      last_confirmed_at: '2025-09-01T10:00:00.000Z',
+      review: true,
+      seminars: [],
+    },
+  ],
+};
 const fetcher = vi.fn((path: string, init?: RequestInit) => {
   void init;
-  const body =
-    path === '/api/admin/clients'
-      ? [{ id: C, name: 'Daco', slug: 'daco', tags: [], archived_at: null }]
-      : path === '/api/admin/rounds'
-        ? rounds
-        : path === '/api/admin/seminars'
-          ? { seminars: [seminar], contacts_to_review: 1 }
-          : path.startsWith('/api/admin/dashboard?round=ki')
-            ? dashboard([])
-            : path.startsWith('/api/admin/dashboard?round=')
-              ? dashboard([
-                  finding('tryggleik.f12', '4 av 10', 'veit ikkje kvar dei skal melde frå'),
-                  finding('tryggleik.f14', '3 av 10', 'brukar ikkje MFA'),
-                ])
-              : path === `/api/admin/clients/${C}/contacts/count`
-                ? counted
-                : path === `/api/admin/clients/${C}/contacts`
-                  ? {
-                      rows: [
-                        {
-                          id: 'k1',
-                          name: 'ZZ Kari Syntetisk',
-                          email: 'kari@example.test',
-                          role: 'dagleg leiar',
-                          invite: true,
-                          last_confirmed_at: '2026-10-16T10:00:00.000Z',
-                          review: false,
-                          seminars: [
-                            { id: 's1', topic: seminar.topic_nn, starts_at: seminar.starts_at },
-                          ],
-                        },
-                        {
-                          id: 'k2',
-                          name: 'ZZ Ola Syntetisk',
-                          email: 'ola@example.test',
-                          role: null,
-                          invite: false,
-                          last_confirmed_at: '2025-09-01T10:00:00.000Z',
-                          review: true,
-                          seminars: [],
-                        },
-                      ],
-                    }
-                  : path === `/api/admin/clients/${C}/interviews`
-                    ? []
-                    : path === `/api/admin/clients/${C}/finding-status`
-                      ? { rows: [...follow, ...extra] }
-                      : { ok: true };
+  if (broken && path.includes(broken))
+    return Promise.resolve(
+      new Response(JSON.stringify({ message: 'Kan ikkje lesast no.' }), { status: 400 }),
+    );
+  const reads: Record<string, unknown> = {
+    '/api/admin/clients': [{ id: C, name: 'Daco', slug: 'daco', tags: [], archived_at: null }],
+    '/api/admin/rounds': rounds,
+    '/api/admin/seminars': { seminars: [seminar], contacts_to_review: 1 },
+    '/api/admin/sprak': sprak,
+    '/api/admin/clients/work/pending': waits,
+    '/api/admin/activities': activities.map((a) => ({ ...a, client: { id: C, name: 'Daco' } })),
+    '/api/admin/plans': { today: '2026-10-22', clients: [] },
+    [`/api/admin/clients/${C}/activities`]: { activities, other: [] },
+    [`/api/admin/clients/${C}/plan`]: plan,
+    [`/api/admin/clients/${C}/tech`]: [],
+    [`/api/admin/clients/${C}/report`]: {
+      report: {
+        id: 'r',
+        sections: { funn: true, bra: true },
+        exported: { by: 'A', at: '2026-10-20T10:00:00.000Z' },
+        version: 1,
+        sent: null,
+      },
+      items: [
+        {
+          highlight: 'h',
+          included: true,
+          available: true,
+          level: 'kritisk',
+          comment: 'Les dette.',
+          status: 'godkjend',
+        },
+      ],
+    },
+    [`/api/admin/clients/${C}/interviews`]: [],
+    [`/api/admin/clients/${C}/contacts/count`]: counted,
+    [`/api/admin/clients/${C}/contacts`]: contacts,
+    [`/api/admin/clients/${C}/findings`]: {
+      client: { id: C, name: 'Daco' },
+      k: 3,
+      rounds: [unscored, scored],
+      round_pending: null,
+      interview: null,
+      interview_pending: null,
+      documents: 0,
+      rows,
+    },
+  };
+  const body = path.startsWith('/api/admin/dashboard?')
+    ? { zones: path.includes('round=r2') ? { mean: 1.42, critical: 0.37, zone: 1, n: 14 } : null }
+    : (reads[path] ?? {});
   return Promise.resolve(new Response(JSON.stringify(body)));
 });
 let view: ReturnType<typeof mount> | undefined;
@@ -142,18 +186,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
   rounds = [round('ki', 'KI 2026-10-12'), round('r2', 'Runde 2')];
   counted = { total: 2, review: 1 };
-  extra = [];
+  rows = [];
+  activities = [];
+  plan = { plan: {}, progress, actions: [], candidates: [] };
+  sprak = {};
+  broken = '';
+  waits = [];
+  localStorage.clear();
 });
 const calls = (match: string) => fetcher.mock.calls.filter(([p]) => p === match);
 const region = (name: string) =>
   [...view!.div.querySelectorAll('section')].find(
     (s) => s.querySelector('h2')?.textContent === name,
   )!;
-const choose = (select: HTMLSelectElement, value: string) =>
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
 async function open() {
   view = mount(<KundePage id={C} />, true);
   for (let i = 0; i < 4; i++) await settle();
@@ -228,159 +273,103 @@ describe('the client page: contacts (2.17)', () => {
   });
 });
 
-describe('the client page: follow-up of the findings (2.17)', () => {
-  it('opens on the newest round with findings; each finding has its status and the seminar link', async () => {
-    await open();
-    const card = region('Funn');
-    const select = card.querySelector<HTMLSelectElement>(
-      'select[aria-label="Vis funn frå runde"]',
-    )!;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      'KI 2026-10-12 · ingen funn',
-      'Runde 2 · 2 funn',
-    ]);
-    expect(select.value).toBe('r2');
-    const items = [...card.querySelectorAll<HTMLElement>('.funn li')];
-    expect(items.map((li) => li.querySelector('.chip')?.textContent)).toEqual([
-      'I seminar',
-      'Open',
-    ]);
-    const link = items[0]!.querySelector<HTMLAnchorElement>('.oppfolging a')!;
-    expect(link.getAttribute('href')).toBe('/admin/seminars/s1');
-    expect(link.textContent).toBe('Phishing og falske fakturaer · 12.11.2026');
-    expect(items[0]!.textContent).toContain('Endra av Syntetisk admin 17.10.2026');
-    expect(items[1]!.textContent).not.toContain('Endra av');
-    choose(select, 'ki');
-    expect(card.textContent).toContain('Ingen tydelege funn i denne runden.');
-  });
+const card = (name: string) =>
+  [...view!.div.querySelectorAll<HTMLElement>('.status-kort > div')].find(
+    (d) => d.querySelector('h2')?.textContent === name,
+  )!;
+const waiting = () =>
+  [...view!.div.querySelectorAll<HTMLAnchorElement>('.ting-kort a.ting')].map((a) => [
+    a.querySelector('b')?.textContent?.trim(),
+    a.getAttribute('href'),
+  ]);
 
-  it('a change goes to the saved finding; the choice lists the client’s seminars', async () => {
-    await open();
-    const item = [...region('Funn').querySelectorAll<HTMLElement>('.funn li')][1]!;
-    expect(
-      item.querySelector('button[aria-label="Endre status for funnet: 3 av 10 brukar ikkje MFA"]'),
-    ).not.toBeNull();
-    act(() => {
-      button(item, 'Endre status').click();
-    });
-    await settle();
-    const select = item.querySelector<HTMLSelectElement>('select')!;
-    expect(select.getAttribute('aria-label')).toBe('Status for funnet: 3 av 10 brukar ikkje MFA');
-    expect(document.activeElement).toBe(select);
-    expect(item.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
-      'Ny status for funnet: 3 av 10 brukar ikkje MFA',
-    );
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      'Open',
-      'I seminar: Phishing og falske fakturaer (12.11.2026)',
-      'Ferdig',
-    ]);
-    expect(button(item, 'Lagre').disabled).toBe(true);
-    choose(select, 'seminar:s1');
-    // New answers anywhere read every result again: the open editor and its choice stay.
-    await act(async () => {
-      await view!.client.invalidateQueries({ queryKey: ['responses'] });
-    });
-    await settle();
-    expect(item.querySelector('select')).toBe(select);
-    expect(select.value).toBe('seminar:s1');
-    act(() => {
-      button(item, 'Lagre').click();
-    });
-    await settle();
-    await settle();
-    const put = fetcher.mock.calls.find(
-      ([p, i]) => p === '/api/admin/findings/f-14/status' && i?.method === 'PUT',
-    );
-    expect(JSON.parse(put![1]!.body as string)).toEqual({ status: 'in_seminar', seminar: 's1' });
-    // Saved: the editor closes and the focus is back on «Endre status».
-    expect(item.querySelector('select')).toBeNull();
-    expect(document.activeElement).toBe(button(item, 'Endre status'));
-  });
-
-  it('a finding the new release no longer has keeps its status and its own editor', async () => {
-    extra = [
-      {
-        id: 'f-5',
-        round: 'r2',
-        rule_key: 'tryggleik.f5',
-        status: 'in_seminar',
-        seminar: { id: 's1', topic: seminar.topic_nn, starts_at: seminar.starts_at },
-        changed_by: 'Syntetisk admin',
-        changed_at: '2026-10-17T12:00:00.000Z',
-        dropped: { text: 'kjenner ingen rutine for å stoppe ei IT-hending' },
-      },
-      {
-        id: 'f-x',
-        round: 'ki',
-        rule_key: 'ki.f1',
-        status: 'in_seminar',
-        seminar: null,
-        changed_by: null,
-        changed_at: null,
-        dropped: { text: 'ein annan runde' },
-      },
+describe('the client page: «Status» (2.34)', () => {
+  it('says how the client stands by the latest survey with a score, and what is not taken on', async () => {
+    rows = [
+      finding('a'),
+      finding('b'),
+      finding('c', { plan: { id: 'p', status: 'open' }, in_report: true }),
+      finding('d', { level: 'bor' }),
+      finding('e', { plan: { id: 'q', status: 'done' } }),
     ];
+    plan = {
+      plan: {},
+      progress: { ...progress, total: 4, done: 1, open: 3 },
+      actions: [],
+      candidates: [],
+    };
     await open();
-    const card = region('Funn');
-    // The current findings are as before; the dropped one is apart, under its own heading.
-    expect(card.querySelectorAll('.funn li')).toHaveLength(2);
-    const gone = card.querySelector<HTMLElement>('.kunde-funn-utfalne')!;
-    expect(gone.querySelector('h3')?.textContent).toBe('Ikkje lenger med i resultatet');
-    const items = [...gone.querySelectorAll<HTMLElement>('li')];
-    expect(items).toHaveLength(1);
-    expect(items[0]!.textContent).toContain('kjenner ingen rutine for å stoppe ei IT-hending');
-    expect(items[0]!.querySelector('.chip')?.textContent).toBe('I seminar');
-    act(() => {
-      button(items[0]!, 'Endre status').click();
-    });
-    await settle();
-    choose(items[0]!.querySelector<HTMLSelectElement>('select')!, 'closed');
-    act(() => {
-      button(items[0]!, 'Lagre').click();
-    });
-    await settle();
-    await settle();
-    const put = fetcher.mock.calls.find(
-      ([p, i]) => p === '/api/admin/findings/f-5/status' && i?.method === 'PUT',
+    expect(card('Siste vurdering').textContent).toContain('Bør rettast');
+    expect(card('Siste vurdering').textContent).toContain('53 av 100, opp frå 43 i «Vår 2026»');
+    expect(card('Siste vurdering').textContent).toContain('Runde 2 · 14 svar');
+    expect(card('Funn').textContent).toContain('43 må følgjast opp. 3 er ikkje tekne vidare.');
+    expect(card('Tiltaksplan').textContent).toContain('1 av 4 gjort');
+    // What matters most has no measure yet.
+    expect([...region('Viktigast no').querySelectorAll('b')].map((b) => b.textContent)).toEqual([
+      'Funn a',
+      'Funn b',
+    ]);
+    // Two serious ones ask for a decision: that is the next step.
+    expect(waiting()).toContainEqual(['Gå gjennom funna', `/admin/clients/${C}/funn`]);
+  });
+
+  it('«Ord» says it in shares, and «Farge» in colours', async () => {
+    sprak = { visning: 'ord', ordsett: 'farge' };
+    await open();
+    expect(card('Siste vurdering').textContent).toContain('Gul');
+    expect(card('Siste vurdering').textContent).toContain(
+      '37 % av svara har høg risiko, betre enn i «Vår 2026»',
     );
-    expect(JSON.parse(put![1]!.body as string)).toEqual({ status: 'closed', seminar: 's1' });
+    expect(card('Siste vurdering').textContent).not.toContain('av 100');
+    expect(view!.div.querySelector('.status-skala')).toBeNull();
+    expect(view!.div.querySelector('.tid-vurdering')?.textContent).toContain('Gul');
   });
 
-  it('«Avbryt» closes the editor and gives the focus back to «Endre status»', async () => {
+  it('an activity that is late is said once, and leads to where it is marked as done', async () => {
+    activities = [activity()];
     await open();
-    const item = [...region('Funn').querySelectorAll<HTMLElement>('.funn li')][0]!;
-    act(() => {
-      button(item, 'Endre status').click();
-    });
-    await settle();
-    expect(item.querySelector<HTMLSelectElement>('select')!.value).toBe('seminar:s1');
-    act(() => {
-      button(item, 'Avbryt').click();
-    });
-    await settle();
-    expect(item.querySelector('select')).toBeNull();
-    expect(document.activeElement).toBe(button(item, 'Endre status'));
-    expect(fetcher.mock.calls.some(([, i]) => i?.method === 'PUT')).toBe(false);
+    expect(waiting()).toEqual([['Øving på dataangrep', `/admin/clients/${C}#kunde-opplegg`]]);
+    expect(region('Treng deg no')).toBeDefined();
+    expect(button(view!.div, 'Gjort i dag')).toBeDefined();
   });
 
-  it('an open round has no follow-up yet and asks for none', async () => {
-    rounds = [round('r2', 'Runde 2', 'open')];
+  it('of a report that waits it says what is left to do, on one line', async () => {
+    waits = [{ kind: 'report', id: C, client: 'Daco', client_id: C, round: '' }];
+    rows = [finding('a', { highlight: 'h', in_report: true, plan: { id: 'p', status: 'open' } })];
     await open();
-    const card = region('Funn');
-    expect(card.textContent).toContain(
-      'Runden er open. Status på funna kan du setje når runden er avslutta.',
-    );
-    expect(card.querySelectorAll('.oppfolging')).toHaveLength(0);
-    expect(card.querySelector('select')).toBeNull();
-    expect(card.textContent).toContain('Runde 2');
-    expect(calls(`/api/admin/clients/${C}/finding-status`)).toHaveLength(0);
+    expect(waiting()).toEqual([
+      ['Følg opp kunderapporten', `/admin/clients/${C}/rapport?steg=sending`],
+    ]);
   });
 
-  it('done keeps the seminar the finding was taken up at; open drops it', () => {
-    expect(statusBody('closed', follow[0]!)).toEqual({ status: 'closed', seminar: 's1' });
-    expect(statusBody('closed', follow[1]!)).toEqual({ status: 'closed' });
-    expect(statusBody('open', follow[0]!)).toEqual({ status: 'open' });
-    expect(statusBody('seminar:s2', follow[1]!)).toEqual({ status: 'in_seminar', seminar: 's2' });
+  it('lists what goes on and what is done under «I dag», newest first', async () => {
+    rounds = [round('r2', 'Runde 2'), round('ny', 'Runde 3', 'open')];
+    await open();
+    const line = [...view!.div.querySelectorAll('ol.tid > li')].map((li) => li.textContent);
+    expect(line[0]).toContain('Ingenting er planlagt.');
+    expect(line[1]).toBe('I dag');
+    expect(line[2]).toContain('Phishing og falske fakturaer');
+    expect(line[2]).toContain('I gang');
+    expect(line[3]).toContain('Runde 3');
+    expect(line[4]).toContain('Runde 2');
+    expect(line[4]).toContain('53 av 100 · 14 svar');
   });
+
+  it.each(['/interviews', '/findings', '/work/pending'])(
+    'never says that nothing waits when %s could not be read',
+    async (path) => {
+      broken = path;
+      await open();
+      expect(view!.div.textContent).not.toContain('Ingenting ventar på deg no.');
+      const alert = [...view!.div.querySelectorAll('[role="alert"]')].find((a) =>
+        a.textContent?.includes('ufullstendig'),
+      )!;
+      expect(alert.textContent).toContain('Kan ikkje lesast no.');
+      if (path === '/interviews') expect(view!.div.textContent).not.toContain('Ingenting er gjort');
+      broken = '';
+      act(() => button(alert as HTMLElement, 'Prøv igjen').click());
+      for (let i = 0; i < 4; i++) await settle();
+      expect(view!.div.textContent).not.toContain('ufullstendig');
+    },
+  );
 });

@@ -183,6 +183,29 @@ export class ReportSources {
     });
   }
 
+  /** What highlights are about, whatever round or conversation it was found in: the rule of a survey finding, the
+   * question of a guide. By the id given with each; the words of a document are about nothing else. */
+  async subjects(
+    client: string,
+    marks: readonly (Highlighted & { id: string })[],
+  ): Promise<Map<string, string>> {
+    const ref = (m: Highlighted) => (m.ref ?? {}) as Record<string, string>;
+    const of = (kind: string, field: string) =>
+      marks.flatMap((m) => (m.kind === kind && ref(m)[field] ? [ref(m)[field]!] : []));
+    const [rules, guides] = await Promise.all([
+      this.rounds.rulesOf(client, of('finding', 'finding')),
+      this.interviews.guidesOf(client, of('interview', 'interview')),
+    ]);
+    const out = new Map<string, string>();
+    for (const m of marks) {
+      const rule = m.kind === 'finding' && rules.get(ref(m).finding!);
+      const guide = m.kind === 'interview' && guides.get(ref(m).interview!);
+      if (rule) out.set(m.id, `finding:${rule}`);
+      if (guide) out.set(m.id, `interview:${guide}:${ref(m).question}`);
+    }
+    return out;
+  }
+
   /** The catalogue action linked to a finding rule (FindingRuleAction, 3.1), if any. */
   async linkedAction(ruleKey: string): Promise<CatalogueAction | null> {
     const link = await this.prisma.findingRuleAction.findUnique({

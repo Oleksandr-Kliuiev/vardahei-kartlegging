@@ -65,7 +65,7 @@
 @media print { .dok-bank, .dok-dialog, .dok-utdrag { display:none!important; } }
 
 /* The two ends of a document link sit below the sticky workspace header. */
-.dok-les h2, .rapport-bygg article.bk { scroll-margin-top:104px; }
+.dok-les h2, .rapport-bygg article.bk { scroll-margin-top:24px; }
 .rapport-bygg article.bk:focus { outline:2px solid var(--accent); outline-offset:3px; }
 .dok-kjelde {
   display:inline-flex; align-items:center; gap:6px; min-height:38px; font-size:14px;

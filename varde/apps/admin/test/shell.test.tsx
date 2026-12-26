@@ -109,7 +109,7 @@ describe('admin shell', () => {
         (link as HTMLAnchorElement).click();
       });
       expect(window.location.pathname).toBe(link.getAttribute('href'));
-      expect(view.div.querySelector('h1')?.textContent).toBe(link.textContent);
+      expect(view.div.querySelector('h1')?.textContent).toMatch(new RegExp(`^${link.textContent}`));
       expect(link.getAttribute('aria-current')).toBe('page');
     }
     act(() => {

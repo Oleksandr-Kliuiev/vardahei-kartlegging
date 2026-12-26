@@ -255,21 +255,25 @@ test('a conversation at the table is saved field by field, through a reload and 
   expect(csv).not.toContain('Kandidat for beredskapspakken.');
 
   // The client page lists the conversation; its referat is in «Til kunden», not yet sent (2.28).
-  await page.goto(`/admin/clients/${s.client}`);
+  await page.goto(`/admin/clients/${s.client}/samtalar`);
   const block = page.getByRole('region', { name: 'Samtalar' });
   await expect(block.getByText(`Haust ${s.mark}`)).toBeVisible();
   await expect(block.getByText(/Fullført/)).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Kundesider' })
+    .getByRole('link', { name: /^Til kunden/ })
+    .click();
   const tilKunden = page.getByRole('region', { name: 'Til kunden' });
   const referat = tilKunden.getByRole('link', {
-    name: new RegExp(`^Opne: samtalereferat, Haust ${s.mark} · `),
+    name: new RegExp(`^(Les og send|Opne): samtalereferat, Haust ${s.mark} · `),
   });
-  await expect(referat.locator('xpath=..')).toContainText('Ikkje sendt');
+  await expect(referat).toHaveText('Les og send');
   await referat.click();
   await expect(page.locator('article.sm-ark').first()).toContainText('Syntetisk admin kunde');
   // 2.29: marked as sent on the referat page, «Til kunden» says so.
   await page.getByRole('button', { name: 'Merk som sendt' }).click();
   await expect(page.getByRole('button', { name: 'Angre' })).toBeVisible();
-  await page.goto(`/admin/clients/${s.client}`);
+  await page.goto(`/admin/clients/${s.client}/til-kunden`);
   await expect(referat.locator('xpath=..')).toContainText(/Sendt \d/);
 });
 
@@ -366,7 +370,8 @@ test('the wrong client is corrected in «Endre»; a session that ran out comes b
   await page.goto(`/admin/samtalar/${id}?q=N5`);
   const answer = page.getByLabel('Kva seier kunden?');
   const firstSave = page.waitForResponse(
-    (r) => r.url().endsWith(`/interviews/${id}/answers/N5`) && r.request().method() === 'PUT' && r.ok(),
+    (r) =>
+      r.url().endsWith(`/interviews/${id}/answers/N5`) && r.request().method() === 'PUT' && r.ok(),
   );
   await answer.fill('Berre Dropbox.');
   await firstSave;
@@ -406,11 +411,13 @@ test('the wrong client is corrected in «Endre»; a session that ran out comes b
   await expect(row('Syntetisk andre kunde')).toContainText('Pågår');
   await expect(row('Syntetisk admin kunde')).toContainText('Ikkje starta');
 
-  // On the client page the block of conversations comes first, as in the concept.
+  // The conversation goes on at the client it was moved to, and «Status» says so.
   await page.goto(`/admin/clients/${s.other_client}`);
-  await expect(page.locator('.rom-side').first().locator('section.kort h2').first()).toHaveText(
-    'Samtalar',
-  );
+  await expect(
+    page.getByRole('region', { name: 'Planlagt og gjort' }).locator('li').filter({
+      hasText: 'Samtale med nøkkelpersonar',
+    }),
+  ).toContainText('I gang');
 });
 
 test('the session ends in front of the client: the view stays, and leaving it shows no notes', async ({
@@ -588,8 +595,8 @@ test('a repeat conversation: criteria under the buttons, last time under the que
   // The done callout of 2.21 (the concept): saved, with the ways to the referat and Oversikt.
   await expect(page.getByText(/^Fullført og lagra /)).toBeVisible();
 
-  // The client page: one line for the latest two.
-  await page.goto(`/admin/clients/${s.client}`);
+  // The client's conversations: one line for the latest two.
+  await page.goto(`/admin/clients/${s.client}/samtalar`);
   const line = page.getByRole('region', { name: 'Samtalar' }).locator('.sm-kunde-fe');
   await expect(line).toContainText('04.05.2026');
   await expect(line).toContainText('10.11.2026');

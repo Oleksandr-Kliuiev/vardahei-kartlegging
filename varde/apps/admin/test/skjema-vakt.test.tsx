@@ -88,6 +88,7 @@ const ruleDetail = (id: string) => ({
 });
 /** What the server has for the whole pages; everything else is an empty list. */
 const reads: Record<string, unknown> = {
+  [`/api/admin/clients/${client.id}/findings`]: { rounds: [], rows: [] },
   '/api/admin/clients': [client],
   '/api/admin/rounds': [{ ...summary, type: 'regular', round_clients: [], status: 'draft' }],
   '/api/admin/surveys': [
@@ -356,7 +357,10 @@ const pages: [
       await settle();
       write('form[aria-label="Ny kontakt"] input[name="name"]', 'Halvskrive');
     },
-    () => press('Endre kunden'),
+    () => {
+      tap('[aria-label="Meir om kunden"]');
+      press('Endre kunden');
+    },
     '[aria-label="Endre Rekneskap 01"] input[name="name"]',
     () =>
       act(() =>

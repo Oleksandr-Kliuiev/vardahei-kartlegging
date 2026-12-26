@@ -19,6 +19,7 @@ import {
   STATUSES,
   who,
 } from './tiltak-models.js';
+import { useToast } from './shell.js';
 
 /** What can go into the plan, all ticked: the common case is to take them all and set the days afterwards. */
 export function Klare({
@@ -152,6 +153,7 @@ export function Avtale({
   client: string;
   refresh: () => Promise<unknown>;
 }) {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const p = plan.plan;
@@ -170,6 +172,7 @@ export function Avtale({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    let saved = false;
     try {
       await mutate(planUrl(client), 'PUT', {
         version: from,
@@ -178,11 +181,14 @@ export function Avtale({
         next_review_on: v.next_review_on || null,
       });
       draft.field('agreed_with')(v.agreed_with.trim());
+      saved = true;
     } catch (err) {
       setError(err as Error);
     } finally {
       await refresh();
       setBusy(false);
+      // Said when the page has it: until then leaving would still ask about unsaved text.
+      if (saved) toast('Avtalen er lagra.');
     }
   }
   return (

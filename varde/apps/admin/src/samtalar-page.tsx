@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from './icons.js';
-import { follow, goTo } from './nav.js';
+import { follow, goTo, useAskedFor } from './nav.js';
 import { ErrorMessage, useClients } from './queries.js';
 import { NyRunde } from './samtale-dialogar.js';
 import { longDate, type RoundSummary, useGuides, useInterviewRounds } from './samtale-models.js';
@@ -15,7 +15,7 @@ import './samtale-oversikt.css';
 
 /** «Open» or «Avslutta», as a chip, the way «Rundar» marks its rounds. */
 export const rundeStatus = (status: string): [string, string] =>
-  status === 'open' ? ['Open', 'chip ok'] : ['Avslutta', 'chip warn'];
+  status === 'open' ? ['Open', 'chip accent'] : ['Avslutta', 'chip'];
 
 /** «2 av 48 fullførte · 1 pågår»: how far a round has come, in conversations. */
 export function framdrift(c: RoundSummary['counts']) {
@@ -67,9 +67,14 @@ export function SamtalarPage() {
   const clients = useClients();
   const queries = useQueryClient();
   // «Ny samtalerunde med v2» (the workshop, right after publishing a guide) opens the panel on that guide.
-  const [asked] = useState(() => new URLSearchParams(window.location.search).get('ny'));
+  const [params, setParams] = useState(() => new URLSearchParams(window.location.search));
+  const asked = params.get('ny');
   const [making, setMaking] = useState(asked !== null);
   const opener = useRef<HTMLElement | null>(null);
+  useAskedFor((p) => {
+    setParams(p);
+    setMaking(true);
+  });
   useModal(making, opener, '.sm-rundar > :not(.sm-skuff, .sm-slor)');
   const list = rounds.data ?? [];
   const open = list.filter((r) => r.status === 'open');
@@ -162,11 +167,12 @@ export function SamtalarPage() {
       )}
       {group('Opne', open)}
       {group('Avslutta', closed)}
-      {making && guides.data && (
+      {making && guides.data && clients.data && (
         <NyRunde
           guides={guides.data}
-          clients={clients.data ?? []}
+          clients={clients.data}
           guide={asked}
+          chosen={params.get('kundar')?.split(',')}
           onClose={() => setMaking(false)}
           onCreated={(id) => {
             setMaking(false);

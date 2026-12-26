@@ -18,7 +18,9 @@ export function Invitation({ seminar }: { seminar: SeminarDetail }) {
   const letter = useQuery({
     queryKey: ['seminars', 'invitation', seminar.id, lang],
     queryFn: () =>
-      api<{ text: string; link: string }>(`/api/admin/seminars/${seminar.id}/invitation?lang=${lang}`),
+      api<{ text: string; link: string }>(
+        `/api/admin/seminars/${seminar.id}/invitation?lang=${lang}`,
+      ),
   });
   const [text, setText] = useState('');
   useEffect(() => {
@@ -41,25 +43,38 @@ export function Invitation({ seminar }: { seminar: SeminarDetail }) {
         </div>
         <div className="kort-innhald sem-invitasjon">
           <p className="forklaring">
-            Teksten er skriven for at du eller leiaren hos kunden sender han frå eigen e-post eller i
-            Teams. Varde sender ingenting sjølv.
+            Teksten er skriven for at du eller leiaren hos kunden sender han frå eigen e-post eller
+            i Teams. Varde sender ingenting sjølv.
           </p>
           <ErrorMessage error={letter.error} />
           <label className="field">
             <span>Tekst til dei som skal inviterast</span>
-            <textarea className="input sem-tekst" value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea
+              className="input sem-tekst"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
           </label>
           {letter.data && (
             <div className="sem-lenkje">
               <code>{letter.data.link}</code>
-              <button type="button" className="btn sm" onClick={() => copy(letter.data.link, toast, 'Lenkja er kopiert')}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => copy(letter.data.link, toast, 'Lenkja er kopiert')}
+              >
                 <Icon name="kopi" small />
                 Kopier lenkje
               </button>
             </div>
           )}
           <div className="handlingar">
-            <button type="button" className="btn primary sm" disabled={!text} onClick={() => copy(text, toast, 'Teksten er kopiert')}>
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={!text}
+              onClick={() => copy(text, toast, 'Teksten er kopiert')}
+            >
               <Icon name="kopi" small />
               Kopier tekst
             </button>
@@ -84,7 +99,12 @@ export function Invitation({ seminar }: { seminar: SeminarDetail }) {
               <Icon name="kalender" small />
               Kalenderfil (ICS)
             </a>
-            <a className="btn sm" href={`/admin/poster/seminar/${seminar.id}?lang=${lang}`} target="_blank" rel="noopener noreferrer">
+            <a
+              className="btn sm"
+              href={`/admin/poster/seminar/${seminar.id}?lang=${lang}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <Icon name="dok" small />
               Opne plakaten (A4)
             </a>

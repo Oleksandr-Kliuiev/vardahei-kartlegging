@@ -50,7 +50,9 @@ test('a new client gets its page; the wizard launches an open round whose page h
     .filter({ has: page.locator('.rad-hovud b', { hasText: name }) })
     .click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  await expect(page.locator('.tidslinje').getByRole('link', { name: roundName })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Planlagt og gjort' }).getByRole('link', { name: roundName }),
+  ).toBeVisible();
 });
 
 test('create a survey, write it in the workshop, accept both languages, preview without writes, publish and open the next draft', async ({
@@ -100,8 +102,8 @@ test('create a survey, write it in the workshop, accept both languages, preview 
 test('360 px admin forms and employee tables stay inside the viewport', async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await login(page);
-  // On narrow screens the menu is a drawer behind the menu button.
-  await expect(page.getByRole('link', { name: 'Rundar', exact: true })).toBeHidden();
+  // On a phone the menu is a drawer behind «Meny» in the bottom bar.
+  await expect(page.locator('#sidemeny')).toBeHidden();
   await page.getByRole('button', { name: 'Opne menyen' }).click();
   await menu(page, 'Rundar');
   await expect(page.getByRole('heading', { name: 'Rundar', exact: true })).toBeVisible();

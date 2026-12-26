@@ -4,6 +4,9 @@ import { InsightModule } from '../insight/insight.module.js';
 import { ActivitiesController, ClientActivitiesController } from './activities.controller.js';
 import { ActivitiesService } from './activities.service.js';
 import { CheckLists } from './check-lists.service.js';
+import { FindingsController } from './findings.controller.js';
+import { FindingsService } from './findings.service.js';
+import { MeasuresService } from './measures.service.js';
 import { PlanController, PlansController } from './plan.controller.js';
 import { PlanService } from './plan.service.js';
 import { CheckListsController, TechController } from './tech.controller.js';
@@ -15,8 +18,16 @@ import { TechService } from './tech.service.js';
  * conversations — of these only that they took place, and when. */
 @Module({
   imports: [EventsCoreModule, InsightModule],
-  providers: [TechService, CheckLists, PlanService, ActivitiesService],
+  providers: [
+    TechService,
+    CheckLists,
+    PlanService,
+    ActivitiesService,
+    FindingsService,
+    MeasuresService,
+  ],
   controllers: [
+    FindingsController,
     TechController,
     CheckListsController,
     PlanController,

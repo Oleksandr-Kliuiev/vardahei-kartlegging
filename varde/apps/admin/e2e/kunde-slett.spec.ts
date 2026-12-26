@@ -14,6 +14,7 @@ test('deletes a duplicate after the question and refuses a client with a round',
   const { id } = (await made.json()) as { id: string };
 
   await page.goto(`/admin/clients/${id}`);
+  await page.getByRole('button', { name: 'Meir om kunden' }).click();
   await page.getByRole('button', { name: 'Slett kunden' }).click();
   const question = page.getByRole('group', { name: 'Slett ZZ Dublett e2e' });
   await expect(question).toContainText('Det kan ikkje angrast');
@@ -23,6 +24,7 @@ test('deletes a duplicate after the question and refuses a client with a round',
 
   const { kunde } = await state(page);
   await page.goto(`/admin/clients/${kunde.client}`);
+  await page.getByRole('button', { name: 'Meir om kunden' }).click();
   await page.getByRole('button', { name: 'Slett kunden' }).click();
   await expect(page.getByRole('group', { name: /^Slett / })).toContainText('kan ikkje slettast');
   await expect(page.getByRole('group', { name: /^Slett / }).getByRole('button')).toHaveText([

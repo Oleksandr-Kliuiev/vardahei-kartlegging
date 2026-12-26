@@ -35,7 +35,14 @@ export async function login(page: Page) {
   await page.goto('/auth/login');
   await expect(page).toHaveURL('/');
   await page.getByRole('link', { name: 'Opne adminpanelet' }).click();
-  await expect(page.getByRole('heading', { name: 'I dag', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^I dag/, level: 1 })).toBeVisible();
+}
+/** «Min profil» (23.12): points or words, theme, motion and «Logg ut», opened from the foot of the menu. */
+export async function profil(page: Page) {
+  const group = page.getByRole('group', { name: 'Min profil' });
+  if (!(await group.isVisible())) await page.getByRole('button', { name: /: min profil$/ }).click();
+  await expect(group).toBeVisible();
+  return group;
 }
 /** A place in the main menu (2.17: I dag · Skjema · Rundar · Kundar · Seminar · Personvern · Innstillingar). */
 export async function menu(page: Page, label: string) {

@@ -33,7 +33,8 @@ import { highlightView, roundView, type Stored, talkView } from './insight-view.
 import { ReportStore } from './report-store.js';
 import { type Ordsett, themeTitle } from './sprak-ord.js';
 
-function edits(
+/** What a person has done with the item of a highlight; null when nothing would be lost with it. */
+export function edits(
   item: {
     updated_at: Date;
     updated_by: string | null;
@@ -108,7 +109,13 @@ export class InsightService {
       if (!this.reports.gate(rows, sources, report).ready) continue;
       const print = await this.reports.print(report.client, reader, report, rows, sources);
       if (print.mark === report.exported_mark)
-        tasks.push({ kind: 'report', id: report.client.id, client: report.client.name, round: '' });
+        tasks.push({
+          kind: 'report',
+          id: report.client.id,
+          client: report.client.name,
+          client_id: report.client.id,
+          round: '',
+        });
     }
     return tasks;
   }
@@ -120,6 +127,11 @@ export class InsightService {
     });
     if (!c) throw new NotFoundException('Kunden finst ikkje.');
     return c;
+  }
+
+  /** The latest result of each survey of the client, as «Innsikt» shows a round. */
+  async surveys(id: string, asked?: string) {
+    return (await this.rounds.latestOfEach(await this.client(id), asked)).map(roundView);
   }
 
   /** The tab: the latest released round, the latest finished conversation, the highlights. */
@@ -228,6 +240,57 @@ export class InsightService {
     throw new BadRequestException(
       q.status === 'not_done' ? 'Samtalen er ikkje fullført.' : 'Spørsmålet har inga vurdering.',
     );
+  }
+
+  /** The key and the level a mark of this source gets, after checking that it may be marked; writes nothing. */
+  async checked(client: Client, input: MarkInput) {
+    return { input, source: sourceOf(input), level: await this.levelOf(client, input) };
+  }
+
+  /** Marks what was checked, inside the caller's transaction. Returns the highlight of each, made now or
+   * before, in the order given. */
+  async markAll(
+    tx: Prisma.TransactionClient,
+    client: Client,
+    rows: readonly { input: MarkInput; source: string; level: Level }[],
+    actor: Actor,
+  ): Promise<string[]> {
+    if (!rows.length) return [];
+    const made = await tx.clientHighlight.createManyAndReturn({
+      data: rows.map(({ input, source, level }) => ({
+        client_id: client.id,
+        kind: input.kind,
+        source,
+        ref: input.ref,
+        level,
+        created_by: actor.name,
+      })),
+      skipDuplicates: true,
+      select: { id: true, kind: true, level: true, ref: true },
+    });
+    for (const row of made)
+      await tx.auditLog.create({
+        data: {
+          who: actor.audit,
+          what: 'insight.highlight.create',
+          target: `client:${client.id}`,
+          details: {
+            highlight: row.id,
+            kind: row.kind,
+            ref: row.ref as Prisma.InputJsonValue,
+            level: row.level,
+          },
+        },
+      });
+    const all = await tx.clientHighlight.findMany({
+      where: {
+        client_id: client.id,
+        OR: rows.map(({ input, source }) => ({ kind: input.kind, source })),
+      },
+      select: { id: true, kind: true, source: true },
+    });
+    const byKey = new Map(all.map((h) => [`${h.kind}:${h.source}`, h.id]));
+    return rows.map(({ input, source }) => byKey.get(`${input.kind}:${source}`)!);
   }
 
   /** «Høgdepunkt» on: one row per client, kind and source; a second mark returns the first. */

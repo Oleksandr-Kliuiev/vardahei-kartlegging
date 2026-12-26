@@ -64,7 +64,7 @@
 .kst-ferdige[open] > summary::before { transform: rotate(45deg); }
 
 /* The catalogue on «Funn-reglar» */
-.tiltakskatalog { margin-top: 18px; scroll-margin-top: 76px; }
+.tiltakskatalog { margin-top: 18px; scroll-margin-top: 16px; }
 .tiltakskatalog:focus-visible { border-radius: var(--r-lg); }
 .tiltakskatalog .kort-innhald { display: grid; gap: 12px; }
 .tk-liste { list-style: none; margin: 0; padding: 0; display: grid; }

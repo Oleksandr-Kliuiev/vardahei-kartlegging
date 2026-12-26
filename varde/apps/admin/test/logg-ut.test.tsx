@@ -2,7 +2,7 @@
 // signed out is on its way to the start page, so every test opens one of its own, modules included.
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mount, settle, TestStream } from './support.js';
+import { button, mount, settle, TestStream } from './support.js';
 
 const slot = 'varde:samtale:demo';
 let view: ReturnType<typeof mount>;
@@ -13,8 +13,12 @@ let other: BroadcastChannel;
 let heard: { type: string }[];
 /** The other tab says that it has unsent text. */
 let theirs: boolean;
-const press = () =>
-  act(() => view.div.querySelector<HTMLButtonElement>('[aria-label="Logg ut"]')!.click());
+const press = () => {
+  // «Logg ut» stands in «Min profil» (23.12).
+  if (!view.div.querySelector('.profil-meny'))
+    act(() => view.div.querySelector<HTMLButtonElement>('.meg')!.click());
+  act(() => button(view.div, 'Logg ut').click());
+};
 /** The other tabs have a moment to answer; then the question, or the way out. */
 const logout = async () => {
   press();

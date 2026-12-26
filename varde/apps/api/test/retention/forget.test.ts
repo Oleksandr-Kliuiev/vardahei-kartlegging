@@ -60,6 +60,8 @@ it('requires session and a reason; unauthenticated HTTP is 401', async () => {
 });
 it('dry-run shows both parts and makes no ledger entry', async () => {
   const r = await first(f.tryggleik);
+  // A report is made the first time somebody opens it, as the sweep over every route does.
+  await f.prisma.clientReport.deleteMany({ where: { client_id: r.client_id } });
   const before = await count();
   const requests = await f.prisma.deletionRequest.count();
   const preview = await forget.forget(

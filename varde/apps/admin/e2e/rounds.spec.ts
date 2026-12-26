@@ -87,6 +87,7 @@ test('the client page edits no head count, a new round client shows none, deadli
   // No head count anywhere (01.12): not on the client, not on a round client.
   await expect(client).not.toContainText('tilsette i denne runden');
   await page.goto(`/admin/clients/${fixture.client}`);
+  await page.getByRole('button', { name: 'Meir om kunden' }).click();
   await page.getByRole('button', { name: 'Endre kunden' }).click();
   const nameField = page.getByLabel('Kundenamn', { exact: true });
   const original = await nameField.inputValue();

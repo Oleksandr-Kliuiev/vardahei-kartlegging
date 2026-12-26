@@ -2,8 +2,8 @@
 // for several clients is one round; a line of the dialog is sent as it is written.
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { comingTodos } from '../src/idag-page.js';
-import { KundeOpplegg } from '../src/kunde-opplegg.js';
+import { comingTodos } from '../src/idag-saker.js';
+import { KundeTid } from '../src/kunde-tid.js';
 import { dueRounds } from '../src/opplegg-kjem.js';
 import {
   type ClientActivity,
@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const show = async () => {
-  view = mount(<KundeOpplegg client="c1" />, true);
+  view = mount(<KundeTid client="c1" history={<li>Runde 1</li>} />, true);
   await settle();
   return view.div;
 };
@@ -66,17 +66,17 @@ const type = (el: HTMLInputElement, value: string) =>
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
-it('a client with nothing planned lacks nothing, and what was done is said', async () => {
-  now.other = [{ kind: 'teknisk', last: '2026-12-15', going: false }];
+it('a client with nothing planned lacks nothing, and what was done stands under «I dag»', async () => {
   const div = await show();
   expect(div.textContent).toContain('Ingenting er planlagt');
-  expect(div.textContent).toContain('Òg gjort: teknisk gjennomgang 15. des. 2026.');
+  const line = [...div.querySelectorAll('ol > li')].map((li) => li.textContent);
+  expect(line.slice(-2)).toEqual(['I dag', 'Runde 1']);
   expect(div.textContent).not.toMatch(/\d av \d/);
 });
 
 it('adds one of the usual ones and one of its own, each with its interval', async () => {
   const div = await show();
-  act(() => button(div, 'Legg til').click());
+  act(() => button(div, 'Planlegg noko').click());
   const dialog = div.querySelector<HTMLElement>('[role="dialog"]')!;
   const press = () => act(() => [...dialog.querySelectorAll('button')].at(-1)!.click());
   press();
@@ -148,10 +148,12 @@ it('the same survey due for several clients is one round and one line of «I dag
     }),
   ];
   expect(dueRounds(list).map((g) => g.map((a) => a.client.id))).toEqual([['a', 'b'], ['d']]);
-  expect(comingTodos(list, new Date('2026-12-23T08:00:00Z')).map((t) => [t.title, t.to])).toEqual([
-    ['Undersøking blant tilsette for 2 kundar', '/admin/tiltak'],
-    ['Undersøking blant tilsette hos Kunde d', '/admin/clients/d'],
-    ['Øving hos Kunde e', '/admin/clients/e'],
+  expect(
+    comingTodos(list, new Date('2026-12-23T08:00:00Z')).map((t) => [t.who, t.title, t.to]),
+  ).toEqual([
+    ['2 kundar', 'Undersøking blant tilsette', '/admin/tiltak'],
+    ['Kunde d', 'Undersøking blant tilsette', '/admin/clients/d'],
+    ['Kunde e', 'Øving', '/admin/clients/e'],
   ]);
 });
 

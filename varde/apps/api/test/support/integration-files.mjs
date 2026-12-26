@@ -2,6 +2,7 @@
 export const INTEGRATION_FILES = [
   'test/surveys/editor.test.ts',
   'test/plans/tech.test.ts',
+  'test/plans/findings.test.ts',
   'test/plans/plan.test.ts',
   'test/plans/activities.test.ts',
   'test/surveys/library.test.ts',

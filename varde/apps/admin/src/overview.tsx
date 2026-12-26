@@ -8,7 +8,7 @@ import type { Cell, Progress, Round } from './models.js';
 import { Icon } from './icons.js';
 import { rollTo } from './widgets.js';
 
-const DAYS = ['sundag', 'måndag', 'tysdag', 'onsdag', 'torsdag', 'fredag', 'laurdag'];
+export const DAYS = ['sundag', 'måndag', 'tysdag', 'onsdag', 'torsdag', 'fredag', 'laurdag'];
 const MONTHS = [
   'januar',
   'februar',
@@ -33,8 +33,6 @@ export const dayText = (day: string | null | undefined) => {
   const [y = 0, m = 1, d = 1] = day.slice(0, 10).split('-').map(Number);
   return longDate(new Date(y, m - 1, d));
 };
-const greeting = (h: number) =>
-  h < 10 ? 'God morgon' : h < 13 ? 'God dag' : h < 18 ? 'God ettermiddag' : 'God kveld';
 const visible = (c: Cell) => (c.suppressed ? null : c.value);
 /** Today as the value of a date field («2026-12-09»), the earliest day a deadline can be set to. */
 export const todayValue = (now = new Date()) =>
@@ -48,23 +46,6 @@ export const daysTo = (deadline: string | null, now = Date.now()) => {
     (new Date(`${deadline.slice(0, 10)}T00:00:00`).getTime() - today.getTime()) / 86_400_000,
   );
 };
-
-/** Today's date and a greeting with the first name, then what the page has to say. */
-export function Ingress({ name, text }: { name: string | null; text: string }) {
-  const now = new Date(),
-    first = name?.split(/\s+/)[0];
-  const day = DAYS[now.getDay()]!;
-  return (
-    <p className="ingress">
-      <span className="eyebrow">
-        {day[0]!.toUpperCase() + day.slice(1)} {longDate(now)}
-      </span>
-      <br />
-      {greeting(now.getHours())}
-      {first ? `, ${first}` : ''}. {text}
-    </p>
-  );
-}
 
 /** A number that rolls from its previous value; the first one stands at once (`rollTo`). Screen
  * readers get the end value (aria-live on the card). */

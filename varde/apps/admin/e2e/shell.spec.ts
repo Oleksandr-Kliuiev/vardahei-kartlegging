@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, menu, scenario, state } from './support.js';
+import { login, menu, profil, scenario, state } from './support.js';
 
 test('member login → shell with the name from /auth/me', async ({ page }) => {
   await login(page);
@@ -40,7 +40,9 @@ test('nine places in menu order, back navigation and direct reload (2.17)', asyn
     'I dag',
   ]) {
     await menu(page, label);
-    await expect(page.getByRole('heading', { name: label, exact: true, level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: new RegExp(`^${label}`), level: 1 }),
+    ).toBeVisible();
   }
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Innstillingar', level: 1 })).toBeVisible();
@@ -75,11 +77,11 @@ test('old addresses open their new places; ⌘K opens a client page (2.17)', asy
   await expect(
     page.getByRole('heading', { name: 'Syntetisk admin kunde', level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Over tid' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Planlagt og gjort' })).toBeVisible();
 });
 test('Logg ut revokes the server session → API 401', async ({ page }) => {
   await login(page);
-  await page.getByRole('button', { name: 'Logg ut' }).click();
+  await (await profil(page)).getByRole('button', { name: 'Logg ut' }).click();
   await expect(page).toHaveURL('http://127.0.0.1:3100/');
   expect((await page.request.get('/auth/me')).status()).toBe(401);
   expect((await page.request.get('/api/admin/rounds')).status()).toBe(401);
@@ -88,6 +90,7 @@ test('logout can be retried and a pending 401 does not sign the user back in', a
   await login(page);
   const button = page.getByRole('button', { name: 'Logg ut' });
   await page.route('**/auth/logout', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await profil(page);
   await button.click();
   await expect(page.getByText('Kunne ikkje logge ut. Prøv igjen.')).toBeVisible();
 
@@ -114,6 +117,7 @@ test('logout can be retried and a pending 401 does not sign the user back in', a
     await denied;
     await route.fulfill({ response });
   });
+  await profil(page);
   await button.click();
   await expect(page).toHaveURL('http://127.0.0.1:3100/');
   expect(signIns).toEqual([]);

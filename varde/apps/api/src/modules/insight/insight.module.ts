@@ -7,6 +7,7 @@ import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
 import { InsightController } from './insight.controller.js';
 import { InsightService } from './insight.service.js';
+import { ReportChoice } from './report-choice.service.js';
 import { ReportController } from './report.controller.js';
 import { ReportDrafts } from './report-drafts.service.js';
 import { ReportSources } from './report-sources.js';
@@ -26,9 +27,11 @@ import { ReportService } from './report.service.js';
     ReportDrafts,
     ReportStore,
     ReportSources,
+    ReportChoice,
   ],
   controllers: [DocumentsController, InsightController, ReportController],
   // «Teknisk» marks its findings and «Tiltaksplan» reads the approved items (2.30, 2.31).
-  exports: [InsightService, ReportStore],
+  // «Funn» puts all of it in one list and takes a finding into the report and the plan (2.34).
+  exports: [InsightService, ReportStore, ReportChoice],
 })
 export class InsightModule {}

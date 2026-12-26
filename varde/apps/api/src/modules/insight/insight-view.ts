@@ -39,6 +39,8 @@ export function roundView(b: RoundBlock) {
       key: f.key,
       text: f.text,
       tal: f.tal,
+      /** The rule's own advice: what a measure starts from (2.34). */
+      action: f.action,
       share: f.share,
       level: FINDING_LEVEL[f.level],
       severity: f.severity,
@@ -61,12 +63,15 @@ export function talkView(i: InsightInterview) {
     questions: i.questions.map((q) => ({
       id: q.id,
       text: q.text,
+      short: q.short,
       rating: q.rating,
       level: RATING_LEVEL[q.rating],
       source: `${i.id}:${q.id}`,
     })),
   };
 }
+
+export type TalkView = ReturnType<typeof talkView>;
 
 /** Where a highlight comes from, in the words of the concept (`KJELDE`). */
 const ORIGIN: Record<string, 'runde' | 'samtale' | 'dok'> = {

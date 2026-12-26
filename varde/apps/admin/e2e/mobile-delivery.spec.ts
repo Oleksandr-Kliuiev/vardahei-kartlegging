@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { mixedPdf } from '../../api/test/insight/document-files.js';
-import { login } from './support.js';
+import { login, profil } from './support.js';
 
 async function fits(page: Page) {
   await expect
@@ -38,8 +38,7 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   await page.getByLabel('Kundenamn', { exact: true }).fill(client);
   await page.getByRole('button', { name: 'Opprett kunde', exact: true }).click();
   const next = page.getByRole('region', { name: 'Neste steg' });
-  await expect(next).toContainText('Opne rapportbanken');
-  await expect(next.locator('.neste-symbol')).toHaveCSS('animation-name', 'none');
+  await expect(next).toContainText('Legg til det du veit om kunden');
   await capture(page, 'kunde');
   await next.getByRole('link').click();
   await page.locator('.dok-last input[type=file]').setInputFiles({
@@ -55,15 +54,15 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   await search.blur();
   await capture(page, 'skann');
   await page.locator('.dok-forslag button').first().click();
-  const dialog = page.getByRole('dialog', { name: 'Lag høgdepunkt' });
+  const dialog = page.getByRole('dialog', { name: 'Lag funn' });
   await dialog.getByLabel('Område').selectOption('backup');
   await dialog.getByLabel('Nivå').selectOption('bor');
-  await dialog.getByRole('button', { name: 'Lag høgdepunkt' }).click();
+  await dialog.getByRole('button', { name: 'Lag funn' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.dok-merkt')).toHaveCount(1);
   const tabs = page.getByRole('navigation', { name: 'Kundesider' });
-  await tabs.getByRole('link', { name: 'Oversikt' }).click();
-  await next.getByRole('link', { name: 'Skriv kommentar' }).click();
+  await tabs.getByRole('link', { name: 'Status' }).click();
+  await next.getByRole('link', { name: /^Skriv ein kommentar til kunden/ }).click();
   await expect(page).toHaveURL(/rapport\?punkt=/);
   const card = page.locator('article.bk');
   await expect(card).toBeFocused();
@@ -80,7 +79,13 @@ test('touch navigation from a mixed PDF to the correct report item and back', as
   await fits(page);
   await page.getByRole('button', { name: 'Rediger', exact: true }).click();
   await expect(card).toBeVisible();
-  await tabs.getByRole('link', { name: 'Dokument', exact: true }).click();
+  // The marked words are a finding like the others; their source leads back to the document.
+  await tabs.getByRole('link', { name: /^Funn/ }).click();
+  await expect(page.locator('.funn-rad')).toContainText(/Kontroll av kopi/i);
+  await page
+    .locator('.funn-rad')
+    .getByRole('link', { name: /Tiltaksplan med ei skanna/ })
+    .click();
   await expect(page.locator('.dok-merkt')).toHaveCount(1);
 });
 
@@ -99,11 +104,12 @@ test('signing out asks about the other tab, hides it and deletes what was half-w
     );
   await expect.poll(drafts).toBeGreaterThan(0);
   const logout = page.getByRole('button', { name: 'Logg ut' });
-  if (!(await logout.isVisible()))
-    await page
-      .getByRole('button', { name: /Opne meny|Vis meny|Meny/ })
-      .first()
-      .click();
+  const open = async () => {
+    const drawer = page.getByRole('button', { name: 'Opne menyen' });
+    if (await drawer.isVisible()) await drawer.click();
+    await profil(page);
+  };
+  await open();
   const asked: string[] = [];
   page.once('dialog', (dialog) => {
     asked.push(dialog.message());
@@ -114,6 +120,7 @@ test('signing out asks about the other tab, hides it and deletes what was half-w
   expect(asked[0]).toContain('Ei anna Varde-fane har endringar');
   await expect(other.getByLabel('Kundenamn', { exact: true })).toHaveValue('Ulagra prøve');
   page.once('dialog', (dialog) => void dialog.accept());
+  await profil(page);
   await logout.click();
   await expect(other.getByRole('heading', { name: 'Du er logga ut' })).toBeVisible();
   await expect.poll(drafts).toBe(0);

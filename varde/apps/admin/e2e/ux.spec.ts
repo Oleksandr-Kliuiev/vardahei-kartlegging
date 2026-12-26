@@ -27,7 +27,7 @@ test('each create form can cancel navigation and preserve the input', async ({ p
     await expect(field).toHaveValue('Prøve på utkast');
     leave = true;
     await menu(page, 'I dag');
-    await expect(page.getByRole('heading', { name: 'I dag', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^I dag/, level: 1 })).toBeVisible();
     await menu(page, section);
     await page.reload();
     await page.getByRole('button', { name: resume, exact: true }).click();
@@ -128,7 +128,7 @@ test('back restores the list search and logo opens the task list', async ({ page
   await page.goBack();
   await expect(field).toHaveValue('Syntetisk');
   await page.locator('a.merke').click();
-  await expect(page.getByRole('heading', { name: 'I dag', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^I dag/, level: 1 })).toBeVisible();
 });
 
 test('journal switches to the requested area and follows the next page', async ({ page }) => {

@@ -199,7 +199,10 @@ function Kundar({
     return (
       <li key={r.id} className="sm-kunderad">
         <span className="sm-rundnamn">
-          <b className="rad-profil"><Monogram name={r.client.name} />{r.client.name}</b>
+          <b className="rad-profil">
+            <Monogram name={r.client.name} />
+            {r.client.name}
+          </b>
           {meta && <span>{meta}</span>}
         </span>
         <span className="sm-kunderad-status">

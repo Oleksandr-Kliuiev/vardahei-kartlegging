@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Портал вокруг клиента</title>
+<meta name="claude:search" content="Clickable redesign concept for the Varde admin portal: a work list for today, a client list that shows who needs attention, one client page with four tabs, and one list of findings that feeds both the report and the action plan. Pick a task and the page counts your clicks against the current portal. Russian text around a Norwegian Nynorsk interface, invented data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@300..800&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="band djup" id="proto">
+  <h1>Портал вокруг клиента</h1>
+  <p class="ingress">Сейчас портал разложен по инструментам, и работа по одному клиенту рассыпана по восьми вкладкам и пяти разделам. Предлагаю собрать её вокруг клиента и дел на сегодня. Попробуйте на задаче: прототип считает клики.</p>
+  <ul class="oppg" id="oppg" aria-label="Задачи"></ul>
+  <div class="protolinje"><div id="oppglinje" role="status" hidden></div><div class="breidd" role="group" aria-label="Ширина прототипа"><button type="button" data-p="breidd" data-v="brei" aria-pressed="true">Компьютер</button><button type="button" data-p="breidd" data-v="smal" aria-pressed="false">Телефон</button></div></div>
+  <div id="ramme" lang="nn"><div id="app"></div></div>
+  <p class="data">Клиенты, ответы и даты выдуманы. «Сегодня» в прототипе — 23 декабря 2026 года.</p>
+</header>
+<main>
+<section class="band tekst">
+  <h2>Меньше кликов там, где работа повторяется</h2>
+  <ul class="maal" id="maal"></ul>
+  <p class="merknad">Клики посчитаны мной: в нынешнем портале на тестовой базе с 12 клиентами, в новом — в этом прототипе. Окно печати браузера не учтено. Это не замена проверке на людях.</p>
+</section>
+<section class="band tekst lys">
+  <h2>Что мешает сейчас</h2>
+  <ul class="funna">
+    <li><b>Находки опросов не доходят до плана</b>После 12 кликов в отчёте 10 находок, а в плане только 5, и все из техосмотра. Остальные надо отдельно описать и одобрить в отчёте, и портал об этом не говорит.</li>
+    <li><b>Список клиентов молчит</b>В строке видно только последний раунд. Клиент с просроченной мерой выглядит так же, как тот, у кого всё в порядке.</li>
+    <li><b>12 неотправленных отчётов не видно в «I dag»</b>Напоминание исчезает через 30 дней после раунда. При этом треть экрана занимает картинка раунда, в котором делать нечего.</li>
+    <li><b>Обзор клиента неполный</b>На нём нет ни одной находки техосмотра. Чтобы подготовиться к встрече, нужно открыть шесть страниц.</li>
+    <li><b>Цвет спорит со смыслом</b>Спокойное «Avslutta» оранжевое, истёкший срок зелёный, а красная «Slett kunden» на виду почти на каждой вкладке клиента.</li>
+    <li><b>На телефоне сначала меню</b>На странице клиента содержание начинается на 449-м пикселе из 844: выше кнопки, переключатели и три ряда вкладок.</li>
+  </ul>
+</section>
+<section class="band tekst">
+  <h2>17 мест становятся 11</h2>
+  <div class="tokol"><div><h3>Меню: 9 → 7</h3><ul class="kart" id="kart1"></ul></div><div><h3>Клиент: 8 вкладок → 4</h3><ul class="kart" id="kart2"></ul></div></div>
+  <p class="merknad">Сама беседа и сам техосмотр остаются отдельными экранами. Они открываются из ленты «Planlagt og gjort» на странице клиента. Personvern и Innstillingar остаются внизу меню, а тема, движение и «Poeng / Ord» уходят в профиль.</p>
+</section>
+<section class="band tekst lys">
+  <h2>Что нужно от вас: четыре решения</h2>
+  <ol class="steg par">
+    <li><b>Сократить меню</b><span>Samtalar становится видом раунда, Tiltak входит в «I dag», Sjekklister переезжают из настроек к схемам. Это меняет решения от 17 октября и 6 ноября. Рекомендую: да.</span></li>
+    <li><b>Собрать клиента в четыре вкладки</b><span>Все находки попадают в один список, а слово «Høgdepunkt» заменяет кнопка «Rapport». Рекомендую: да, это главное улучшение.</span></li>
+    <li><b>Одобрять меру один раз</b><span>Сейчас текст из опроса попадает в план только после одобрения в отчёте. Предлагаю считать одобрением чтение перед «Legg til»: дальше текст идёт и в отчёт, и в план.</span></li>
+    <li><b>Держать неотправленные отчёты на виду</b><span>Они остаются в «Når det passar», пока отчёт не отмечен как отправленный. Рекомендую: да, вместо исчезновения через 30 дней.</span></li>
+  </ol>
+</section>
+<section class="band tekst">
+  <h2>Внедрять можно по частям</h2>
+  <div class="tokol">
+    <ol class="steg">
+      <li><b>Порядок на экране</b><span>Цвета статусов, «Slett» в меню, переключатели в профиль, «I dag» без большой картинки, телефон.</span></li>
+      <li><b>Страница клиента и общий список находок</b><span>Самая большая часть. Таблицы для связи находки с планом уже есть, нужен один общий запрос.</span></li>
+      <li><b>«I dag» и список клиентов</b><span>Рабочая панель справа, очередь отчётов, колонка «Treng no».</span></li>
+      <li><b>Меню, раунды и поиск</b><span>Раунд одной таблицей вместо карточек, поиск умеет не только открывать, но и делать.</span></li>
+    </ol>
+    <div><h3>Что остаётся как есть</h3><p>Стиль «Vardestien», мастерская опросников, анкета для сотрудников и страница результатов. Правила тоже: Varde сам ничего не рассылает, малые группы скрыты, отчёт нельзя сохранить без отметки «прочитал», удаление требует подтверждения. Старые адреса ведут на новые места.</p><h3 style="margin-top:26px">Как проверить на людях</h3><p>Дать коллеге, который не видел прототипа, одну фразу: «Завтра встреча с клиентом, расскажи, как у него дела». Без подсказок. Если он сам называет главное и следующий шаг, страница работает.</p></div>
+  </div>
+</section>
+</main>
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+{
+  const pil = `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${IKON.pil}</svg>`;
+  document.getElementById('oppg').innerHTML = OPPGAVER.map((o, i) => `<li><button type="button" data-p="oppg" data-v="${i}" aria-pressed="false">${o.t}</button></li>`).join('');
+  const M = [['Подготовиться к встрече с клиентом', 6, 2], ['Напомнить о сроке двум клиентам', 7, 5], ['Серьёзные находки — в отчёт и план', 12, 6], ['Отправить шесть отчётов после раунда', 27, 19]];
+  document.getElementById('maal').innerHTML = M.map(([t, a, b]) => `<li><b>${t}</b><div class="stolpar"><div class="stolpe"><i style="width:${(a / 27) * 100}%"></i><span>${a} сейчас</span></div><div class="stolpe ny"><i style="width:${(b / 27) * 100}%"></i><b>${b}</b></div></div></li>`).join('');
+  const kart = (id, l) => (document.getElementById(id).innerHTML = l.map(([a, b]) => `<li lang="nn"><span class="fraa">${a}</span>${pil}<span class="til">${b}</span></li>`).join(''));
+  kart('kart1', [['I dag, Tiltak', 'I dag'], ['Kundar', 'Kundar'], ['Rundar, Samtalar', 'Rundar'], ['Seminar', 'Seminar'], ['Skjema (og Sjekklister)', 'Skjema og lister']]);
+  kart('kart2', [['Oversikt', 'Status'], ['Innsikt, Samtale, Teknisk, Dokument', 'Funn'], ['Tiltaksplan', 'Tiltaksplan'], ['Samla kunderapport, Til kunden', 'Til kunden']]);
+}
+</script>
+</body>
+</html>

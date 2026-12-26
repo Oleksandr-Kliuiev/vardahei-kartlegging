@@ -40,7 +40,9 @@ export function Materials({ seminar }: { seminar: SeminarDetail }) {
   }
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await run(() => mutate(`/api/admin/seminars/${seminar.id}/materials`, 'POST', { title, url }))) {
+    if (
+      await run(() => mutate(`/api/admin/seminars/${seminar.id}/materials`, 'POST', { title, url }))
+    ) {
       setTitle('');
       setUrl('');
     }
@@ -74,7 +76,9 @@ export function Materials({ seminar }: { seminar: SeminarDetail }) {
                     disabled={busy}
                     aria-label={`Fjern ${m.title}`}
                     onClick={() =>
-                      void run(() => mutate(`/api/admin/seminars/${seminar.id}/materials/${m.id}`, 'DELETE'))
+                      void run(() =>
+                        mutate(`/api/admin/seminars/${seminar.id}/materials/${m.id}`, 'DELETE'),
+                      )
                     }
                   >
                     Fjern
@@ -98,7 +102,13 @@ export function Materials({ seminar }: { seminar: SeminarDetail }) {
             <fieldset disabled={busy}>
               <label className="field">
                 <span>Tittel</span>
-                <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  maxLength={200}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
               </label>
               <label className="field">
                 <span>Lenkje</span>

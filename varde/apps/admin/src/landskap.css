@@ -1,0 +1,20 @@
+/* A low band of the fjord; the words stand on a solid ground that fades into the picture. */
+.landskap { --grunn: #d9edf5; position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center; min-height: 128px; margin-bottom: 18px; padding: 18px 22px; border-radius: 16px; background: var(--grunn); color: #14303f; }
+.landskap > svg { position: absolute; z-index: -2; right: 0; top: -87px; width: 1003px; height: 269px; }
+.landskap::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--grunn) 340px, transparent 620px); }
+.landskap h1 { margin: 2px 0 4px; font-size: 29px; line-height: 1.15; font-weight: 705; letter-spacing: -.02em; color: #0f2c3c; }
+.landskap p { margin: 0; font-size: 15px; }
+:root[data-theme="dark"] .landskap { --grunn: #172b45; color: #cfdfeb; }
+:root[data-theme="dark"] .landskap h1 { color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .landskap { --grunn: #172b45; color: #cfdfeb; }
+  :root:not([data-theme="light"]) .landskap h1 { color: #fff; }
+}
+@media (max-width: 700px) {
+  .landskap { min-height: 116px; padding: 14px 16px; }
+  .landskap > svg { right: -70px; top: -42px; width: 823px; height: 220px; }
+  .landskap::before { background: linear-gradient(90deg, var(--grunn) 60%, transparent 96%); }
+  .landskap-tekst { max-width: 68%; }
+  .landskap h1 { font-size: 25px; }
+}
+@media print { .landskap > svg { display: none; } }

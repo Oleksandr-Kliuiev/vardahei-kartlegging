@@ -137,8 +137,8 @@ const statusText: Record<string, string> = {
 };
 const statusChip: Record<string, string> = {
   draft: 'chip',
-  open: 'chip ok',
-  closed: 'chip warn',
+  open: 'chip accent',
+  closed: 'chip',
   archived: 'chip',
 };
 
@@ -224,7 +224,7 @@ export function RoundClientCard({
         <div>
           <h3>{rc.client.name}</h3>
         </div>
-        <span className={statusChip[rc.status] ?? 'chip'}>
+        <span className={expired ? 'chip danger' : (statusChip[rc.status] ?? 'chip')}>
           {expired ? 'Fristen har gått ut' : (statusText[rc.status] ?? rc.status)}
         </span>
       </div>

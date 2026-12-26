@@ -60,11 +60,21 @@ function EditContact({
     }
   }
   return (
-    <form className="sem-form sem-kontakt-form" aria-label="Endre kontakten" onSubmit={(e) => void save(e)}>
+    <form
+      className="sem-form sem-kontakt-form"
+      aria-label="Endre kontakten"
+      onSubmit={(e) => void save(e)}
+    >
       <fieldset disabled={busy}>
         <label className="field">
           <span>Namn</span>
-          <input className="input" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            required
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <label className="field">
           <span>Kunde</span>
@@ -80,7 +90,13 @@ function EditContact({
         {!client && (
           <label className="field">
             <span>Bedrift</span>
-            <input className="input" required maxLength={120} value={company} onChange={(e) => setCompany(e.target.value)} />
+            <input
+              className="input"
+              required
+              maxLength={120}
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+            />
           </label>
         )}
         <label className="field">
@@ -97,16 +113,20 @@ function EditContact({
           <span>Invitasjonar</span>
           {row.invite ? (
             <label className="kryss">
-              <input type="checkbox" checked={withdraw} onChange={(e) => setWithdraw(e.target.checked)} /> Ta bort
-              samtykket til invitasjonar
+              <input
+                type="checkbox"
+                checked={withdraw}
+                onChange={(e) => setWithdraw(e.target.checked)}
+              />{' '}
+              Ta bort samtykket til invitasjonar
             </label>
           ) : (
             <p className="forklaring">Personen har ikkje sagt ja til invitasjonar.</p>
           )}
         </div>
         <p className="forklaring">
-          Endringa gjeld kontakten i alle seminar. E-posten kan ikkje endrast. Samtykket til invitasjonar kan
-          berre personen sjølv gi, på påmeldingssida.
+          Endringa gjeld kontakten i alle seminar. E-posten kan ikkje endrast. Samtykket til
+          invitasjonar kan berre personen sjølv gi, på påmeldingssida.
         </p>
         <ErrorMessage error={error} />
         <div className="handlingar">
@@ -158,7 +178,11 @@ function RemoveRegistration({
         type="button"
         className={confirm ? 'btn sm danger' : 'btn sm ghost'}
         disabled={busy}
-        aria-label={confirm ? `Stadfest: fjern påmeldinga til ${row.name}` : `Fjern påmeldinga til ${row.name}`}
+        aria-label={
+          confirm
+            ? `Stadfest: fjern påmeldinga til ${row.name}`
+            : `Fjern påmeldinga til ${row.name}`
+        }
         onClick={() => (confirm ? void remove() : setConfirm(true))}
       >
         {confirm ? 'Stadfest' : 'Fjern påmelding'}
@@ -176,7 +200,10 @@ export function NameList({ seminar }: { seminar: SeminarDetail }) {
   const show = async () => {
     setError(null);
     try {
-      setRows((await api<{ rows: Participant[] }>(`/api/admin/seminars/${seminar.id}/registrations`)).rows);
+      setRows(
+        (await api<{ rows: Participant[] }>(`/api/admin/seminars/${seminar.id}/registrations`))
+          .rows,
+      );
     } catch (e) {
       setError(e instanceof Error ? e : new Error('Noko gjekk gale.'));
     }
@@ -186,7 +213,12 @@ export function NameList({ seminar }: { seminar: SeminarDetail }) {
     void queries.invalidateQueries({ queryKey: ['seminars'] });
   };
   const replace = (row: Participant) => {
-    setRows((old) => old?.map((r) => (r.contact === row.contact ? { ...r, ...row, registration: r.registration } : r)) ?? null);
+    setRows(
+      (old) =>
+        old?.map((r) =>
+          r.contact === row.contact ? { ...r, ...row, registration: r.registration } : r,
+        ) ?? null,
+    );
     setEditing(null);
     void queries.invalidateQueries({ queryKey: ['seminars'] });
   };
@@ -195,7 +227,12 @@ export function NameList({ seminar }: { seminar: SeminarDetail }) {
       <div className="kort-hovud">
         <h2>Namneliste</h2>
         {rows === null && (
-          <button type="button" className="btn sm" onClick={() => void show()} disabled={seminar.registrations.total === 0}>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void show()}
+            disabled={seminar.registrations.total === 0}
+          >
             Vis namnelista
           </button>
         )}
@@ -203,11 +240,18 @@ export function NameList({ seminar }: { seminar: SeminarDetail }) {
       <div className="kort-innhald">
         <ErrorMessage error={error} />
         {rows === null ? (
-          <p className="forklaring">Lista har namn og e-post. Kvar gong nokon opnar ho, blir det skrive i loggen.</p>
+          <p className="forklaring">
+            Lista har namn og e-post. Kvar gong nokon opnar ho, blir det skrive i loggen.
+          </p>
         ) : rows.length === 0 ? (
           <p className="tom">Ingen er påmelde no.</p>
         ) : (
-          <div className="tabell-wrap" tabIndex={0} role="region" aria-label="Påmelde til seminaret">
+          <div
+            className="tabell-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Påmelde til seminaret"
+          >
             <table className="sem-pamelde">
               <thead>
                 <tr>
@@ -244,10 +288,19 @@ export function NameList({ seminar }: { seminar: SeminarDetail }) {
                       <td>{p.invite ? 'ja' : 'nei'}</td>
                       <td className="sem-rad-handling">
                         <div className="sem-rad-knappar">
-                          <button type="button" className="btn sm ghost" aria-label={`Endre ${p.name}`} onClick={() => setEditing(p.registration)}>
+                          <button
+                            type="button"
+                            className="btn sm ghost"
+                            aria-label={`Endre ${p.name}`}
+                            onClick={() => setEditing(p.registration)}
+                          >
                             Endre
                           </button>
-                          <RemoveRegistration seminar={seminar.id} row={p} onDone={() => removed(p.registration)} />
+                          <RemoveRegistration
+                            seminar={seminar.id}
+                            row={p}
+                            onDone={() => removed(p.registration)}
+                          />
                         </div>
                       </td>
                     </tr>

@@ -44,6 +44,7 @@ export function ArkiverKunde({ client }: { client: Client }) {
   if (!asking)
     return (
       <button type="button" className="btn" onClick={() => setAsking(true)}>
+        <Icon name="mappe" small />
         Arkiver kunden
       </button>
     );

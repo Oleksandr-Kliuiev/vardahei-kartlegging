@@ -121,7 +121,10 @@ it('goes on from the technical review to the plan, and a late measure comes firs
     title: 'Gjer ferdig den tekniske gjennomgangen',
     to: '/admin/clients/demo/teknisk?gjennomgang=g',
   });
-  expect(step({ reviews: [review({})] })?.title).toBe('Ta funna med i kunderapporten');
+  expect(step({ reviews: [review({})], open: 3 })).toMatchObject({
+    title: 'Gå gjennom funna',
+    to: '/admin/clients/demo/funn',
+  });
   // The report has something of it: from there the plan is next.
   expect(
     step({ reviews: [review({})], report: sent, plan: plan({}, { candidates: [{}, {}] }) }),
@@ -163,8 +166,9 @@ it('asks a client that only gets surveys for nothing but the survey', () => {
   } as unknown as ReviewHead;
   const step = (o: Opplegg | undefined, over: object = {}) =>
     nextStep({ ...base, rounds: answered, opplegg: o, ...over });
-  // Without a plan for the client the report is what comes, as before.
-  expect(step(undefined)?.title).toBe('Sjå etter høgdepunkt');
+  // What was found is offered whatever is planned, until somebody has decided about it.
+  expect(step(opplegg(activity({})), { open: 2 })?.title).toBe('Gå gjennom funna');
+  expect(step(undefined)).toBeNull();
   expect(step(opplegg(activity({})))).toBeNull();
   expect(step(opplegg(activity({})), { reviews: [done] })).toBeNull();
   // The report is not asked for, but what the review advises is.

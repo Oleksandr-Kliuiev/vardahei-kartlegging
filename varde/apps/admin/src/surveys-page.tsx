@@ -215,8 +215,8 @@ function KorgRad({ t }: { t: TrashedDraft }) {
         <span className="bib-type">{AUDIENCE[t.audience] ?? t.audience}</span>
         <span className="bib-namn">{t.title}</span>
         <span className="bib-meta">
-          <span className="chip warn">Utkast v{t.version_no}</span> {t.question_count} spørsmål ·
-          sletta {longDate(new Date(t.deleted_at))}
+          <span className="chip">Utkast v{t.version_no}</span> {t.question_count} spørsmål · sletta{' '}
+          {longDate(new Date(t.deleted_at))}
           {t.deleted_by ? ` av ${t.deleted_by}` : ''}
         </span>
       </div>

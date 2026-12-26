@@ -7,7 +7,7 @@
 .funn-flate { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .funn-arbeid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; align-items: start; min-width: 0; }
 .funn-arbeid > .funn-redigering, .funn-arbeid > .funn-historikk { grid-column: 1; min-width: 0; }
-.funn-arbeid > .funn-forhand { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 76px; min-width: 0; }
+.funn-arbeid > .funn-forhand { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; min-width: 0; }
 .kjeldebrikke { display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--bg-sunken); color: var(--ink); border: 1px solid var(--line); white-space: nowrap; }
 
 /* Lista: éin rad per regel, den valde er merkt med aksentflata */
@@ -21,8 +21,8 @@
 .regel-meta { font-size: 12px; color: var(--ink-muted); }
 
 /* Redigeringa: når ho blir rulla fram, skal topplinja ikkje dekkje tittelen */
-.funn-redigering { scroll-margin-top: 76px; }
-#funn-tittel { scroll-margin-top: 92px; }
+.funn-redigering { scroll-margin-top: 16px; }
+#funn-tittel { scroll-margin-top: 24px; }
 .funn-redigering .kort-hovud h2 { min-width: 0; overflow-wrap: anywhere; flex-wrap: wrap; }
 .merkelappar { display: flex; flex-wrap: wrap; gap: 6px; }
 .felt-grid { display: grid; gap: 18px; }
@@ -93,7 +93,7 @@
   .funn-flate { grid-template-columns: 236px minmax(0, 1fr); }
 }
 @media (min-width: 861px) {
-  .funn-liste { position: sticky; top: 76px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; }
+  .funn-liste { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
   .funn-liste .regel-liste { min-height: 0; overflow-y: auto; overscroll-behavior: contain;  padding-bottom: 24px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 }
 @media (max-width: 860px) {

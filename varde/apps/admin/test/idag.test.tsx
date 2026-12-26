@@ -5,9 +5,10 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateContent } from '../../../packages/schema/src/template/template.js';
 import { lastNode, placeName, sidan } from '../src/hald-fram.js';
-import { IdagPage, todos } from '../src/idag-page.js';
-import { coverage } from '../src/idag-runde.js';
+import { IdagPage } from '../src/idag-page.js';
+import { byTime, todos } from '../src/idag-saker.js';
 import type { Progress, Round } from '../src/models.js';
+import { coverage } from '../src/opne-rundar.js';
 import { daysTo } from '../src/overview.js';
 import type { SurveySummary } from '../src/survey-models.js';
 import { button, mount, pending, settle } from './support.js';
@@ -38,7 +39,7 @@ it.each(['contacts', 'archive', 'error'])(
       await settle();
       const check = () => {
         expect(view.div.textContent).not.toContain('Ingenting ventar');
-        expect(view.div.querySelector('.idag-ventar .idag-tal')).toBeNull();
+        expect(view.div.querySelector('h1')?.textContent).toBe('I dag');
         expect(view.div.querySelector('.idag-ventar .tom')).toBeNull();
       };
       check();
@@ -172,9 +173,9 @@ describe('«I dag»', () => {
       reminder: null,
       now: NOW,
     });
-    expect(items.map((t) => [t.title, t.to])).toEqual([
-      ['For få svar til ei vurdering hos Prøvekunde', '/admin/rounds/closed/rapportar/low'],
-      ['Rapporten til Daco er klar', '/admin/rounds/closed/rapportar/r1'],
+    expect(items.map((t) => [t.who, t.title, t.to])).toEqual([
+      ['Prøvekunde', 'For få svar til ei vurdering', '/admin/rounds/closed/rapportar/low'],
+      ['Daco', 'Rapporten frå «Runde 2»', '/admin/rounds/closed/rapportar/r1'],
     ]);
   });
   it('lists overdue and close deadlines first, then reports, drafts, rounds not opened and contacts', () => {
@@ -192,16 +193,22 @@ describe('«I dag»', () => {
       now: NOW,
     });
     // Ten answers are not «all» (01.12: no head count), so Tharaso's deadline is named too.
-    expect(items.map((t) => t.title)).toEqual([
-      'Daco: fristen gjekk ut for 1 dag sidan',
-      'Tharaso: fristen er i morgon',
-      'Gasta: fristen er om 2 dagar',
-      'Invitasjonen til Kviknes er ikkje merkt som send',
-      'Rapporten til Daco er klar',
-      'Utkast v3 av «IT-sikkerheit»',
-      '«Vår» er ikkje opna enno',
-      '2 kontaktar ventar på den årlege sjekken',
+    expect(items.map((t) => [t.nar, t.who, t.title])).toEqual([
+      [0, 'Daco', 'Fristen gjekk ut i går'],
+      [1, 'Tharaso', 'Fristen er i morgon'],
+      [1, 'Gasta', 'Fristen er måndag 19. oktober'],
+      [2, 'Kviknes', 'Invitasjonen er ikkje merkt som send'],
+      [2, 'Daco', 'Rapporten frå «Runde 2»'],
+      [2, undefined, 'Utkast v3 av «IT-sikkerheit»'],
+      [2, undefined, '«Vår» er ikkje opna enno'],
+      [2, undefined, '2 kontaktar ventar på den årlege sjekken'],
     ]);
+    expect(byTime(items).map((g) => [g.name, g.rows.length])).toEqual([
+      ['Over tida', 1],
+      ['Dei neste sju dagane', 2],
+      ['Når det passar', 5],
+    ]);
+    expect(byTime(items.slice(3)).map((g) => g.name)).toEqual(['Når det passar']);
     expect(items[0]!.text).toBe('3 svar så langt. Steng for svar eller flytt fristen.');
     expect(items[2]!.text).toBe('6 svar så langt. Hent påminning og send ho til leiaren.');
     // Past the deadline the card of the client opens, not the text of a reminder.
@@ -210,6 +217,27 @@ describe('«I dag»', () => {
     expect(items[3]!.to).toBe('/admin/rounds/open/utsending?kunde=far&tekst=invitasjon');
     expect(items[4]!.to).toBe('/admin/rounds/closed/rapportar/r1');
     expect(items[5]!.text).toBe('2 ting att før publisering.');
+  });
+  it('a report waits until it is marked as sent, however long ago the round closed (23.12)', () => {
+    const list = (over: object) =>
+      todos({
+        rounds: rounds
+          .filter((r) => r.id === 'old')
+          .map((r) => ({ ...r, round_clients: r.round_clients.map((x) => ({ ...x, ...over })) })),
+        progress: new Map(),
+        surveys: [],
+        contacts: 0,
+        reminder: null,
+        now: NOW,
+      });
+    expect(list({ report_has_results: true }).map((t) => t.title)).toEqual([
+      'Rapporten frå «Runde 1»',
+    ]);
+    expect(list({ report_has_results: true, report_sent_at: new Date(NOW).toISOString() })).toEqual(
+      [],
+    );
+    // Too few answers can never be sent, so that one is only news for a month.
+    expect(list({ report_has_results: false })).toEqual([]);
   });
   it('a report marked as sent leaves the list; a reminder marked as sent is named (2.18)', () => {
     const sent = rounds.map((r) => ({
@@ -230,7 +258,7 @@ describe('«I dag»', () => {
       reminder: null,
       now: NOW,
     });
-    expect(items.map((t) => t.title)).not.toContain('Rapporten til Daco er klar');
+    expect(items.map((t) => t.title)).not.toContain('Rapporten frå «Runde 2»');
     expect(items.find((t) => t.key === 'frist:soon')!.text).toBe(
       '6 svar så langt. Påminning sendt 16. oktober.',
     );
@@ -257,9 +285,9 @@ describe('«I dag»', () => {
       now: NOW,
     });
     // One line per round and kind; an invitation marked as sent or already answered is not named.
-    expect(items.map((t) => t.title)).toEqual([
-      '2 kundar er ikkje opna for svar',
-      'Invitasjonen til Daco er ikkje merkt som send',
+    expect(items.map((t) => [t.who, t.title])).toEqual([
+      ['2 kundar', 'Ikkje opna for svar'],
+      ['Daco', 'Invitasjonen er ikkje merkt som send'],
     ]);
     expect(items.map((t) => t.to)).toEqual([
       '/admin/rounds/open/utsending?oppgave=opne',
@@ -289,7 +317,7 @@ describe('«I dag»', () => {
       reminder: { delete_by: '2026-12-31', overdue: true },
       now: NOW,
     });
-    expect(first).toMatchObject({ title: 'Arkivet frå kartlegging', tone: 'warn' });
+    expect(first).toMatchObject({ title: 'Arkivet frå kartlegging', nar: 0 });
     expect(first!.to).toBeUndefined();
     expect(first!.text).toContain('Fristen har gått ut. Slett arkivet seinast 2026-12-31.');
   });
@@ -327,8 +355,8 @@ describe('«I dag»', () => {
     );
     expect(links).toContain('/admin/personvern/kontaktar');
     expect(links).toContain('/admin/surveys/d');
-    expect(view.div.querySelector('.idag-runde h2')?.textContent).toBe('Haust');
-    expect(view.div.textContent).toContain('Dette ventar på deg.');
+    expect(view.div.querySelector('.opne-rundar b')?.textContent).toBe('Haust');
+    expect(view.div.querySelector('h1')?.textContent).toMatch(/^I dag: \d+ ting er over tida$/);
     view.close();
     vi.unstubAllGlobals();
   });

@@ -47,7 +47,7 @@ export function Versjonar(p: {
               aria-current={v.id === p.current ? 'true' : undefined}
             >
               <p className="vk-ver-tittel">
-                <span className={v.status === 'published' ? 'chip ok' : 'chip warn'}>
+                <span className={v.status === 'published' ? 'chip ok' : 'chip'}>
                   {v.status === 'published' ? 'Publisert' : 'Utkast'} v{v.version_no}
                 </span>
                 {v.id === p.current && <span className="vk-dempa">Opna no</span>}

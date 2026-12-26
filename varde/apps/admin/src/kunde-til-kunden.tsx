@@ -4,7 +4,7 @@
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { NesteSteg } from './neste-steg.js';
+import { nextStep } from './neste-steg.js';
 import { Seg } from './widgets.js';
 import { shortDay } from './innsikt-models.js';
 import { type Round, unsentReports } from './models.js';
@@ -104,7 +104,8 @@ function Rad({
   title: string;
   under: string;
   chip: string;
-  word: string;
+  /** Null: nothing to say, the button says what is left. */
+  word: string | null;
   open: string;
   to: string;
 }) {
@@ -115,7 +116,7 @@ function Rad({
         <small>{under}</small>
       </div>
       <div className="dok-handling">
-        <span className={chip}>{word}</span>
+        {word && <span className={chip}>{word}</span>}
         <a
           className="btn sm"
           href={to}
@@ -129,8 +130,7 @@ function Rad({
   );
 }
 
-interface DeliveryProps {
-  full?: boolean;
+export interface DeliveryProps {
   client: string;
   /** The client's rounds, as the page has them. */
   rounds: readonly Round[];
@@ -154,8 +154,10 @@ function useDelivery({ client, rounds, highlights, sourceError, ready }: Deliver
   return { talks, report, list, docs, unsent, error, complete };
 }
 
-export function ClientNextStep(props: DeliveryProps) {
-  const { report, list, unsent, error, complete } = useDelivery(props);
+/** What is best done next for the client, from the same facts as the documents: undefined while they are
+ * fetched, null when nothing is; and the source that failed, with another try. */
+export function useNextStep(props: DeliveryProps & { open?: number | undefined }) {
+  const { talks, report, list, unsent, error, complete } = useDelivery(props);
   // Without them (an error, an API before 2.30) the next step is what it was.
   const reviews = useReviews(props.client);
   const plan = usePlan(props.client);
@@ -171,7 +173,11 @@ export function ClientNextStep(props: DeliveryProps) {
       (p.data?.clients ?? []).map((c) => [c.round_client_id, c.responses_total] as const),
     ),
   );
-  if (error) return null; // The document list below already names the source and offers retry.
+  const retry = () => {
+    if (talks.isError) void talks.refetch();
+    if (report.isError) void report.refetch();
+  };
+  if (error) return { step: null, error, retry };
   if (
     !complete ||
     reviews.isPending ||
@@ -179,29 +185,32 @@ export function ClientNextStep(props: DeliveryProps) {
     opplegg.isPending ||
     progress.some((p) => p.isPending)
   )
-    return (
-      <div className="s12" role="status">
-        Hentar neste steg …
-      </div>
-    );
-  return (
-    <NesteSteg
-      client={props.client}
-      rounds={props.rounds}
-      answers={answers}
-      talks={list}
-      report={props.highlights ? report.data : undefined}
-      waiting={unsent[0]}
-      reviews={Array.isArray(reviews.data) ? reviews.data : undefined}
-      plan={plan.data?.progress ? plan.data : undefined}
-      opplegg={opplegg.data?.activities ? opplegg.data : undefined}
-    />
-  );
+    return { step: undefined, error: null, retry };
+  const step = nextStep({
+    client: props.client,
+    rounds: props.rounds,
+    answers,
+    talks: list,
+    report: props.highlights ? report.data : undefined,
+    waiting: unsent[0],
+    reviews: Array.isArray(reviews.data) ? reviews.data : undefined,
+    plan: plan.data?.progress ? plan.data : undefined,
+    opplegg: opplegg.data?.activities ? opplegg.data : undefined,
+    open: props.open,
+  });
+  return { step, error: null, retry };
+}
+
+/** How many documents wait to be sent; undefined until it is known. */
+export function useUnsent(props: DeliveryProps) {
+  const { unsent, report, complete } = useDelivery(props);
+  const samla = props.highlights > 0 ? report.data?.report : null;
+  return complete ? unsent.length + (samla && !samla.sent && samla.exported ? 1 : 0) : undefined;
 }
 
 export function TilKunden(props: DeliveryProps) {
-  const { client, rounds, retrySources, highlights, full = false } = props;
-  const { talks, report, list, docs, unsent, error, complete } = useDelivery(props);
+  const { client, retrySources, highlights } = props;
+  const { talks, report, docs, unsent, error, complete } = useDelivery(props);
   const [filter, setFilter] = useState<'all' | 'waiting' | 'sent'>('all');
   const sent = docs.filter((d) => d.sent || d.quiet).sort(newestFirst);
   const samla = highlights > 0 && report.data?.report ? report.data.report : null;
@@ -216,133 +225,92 @@ export function TilKunden(props: DeliveryProps) {
         ? sent.filter((d) => d.sent)
         : [...unsent, ...sent];
   const showReport = filter === 'all' || (filter === 'waiting' ? samlaVentar : !!samla?.sent);
-  const ongoing = list.find((i) => i.status === 'in_progress');
-  const planned = list.find((i) => i.status === 'planned');
-  const start = `/admin/clients/${client}/innsikt`;
-  const resume = ongoing
-    ? `/admin/samtalar/${ongoing.id}`
-    : planned
-      ? `/admin/samtalar/runde/${planned.round.id}/kundar`
-      : '/admin/samtalar';
-  const rapport = `/admin/clients/${client}/rapport`;
+  const included = report.data?.items?.filter((i) => i.included).length ?? highlights;
+  const base = `/admin/clients/${client}`;
   return (
-    <section className="kort til-kunden" aria-labelledby="kunde-til-kunden">
-      <div className="kort-hovud">
-        <h2 id="kunde-til-kunden">Til kunden</h2>
-        {complete && ventar > 0 && (
-          <p className="tnum">
-            {ventar} ikkje {ventar === 1 ? 'sendt' : 'sende'}
+    <section className="til-kunden" aria-labelledby="kunde-til-kunden">
+      <h2 id="kunde-til-kunden" className="sr-only">
+        Til kunden
+      </h2>
+      <p className="under">
+        Varde sender ingenting sjølv. Du lagrar fila, sender ho og merkjer det på sida for
+        dokumentet.
+      </p>
+      {docs.length > 6 && (
+        <Seg
+          label="Dokumentstatus"
+          value={filter}
+          options={[
+            ['all', 'Alle'],
+            ['waiting', complete ? `Ventar ${ventar}` : 'Ventar'],
+            ['sent', 'Sende'],
+          ]}
+          onChange={setFilter}
+        />
+      )}
+      {error ? (
+        <p role="alert">
+          Dokumentlista kan vere ufullstendig. {error.message}{' '}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => {
+              retrySources();
+              if (talks.isError) void talks.refetch();
+              if (highlights && report.isError) void report.refetch();
+            }}
+          >
+            Prøv igjen
+          </button>
+        </p>
+      ) : (
+        !complete && (
+          <p className="under" role="status">
+            Hentar dokument …
           </p>
+        )
+      )}
+      {complete && filter !== 'all' && !shown.length && !(showReport && samla) && (
+        <p className="kort tom">Ingen dokument med denne statusen.</p>
+      )}
+      <ul className="kort dok-liste">
+        {complete && showReport && (
+          <Rad
+            title="Samla kunderapport"
+            under={
+              samla
+                ? `${included} funn ${included === 1 ? 'er valt' : 'er valde'} under «Funn»`
+                : 'Ingen funn er valde enno'
+            }
+            chip={samla?.sent ? 'chip ok' : 'chip'}
+            word={samla?.sent ? sentText(samla.sent.at) : samlaVentar ? 'Ikkje sendt' : null}
+            open={!samla ? 'Vel funn' : samla.sent || samlaVentar ? 'Opne' : 'Skriv og les'}
+            to={samla ? `${base}/rapport` : `${base}/funn`}
+          />
         )}
-      </div>
-      <div className="kort-innhald">
-        {full && (
-          <>
-            <p className="under">
-              Varde sender ingenting. Når du har sendt eit dokument, kan du merke det som sendt på
-              sida for dokumentet.
-            </p>
-            {(docs.length > 0 || samla || filter !== 'all') && (
-              <Seg
-                label="Dokumentstatus"
-                value={filter}
-                options={[
-                  ['all', 'Alle'],
-                  ['waiting', complete ? `Ventar ${ventar}` : 'Ventar'],
-                  ['sent', 'Sende'],
-                ]}
-                onChange={setFilter}
-              />
-            )}
-          </>
-        )}
-        {error ? (
-          <p role="alert">
-            Dokumentlista kan vere ufullstendig. {error.message}{' '}
-            <button
-              type="button"
-              className="linkbtn"
-              onClick={() => {
-                retrySources();
-                if (talks.isError) void talks.refetch();
-                if (highlights && report.isError) void report.refetch();
-              }}
-            >
-              Prøv igjen
-            </button>
-          </p>
-        ) : (
-          !complete && (
-            <p className="under" role="status">
-              Hentar dokument …
-            </p>
-          )
-        )}
-        {shown.length || (showReport && samla) ? (
-          <ul className="dok-liste">
-            {shown.map((d) => (
-              <Rad
-                key={d.key}
-                title={d.title}
-                under={d.under}
-                chip={d.sent ? 'chip ok' : d.quiet ? 'chip' : 'chip warn'}
-                word={d.sent ? sentText(d.sent) : (d.quiet ?? 'Ikkje sendt')}
-                open="Opne"
-                to={d.to}
-              />
-            ))}
-            {showReport && samla && (
-              <Rad
-                title="Samla kunderapport"
-                under={`${highlights} høgdepunkt ${highlights === 1 ? 'valt' : 'valde'}`}
-                chip={samla.sent ? 'chip ok' : samlaVentar ? 'chip warn' : 'chip'}
-                word={samla.sent ? sentText(samla.sent.at) : samlaVentar ? 'Ikkje sendt' : 'Utkast'}
-                open={samla.sent || samlaVentar ? 'Opne' : 'Hald fram'}
-                to={rapport}
-              />
-            )}
-          </ul>
-        ) : !complete ? null : filter !== 'all' ? (
-          <p className="tom">Ingen dokument med denne statusen.</p>
-        ) : (
-          <p className="under">
-            Ingenting å sende enno. Rapporten kjem når runden er avslutta. Fullfør samtalen for å få
-            eit referat.
-          </p>
-        )}
-        {samla?.previous_sent_at && (
-          <p className="under">
-            Førre versjon av kunderapporten send {longDate(new Date(samla.previous_sent_at))}.
-          </p>
-        )}
-        {(full || (!docs.length && !samla)) && complete && !error && (
-          <div className="dok-start">
-            {!highlights && (
-              <a className="lenkje" href={start} onClick={(e) => follow(e, start)}>
-                Vel høgdepunkt til ein samla kunderapport
-              </a>
-            )}
-            {(!list.length || ongoing || planned) && (
-              <a className="lenkje" href={resume} onClick={(e) => follow(e, resume)}>
-                {ongoing
-                  ? 'Hald fram med samtalen'
-                  : planned
-                    ? 'Gå til den planlagde samtalen'
-                    : 'Gå til samtalar'}
-              </a>
-            )}
-            {!rounds.length && (
-              <a
-                className="lenkje"
-                href="/admin/rounds"
-                onClick={(e) => follow(e, '/admin/rounds')}
-              >
-                Gå til rundar
-              </a>
-            )}
-          </div>
-        )}
-      </div>
+        {shown.map((d) => (
+          <Rad
+            key={d.key}
+            title={d.title}
+            under={d.under}
+            chip={d.sent ? 'chip ok' : 'chip'}
+            word={d.sent ? sentText(d.sent) : (d.quiet ?? null)}
+            open={d.sent || d.quiet ? 'Opne' : 'Les og send'}
+            to={d.to}
+          />
+        ))}
+      </ul>
+      {complete && !docs.length && (
+        <p className="under">
+          Rapporten frå ein runde kjem når runden er avslutta, og referatet når samtalen er
+          fullført.
+        </p>
+      )}
+      {samla?.previous_sent_at && (
+        <p className="under">
+          Førre versjon av kunderapporten send {longDate(new Date(samla.previous_sent_at))}.
+        </p>
+      )}
     </section>
   );
 }

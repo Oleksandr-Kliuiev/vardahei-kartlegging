@@ -6,7 +6,7 @@ import { Seg } from './widgets.js';
 const KEY = 'varde:rorsle';
 type Choice = Exclude<MotionMode, 'full'> | 'system';
 const choices = [
-  ['system', 'Som systemet', 'Rørsle'],
+  ['system', 'Som systemet', 'Som systemet'],
   ['slow', 'Sakte film (4×)', 'Sakte film'],
   ['reduced', 'Utan rørsle', 'Utan rørsle'],
 ] as const;
@@ -33,7 +33,7 @@ export function storedTheme(): Theme {
   return 'system';
 }
 
-// The toolbar and settings page share the same live selection, including in private browsing.
+// «Min profil» and the settings page share the same live selection, including in private browsing.
 const changes = new EventTarget();
 function subscribe(fn: () => void) {
   changes.addEventListener('change', fn);

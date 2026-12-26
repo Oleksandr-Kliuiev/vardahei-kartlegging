@@ -2,7 +2,7 @@
 // status that has to say something opens the measure, and the lists count what the server sent.
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { planTodos } from '../src/idag-page.js';
+import { planTodos } from '../src/idag-saker.js';
 import { KundeTiltaksplan } from '../src/kunde-tiltaksplan.js';
 import { TiltakPage } from '../src/tiltak-page.js';
 import { PlanArk } from '../src/tiltaksplan-ark.js';
@@ -218,9 +218,9 @@ it('«Tiltak» opens on what is late and counts the rest', async () => {
 });
 
 it('«I dag» names a client once for what is late, and a status meeting within a week', () => {
-  expect(planTodos(overview).map((t) => [t.key, t.title])).toEqual([
-    ['tiltak:c1', 'Fjordhuset: 1 tiltak over fristen'],
-    ['statusmote:c1', 'Statusmøte med Fjordhuset er 28. des. 2026'],
+  expect(planTodos(overview).map((t) => [t.nar, t.who, t.title])).toEqual([
+    [0, 'Fjordhuset', '1 tiltak over fristen'],
+    [1, 'Fjordhuset', 'Statusmøte måndag 28. desember'],
   ]);
 });
 

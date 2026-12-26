@@ -109,13 +109,13 @@ export function KundeRapport({
     visited.current = point;
     const item = report.data.items.find((i) => i.highlight === point);
     if (!item) {
-      toast('Fann ikkje høgdepunktet i kunderapporten.');
+      toast('Fann ikkje funnet i kunderapporten.');
       return;
     }
     const card = document.getElementById('bk-' + item.id);
     const section = shownOf(item, store).level === 'ok' ? 'bra' : 'funn';
     const field = card ?? document.getElementById('seksjon-' + section);
-    if (!card) toast('Slå på denne delen av rapporten for å sjå høgdepunktet.');
+    if (!card) toast('Slå på denne delen av rapporten for å sjå funnet.');
     field?.focus({ preventScroll: true });
     field?.scrollIntoView?.({ block: card ? 'start' : 'center' });
     setFocus(item.id);
@@ -159,10 +159,10 @@ export function KundeRapport({
       <section className="kort">
         <Historikk report={data.report} pending={false} />
         <div className="tom">
-          <p>Ingen høgdepunkt er valde enno.</p>
+          <p>Ingen funn er valde enno.</p>
           <p className="tom-handling">
             <a className="btn sm" href={innsikt} onClick={(e) => follow(e, innsikt)}>
-              Gå til Innsikt
+              Gå til funna
             </a>
           </p>
         </div>
@@ -361,7 +361,7 @@ export function KundeRapport({
         : s === 'bra' && own
           ? `Det som er merkt «${sprak.ord('ok')}». Kunden skal sjå det òg.`
           : text;
-  const none = <p className="muted">Ingen høgdepunkt av denne typen er valde.</p>;
+  const none = <p className="muted">Ingen funn av denne typen er valde.</p>;
 
   return (
     <>
@@ -570,8 +570,8 @@ export function KundeRapport({
           }
         >
           <p className="muted">
-            Kommentaren til «{over.title.trim() || over.title_default || 'høgdepunktet'}» er skriven
-            eller endra for hand. Eit nytt forslag kjem i staden for han.
+            Kommentaren til «{over.title.trim() || over.title_default || 'funnet'}» er skriven eller
+            endra for hand. Eit nytt forslag kjem i staden for han.
           </p>
         </Dialog>
       )}

@@ -42,15 +42,12 @@
   align-items: center;
   justify-content: flex-end;
 }
-/* The card is narrow in its column well before the window is: it decides by its own width. */
-.til-kunden .kort-innhald {
-  container-type: inline-size;
-}
+/* On the tab the list is the card: the rows have its room, and it decides by its own width. */
+.til-kunden { display: grid; gap: 14px; container-type: inline-size; }
+.til-kunden > p { margin: 0; }
+.til-kunden > .seg { justify-self: start; }
+.til-kunden > .dok-liste > li { padding: 12px 16px; }
 @container (max-width: 380px) {
-  .dok-liste > li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dok-handling {
-    justify-content: flex-start;
-  }
+  .dok-liste > li { grid-template-columns: minmax(0, 1fr); }
+  .dok-handling { justify-content: flex-start; }
 }

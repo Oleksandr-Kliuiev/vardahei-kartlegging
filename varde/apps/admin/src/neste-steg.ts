@@ -1,22 +1,18 @@
-import { follow } from './nav.js';
 import { uninvited, type Round } from './models.js';
 import { daysTo } from './overview.js';
 import { deadlineText } from './runde-frist.js';
 import type { ClientInterview } from './samtale-models.js';
 import type { Report } from './rapport-models.js';
-import { Icon } from './icons.js';
 import {
   type Activity,
   type ActivityState,
   factsOf,
-  type Kind,
   type Opplegg,
   placeOf,
 } from './opplegg-models.js';
 import { type Plan, planDay, plural, type ReviewHead } from './tiltak-models.js';
-import './neste-steg.css';
 
-interface Inputs {
+export interface Inputs {
   client: string;
   report?: Report | undefined;
   talks: readonly ClientInterview[];
@@ -27,10 +23,14 @@ interface Inputs {
   /** The technical reviews and the action plan (2.30, 2.31), when they are known. */
   reviews?: readonly ReviewHead[] | undefined;
   plan?: Plan | undefined;
-  /** What is planned for the client (2.32). Without a report or a plan in it, neither is asked for. */
+  /** Findings that are neither in the report nor in the plan (2.34), when they are known. */
+  open?: number | undefined;
+  /** What is planned for the client (2.32).  */
   opplegg?: Opplegg | undefined;
 }
-interface Step {
+export interface Step {
+  /** The activity it is about, when «I dag» has a line for it too. */
+  activity?: string;
   title: string;
   detail: string;
   action: string;
@@ -41,9 +41,9 @@ interface Step {
 export function nextStep(inputs: Inputs): Step | null {
   const { client, report, talks, rounds, answers, waiting, reviews = [], plan, opplegg } = inputs;
   const planned = opplegg?.activities ?? [];
-  const wants = (kind: Kind) => !planned.length || planned.some((a) => a.kind === kind);
   const due = (state: ActivityState) => planned.find((a) => a.state === state);
   const time = (a: Activity) => ({
+    activity: a.id,
     title: `Tid for: ${a.title}`,
     detail: factsOf(a),
     action: placeOf(a, client)?.word ?? 'Sjå opplegget',
@@ -74,7 +74,7 @@ export function nextStep(inputs: Inputs): Step | null {
             ? 'Kjelda har endra seg'
             : 'Les gjennom utkastet',
         detail: missing
-          ? 'Eit valt høgdepunkt manglar ein kommentar.'
+          ? 'Eit funn i rapporten manglar ein kommentar.'
           : 'Sjekk teksten mot kjelda før du godkjenner han.',
         action: missing ? 'Skriv kommentar' : 'Sjekk utkastet',
         to: to + '?punkt=' + encodeURIComponent(point.highlight),
@@ -82,9 +82,9 @@ export function nextStep(inputs: Inputs): Step | null {
     if (!included.length)
       return {
         title: 'Vel kva kunden skal sjå',
-        detail: 'Ingen høgdepunkt er med i rapporten enno.',
-        action: 'Vel høgdepunkt',
-        to: report.items.some((i) => i.available) ? to : base + '/innsikt',
+        detail: 'Ingen funn er med i rapporten enno.',
+        action: 'Vel funn',
+        to: report.items.some((i) => i.available) ? to : base + '/funn',
       };
     if (!r.sent && r.exported)
       return {
@@ -164,22 +164,16 @@ export function nextStep(inputs: Inputs): Step | null {
       action: 'Opne gjennomgangen',
       to: `${base}/teknisk?gjennomgang=${draft.id}`,
     };
-  const done = reviews.find((r) => r.status === 'done');
-  if (
-    done &&
-    !report &&
-    wants('rapport') &&
-    done.findings.hog + done.findings.middels + done.findings.lag > 0
-  )
-    return {
-      title: 'Ta funna med i kunderapporten',
-      detail: `${done.name} er ferdig, men ikkje noko er med i rapporten enno.`,
-      action: 'Opne gjennomgangen',
-      to: `${base}/teknisk?gjennomgang=${done.id}`,
-    };
   const overdue = due('late');
   if (overdue) return time(overdue);
   // What was found is offered whatever was planned: a finding nobody does anything about helps no one.
+  if (inputs.open)
+    return {
+      title: 'Gå gjennom funna',
+      detail: `${inputs.open} funn er ikkje tekne vidare. Vel kva som skal i rapporten og i planen.`,
+      action: 'Opne funna',
+      to: base + '/funn',
+    };
   if (plan?.candidates.length)
     return {
       title: plan.actions.length ? 'Legg nye tiltak i planen' : 'Lag tiltaksplanen',
@@ -217,23 +211,12 @@ export function nextStep(inputs: Inputs): Step | null {
   if (!report && !talks.length && !rounds.length && !reviews.length && !planned.length)
     return {
       title: 'Legg til det du veit om kunden',
-      detail: 'Har du ein rapport frå før? Hent ut høgdepunkt frå ein PDF eller eit Word-dokument.',
+      detail: 'Har du ein rapport frå før? Hent ut funn frå ein PDF eller eit Word-dokument.',
       action: 'Opne rapportbanken',
       to: base + '/dokument',
     };
   const soon = due('soon');
   if (soon) return time(soon);
-  if (
-    !report &&
-    wants('rapport') &&
-    (rounds.some((r) => r.has_data) || talks.some((i) => i.status === 'done'))
-  )
-    return {
-      title: 'Sjå etter høgdepunkt',
-      detail: 'Vel kva du vil ta med i kunderapporten.',
-      action: 'Opne innsikt',
-      to: base + '/innsikt',
-    };
   const pending = plan ? plan.progress.open + plan.progress.doing : 0;
   if (plan && pending > 0)
     return {
@@ -245,26 +228,4 @@ export function nextStep(inputs: Inputs): Step | null {
       to: base + '/tiltaksplan',
     };
   return null;
-}
-
-export function NesteSteg(props: Inputs) {
-  const step = nextStep(props);
-  return (
-    <section className="kort s12 neste-steg" aria-label="Neste steg" data-done={!step}>
-      <span className="neste-symbol">
-        <Icon name={step ? 'flagg' : 'hake'} />
-      </span>
-      <div>
-        <span className="neste-ord">Neste steg</span>
-        <h2>{step?.title ?? 'Ingenting ventar på deg no'}</h2>
-        {step && <p>{step.detail}</p>}
-      </div>
-      {step && (
-        <a className="btn primary" href={step.to} onClick={(e) => follow(e, step.to)}>
-          {step.action}
-          <Icon name="pil" small />
-        </a>
-      )}
-    </section>
-  );
 }

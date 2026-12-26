@@ -62,11 +62,11 @@ test.describe('client report (5.1)', () => {
     const roundPath = new URL(page.url()).pathname.split('/rapportar')[0];
     await menu(page, 'I dag');
     const task = page
-      .getByRole('region', { name: 'Ventar på deg' })
+      .getByRole('region', { name: /^Når det passar/ })
       .locator(`a[href^="${roundPath}/rapportar"]`);
     await expect(task).toHaveCount(1);
     await expect(task).toContainText('Vurder om det trengst ei ny innsamling');
-    await expect(task).not.toContainText('send han');
+    await expect(task).not.toContainText('Les gjennom og send');
   });
 
   test('round card → A4 preview; check before PDF; print shows only the sheet; PDF bytes', async ({

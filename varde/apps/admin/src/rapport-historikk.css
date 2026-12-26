@@ -13,7 +13,7 @@
 .versjon-skilnad strong { color: var(--ink-strong); }
 @media print { .rapport-historikk { display: none !important; } }
 
-.rapport-bygg :is(.klar, .ark-ramme) { scroll-margin-top: calc(120px + env(safe-area-inset-top, 0px)); }
+.rapport-bygg :is(.klar, .ark-ramme) { scroll-margin-top: calc(68px + env(safe-area-inset-top, 0px)); }
 @media (max-width: 1180px) {
   .rapport-bygg.viser-ark .rapport-historikk { grid-column: 1 / -1; order: 2; }
 }

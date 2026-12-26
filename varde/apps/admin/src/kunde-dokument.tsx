@@ -103,7 +103,7 @@ export function KundeDokument({
       </section>
       <ErrorMessage error={bank.error} />
       <ErrorMessage error={insight.error} />
-      {waiting && <p role="status">Hentar høgdepunktet …</p>}
+      {waiting && <p role="status">Hentar funnet …</p>}
       {!waiting && !bank.isPending && !bank.error && !selected && (point || file) && (
         <p role="status">Fann ikkje {point ? 'utdraget' : 'dokumentet'} hos denne kunden.</p>
       )}
@@ -115,9 +115,7 @@ export function KundeDokument({
         <div className="kort dok-tom">
           <Icon name="dok" />
           <h3>Ingen dokument enno</h3>
-          <p>
-            Etter opplasting kan du merke tekst eller velje eit føreslått utdrag som høgdepunkt.
-          </p>
+          <p>Etter opplasting kan du merke tekst eller velje eit føreslått utdrag som funn.</p>
         </div>
       )}
       {all.length > 0 && (
@@ -135,7 +133,7 @@ export function KundeDokument({
                   <b>{doc.name}</b>
                   <small>
                     {shortDate(doc.created_at)} · {fileSize(doc.size)} · {doc._count.highlights}{' '}
-                    høgdepunkt
+                    funn
                   </small>
                 </button>
               ))}
@@ -345,7 +343,7 @@ function Confirm({
           { ...d.selection, area: fields.get('area'), level: fields.get('level') },
         );
         await done(
-          created ? 'Høgdepunktet er lagt til i kunderapporten.' : 'Utdraget er merkt frå før.',
+          created ? 'Funnet er lagt til i kunderapporten.' : 'Utdraget er merkt frå før.',
           id,
         );
       }
@@ -371,14 +369,14 @@ function Confirm({
             <p>«{d.remove.name}» og teksten i dokumentet blir sletta for godt.</p>
             {d.remove._count.highlights > 0 && (
               <p>
-                {d.remove._count.highlights} høgdepunkt med tilhøyrande kommentarar blir òg fjerna
-                frå kunderapporten.
+                {d.remove._count.highlights} funn med tilhøyrande kommentarar blir òg fjerna frå
+                kunderapporten.
               </p>
             )}
           </>
         ) : (
           <>
-            <h2 id="dok-spm">Lag høgdepunkt</h2>
+            <h2 id="dok-spm">Lag funn</h2>
             <div className="dok-utdrag">
               <b>Utdrag · kjem ikkje med i rapporten</b>
               <blockquote>{d.excerpt}</blockquote>
@@ -417,7 +415,7 @@ function Confirm({
             Avbryt
           </button>
           <button className={'remove' in d ? 'btn fare' : 'btn primary'} disabled={busy}>
-            {busy ? 'Lagrar …' : 'remove' in d ? 'Slett dokument' : 'Lag høgdepunkt'}
+            {busy ? 'Lagrar …' : 'remove' in d ? 'Slett dokument' : 'Lag funn'}
           </button>
         </div>
       </form>

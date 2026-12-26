@@ -45,7 +45,7 @@ export function answersText(c: Answers, wholeClient: boolean) {
     parts.push(
       c.activities + (c.activities === 1 ? ' planlagd aktivitet' : ' planlagde aktivitetar'),
     );
-  if (c.highlights) parts.push(c.highlights + ' høgdepunkt');
+  if (c.highlights) parts.push(c.highlights + ' funn');
   if (c.reports) parts.push(c.reports + (c.reports === 1 ? ' rapport' : ' rapportar'));
   if (c.report_items) parts.push(c.report_items + ' rapportpunkt');
   if (c.report_exports)

@@ -48,6 +48,8 @@ export function NyRunde(p: {
   clients: Client[];
   /** The guide to start from, when the panel is opened from a guide just published. */
   guide?: string | null;
+  /** The clients it is for, when that is known («Nytt» on a client's page). */
+  chosen?: string[] | undefined;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -55,7 +57,9 @@ export function NyRunde(p: {
   const [guide, setGuide] = useState(
     () => p.guides.find((g) => g.id === p.guide)?.id ?? p.guides[0]?.id ?? '',
   );
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(() =>
+    (p.chosen ?? []).filter((id) => p.clients.some((c) => c.id === id)),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const release = useDraftGuard(!!name || chosen.length > 0);

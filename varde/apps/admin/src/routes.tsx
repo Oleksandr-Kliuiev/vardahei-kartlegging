@@ -103,6 +103,13 @@ export function moved(path: string, search: string): string | null {
   const rule = q.get('rule');
   if (path === '/admin/findings')
     return `/admin/surveys/funn${rule ? `?rule=${encodeURIComponent(rule)}` : ''}`;
+  // «Innsikt» and the findings of a seminar's client became «Funn» (2.34).
+  const client = match(path, `/admin/clients/${ID}(/innsikt)?`);
+  if (client && (client[2] || q.has('funn') || q.has('runde'))) {
+    const round = q.get('runde');
+    const rest = [round && `runde=${encodeURIComponent(round)}`, !client[2] && 'fokus=1'];
+    return `/admin/clients/${client[1]}/funn${rest.some(Boolean) ? `?${rest.filter(Boolean).join('&')}` : ''}`;
+  }
   if (path === '/admin/export') return '/admin/personvern/eksport';
   if (path === '/admin/deletion') return '/admin/personvern/sletting';
   const round = q.get('round');
@@ -232,7 +239,7 @@ export function resolve(path: string, search: string): Page {
   // Deep links to the client's overview, findings, conversations, reviews, report, plan and documents.
   const client = match(
     path,
-    `/admin/clients/${ID}(?:/(innsikt|samtalar|teknisk|dokument|rapport|tiltaksplan|til-kunden))?`,
+    `/admin/clients/${ID}(?:/(funn|samtalar|teknisk|dokument|rapport|tiltaksplan|til-kunden))?`,
   );
   if (client)
     return page(

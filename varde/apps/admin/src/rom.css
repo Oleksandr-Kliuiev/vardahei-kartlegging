@@ -4,17 +4,30 @@
 /* Menyen: ein strek mellom arbeidet og «Personvern» / «Innstillingar» */
 .nav-skilje { display: block; height: 1px; margin: auto 10px 8px; background: var(--line); }
 
-/* Faner som lenkjer (runde, Personvern, Skjema): same uttrykk som Seg, kvar fane har si eiga adresse */
-.faner { margin-bottom: 16px; }
-.faner a { position: relative; z-index: 1; flex: none; display: inline-grid; place-items: center; min-height: 32px; padding: 5px 14px; border-radius: var(--r-full); white-space: nowrap; font-size: 13.5px; font-weight: 600; color: color-mix(in oklab, var(--ink-muted) 55%, var(--ink-strong)); text-decoration: none; transition: color var(--t-quick) var(--ease-sti); }
-.faner a[aria-current="page"] { color: var(--ink-strong); }
-.faner a:hover:not([aria-current="page"]) { background: color-mix(in oklab, var(--ink-strong) 7%, transparent); color: var(--ink-strong); }
-.faner a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Faner som lenkjer (kunde, runde, Personvern, Skjema): éi linje med strek under den valde; kvar fane har si
+   eiga adresse. På smal skjerm rullar ho sidelengs, og kanten viser at det er meir. */
+.faner { position: relative; display: flex; gap: 2px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px var(--line);
+  background:
+    linear-gradient(to right, var(--bg) 40%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 40%, transparent) right / 36px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(21 23 26 / .16), transparent) left / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(21 23 26 / .16), transparent) right / 12px 100% no-repeat scroll; }
+.faner::-webkit-scrollbar { display: none; }
+.faner a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px; border-radius: 8px 8px 0 0; white-space: nowrap; font-size: 14.5px; font-weight: 600; color: var(--ink-muted); text-decoration: none; transition: color var(--t-quick) var(--ease-sti); }
+.faner a[aria-current="page"], .faner a:hover { color: var(--ink-strong); }
+.faner a:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+/* The four pages of a round are all in view on the narrowest phone. */
+@media (max-width: 400px) { .faner { gap: 0; } .faner a { padding-inline: 9px; font-size: 14px; } }
+@media (max-width: 350px) { .faner a { padding-inline: 4px; font-size: 13.5px; } }
+.faner .seg-thumb { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); transition: transform var(--t-move) var(--ease-sti), width var(--t-move) var(--ease-sti); }
 
 /* Toppen på sida til ei runde eller ein kunde: tilbake, namn, fakta og status */
 .rom-topp { display: grid; gap: 4px; }
 .rom-topp .sidetittel { margin-top: 0; margin-bottom: 18px; }
 .rom-topp .sidetittel h1 { overflow-wrap: anywhere; }
+.rom-handlingar { display: flex; flex: none; gap: 8px; }
+/* The bottom bar has «Nytt» on a phone. */
+@media (max-width: 700px) { .rom-handlingar .rom-nytt { display: none; } .rom-topp .sidetittel:has(.rom-handlingar) { flex-wrap: nowrap; align-items: flex-start; } }
 .runde-namn { display: flex; align-items: center; gap: 6px; }
 .runde-namn .ikonknapp { flex: none; }
 /* While the name is being changed, the status chip stays up by the field, not down by the buttons. */
@@ -29,7 +42,7 @@
 .rom-ny { display: grid; gap: 12px; justify-items: start; margin-bottom: 16px; }
 .rom-ny > .del { margin: 0; width: 100%; }
 .rom-ny > .start-runde { max-width: 760px; }
-.rom-side { display: grid; gap: 16px; align-content: start; }
+
 .rom-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .rom-liste li { display: grid; gap: 2px; }
 .rom-liste small { color: var(--ink-muted); font-size: 12.5px; }
@@ -44,13 +57,11 @@
 .idag { align-items: start; }
 .idag-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .idag-tal { font-size: 13px; color: var(--ink-muted); }
-.ting-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
 .ting { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color var(--t-quick), background-color var(--t-quick); }
 a.ting:hover { border-color: var(--accent); background: var(--surface-hover); }
 a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ting-ikon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--bg-sunken); color: var(--ink-muted); }
-.ting-ikon.warn { background: var(--warning-bg); color: var(--warning-fg); }
-.ting-ikon.ok { background: var(--success-bg); color: var(--success-fg); }
 .ting-tekst { display: grid; gap: 2px; min-width: 0; }
 .ting-tekst b { color: var(--ink-strong); font-weight: 680; overflow-wrap: anywhere; }
 .ting-tekst small { color: var(--ink-muted); font-size: 13px; overflow-wrap: anywhere; }
@@ -75,21 +86,6 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .rad-gaa { grid-column: 2; grid-row: 1 / span 2; }
 }
 
-/* Kunden over tid: éin stein per runde langs ei line */
-.tidslinje { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.tidslinje > li { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
-.tidslinje > li:last-child { padding-bottom: 0; }
-.tidslinje > li:not(:last-child)::before { content: ""; position: absolute; left: 8px; top: 18px; bottom: 0; width: 2px; background: var(--line); }
-.tid-prikk { width: 12px; height: 12px; margin: 5px 0 0 3px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); }
-.tid-innhald { display: grid; gap: 4px; min-width: 0; }
-.tid-hovud { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
-.tid-hovud a { color: var(--ink-strong); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
-.tid-hovud a:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
-.tid-innhald > small { color: var(--ink-muted); font-size: 13px; }
-.tid-tal { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.tid-tal small { color: var(--ink-muted); font-size: 13px; }
-.tid-innhald .lenkje { margin-top: 0; }
-
 /* Kunden: korleis kvart funn blir følgt opp, og kontaktane (berre når ein ber om dei) */
 .funn .oppfolging { grid-column: 2; display: grid; gap: 8px; min-width: 0; }
 /* Same break as the list itself (dashboard.css): one column, the follow-up under the text */
@@ -101,7 +97,7 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .oppfolging-endre { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .oppfolging-endre select { flex: 1 1 100%; min-width: 0; max-width: 100%; min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; }
 .oppfolging-endre small { flex-basis: 100%; }
-.kunde-funn-open { margin: 0 0 4px; }
+
 /* Funn som ei ny utgåve ikkje har lenger, men som framleis har ein status (2.17) */
 .kunde-funn-utfalne { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .kunde-funn-utfalne h3 { font-size: 15px; margin: 0 0 4px; }
@@ -111,10 +107,7 @@ a.ting:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .kunde-funn-utfalne .oppfolging { display: grid; gap: 8px; min-width: 0; }
 .kunde-funn-utfalne li:last-child { border-bottom: 0; padding-bottom: 0; }
 .kunde-funn-utfalne li > p { margin: 0; overflow-wrap: anywhere; }
-.kort-hovud .kunde-funn-runde { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; }
-/* Opened from a seminar (?runde=): the card takes the focus below the sticky top bar, keeping its corners */
-.kunde-funn { scroll-margin-top: 76px; }
-.kunde-funn:focus-visible { border-radius: var(--r-lg); }
+
 .kontakt-kort .lenkje { margin-top: 4px; }
 .kontakt-kort .handlingar { margin-top: 12px; }
 .kontakt-liste { margin-top: 12px; gap: 8px; }

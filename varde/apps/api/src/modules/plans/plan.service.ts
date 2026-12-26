@@ -23,6 +23,7 @@ import {
   type SaveAction,
 } from './plan-input.js';
 import { requestLedgerExport } from '../retention/ledger-signal.js';
+import { foundOn, knownMeasures } from './plan-known.js';
 import { findingKey, findingReason, measureTitle, plannedFindings } from './plan-match.js';
 import { recordDeletion } from './plan-retention.js';
 import { byDue, type Checked, composePlanSheet, type PlanRow, progressOf } from './plan-sheet.js';
@@ -86,7 +87,7 @@ export class PlanService {
   /** What may go into the plan and is not there yet, most urgent first. */
   private async candidates(client: Client): Promise<Candidate[]> {
     const out: Candidate[] = [];
-    const { planned, known } = await plannedFindings(this.prisma, client.id);
+    const { planned } = await plannedFindings(this.prisma, client.id);
     const findings = await this.prisma.techFinding.findMany({
       where: {
         review: { client_id: client.id, status: 'done' },
@@ -117,22 +118,22 @@ export class PlanService {
     if (report) {
       const rows = await this.reports.rows(this.prisma, report.id);
       const reader = this.reports.sources.reader(client);
-      const taken = new Set(
-        (
-          await this.prisma.planAction.findMany({
-            where: { client_id: client.id, highlight_id: { not: null } },
-            select: { highlight_id: true },
-          })
-        ).map((a) => a.highlight_id),
+      const measured = await knownMeasures(this.prisma, this.reports.sources, client.id);
+      const subjects = await this.reports.sources.subjects(
+        client.id,
+        rows.map((r) => r.highlight),
       );
       for (const r of rows) {
         // A technical finding comes from its review, with its own priority; an item nobody has approved
         // is not for the client, and so not for the plan either.
-        if (r.highlight.kind === 'tech' || taken.has(r.highlight_id) || !r.action.trim()) continue;
-        const item = this.reports.sheetItem(r, await reader.resolve(r.highlight));
+        if (r.highlight.kind === 'tech' || !r.action.trim()) continue;
+        const source = await reader.resolve(r.highlight);
+        const item = this.reports.sheetItem(r, source);
         if (!item.active || item.level === 'ok' || item.status !== 'godkjend') continue;
-        // Taken off the report and marked again it has a new id, and is still the same measure.
-        if (known(measureTitle(item.action), item.title)) continue;
+        // Marked again, or found again in a new round, it is still the same measure.
+        const subject = subjects.get(r.highlight_id) ?? null;
+        const day = await foundOn(reader, source);
+        if (measured.of({ highlight: r.highlight_id, subject, title: item.title, day })) continue;
         out.push({
           from: 'report',
           id: r.highlight_id,

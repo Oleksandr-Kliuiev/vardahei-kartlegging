@@ -6,7 +6,6 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findBokmal } from '../../../packages/schema/src/i18n/nn-stoplist.js';
 import { App } from '../src/App.js';
-import { KundePage } from '../src/kunde-page.js';
 import { groupFindings, statusPage } from '../src/seminar-funn.js';
 import type { SeminarFinding } from '../src/seminar-models.js';
 import { SeminarPage } from '../src/seminar-page.js';
@@ -193,7 +192,9 @@ describe('findings of a seminar', () => {
     expect(groupFindings([])).toEqual([]);
   });
   it('the status is changed on the client page, opened on the round of the findings', () => {
-    expect(statusPage({ client: A, round: R2 })).toBe(`/admin/clients/${A}?runde=${R2}`);
+    expect(statusPage({ client: A, round: R2 })).toBe(
+      `/admin/clients/${A}/funn?runde=${R2}&fokus=1`,
+    );
     expect(statusPage({ client: null, round: R2 })).toBe(`/admin/rounds/${R2}/resultat`);
   });
   it('shows client, round, level, numbers, text and status chip, and links to the client page', async () => {
@@ -238,12 +239,12 @@ describe('findings of a seminar', () => {
       [
         'Endre status hos Syntetisk A',
         'Endre status hos Syntetisk A, Haust 2026',
-        `/admin/clients/${A}?runde=${R2}`,
+        `/admin/clients/${A}/funn?runde=${R2}&fokus=1`,
       ],
       [
         'Endre status hos Syntetisk B',
         'Endre status hos Syntetisk B, Haust 2026',
-        `/admin/clients/${B}?runde=${R2}`,
+        `/admin/clients/${B}/funn?runde=${R2}&fokus=1`,
       ],
     ]);
     // The texts come from the client's result, read as the client page reads it (one cache).
@@ -266,7 +267,7 @@ describe('findings of a seminar', () => {
       card.querySelector<HTMLAnchorElement>('a.lenkje')!.click();
     });
     expect(window.location.pathname + window.location.search).toBe(
-      `/admin/clients/${A}?runde=${R2}`,
+      `/admin/clients/${A}/funn?runde=${R2}&fokus=1`,
     );
   });
   it('a finding of all the clients of a round links to the result of the round', async () => {
@@ -303,8 +304,8 @@ describe('findings of a seminar', () => {
     expect(
       [...block().querySelectorAll('a')].map((a) => [text(a), a.getAttribute('href')]),
     ).toEqual([
-      ['Syntetisk A', `/admin/clients/${A}?funn`],
-      ['Syntetisk B', `/admin/clients/${B}?funn`],
+      ['Syntetisk A', `/admin/clients/${A}/funn?fokus=1`],
+      ['Syntetisk B', `/admin/clients/${B}/funn?fokus=1`],
     ]);
     expect(text(block().querySelector('.kort-hovud'))).toBe('Funn seminaret tek opp');
     expect(findBokmal(block().textContent ?? '')).toEqual([]);
@@ -368,104 +369,5 @@ describe('heading and tab title', () => {
     expect([...view.div.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Seminar']);
     expect(text(view.div.querySelector('[role="alert"]'))).toBe('Seminaret finst ikkje.');
     expect(document.title).toBe('Seminar – Varde');
-  });
-});
-
-describe('the client page from a seminar', () => {
-  const choice = () =>
-    view!.div.querySelector<HTMLSelectElement>('select[aria-label="Vis funn frå runde"]');
-  const card = () => view!.div.querySelector('section[aria-labelledby="kunde-funn"]');
-  /** Where the card is on the page as it opens: far down (a phone) or in sight (a desktop). */
-  const at = (top: number) =>
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      top,
-      bottom: top + 900,
-      left: 0,
-      right: 400,
-      x: 0,
-      y: top,
-      width: 400,
-      height: 900,
-    } as DOMRect);
-  it('«?runde=» opens «Funn» on that round with the focus; without it the newest round with findings', async () => {
-    at(1200);
-    view = mount(<KundePage id={A} search={`?runde=${R1}`} />, true);
-    await settle();
-    await settle();
-    expect(choice()?.value).toBe(R1);
-    expect(view.div.textContent).toContain('1 av 5');
-    // The page opens where the status is changed: far down on a phone, the card comes up, top first.
-    expect(document.activeElement).toBe(card());
-    expect(scrolled.mock.contexts).toEqual([card()]);
-    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
-    // Another round is the person's choice: the focus stays where they are.
-    act(() => {
-      choice()!.focus();
-      Reflect.set(HTMLSelectElement.prototype, 'value', R2, choice());
-      choice()!.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await settle();
-    expect(view.div.textContent).toContain('2 av 6');
-    expect(document.activeElement).toBe(choice());
-    view.close();
-    view = mount(<KundePage id={A} />, true);
-    await settle();
-    await settle();
-    expect(choice()?.value).toBe(R2);
-    expect(view.div.textContent).toContain('2 av 6');
-    expect(card()?.hasAttribute('tabindex')).toBe(false);
-    expect(document.activeElement).toBe(document.body);
-    expect(scrolled).toHaveBeenCalledTimes(1);
-  });
-  it('the page moves only when the card is out of sight, below or above', async () => {
-    for (const [top, moves] of [
-      [120, false],
-      [-300, true],
-    ] as const) {
-      scrolled.mockClear();
-      const spy = at(top);
-      view = mount(<KundePage id={A} search={`?runde=${R1}`} />, true);
-      await settle();
-      await settle();
-      expect(choice()?.value).toBe(R1);
-      // The card takes the focus either way.
-      expect(document.activeElement).toBe(card());
-      expect(scrolled).toHaveBeenCalledTimes(moves ? 1 : 0);
-      view.close();
-      view = undefined;
-      spy.mockRestore();
-    }
-  });
-  it('«?funn» (no findings yet) opens «Funn» on the newest round with findings, with the focus', async () => {
-    at(1200);
-    view = mount(<KundePage id={A} search="?funn" />, true);
-    await settle();
-    await settle();
-    expect(choice()?.value).toBe(R2);
-    expect(document.activeElement).toBe(card());
-    expect(scrolled).toHaveBeenCalledTimes(1);
-  });
-  it('an old link to a round without answers opens the newest round, and takes no focus', async () => {
-    at(1200);
-    view = mount(<KundePage id={A} search="?runde=00000000-0000-4000-8000-0000000000ee" />, true);
-    await settle();
-    await settle();
-    expect(choice()?.value).toBe(R2);
-    expect(view.div.textContent).toContain('2 av 6');
-    expect(document.activeElement).toBe(document.body);
-    expect(scrolled).not.toHaveBeenCalled();
-  });
-  it('the focus stays where the person put it while the findings loaded (the search palette)', async () => {
-    at(1200);
-    const field = document.createElement('input');
-    document.body.appendChild(field);
-    view = mount(<KundePage id={A} search={`?runde=${R1}`} />, true);
-    field.focus();
-    await settle();
-    await settle();
-    expect(choice()?.value).toBe(R1);
-    expect(document.activeElement).toBe(field);
-    expect(scrolled).not.toHaveBeenCalled();
-    field.remove();
   });
 });

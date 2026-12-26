@@ -1,0 +1,11 @@
+.opne-rundar { margin: 0; padding: 0; list-style: none; }
+.opne-rundar li + li { border-top: 1px solid var(--line); }
+.opne-rundar a { display: grid; gap: 4px; padding: 12px 14px; border-radius: inherit; color: var(--ink); text-decoration: none; }
+.opne-rundar a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.opne-rundar b { color: var(--ink-strong); font-weight: 650; overflow-wrap: anywhere; }
+.opne-rundar small { font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
+.opne-tom { margin: 0; padding: 14px; font-size: 14px; }
+.sti { width: 100%; max-width: 240px; height: 40px; fill: none; stroke-width: 3; stroke-linecap: round; }
+.sti-att { stroke: var(--line-strong); stroke-dasharray: 1 7; opacity: .7; }
+.sti-gjort { stroke: var(--accent); transition: stroke-dasharray var(--t-walk) var(--ease-gang); }
+.sti-flagg { stroke: #d5492f; fill: #d5492f; stroke-width: 1.6; }

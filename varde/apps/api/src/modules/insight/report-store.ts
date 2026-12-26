@@ -70,13 +70,13 @@ export class ReportStore {
   }
 
   /** The report of the client with an item for every highlight (made here when missing). */
-  async load(client: Client) {
-    const report = await this.prisma.clientReport.upsert({
-      where: { client_id: client.id },
-      create: { client_id: client.id },
-      update: {},
-    });
-    const missing = await this.prisma.clientHighlight.findMany({
+  async load(client: Client, db: Tx = this.prisma) {
+    const key = { client_id: client.id };
+    // Two screens may be the first to read it: the unique key keeps one row, and both get it.
+    if (!(await db.clientReport.count({ where: key })))
+      await db.clientReport.createMany({ data: [key], skipDuplicates: true });
+    const report = await db.clientReport.findUniqueOrThrow({ where: key });
+    const missing = await db.clientHighlight.findMany({
       where: { client_id: client.id, item: null },
       select: { id: true, level: true, kind: true, ref: true },
     });
@@ -86,7 +86,7 @@ export class ReportStore {
         const f = await this.sources.techFinding(client.id, (h.ref as { tech: string }).tech);
         if (f) tech.set(h.id, { area: f.area, due: TECH_DUE[f.priority] ?? null });
       }
-      await this.prisma.clientReportItem.createMany({
+      await db.clientReportItem.createMany({
         data: missing.map((h) => ({
           report_id: report.id,
           highlight_id: h.id,
@@ -97,7 +97,7 @@ export class ReportStore {
         skipDuplicates: true,
       });
     }
-    return { report, rows: await this.rows(this.prisma, report.id) };
+    return { report, rows: await this.rows(db, report.id) };
   }
 
   /** The items of a report in their one order (by when the highlight was made): the sheet lists items

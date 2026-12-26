@@ -27,8 +27,8 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 export const ROUND_STATUS: Record<string, [string, string]> = {
   draft: ['Ikkje opna', 'chip'],
-  open: ['Open', 'chip ok'],
-  closed: ['Avslutta', 'chip warn'],
+  open: ['Open', 'chip accent'],
+  closed: ['Avslutta', 'chip'],
   archived: ['Arkivert', 'chip'],
 };
 const finished = (r: Round) => !['draft', 'open'].includes(r.status);
@@ -158,7 +158,7 @@ export function RundePage({
   const back = (
     <a className="rom-tilbake" href="/admin/rounds" onClick={(e) => follow(e, '/admin/rounds')}>
       <Icon name="tilbake" small />
-      Alle rundar
+      Rundar
     </a>
   );
   if (!round)
@@ -209,28 +209,7 @@ export function RundePage({
       )}
       <Faner
         label="Runden"
-        items={TABS.map(
-          ([k, text]) =>
-            [
-              href[k],
-              <>
-                <Icon
-                  small
-                  name={
-                    (
-                      {
-                        framdrift: 'flagg',
-                        utsending: 'send',
-                        resultat: 'graf',
-                        rapportar: 'dok',
-                      } as const
-                    )[k]
-                  }
-                />
-                {text}
-              </>,
-            ] as const,
-        )}
+        items={TABS.map(([k, text]) => [href[k], text] as const)}
         current={href[fane]}
       />
       {fane === 'framdrift' &&

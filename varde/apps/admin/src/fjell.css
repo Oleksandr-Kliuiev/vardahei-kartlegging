@@ -1,0 +1,83 @@
+/* The round's picture (FjordTrail) with its facts. Keep the text off the trail: on smaller cards the scene
+   sits under the controls. */
+:is(.runde-land) { container-type: inline-size; }
+.fjell {
+  --tåke: color-mix(in srgb, var(--surface) 88%, var(--blaa-300));
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: clamp(256px,26cqi,318px); display: flex; align-items: center;
+  background: var(--tåke); color: var(--ink-strong);
+  border-radius: 22px; margin-bottom: 20px; box-shadow: var(--shadow-1);
+}
+.fjell-bilete, .fjell-utsnitt, .fjell-utsnitt svg, .fjell-bilete::after {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.fjell-bilete { overflow: hidden; border-radius: inherit; isolation: isolate; }
+.fjell-utsnitt { left: auto; width: 94%; }
+.fjell-bilete::after {
+  content: ""; pointer-events: none;
+  background: linear-gradient(90deg,var(--tåke) 0 22%, color-mix(in srgb,var(--tåke) 94%,transparent) 31%, transparent 49%);
+}
+.fjell .fjord :is(.middle,.far,.solar) { transition: transform var(--t-walk) var(--ease-sti); }
+.fjell .fjord .solar { transform: translateX(var(--sky-shift,0px)); }
+.fjell .fjord .far { transform: translateX(calc(var(--sky-shift,0px) * .6)); }
+.fjell .fjord .middle { transform: translateX(calc(var(--sky-shift,0px) * .3)); }
+.fjell-merke {
+  position: absolute; left: var(--x); top: calc(var(--y) - 19%); transform: translate(-50%,-100%);
+  border-radius: 10px; padding: 5px 10px; font-weight: 725; font-size: clamp(14px,1.55cqi,17px);
+  line-height: 1.2; color: #13364e; background: #fff; box-shadow: 0 4px 13px #092d4247; white-space: nowrap;
+  z-index: 1; /* over the fog, under the text beside the picture */
+}
+.fjell-merke::after {
+  position: absolute; content: ""; bottom: -4px; left: calc(50% - 5px); border-radius: 2px;
+  transform: rotate(45deg); width: 10px; height: 10px; background: inherit;
+}
+.fjell-omatt {
+  position: absolute; bottom: 14px; right: 14px; display: grid; place-items: center;
+  width: 38px; height: 38px; color: white; background: #0c334997; border: 1px solid #ffffff60;
+  border-radius: 50%; transition: background-color var(--t-quick);
+}
+.fjell-omatt:hover { background: #0c3349; }
+.fjell-omatt .icon { transition: transform var(--t-spring) var(--ease-fjor); }
+.fjell-omatt:hover .icon { transform: rotate(60deg); }
+.fjell-info {
+  position: relative; width: 42%; min-width: 0; padding: 26px 22px 28px clamp(24px,3.6cqi,46px);
+  overflow-wrap: anywhere; animation: fjell-inn var(--t-spring) var(--ease-inn);
+}
+.fjell-info h2 {
+  font-size: clamp(27px,3.75cqi,44px); letter-spacing: -.04em; line-height: 1.1;
+  font-weight: 690; margin: 12px 0; text-wrap: balance;
+}
+/* Four lines of a long name would push the facts under the walker's sign. */
+.fjell-info h2.lang { font-size: clamp(23px,2.75cqi,32px); letter-spacing: -.03em; line-height: 1.14; }
+.fjell-handling, .fjell-fakta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.fjell-fakta span { display: inline-flex; gap: 7px; align-items: center; }
+.fjell-fakta span { font-size: 15px; line-height: 1.25; font-weight: 530; }
+.fjell .icon { flex-shrink: 0; }
+.fjell-handling { margin-top: 22px; gap: 8px; }
+.fjell-handling .btn { min-height: 43px; padding-inline: 15px; text-decoration: none; border-radius: 12px; }
+.fjell-handling .btn.primary { background: color-mix(in srgb, var(--ink-strong) 60%, var(--accent)); color: var(--surface); }
+.fjell-handling .btn:hover { box-shadow: var(--shadow-2); }
+.fjell-handling .btn:not(.primary) { background: var(--surface); color: var(--ink-strong); }
+@keyframes fjell-inn { from { opacity: .3; transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion]) .fjell-omatt { display: none; } }
+:root[data-motion="reduced"] .fjell-omatt { display: none; }
+@container (max-width: 805px) {
+  .fjell { flex-direction: column-reverse; align-items: stretch; }
+  .fjell-info { padding: 20px 22px 4px; width: 100%; }
+  .fjell-info h2 { font-size: clamp(26px,5.7cqi,34px); }
+  .fjell-bilete { border-radius: 0; }
+  .fjell-handling { margin-top: 16px; }
+  .fjell-bilete { position: relative; height: clamp(156px,34cqi,246px); }
+  .fjell-utsnitt { width: 134%; }
+  .fjell-bilete::after { background: linear-gradient(180deg,var(--tåke),transparent 25%); }
+  .fjell-merke { top: max(29px, calc(var(--y) - 19%)); font-size: 13px; padding: 4px 8px; }
+  .fjell-omatt { z-index: 2; width: 34px; height: 34px; right: 8px; bottom: 8px; }
+}
+@container (max-width: 495px) {
+  .fjell-info { padding-inline: 16px; }
+  .fjell-handling .btn { padding-inline: 11px; font-size: 14px; }
+  .fjell-merke { left: clamp(33%, var(--x), 89%); }
+}
+@container (max-width: 336px) {
+  .fjell-handling .btn { flex: 1 1 100%; }
+}

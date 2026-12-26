@@ -119,6 +119,30 @@ export class RoundInsight {
     return { block, pending };
   }
 
+  /** The latest closed round with a released result of each survey, newest first (2.34): a round about AI does
+   * not put away what the round about security found. `asked` stands for the latest of its own survey. */
+  async latestOfEach(client: Client, asked?: string): Promise<RoundBlock[]> {
+    const closed = (await this.rounds(client.id))
+      .filter((r) => CLOSED.includes(r.status) && r.template_version)
+      .sort(
+        (a, b) =>
+          Number(b.id === asked) - Number(a.id === asked) ||
+          (b.closed_at?.getTime() ?? 0) - (a.closed_at?.getTime() ?? 0) ||
+          b.created_at.getTime() - a.created_at.getTime(),
+      );
+    const seen = new Set<string>();
+    const blocks: RoundBlock[] = [];
+    for (const r of closed) {
+      const survey = r.template_version!.template.key;
+      if (seen.has(survey)) continue;
+      const side = await this.reports.side(r, client.slug);
+      if (side.cells.length === 0) continue;
+      seen.add(survey);
+      blocks.push(await this.compose(r, client, side));
+    }
+    return blocks.sort((a, b) => (b.closed ?? '').localeCompare(a.closed ?? ''));
+  }
+
   /** One round of the client, when it is closed and released for it (a highlight's source). */
   async block(roundId: string, client: Client): Promise<BlockResult> {
     const r = await this.prisma.round.findFirst({
@@ -143,6 +167,16 @@ export class RoundInsight {
       select: { round_id: true, client_id: true },
     });
     return row && row.client_id === client ? row.round_id : null;
+  }
+
+  /** The rule of each saved finding of the client: what it is about, in whatever round it was found. */
+  async rulesOf(client: string, findings: readonly string[]): Promise<Map<string, string>> {
+    if (!findings.length) return new Map();
+    const rows = await this.prisma.finding.findMany({
+      where: { id: { in: [...findings] }, client_id: client },
+      select: { id: true, rule_key: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.rule_key]));
   }
 
   private async compose(round: FullRound, client: Client, now: Side): Promise<RoundBlock> {

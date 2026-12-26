@@ -99,8 +99,9 @@ export interface Insight {
 }
 
 export const innsiktKey = (client: string) => ['innsikt', client] as const;
-export const useInsight = (client: string) =>
+export const useInsight = (client: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: innsiktKey(client),
     queryFn: () => api<Insight>(`/api/admin/clients/${client}/insight`),
   });

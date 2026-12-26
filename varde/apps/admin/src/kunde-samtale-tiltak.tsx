@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
-import type { FollowUp } from './kunde-funn.js';
+import type { FollowUp } from './oppfolging.js';
 import { follow } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { dmy } from './samtale-models.js';

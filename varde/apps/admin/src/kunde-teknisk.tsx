@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { innsiktKey } from './innsikt-models.js';
-import { follow, mayLeave, replaceTo } from './nav.js';
+import { follow, mayLeave, replaceTo, useAskedFor } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
 import { Kontrollpunkt } from './teknisk-punkt.js';
@@ -56,6 +56,7 @@ export function KundeTeknisk({ client, asked }: { client: string; asked: string 
   const reviews = useReviews(client);
   const queries = useQueryClient();
   const [making, setMaking] = useState(false);
+  useAskedFor(() => setMaking(true));
   const [read, setRead] = useState<{ id: string; text: string } | null>(null);
   const list = reviews.data ?? [];
   const chosen = list.find((r) => r.id === asked) ?? list[0];
@@ -227,9 +228,8 @@ function Gjennomgang({
       .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
   const funn = sorted('funn'),
     steg = sorted('steg');
-  const marked = funn.filter((f) => f.highlight).length;
-  const plan = `/admin/clients/${client}/tiltaksplan`;
-  const toPlan = r.rows.filter((f) => f.advice && !f.in_plan).length;
+  // What was found here stands with everything else that was found: there it goes on.
+  const toFunn = `/admin/clients/${client}/funn`;
   const rows = {
     locked,
     busy,
@@ -253,7 +253,7 @@ function Gjennomgang({
                 .join(' · ')}
             </p>
           </div>
-          <span className={locked ? 'chip ok' : 'chip warn'}>{locked ? 'Ferdig' : 'Utkast'}</span>
+          <span className={locked ? 'chip ok' : 'chip'}>{locked ? 'Ferdig' : 'Utkast'}</span>
         </div>
         <div className="kort-innhald">
           <dl className="tg-tal">
@@ -270,39 +270,26 @@ function Gjennomgang({
               <div>
                 <dt>Kontrollpunkt i orden</dt>
                 <dd>
-                  {r.checks.ok} <small>av {r.checks.total}</small>
+                  {/* Of those that were looked at: «0 av 24» was said of a list nobody had started on. */}
+                  {r.checks.ok + r.checks.avvik > 0 ? (
+                    <>
+                      {r.checks.ok} <small>av {r.checks.ok + r.checks.avvik} vurderte</small>
+                    </>
+                  ) : (
+                    <>
+                      – <small>ingen vurderte enno</small>
+                    </>
+                  )}
                 </dd>
               </div>
             )}
           </dl>
           {locked ? (
             <div className="handlingar">
-              {funn.length > 0 && marked < funn.length && (
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      () => mutate(`${url}/highlights`, 'POST'),
-                      'Funna er med i kunderapporten.',
-                    )
-                  }
-                >
-                  <Icon name="dok" small />
-                  {marked
-                    ? `Ta med ${funn.length - marked} til i rapporten`
-                    : 'Ta med alle i rapporten'}
-                </button>
-              )}
-              {toPlan > 0 && (
-                <a
-                  className={marked === funn.length ? 'btn primary' : 'btn'}
-                  href={plan}
-                  onClick={(e) => follow(e, plan)}
-                >
-                  <Icon name="tiltak" small />
-                  Legg tiltaka i planen
+              {r.rows.length > 0 && (
+                <a className="btn primary" href={toFunn} onClick={(e) => follow(e, toFunn)}>
+                  <Icon name="pil" small />
+                  Ta funna vidare
                 </a>
               )}
               <button

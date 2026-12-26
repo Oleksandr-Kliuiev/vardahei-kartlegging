@@ -115,12 +115,7 @@ function Registrations({ seminar }: { seminar: SeminarDetail }) {
                 <Icon name="kopi" small />
                 Kopier lenkje til påmelding
               </button>
-              <a
-                className="btn sm"
-                href={seminar.link}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <a className="btn sm" href={seminar.link} target="_blank" rel="noopener noreferrer">
                 Opne påmeldingssida
               </a>
             </div>

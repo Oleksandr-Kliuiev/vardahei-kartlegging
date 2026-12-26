@@ -125,7 +125,7 @@ function ReportView({ round, selected }: { round: Round; selected: string }) {
   return (
     <div className="rapport">
       <div className="kort rapport-varsel" role="note">
-        <span className="chip warn">Førehandsvising</span>
+        <span className="chip">Førehandsvising</span>
         <p>
           {limited
             ? 'Dette arket forklarer kvifor det er for få svar til ei vurdering. Du kan lagre det som PDF dersom kunden treng ei forklaring.'

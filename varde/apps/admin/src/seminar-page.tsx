@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './api.js';
 import { Icon } from './icons.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow } from './nav.js';
+import { follow, useAskedFor } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { SlettSporsmal } from './seminar-delete.js';
 import { useFormSlot } from './form-draft.js';
@@ -113,6 +113,7 @@ function SeminarListPage() {
     queryFn: () => api<SeminarList>('/api/admin/seminars'),
   });
   const [creating, setCreating] = useState(false);
+  useAskedFor(() => setCreating(true));
   const [period, show] = useListState<'all' | 'planned' | 'done'>('seminar-period', 'all');
   useListPosition(!!list.data);
   const seminars = Array.isArray(list.data?.seminars) ? list.data.seminars : [];

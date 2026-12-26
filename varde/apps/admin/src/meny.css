@@ -1,0 +1,7 @@
+/* «…»: the button and the list under it. A question asked in it takes the full width. */
+.meny { position: relative; flex: none; }
+.meny-knapp { width: 42px; min-height: 42px; padding: 0 0 6px; font-size: 20px; line-height: 1; }
+.meny-innhald { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; gap: 2px; width: min(330px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-3); }
+.meny-innhald > .btn { justify-content: flex-start; min-height: 42px; padding-inline: 12px; border-color: transparent; background: none; font-weight: 600; box-shadow: none; }
+.meny-innhald > .btn:hover { background: var(--surface-hover); }
+.meny-innhald > .btn.fare { color: var(--danger-fg); }

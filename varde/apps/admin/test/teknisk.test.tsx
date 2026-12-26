@@ -159,11 +159,10 @@ it('a done review is locked: words instead of answers, and the way to the report
   expect(div.querySelector('.tg-svar')).toBeNull();
   expect(div.textContent).toContain('Ikkje kontrollert');
   expect(() => button(div, 'Nytt funn')).toThrow();
-  act(() => button(div, 'Ta med alle i rapporten').click());
-  await settle();
-  expect(sent).toMatchObject([
-    { path: '/api/admin/clients/c1/tech/g1/highlights', method: 'POST' },
-  ]);
+  // They stand with everything else that was found, and go on from there.
+  const on = [...div.querySelectorAll('a')].find((a) => a.textContent === 'Ta funna vidare');
+  expect(on?.getAttribute('href')).toBe('/admin/clients/c1/funn');
+  expect(sent).toEqual([]);
 });
 
 it('the list is text: sent whole against the text it was opened from, and kept as a list if asked', async () => {
@@ -218,6 +217,16 @@ it('asks whether an answer still holds when its point was reworded, and never mo
   await settle();
   expect(sent.at(-1)?.body).toEqual({ points: { os: 'ok' } });
   expect(div.textContent).not.toContain('er omformulert');
+});
+
+it('counts what is in order among the points that were looked at, and says when none were', async () => {
+  const div = await show();
+  const value = () =>
+    [...div.querySelectorAll('dt')]
+      .find((d) => d.textContent === 'Kontrollpunkt i orden')
+      ?.nextElementSibling?.textContent?.trim();
+  const { ok, avvik } = now.checks;
+  expect(value()).toBe(ok + avvik ? `${ok} av ${ok + avvik} vurderte` : '– ingen vurderte enno');
 });
 
 it('a review without a list is no unfinished one', async () => {

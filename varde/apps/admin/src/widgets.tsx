@@ -186,7 +186,7 @@ export function Seg<T extends string>({
 }
 
 /**
- * The views of one place (a round, «Personvern», «Skjema») as links in a segmented control: each view
+ * The views of one place (a round, a client, «Personvern») as links on one line, the chosen one underlined: each view
  * has its own address, so back, reload and a shared link land on the same view.
  */
 export function Faner({
@@ -200,7 +200,7 @@ export function Faner({
 }) {
   const { box, thumb } = useThumb('a[aria-current="page"]', current);
   return (
-    <nav className="seg faner" aria-label={label} ref={box}>
+    <nav className="faner" aria-label={label} ref={box}>
       <span className="seg-thumb" ref={thumb} aria-hidden="true" />
       {items.map(([href, text]) => (
         <a
@@ -224,7 +224,7 @@ export function useModal(open: boolean, opener: { current: HTMLElement | null },
   useEffect(() => {
     if (!open) return;
     const rest = [
-      ...document.querySelectorAll<HTMLElement>(`#sidemeny, .topplinje, .hopp, ${keep}`),
+      ...document.querySelectorAll<HTMLElement>(`#sidemeny, .botnlinje, .hopp, ${keep}`),
     ];
     for (const el of rest) el.inert = true;
     return () => {

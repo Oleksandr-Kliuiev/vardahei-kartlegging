@@ -66,7 +66,7 @@
 @keyframes rapport-skimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* «klar»: sticky at the bottom of the builder */
-.rapport-bygg .klar { position: sticky; bottom: 12px; z-index: 5; box-shadow: var(--shadow-3); }
+.rapport-bygg .klar { position: sticky; bottom: calc(12px + var(--botn, 0px)); z-index: 5; box-shadow: var(--shadow-3); }
 /* Tight (09.12): it stood 208 px over a 900 px window, a quarter of the builder it floats on. The
    tick and the button share a row where both fit, and a field reached with Tab stops above it. */
 .rapport-bygg .klar .kort-innhald { padding-block: 12px; display: grid; gap: 8px; }
@@ -84,7 +84,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 
 /* The sheet: paper, the same values whatever the admin's theme */
 .rapport-bygg .ark-kol { align-self: stretch; min-width: 0; }
-.ark-ramme { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; border-radius: var(--r-md); padding: 4px 4px 24px; }
+.ark-ramme { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; border-radius: var(--r-md); padding: 4px 4px 24px; }
 .ark-topp { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 2px 10px; font-size: 13px; color: var(--ink-muted); }
 .kr-ark { color-scheme: light; background: #fff; color: #242729; border-radius: 6px; box-shadow: var(--shadow-3); padding: 40px 44px 32px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); font-size: 13px; line-height: 1.5; min-height: 720px; align-content: start; overflow-wrap: anywhere; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .kr-ark p { margin: 0; }
@@ -122,13 +122,13 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
   .rapport-bygg .klar { bottom: 8px; }
 }
 @media screen and (max-width: 1180px) {
-  .rapport-bygg .rapport-visning { display: inline-flex; grid-column: 1 / -1; justify-self: start; position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--surface-2); scroll-margin-top: 64px; }
+  .rapport-bygg .rapport-visning { display: inline-flex; grid-column: 1 / -1; justify-self: start; position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--surface-2); scroll-margin-top: 64px; }
   .rapport-visning button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: var(--r-full); background: none; color: var(--ink); font: inherit; cursor: pointer; }
   .rapport-visning button[aria-pressed='true'] { background: var(--surface); color: var(--ink-strong); box-shadow: var(--shadow-1); }
   .rapport-bygg:not(.viser-ark) .ark-kol, .rapport-bygg.viser-ark #rapport-redigering { display: none; }
   .rapport-bygg.viser-ark .bygg { display: contents; }
   .rapport-bygg.viser-ark .klar { grid-column: 1 / -1; order: 1; position: static; }
-  .rapport-bygg :is(input, textarea) { scroll-margin-block-start: 120px; }
+  .rapport-bygg :is(input, textarea) { scroll-margin-block-start: 68px; }
 }
 @media (max-width: 640px) {
   .kr-ark { padding: 24px 18px; min-height: 0; }
@@ -148,7 +148,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 @page { size: A4; margin: 15mm 16mm 16mm; }
 @media print {
   body:has(.rapport-utskrift) { background: #fff !important; }
-  body:has(.rapport-utskrift) :is(.sidemeny, .topplinje, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rom-ny, .sm-dlg-slor, [role='alert'], [role='status']) { display: none !important; }
+  body:has(.rapport-utskrift) :is(.sidemeny, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .rapport-bygg, .rom-ny, .sm-dlg-slor, [role='alert'], [role='status']) { display: none !important; }
   body:has(.rapport-utskrift) :is(.skal, .side, main) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
   .rapport-utskrift { display: block; }
   .rapport-utskrift .kr-ark { box-shadow: none; padding: 0; min-height: 0; border-radius: 0; gap: 14px; display: block; }
@@ -159,10 +159,9 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
   .rapport-utskrift .a-tabell thead { display: table-header-group; }
 }
 
-/* The count of highlights on the tab «Rapport» (the concept's `.faner .tal`). */
+/* The count on a tab: what is there, beside its name. */
 /* The tab is a centred grid: with a count, the word and the count sit side by side, not stacked. */
-.faner a:has(> .fane-tal) { grid-auto-flow: column; column-gap: 6px; }
-.fane-tal { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--on-accent, #fff); background: var(--accent); border-radius: 999px; padding: 0 7px; }
+.fane-tal { font-size: 13px; font-weight: 500; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 /* The app's tables have a minimum width for the wide lists; the sheet's table follows its page. */
 .kr-ark .a-tabell { min-width: 0; }
@@ -177,7 +176,7 @@ html:has(.rapport-bygg .klar) { scroll-padding-bottom: 200px; }
 .bk-pdf { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .bk-pdf button { margin: 8px 8px 0 0; }
 @media screen {
-  .rapport-bygg :is(input,textarea,select,button) { scroll-margin-block: 130px 240px; }
+  .rapport-bygg :is(input,textarea,select,button) { scroll-margin-block: 78px calc(240px + var(--botn, 0px)); }
   .rapport-bygg:has(:is(textarea,input,select):focus) .klar { position: static; box-shadow: none; }
   .rapport-bygg:has(.bk-pdf) .klar { position: static; }
   .rapport-bygg .klar-steg {

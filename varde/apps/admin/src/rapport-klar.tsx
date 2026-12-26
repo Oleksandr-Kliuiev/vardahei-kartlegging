@@ -56,7 +56,7 @@ export function Klar({
           </div>
         )}
         <ul className="sjekk">
-          {line(gate.count > 0, `${gate.count} høgdepunkt er med i rapporten`)}
+          {line(gate.count > 0, `${gate.count} funn er med i rapporten`)}
           {gate.count > 0 &&
             line(
               !gate.missing,
@@ -97,7 +97,7 @@ export function Klar({
             ) : (
               <button type="button" className="linkbtn" onClick={onNext}>
                 {!gate.count
-                  ? 'Vel minst eitt høgdepunkt'
+                  ? 'Vel minst eitt funn'
                   : gate.missing
                     ? 'Gå til den første kommentaren som manglar'
                     : 'Gå til det første utkastet'}

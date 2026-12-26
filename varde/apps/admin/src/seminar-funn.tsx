@@ -8,7 +8,7 @@ import { Niva } from './dashboard-aggregate.js';
 import type { Dashboard } from './dashboard-models.js';
 import { dashboardQuery } from './dashboard-page.js';
 import { Icon } from './icons.js';
-import { FOLLOW_UP } from './kunde-funn.js';
+import { FOLLOW_UP } from './oppfolging.js';
 import { follow } from './nav.js';
 import { byNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
@@ -44,7 +44,7 @@ export function groupFindings(findings: readonly SeminarFinding[]): FunnGroup[] 
  * of all the clients of a round has no client page; its result is on the page of the round. */
 export function statusPage(g: Pick<FunnGroup, 'round' | 'client'>) {
   return g.client
-    ? `/admin/clients/${g.client}?${new URLSearchParams({ runde: g.round }).toString()}`
+    ? `/admin/clients/${g.client}/funn?${new URLSearchParams({ runde: g.round, fokus: '1' }).toString()}`
     : `/admin/rounds/${g.round}/resultat`;
 }
 
@@ -136,7 +136,7 @@ function Gruppe({
 }
 
 /** No findings: where they are chosen, with a link to each client of the seminar that opens its
- * page at «Funn» (`?funn`). Without tense, so it reads right before and after the seminar. */
+ * page at «Funn». Without tense, so it reads right before and after the seminar. */
 function Tom({ seminar }: { seminar: SeminarDetail }) {
   const list = seminar.clients;
   return (
@@ -151,8 +151,8 @@ function Tom({ seminar }: { seminar: SeminarDetail }) {
             <Fragment key={c.id}>
               {i > 0 && (i === list.length - 1 ? ' eller ' : ', ')}
               <a
-                href={`/admin/clients/${c.id}?funn`}
-                onClick={(e) => follow(e, `/admin/clients/${c.id}?funn`)}
+                href={`/admin/clients/${c.id}/funn?fokus=1`}
+                onClick={(e) => follow(e, `/admin/clients/${c.id}/funn?fokus=1`)}
               >
                 {c.name}
               </a>

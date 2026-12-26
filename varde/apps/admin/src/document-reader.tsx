@@ -88,7 +88,7 @@ function Saved({
   return (
     <section className="dok-merkte" aria-labelledby="dok-merkte">
       <h3 id="dok-merkte">
-        <Icon name="hake" small /> Høgdepunkt i dokumentet ({marks.length})
+        <Icon name="hake" small /> Funn i dokumentet ({marks.length})
       </h3>
       {marks.slice(0, expanded ? marks.length : 3).map((part, i) => (
         <div key={part.id} className="dok-merkt">
@@ -104,7 +104,7 @@ function Saved({
       ))}
       {marks.length > 3 && (
         <button type="button" className="btn ghost" onClick={() => expand(!expanded)}>
-          {expanded ? 'Vis færre høgdepunkt' : 'Vis alle høgdepunkta'}
+          {expanded ? 'Vis færre funn' : 'Vis alle funna'}
         </button>
       )}
     </section>
@@ -208,7 +208,7 @@ function Passages({ doc, report, highlights, point, mark }: ReaderProps & { doc:
             disabled={!count || count > 2500 || !snippet(range).trim()}
             onClick={() => mark(range, snippet(range))}
           >
-            Lag høgdepunkt
+            Lag funn
           </button>
         )}
       </div>

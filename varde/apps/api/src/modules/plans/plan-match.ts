@@ -31,23 +31,26 @@ export async function plannedFindings(db: Db, client: string) {
     where: { client_id: client },
     include: { finding: { select: { kind: true, title: true, place: true, advice: true } } },
   });
-  const ids = new Set(actions.map((a) => a.finding_id));
-  // The last day a measure for this was done; null while one is waiting, accepted or taken out.
-  const last = new Map<string, Date | null>();
+  const ids = new Map(actions.flatMap((a) => (a.finding_id ? [[a.finding_id, a] as const] : [])));
+  // The last day a measure for this was done, and which; null while one is waiting, accepted or taken out.
+  const last = new Map<string, { done: Date | null; action: (typeof actions)[number] }>();
   for (const a of actions) {
     // Its finding may be gone with its review: then the measure's own words say what it was about.
     const k = a.finding ? findingKey(a.finding) : key(a.title, a.reason);
     const before = last.get(k);
-    if (before === null) continue;
-    last.set(k, a.done_on === null ? null : before && before > a.done_on ? before : a.done_on);
+    if (before?.done === null || (before && a.done_on && before.done > a.done_on)) continue;
+    last.set(k, { done: a.done_on, action: a });
   }
+  const measure = (f: Matched, held_on: Date | null) => {
+    const own = ids.get(f.id);
+    if (own) return own;
+    const found = last.get(findingKey(f));
+    if (!found) return null;
+    return found.done === null || held_on === null || found.done >= held_on ? found.action : null;
+  };
   return {
-    planned: (f: Matched, held_on: Date | null) => {
-      if (ids.has(f.id)) return true;
-      const done = last.get(findingKey(f));
-      return done === null || (done !== undefined && (held_on === null || done >= held_on));
-    },
-    /** Is there a measure in these words, whatever its state? */
-    known: (measure: string, reason: string) => last.has(key(measure, reason)),
+    /** The measure for a finding of a review, if it has one. */
+    measure,
+    planned: (f: Matched, held_on: Date | null) => measure(f, held_on) !== null,
   };
 }

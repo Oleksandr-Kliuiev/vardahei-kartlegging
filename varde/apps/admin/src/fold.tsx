@@ -38,8 +38,7 @@ export function FoldProvider({ children }: { children: ReactNode }) {
     save(kept);
   };
   const state: FoldState = {
-    isOpen: (t, start) =>
-      lazy.current.has(t) ? opened.has(t) : t in closed ? !closed[t] : start,
+    isOpen: (t, start) => (lazy.current.has(t) ? opened.has(t) : t in closed ? !closed[t] : start),
     toggle: (t, open) => {
       if (!lazy.current.has(t)) return apply({ ...closed, [t]: !open });
       const next = new Set(opened);

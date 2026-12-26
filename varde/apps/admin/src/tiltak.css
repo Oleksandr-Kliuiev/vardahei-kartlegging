@@ -218,7 +218,7 @@
 }
 @media print {
   body:has(.plan-ark) { background: #fff !important; }
-  body:has(.plan-ark) :is(.sidemeny, .topplinje, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .plan-verktoy, [role='alert'], [role='status']) { display: none !important; }
+  body:has(.plan-ark) :is(.sidemeny, .rom-topp, .sidetittel, .faner, .slor, .toasts, .palett, .palett-bakgrunn, .hopp, .plan-verktoy, [role='alert'], [role='status']) { display: none !important; }
   body:has(.plan-ark) :is(.skal, .side, main, .plan-side) { display: block; max-width: none; margin: 0; padding: 0; min-height: 0; background: none; }
   .plan-ark { display: block; max-width: none; padding: 0; min-height: 0; border-radius: 0; box-shadow: none; }
   .kr-ark.plan-ark > * + * { margin-top: 14px; }

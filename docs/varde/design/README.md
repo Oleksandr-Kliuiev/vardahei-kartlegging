@@ -39,6 +39,10 @@ python3 -m http.server -d docs/varde/design/vardestien 8080   # http://127.0.0.1
 
 `admin-konsept/index.html` — концепт, принятый Oleksandr 17.10 (решения в `BESLUTNINGER.md`, задачи 2.15–2.18 в `STAGES.md`): диагноз, новая структура, кликабельный прототип мастерской на шаблоне `tryggleik`, состояния и план. Опубликованная копия (приватная): https://claude.ai/artifact/J5dp4DyKwdqF3q8Mhk68p6. Строки на нюношке в прототипе — черновик; в коде их сверяет Oleksandr.
 
+## Портал вокруг клиента (концепт 23.12)
+
+`portal-rundt-kunden/index.html` — эталон для 2.33–2.36 (`STAGES.md` 2i), принят Oleksandr 23.12 со всеми четырьмя решениями. Кликабельный прототип считает нажатия и сравнивает их с порталом до изменений; переключатель «Компьютер / Телефон» и задачи сверху — демонстрационные. Приватная копия: https://claude.ai/artifact/LcV7mk3TcT6CQd7owSxty3. Данные выдуманы. Открывать с сервера: `python3 -m http.server -d docs/varde/design/portal-rundt-kunden 8080`.
+
 ## Eitt språk (концепт 10.12)
 
 `eitt-sprak/index.html` — эталон для 2.27–2.29 (`STAGES.md` 2f), принят Oleksandr 10.12. Переключатели «I dag / Framlegg» и «Ordbruk» — демонстрационные; «Vis vurdering som» и «Kunden får» внутри экранов — сами элементы продукта. Приватная копия: https://claude.ai/artifact/GWK3HDyfU3jKmMUnerd2Q8. Данные выдуманы («Døme AS»).

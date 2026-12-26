@@ -39,16 +39,18 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
 
   await page.goto(`/admin/clients/${id}`);
   // Nothing is planned, and nothing is missing. A survey twice a year is all this client gets by plan.
-  const setup = page.getByRole('region', { name: 'Opplegget' });
+  const setup = page.getByRole('region', { name: 'Planlagt og gjort' });
   await expect(setup).toContainText('Ingenting er planlagt');
-  await setup.getByRole('button', { name: 'Legg til' }).click();
+  await setup.getByRole('button', { name: 'Planlegg noko' }).click();
   const add = page.getByRole('dialog', { name: 'Legg til i opplegget' });
   await add.getByRole('checkbox', { name: 'Undersøking' }).check();
   await add.getByLabel('Neste dag: Undersøking blant tilsette').fill('2026-12-01');
   await add.getByLabel('Namn: Noko anna').fill('Øving på dataangrep');
   await add.getByRole('button', { name: 'Legg til' }).click();
   await expect(add).toBeHidden();
-  await expect(setup.getByRole('listitem')).toHaveCount(2);
+  // Two things planned, and nothing done yet under «I dag».
+  await expect(setup.getByRole('button', { name: /^Endre: / })).toHaveCount(2);
+  await expect(setup).toContainText('Ingenting er gjort for denne kunden enno.');
   await setup.getByRole('button', { name: 'Merk som gjort: Øving på dataangrep' }).click();
   await expect(setup.getByRole('listitem').filter({ hasText: 'Øving' })).toContainText('Gjort');
   // It is time: the round is filled in with the client and a name.
@@ -103,13 +105,14 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
   // What was pressed just before is in the review that is done.
   await page.reload();
   await expect(page.getByText('2 av 2 vurderte')).toBeVisible();
-  await page.getByRole('button', { name: 'Ta med alle i rapporten' }).click();
-  await expect(funn.getByText('I rapporten')).toHaveCount(3);
-
-  await page.getByRole('link', { name: 'Legg tiltaka i planen' }).click();
-  const ready = page.getByRole('region', { name: 'Klare for planen (3)' });
-  await ready.getByRole('button', { name: 'Legg til 3' }).click();
-  await expect(ready).toBeHidden();
+  // The findings go on from the one list: read once, into the report and the plan.
+  await page.getByRole('link', { name: 'Ta funna vidare' }).click();
+  const list = page.getByRole('region', { name: 'Funn', exact: true });
+  await expect(list.locator('.funn-rad')).toHaveCount(3);
+  for (const box of await list.getByRole('checkbox').all()) await box.check();
+  await list.getByRole('button', { name: 'Til rapport og plan' }).click();
+  await page.getByRole('button', { name: 'Legg til 3 i rapport og plan' }).click();
+  await page.getByRole('button', { name: 'Sjå planen' }).click();
   await expect(page.getByRole('region', { name: 'Tiltak (3)' })).toBeVisible();
 
   // Own words that stay with us, a measure that is done, a risk that is accepted.
@@ -140,6 +143,7 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
   await deal.getByLabel('Avtalt dato').fill('2026-12-20');
   await deal.getByLabel('Neste statusmøte').fill('2026-12-21');
   await deal.getByRole('button', { name: 'Lagre' }).click();
+  await expect(page.getByText('Avtalen er lagra.')).toBeVisible();
   await expect(deal.getByRole('button', { name: 'Lagre' })).toBeDisabled();
 
   await page.getByRole('link', { name: 'Ark til kunden' }).click();
@@ -157,11 +161,11 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
 
   // The same facts everywhere: what was done without being planned, every client's plans, and «I dag».
   await page.goto(`/admin/clients/${id}`);
-  await expect(setup).toContainText('teknisk gjennomgang 15. des. 2026');
+  await expect(setup).toContainText('Teknisk gjennomgang · 15. des. 2026');
   await menu(page, 'Tiltak');
   await expect(page.getByRole('region', { name: /Kundar med plan/ })).toContainText(name);
   await menu(page, 'I dag');
-  await expect(page.getByText(new RegExp(`Statusmøte med ${name}`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`${name} · Statusmøte`))).toBeVisible();
 
   // The list is there for the next client, and can be changed.
   await page.goto('/admin/settings/sjekklister');
@@ -169,9 +173,11 @@ test('from a technical report to a plan the client can hold on to', async ({ pag
     '3 punkt',
   );
 
-  // The items of the review are in the client report, with drafts from its own words.
+  // The items of the review are in the client report, approved with the words that were read.
   await page.goto(`/admin/clients/${id}/rapport`);
-  await page.getByRole('button', { name: /Skriv forslag til/ }).click();
+  await expect(page.getByRole('region', { name: 'Klar til sending' })).toContainText(
+    'Ingen utkast ventar',
+  );
   await expect(page.locator('.kr-ark').first()).toContainText('Dette kontrollerte vi');
   await expect(page.locator('.kr-ark').first()).toContainText('ein teknisk gjennomgang');
 });

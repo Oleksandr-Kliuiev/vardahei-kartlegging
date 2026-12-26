@@ -11,7 +11,7 @@ import { flatNorsk } from './norsk.js';
 import type { Client, Round } from './models.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave } from './nav.js';
+import { follow, goTo, mayLeave, useAskedFor } from './nav.js';
 import { ErrorMessage, useClients, useRounds } from './queries.js';
 import { ROUND_STATUS } from './runde-page.js';
 import './bibliotek.css';
@@ -57,6 +57,7 @@ export function KundarPage() {
     rounds = useRounds();
   const queries = useQueryClient();
   const [making, setMaking] = useState<'ein' | 'fleire' | null>(null);
+  useAskedFor(() => setMaking((now) => now ?? 'ein'));
   const slot = useFormSlot('client'),
     batch = useFormSlot('batch');
   useListPosition(!!clients.data);

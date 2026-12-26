@@ -47,10 +47,10 @@ test('a deadline checks the invitation first, then offers the reminder after it 
   );
   await expect(company.getByLabel('Tekst til tilsette')).toBeVisible();
   await expect(company).toBeFocused();
-  const bar = (await page.locator('.topplinje').boundingBox())!;
   const heading = (await company.locator('.kundekort-topp').boundingBox())!;
-  expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect(heading.y + heading.height).toBeLessThanOrEqual(844);
+  const bar = (await page.locator('.botnlinje').boundingBox())!;
+  expect(heading.y).toBeGreaterThanOrEqual(0);
+  expect(heading.y + heading.height).toBeLessThanOrEqual(bar.y);
   await page.setViewportSize(original);
   await company
     .getByRole('button', { name: 'Merk invitasjonen til Syntetisk admin kunde som sendt' })
@@ -58,7 +58,7 @@ test('a deadline checks the invitation first, then offers the reminder after it 
   await expect(company.locator('.sendt-ja')).toContainText('Sendt');
   await menu(page, 'I dag');
   const item = page.locator(`a.ting[href="/admin/rounds/${id}/utsending?kunde=${rc}"]`);
-  await expect(item).toContainText('Syntetisk admin kunde: fristen er om 2 dagar');
+  await expect(item).toContainText(/Syntetisk admin kunde · Fristen er \S+dag \d+\. /);
   await expect(item).toContainText(/\d+ svar så langt\. Hent påminning og send ho til leiaren\./);
   await item.click();
   await expect(page).toHaveURL(new RegExp(`/admin/rounds/${id}/utsending\\?kunde=${rc}$`));

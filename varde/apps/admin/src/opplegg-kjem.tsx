@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from './icons.js';
-import { follow } from './nav.js';
+import { follow, useAskedFor } from './nav.js';
 import { type Coming, every, KIND, startRound, STATE, useComing } from './opplegg-models.js';
 import { LeggTilOpplegg } from './opplegg-skjema.js';
 import { ErrorMessage, useClients } from './queries.js';
@@ -30,6 +30,7 @@ export function KvaSomKjem() {
   const queries = useQueryClient();
   const toast = useToast();
   const [planning, setPlanning] = useState(false);
+  useAskedFor(() => setPlanning(true));
   const [all, showAll] = useState(false);
   const list = Array.isArray(query.data) ? query.data : [];
   const shown = all ? list : list.slice(0, PAGE);

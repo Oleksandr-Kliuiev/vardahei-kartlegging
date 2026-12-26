@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { drawFjord } from '@varde/ui/fjord';
 import { reduced, tween } from '@varde/ui/motion';
 import '@varde/ui/fjord.css';
+import './fjell.css';
 import { Icon } from './icons.js';
 
 function bindTrail(svg: SVGSVGElement) {

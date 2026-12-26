@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { mutate } from './api.js';
 import { Icon } from './icons.js';
 import { innsiktKey } from './innsikt-models.js';
-import { follow } from './nav.js';
+import { follow, useAskedFor } from './nav.js';
 import { ErrorMessage } from './queries.js';
 import { useToast } from './shell.js';
 import {
@@ -37,6 +37,7 @@ export function KundeTiltaksplan({ client }: { client: string }) {
   const toast = useToast();
   const [form, setForm] = useState<{ action?: PlanAction; status?: PlanStatus } | null>(null);
   const [filter, setFilter] = useState<Filter>('alle');
+  useAskedFor(() => setForm({}));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const refresh = () => queries.invalidateQueries({ queryKey: innsiktKey(client) });

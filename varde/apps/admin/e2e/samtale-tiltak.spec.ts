@@ -174,9 +174,8 @@ test('an action of the catalogue chosen in a conversation shows in Oversikt, the
   await expect(sheet.locator('.sm-ark-katalog')).toContainText(phishing);
 
   // The client page: under «Funn» the actions of the conversation, with the status of findings.
-  await page.goto(`/admin/clients/${client}`);
-  const funn = page.getByRole('region', { name: 'Funn' });
-  const fra = funn.getByRole('region', { name: 'Tiltak frå samtalane' });
+  await page.goto(`/admin/clients/${client}/funn`);
+  const fra = page.getByRole('region', { name: 'Tiltak frå samtalane' });
   await expect(fra.locator('.kst-namn')).toHaveText(
     [passord, phishing].sort((a, b) => a.localeCompare(b, 'nn')),
   );

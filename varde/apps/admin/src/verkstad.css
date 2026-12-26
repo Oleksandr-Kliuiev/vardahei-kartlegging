@@ -338,9 +338,9 @@
 .vk-oms-sok { position:sticky; top:0; z-index:2; background:var(--surface); padding-block:6px; display:flex; align-items:center; gap:12px; flex:1 1 240px; min-width:0; }
 .vk-oms-sok .input { width:100%; min-width:0; }
 .vk-oms-sok span { flex:none; font-size:13px; color:var(--ink-muted); }
-.vk-oms-rad { scroll-margin-top:80px; }
+.vk-oms-rad { scroll-margin-top:16px; }
 @container vk-side (max-width:640px) {
   .vk .vk-til-sti { display:inline-flex; margin:12px 14px 0; }
-  .vk-redigering-flate { scroll-margin-top:68px; }
+  .vk-redigering-flate { scroll-margin-top:12px; }
   .vk-oms-sok { top:60px; }
 }

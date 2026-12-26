@@ -1,7 +1,5 @@
-// Eitt språk (2.28) on the client page's «Oversikt»: «Samtalar» with points or «6 av 23 punkt: må
-// følgjast opp» and the counts in the portal's words, «Over tid» with the zone as a word and points or the
-// share of answers with high risk, and the new card «Til kunden»: every document to the client with one
-// state, what is not sent first, «Samla kunderapport» last, and a calm line when there is nothing.
+// «Til kunden» on the client page (2.28, 2.34): every document to the client with one state, the client report
+// first, then what is not sent; and «Samtalar» under «Funn» with points or «6 av 23 punkt: må følgjast opp».
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KundePage } from '../src/kunde-page.js';
@@ -91,7 +89,14 @@ const dashboard = (z: unknown) => ({
   zones: z,
   questions: [],
 });
-const highlight = (n: number) => ({ id: `h${n}`, kind: 'theme', source: `s${n}`, level: 'bor' });
+const highlight = (n: number) => ({
+  key: `theme:s${n}`,
+  kind: 'theme',
+  level: 'bor',
+  highlight: `h${n}`,
+  in_report: true,
+  plan: null,
+});
 
 let sprak: object = {};
 let rounds: unknown[] = ROUNDS();
@@ -106,7 +111,7 @@ const fetcher = vi.fn((path: string) => {
     '/api/admin/seminars': { seminars: [], contacts_to_review: 0 },
     '/api/admin/sprak': sprak,
     [`/api/admin/clients/${C}/interviews`]: talks,
-    [`/api/admin/clients/${C}/insight`]: { highlights },
+    [`/api/admin/clients/${C}/findings`]: { rounds: [], rows: highlights },
     [`/api/admin/clients/${C}/report`]: {
       client: { id: C, name: 'ZZ Test AS' },
       report: {
@@ -114,7 +119,7 @@ const fetcher = vi.fn((path: string) => {
         exported: sent ? { by: 'A', at: '2026-12-08T09:00:00.000Z' } : exported,
         sent,
       },
-      items: [],
+      items: highlights.map((h) => ({ highlight: h.highlight, included: true })),
     },
     [`/api/admin/clients/${C}/contacts/count`]: { total: 0, review: 0 },
     [`/api/admin/clients/${C}/finding-status`]: { rows: [] },
@@ -149,8 +154,8 @@ afterEach(() => {
   sent = null;
   exported = null;
 });
-async function open() {
-  view = mount(<KundePage id={C} />, true);
+async function open(tab = 'til-kunden') {
+  view = mount(<KundePage id={C} tab={tab} />, true);
   for (let i = 0; i < 5; i++) await settle();
 }
 const region = (name: string) =>
@@ -160,14 +165,14 @@ const region = (name: string) =>
 const rows = () =>
   [...region('Til kunden').querySelectorAll<HTMLElement>('.dok-liste > li')].map((li) => [
     li.querySelector('.dok-kva')!.textContent,
-    li.querySelector('.chip')!.textContent,
+    li.querySelector('.chip')?.textContent ?? null,
     li.querySelector('a')!.textContent,
     li.querySelector('a')!.getAttribute('href'),
   ]);
 
-describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
-  it('«Poeng»: 54 av 100 and the counts most urgent first; points from the mean; no send links here', async () => {
-    await open();
+describe('«Samtalar» in one language (2.28)', () => {
+  it('«Poeng»: 54 av 100 and the counts most urgent first; no send links here', async () => {
+    await open('samtalar');
     const samtalar = region('Samtalar');
     const tal = [...samtalar.querySelectorAll('.sm-kunde-tal')].map((p) =>
       [...p.children].map((c) => c.textContent),
@@ -191,21 +196,11 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
     // The referat is sent from «Til kunden», not from here.
     expect(samtalar.textContent).not.toContain('Samtalereferat');
     expect(samtalar.querySelector('a[href$="/referat"]')).toBeNull();
-
-    const tid = region('Over tid');
-    const steg = [...tid.querySelectorAll<HTMLElement>('.tidslinje > li')];
-    const r2 = steg.find((li) => li.textContent?.includes('Runde 2 IT-tryggleik'))!;
-    expect(r2.querySelector('.vmerke')?.className).toBe('vmerke gul');
-    expect(r2.querySelector('.tid-tal')?.textContent).toBe('Bør rettast59 av 100 · 18 svar');
-    const ki = steg.find((li) => li.textContent?.includes('KI runde 1'))!;
-    expect(ki.textContent).toContain('Runden har inga samla vurdering.');
-    expect(tid.textContent).not.toContain('Rapport frå runden');
-    expect(tid.textContent).not.toContain('sendt');
   });
 
-  it('«Ord»: 6 av 23 punkt: må følgjast opp, and the share of answers with high risk', async () => {
+  it('«Ord»: 6 av 23 punkt: må følgjast opp', async () => {
     sprak = { visning: 'ord' };
-    await open();
+    await open('samtalar');
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
       '24 av 27 vurderte · førebels',
@@ -214,15 +209,11 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
       'Bør rettast 9',
       'I orden 8',
     ]);
-    expect(region('Over tid').textContent).toContain(
-      'Bør rettast37 % av svara har høg risiko · 18 svar',
-    );
-    expect(region('Over tid').textContent).not.toContain('av 100');
   });
 
-  it('another set of words: «Farge» keeps the four colours of a zone', async () => {
+  it('another set of words: «Farge»', async () => {
     sprak = { ordsett: 'farge', visning: 'ord' };
-    await open();
+    await open('samtalar');
     const first = region('Samtalar').querySelector('.sm-kunde-tal')!;
     expect([...first.children].map((c) => c.textContent)).toEqual([
       '24 av 27 vurderte · førebels',
@@ -231,12 +222,11 @@ describe('«Samtalar» and «Over tid» in one language (2.28)', () => {
       'Gul 9',
       'Grøn 8',
     ]);
-    expect(region('Over tid').querySelector('.vmerke')?.textContent).toBe('Gul');
   });
 });
 
 describe('«Til kunden» (2.28)', () => {
-  it.each(['insight', 'report', 'error'])(
+  it.each(['findings', 'report', 'error'])(
     'does not announce an empty list during a pending or failed %s',
     async (source) => {
       rounds = [];
@@ -245,7 +235,7 @@ describe('«Til kunden» (2.28)', () => {
       const gate = pending();
       let failed = source === 'error';
       vi.stubGlobal('fetch', async (path: string) => {
-        if (path.endsWith(source === 'insight' ? '/insight' : '/report')) {
+        if (path.endsWith(source === 'findings' ? '/findings' : '/report')) {
           await gate.wait;
           if (failed)
             return new Response(JSON.stringify({ message: 'Feil ved henting' }), { status: 500 });
@@ -271,34 +261,31 @@ describe('«Til kunden» (2.28)', () => {
     },
   );
 
-  it('filters waiting and sent documents separately from drafts and older unmarked reports', async () => {
-    view = mount(<KundePage id={C} tab="til-kunden" />, true);
-    for (let i = 0; i < 5; i++) await settle();
-    const card = region('Til kunden');
-    const original = rows();
-    act(() => button(card, 'Ventar 2').click());
-    expect(rows().map((row) => row[1])).toEqual(['Ikkje sendt', 'Ikkje sendt']);
-    act(() => button(card, 'Sende').click());
-    expect(rows().map((row) => row[1])).toEqual(['Sendt 4. des.', 'Sendt 6. mai']);
-    act(() => button(card, 'Alle').click());
-    expect(rows()).toEqual(original);
-  });
+  /** The client report's own line, always first. */
+  const samla = (word: string | null, open: string, under = '5 funn er valde under «Funn»') => [
+    'Samla kunderapport' + under,
+    word,
+    open,
+    `/admin/clients/${C}/rapport`,
+  ];
+  const tab = () =>
+    [...view!.div.querySelectorAll('nav[aria-label="Kundesider"] a')].at(-1)!.textContent;
 
-  it('lists what goes to the client: not sent first, newest first, then sent, the client report last', async () => {
+  it('lists what goes to the client: the client report, then not sent newest first, then sent', async () => {
     await open();
-    const card = region('Til kunden');
-    expect(card.querySelector('.kort-hovud')?.textContent).toBe('Til kunden2 ikkje sende');
+    expect(tab()).toBe('Til kunden 2');
     expect(rows()).toEqual([
+      samla(null, 'Skriv og les'),
       [
         'Rapport frå runden' + 'Runde 2 IT-tryggleik · avslutta 9. desember',
-        'Ikkje sendt',
-        'Opne',
+        null,
+        'Les og send',
         '/admin/rounds/r2/rapportar/rc-r2',
       ],
       [
         'Samtalereferat' + 'Haust 2026 · 9. desember · 24 av 27 vurderte',
-        'Ikkje sendt',
-        'Opne',
+        null,
+        'Les og send',
         '/admin/samtalar/i1/referat',
       ],
       [
@@ -319,60 +306,71 @@ describe('«Til kunden» (2.28)', () => {
         'Opne',
         '/admin/rounds/old/rapportar/rc-old',
       ],
-      [
-        'Samla kunderapport' + '5 høgdepunkt valde',
-        'Utkast',
-        'Hald fram',
-        `/admin/clients/${C}/rapport`,
-      ],
     ]);
-    const chips = [...card.querySelectorAll('.dok-liste .chip')].map((c) => c.className);
-    expect(chips).toEqual(['chip warn', 'chip warn', 'chip ok', 'chip ok', 'chip', 'chip']);
-    // Each «Opne» says what it opens.
-    expect(card.querySelector('a')?.getAttribute('aria-label')).toBe(
-      'Opne: rapport frå runden, Runde 2 IT-tryggleik · avslutta 9. desember',
+    // Each button says what it opens; and a short list needs no filter.
+    const links = [...region('Til kunden').querySelectorAll('.dok-liste a')];
+    expect(links[1]!.getAttribute('aria-label')).toBe(
+      'Les og send: rapport frå runden, Runde 2 IT-tryggleik · avslutta 9. desember',
     );
-    // The card sits first in the right-hand column, before «Funn».
-    const side = card.parentElement!;
-    expect(side.firstElementChild).toBe(card);
+    expect(view!.div.querySelector('[aria-label="Dokumentstatus"]')).toBeNull();
   });
 
-  it('a client report saved as PDF and not marked as sent waits like the others: «Ikkje sendt», counted', async () => {
+  it('filters a long list: what waits and what is sent, apart from drafts and older unmarked reports', async () => {
+    rounds = [
+      ...ROUNDS(),
+      round('v1', 'Vår 1', '2026-04-01T10:00:00.000Z', {
+        round_clients: [rc('v1', { report_sent_at: '2026-04-04T10:00:00.000Z' })],
+      }),
+      round('v2', 'Vår 2', '2026-04-02T10:00:00.000Z', {
+        round_clients: [rc('v2', { report_sent_at: '2026-04-04T10:00:00.000Z' })],
+      }),
+    ];
+    await open();
+    const card = region('Til kunden');
+    const original = rows();
+    act(() => button(card, 'Ventar 2').click());
+    expect(rows().map((row) => row[2])).toEqual(['Les og send', 'Les og send']);
+    act(() => button(card, 'Sende').click());
+    expect(rows().map((row) => row[1])).toEqual([
+      'Sendt 4. des.',
+      'Sendt 6. mai',
+      'Sendt 4. apr.',
+      'Sendt 4. apr.',
+    ]);
+    act(() => button(card, 'Alle').click());
+    expect(rows()).toEqual(original);
+  });
+
+  it('a client report saved as PDF and not marked as sent waits like the others, and is counted', async () => {
     exported = { by: 'A', at: '2026-12-08T09:00:00.000Z' };
     await open();
-    expect(rows().at(-1)).toEqual([
-      'Samla kunderapport' + '5 høgdepunkt valde',
-      'Ikkje sendt',
-      'Opne',
-      `/admin/clients/${C}/rapport`,
-    ]);
-    expect(region('Til kunden').querySelector('.kort-hovud')?.textContent).toBe(
-      'Til kunden3 ikkje sende',
-    );
+    expect(rows()[0]).toEqual(samla('Ikkje sendt', 'Opne'));
+    expect(tab()).toBe('Til kunden 3');
   });
 
   it('says «Sendt» for a client report marked as sent, and opens it', async () => {
     sent = { by: 'Syntetisk admin', at: '2026-12-08T10:00:00.000Z' };
     await open();
-    expect(rows().at(-1)).toEqual([
-      'Samla kunderapport' + '5 høgdepunkt valde',
-      'Sendt 8. des.',
-      'Opne',
-      `/admin/clients/${C}/rapport`,
-    ]);
+    expect(rows()[0]).toEqual(samla('Sendt 8. des.', 'Opne'));
   });
 
-  it('has a calm line when there is nothing to send, and does not ask for a client report without highlights', async () => {
+  it('with nothing to send it says what comes, and does not ask for a client report nobody has begun', async () => {
     rounds = [];
     talks = [];
     highlights = [];
     await open();
-    const card = region('Til kunden');
-    expect(card.querySelector('.dok-liste')).toBeNull();
-    expect(card.textContent).toContain('Ingenting å sende enno.');
-    expect(card.querySelector('a[href$="/innsikt"]')?.textContent).toContain('Vel høgdepunkt');
-    expect(card.querySelector('a[href="/admin/samtalar"]')).toBeTruthy();
-    expect(card.querySelector('a[href="/admin/rounds"]')).toBeTruthy();
+    expect(rows()).toEqual([
+      [
+        'Samla kunderapport' + 'Ingen funn er valde enno',
+        null,
+        'Vel funn',
+        `/admin/clients/${C}/funn`,
+      ],
+    ]);
+    expect(region('Til kunden').textContent).toContain(
+      'Rapporten frå ein runde kjem når runden er avslutta',
+    );
+    expect(tab()).toBe('Til kunden');
     expect(fetcher.mock.calls.some(([p]) => p === `/api/admin/clients/${C}/report`)).toBe(false);
   });
 });

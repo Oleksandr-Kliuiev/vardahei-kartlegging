@@ -2,24 +2,7 @@
 .rad-symbol[data-monogram]::before { content:attr(data-monogram); }
 @media screen {
   .side .seg-thumb { transition-duration:var(--t-move); transition-timing-function:var(--ease-fjor); }
-  .rapport-merke {
-    position:fixed; z-index:20; pointer-events:none; translate:-50% -50%;
-    display:grid; place-items:center; width:32px; height:32px; border-radius:50%;
-    background:var(--success-bg); color:var(--success-fg); font-size:19px; font-weight:750;
-    border:1px solid currentColor;
-  }
-  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li {
-    animation: vis-rad var(--t-move) var(--ease-sti) backwards;
-  }
-  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(2) {
-    animation-delay:calc(35ms * var(--motion-scale));
-  }
-  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(3) {
-    animation-delay:calc(70ms * var(--motion-scale));
-  }
-  .side :is(.rad-liste ul,.sem-liste,ul.bib-rutenett,.tidslinje,.dok-liste,.sm-rundliste,.hp-liste,.bib-korg,.logg) > li:nth-child(n+4):nth-child(-n+10) {
-    animation-delay:calc(100ms * var(--motion-scale));
-  }
+
   .side :is(.bib-ny,.rom-ny,.bib-namnskjema,.bib-sporsmal,.vern-fane,.arkiv,.handover,.sem-fe-sporsmal) {
     animation: vis-rad var(--t-base) var(--ease-sti) backwards;
   }
@@ -43,7 +26,6 @@
   .side .dok-kva { overflow-wrap:anywhere; }
   .side .dok-liste li { transition:background var(--t-base); }
   .side .dok-liste li:hover { background:var(--surface-hover); }
-  .side .til-kunden .kort-hovud p { background:var(--warning-bg); color:var(--warning-fg); padding:4px 9px; border-radius:9px; }
 }
 @media (hover:hover) and (pointer:fine) {
   .bib-kortvegg { transition:translate var(--t-move) var(--ease-fjor); }
@@ -54,7 +36,7 @@
 @keyframes slor-inn { from { opacity:0; } }
 /* Give each change of state one short cue. A focus outline always appears immediately. */
 @media screen {
-  .neste-steg .neste-symbol, .klar-sendt .chip.ok .icon {
+  .klar-sendt .chip.ok .icon {
     animation: stadfest var(--t-move) var(--ease-fjor);
   }
   .neste-steg .btn .icon {
@@ -82,7 +64,7 @@
   .dok-dialog select, #dok-tekst,
   .side :is(input.input,textarea.input,select.input) { font-size: max(1rem, 16px); }
   .rapport-bygg .bk :is(textarea,select,input), .dok-sok-felt input {
-    scroll-margin-block: calc(124px + env(safe-area-inset-top, 0px)) max(96px, 20dvh);
+    scroll-margin-block: calc(72px + env(safe-area-inset-top, 0px)) max(96px, 20dvh);
   }
   .rapport-bygg .rapport-visning { max-width: 100%; }
   .rapport-bygg .rapport-visning button { padding-inline: clamp(8px, 3vw, 16px); }

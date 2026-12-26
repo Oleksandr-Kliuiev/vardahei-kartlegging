@@ -23,6 +23,8 @@ const RATED: readonly string[] = ['manglar', 'forbetring', 'ivaretatt'];
 export interface InsightQuestion {
   id: string;
   text: string;
+  /** The guide's short name of the question: the heading of its item in the report. */
+  short: string | null;
   rating: RatedLevel;
 }
 export interface InsightInterview {
@@ -82,7 +84,7 @@ export class InterviewInsight {
       select: {
         id: true,
         status: true,
-        client: { select: { name: true } },
+        client: { select: { id: true, name: true } },
         round: { select: { name: true } },
       },
       orderBy: { updated_at: 'desc' },
@@ -91,6 +93,7 @@ export class InterviewInsight {
       kind: i.status === 'done' ? 'referat' : 'talk',
       id: i.id,
       client: i.client.name,
+      client_id: i.client.id,
       round: i.round.name,
     }));
   }
@@ -128,12 +131,25 @@ export class InterviewInsight {
         questions: questions.flatMap((q) => {
           const r = rating.get(q.id);
           return r && RATED.includes(r)
-            ? [{ id: q.id, text: q.text, rating: r as RatedLevel }]
+            ? [{ id: q.id, text: q.text, short: ownShort(q), rating: r as RatedLevel }]
             : [];
         }),
       };
     }
     return { interview, pending: open ? { name: open.round.name } : null };
+  }
+
+  /** The guide of each of the client's conversations: a question is the same question in the same guide. */
+  async guidesOf(client: string, interviews: readonly string[]): Promise<Map<string, string>> {
+    if (!interviews.length) return new Map();
+    const rows = await this.prisma.interview.findMany({
+      where: { id: { in: [...interviews] }, client_id: client },
+      select: {
+        id: true,
+        round: { select: { template_version: { select: { template_id: true } } } },
+      },
+    });
+    return new Map(rows.map((r) => [r.id, r.round.template_version.template_id]));
   }
 
   /** One rated question of a finished conversation of the client: a highlight's source. */
@@ -162,7 +178,7 @@ export class InterviewInsight {
     const written = [answer.action.trim(), ...answer.actions.map((a) => a.action_id).sort()];
     return {
       status: 'ok',
-      question: { id: q.id, text: q.text, rating: rating as RatedLevel },
+      question: { id: q.id, text: q.text, short: ownShort(q), rating: rating as RatedLevel },
       short: ownShort(q),
       held_on: day(i.held_on),
       written: createHash('sha256').update(JSON.stringify(written)).digest('hex'),

@@ -9,7 +9,7 @@ import { LaunchForm } from './launch-form.js';
 import { unsentReports, versionNo, versionTitle, type Round, type Version } from './models.js';
 import { useFormSlot } from './form-draft.js';
 import { useListPosition, useListState } from './list-state.js';
-import { follow, goTo, mayLeave, replaceTo } from './nav.js';
+import { follow, goTo, mayLeave, replaceTo, useAskedFor } from './nav.js';
 import { flatNorsk } from './norsk.js';
 import { ErrorMessage, useClients, useRounds, useVersions } from './queries.js';
 import { deadlineText, nextDeadline } from './runde-frist.js';
@@ -100,7 +100,7 @@ export function RundarPage() {
     versions = useVersions();
   const queries = useQueryClient();
   // «Start ein runde med v3» (the workshop) and «Start ein runde» («I dag») open the wizard.
-  const [params] = useState(() => new URLSearchParams(window.location.search));
+  const [params, setParams] = useState(() => new URLSearchParams(window.location.search));
   const asked = params.get('ny');
   // From «Opplegg» (2.32): the clients, the survey and the name are known.
   const asks = params.get('kundar');
@@ -109,6 +109,12 @@ export function RundarPage() {
       .filter((v) => key !== null && v.template.key === key)
       .sort((a, b) => (b.version_no ?? 0) - (a.version_no ?? 0))[0]?.id;
   const slot = useFormSlot('round');
+  // Asked for while the list is on the screen; a wizard somebody is filling in stays as it is.
+  useAskedFor((p) => {
+    if (making) return;
+    setParams(p);
+    setMaking(true);
+  }, true);
   useListPosition(!!rounds.data);
   const [making, setMaking] = useState(asked !== null);
   // The wizard waits once, for the version that was just published. Later fetches leave it standing.

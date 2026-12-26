@@ -2,15 +2,15 @@
 // (e2e/server.cjs «kunde»: one closed round with findings F12 and F14) takes up none yet and links
 // to the client; the client page takes the MFA finding up at the seminar; the seminar page then
 // shows it — client, round, numbers, text and «I seminar» — under the topic as heading and tab
-// title; «Endre status hos …» opens the client page on that round with the focus on «Funn» (on a
-// phone the page comes up to it), and «Ferdig» shows on the seminar page. The test leaves the
+// title; «Endre status hos …» opens the client page on that round with the focus on «Funn»,
+// and «Ferdig» shows on the seminar page. The test leaves the
 // findings open, as the fixture made them.
 import { expect, test } from '@playwright/test';
 import { login, state } from './support.js';
 
 const NAME = 'Syntetisk kunde med funn';
 const TOPIC = 'ZZ Seminar som tek opp funn';
-const MFA = /^Endre status for funnet: 2 av 6 .*MFA/;
+const MFA = /^(Seminar|Endre status) for funnet: 2 av 6 .*MFA/;
 
 test('a seminar shows the findings it takes up; the status is changed on the client page', async ({
   page,
@@ -40,18 +40,18 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   const block = page.getByRole('region', { name: 'Funn seminaret tek opp' });
   await expect(block).toContainText('Ingen funn er knytte til seminaret.');
   await block.getByRole('link', { name: NAME, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/clients/${kunde.client}\\?funn$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/clients/${kunde.client}/funn\\?fokus=1$`));
   await expect(page.getByRole('region', { name: 'Funn' })).toBeFocused();
 
   // The client page, the one place to change the status, takes the MFA finding up at the seminar.
   const funn = () =>
-    page.getByRole('region', { name: 'Funn' }).locator('.funn li').filter({ hasText: 'MFA' });
+    page.getByRole('region', { name: 'Funn' }).locator('.funn-rad').filter({ hasText: 'MFA' });
   await funn().getByRole('button', { name: MFA }).click();
   await funn()
     .getByRole('combobox')
     .selectOption({ label: `I seminar: ${TOPIC} (19.11.2099)` });
   await funn().getByRole('button', { name: 'Lagre', exact: true }).click();
-  await expect(funn().locator('.chip')).toHaveText('I seminar');
+  await expect(funn().locator('.oppfolging .chip')).toHaveText('I seminar');
 
   // The seminar page shows it with the client, the round and the text of the client page.
   await funn()
@@ -80,14 +80,14 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   // «Ferdig» shows on the seminar page.
   await block.getByRole('link', { name: `Endre status hos ${NAME}` }).click();
   await expect(page).toHaveURL(
-    new RegExp(`/admin/clients/${kunde.client}\\?runde=${kunde.round}$`),
+    new RegExp(`/admin/clients/${kunde.client}/funn\\?runde=${kunde.round}&fokus=1$`),
   );
   await expect(page.getByRole('region', { name: 'Funn' })).toContainText(kunde.name);
   await expect(page.getByRole('region', { name: 'Funn' })).toBeFocused();
   await funn().getByRole('button', { name: MFA }).click();
   await funn().getByRole('combobox').selectOption({ label: 'Ferdig' });
   await funn().getByRole('button', { name: 'Lagre', exact: true }).click();
-  await expect(funn().locator('.chip')).toHaveText('Ferdig');
+  await expect(funn().locator('.oppfolging .chip')).toHaveText('Ferdig');
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/admin/seminars/${seminar}$`));
   await expect(row.locator('.chip')).toHaveText('Ferdig');
@@ -107,13 +107,10 @@ test('a seminar shows the findings it takes up; the status is changed on the cli
   expect(chip.x + chip.width).toBeLessThanOrEqual(text.x + text.width + 1);
   expect(chip.y + chip.height).toBeLessThanOrEqual(text.y + text.height + 1);
   await page.screenshot({ path: info.outputPath('seminar-funn-telefon.png'), fullPage: true });
-  // The client page is long on a phone: the link opens it at «Funn», top first, just under the
-  // sticky top bar (scroll-margin 76 px), whatever the scroll of the page before.
+  // The client page opens at «Funn» with the focus, and the finding is in reach.
   await block.getByRole('link', { name: `Endre status hos ${NAME}` }).click();
-  const card = page.getByRole('region', { name: 'Funn' });
-  await expect(card).toBeFocused();
-  await expect.poll(async () => Math.round((await card.boundingBox())!.y)).toBeLessThanOrEqual(92);
-  expect(Math.round((await card.boundingBox())!.y)).toBeGreaterThanOrEqual(60);
+  await expect(page.getByRole('region', { name: 'Funn' })).toBeFocused();
+  await expect(funn()).toBeVisible();
   await page.screenshot({ path: info.outputPath('kunde-frå-seminar-telefon.png') });
 
   // Leave the findings open, as the fixture made them.

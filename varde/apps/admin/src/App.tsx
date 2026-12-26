@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ease, reduced, stagger } from '@varde/ui/motion';
-import { VurderingBrytar } from './sprak-val.js';
-import { Utsyn } from './utsyn.js';
 import {
   activateSession,
   clearSession,
@@ -26,7 +24,8 @@ import {
   customerRoute,
 } from './nav.js';
 import { resolve } from './routes.js';
-import { Palette, Sidebar, Toasts, Topbar, sectionOf, useToast } from './shell.js';
+import { Nytt } from './nytt.js';
+import { Botnlinje, NewProvider, Palette, Sidebar, Toasts, sectionOf, useToast } from './shell.js';
 import './rom.css';
 
 const NAV_KEY = 'varde:meny';
@@ -64,12 +63,13 @@ function Shell({ name }: { name: string | null }) {
   });
   const presentation = useRef(customerRoute());
   const [{ path, search }, setWhere] = useState(where);
-  // Narrow screen: the menu is a drawer. Wide screen: the same button hides and shows the sidebar.
+  // Phone: the menu is a drawer, opened from the bottom bar. Wider: a rail of icons when there is little room
+  // (CSS), or when the person has made it one.
   const [menu, setMenu] = useState(false);
-  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 861px)').matches ?? true);
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 701px)').matches ?? true);
   const [collapsed, setCollapsed] = useState(storedNavClosed);
   useEffect(() => {
-    const query = window.matchMedia?.('(min-width: 861px)');
+    const query = window.matchMedia?.('(min-width: 701px)');
     if (!query) return;
     const change = () => {
       setWide(query.matches);
@@ -90,6 +90,11 @@ function Shell({ name }: { name: string | null }) {
     storeNavClosed(!collapsed);
   };
   const [palette, setPalette] = useState(false);
+  const [making, setMaking] = useState(false);
+  const make = () => {
+    setMenu(false);
+    setMaking(true);
+  };
   const main = useRef<HTMLElement>(null);
   // A layout effect, so the listener is there before any page's effect moves an old address on.
   useLayoutEffect(() => {
@@ -107,6 +112,7 @@ function Shell({ name }: { name: string | null }) {
         );
       } else presentation.current = id;
       setPalette(false);
+      setMaking(false);
       setMenu(false);
       setWhere(where());
     };
@@ -168,12 +174,6 @@ function Shell({ name }: { name: string | null }) {
       }
     };
   }, [place]);
-  // «Tilbake» follows the browser history; a page opened straight from a link goes to «I dag».
-  const canBack = window.history.length > 1 || path !== '/admin';
-  const back = () => {
-    if (window.history.length > 1) window.history.back();
-    else goTo('/admin');
-  };
   const leaving = useRef(false);
   async function logout() {
     if (leaving.current) return;
@@ -210,8 +210,6 @@ function Shell({ name }: { name: string | null }) {
   }, [path, page.heading?.title, page.heading?.doc]);
   // Focus mode: a conversation at the table and its summary fill the window; their own bar leads back.
   const focus = page.focus === true || !!customerRoute();
-  // Pages that show assessments carry the person's «Vis vurdering som» (2.27): one page deeper than a list.
-  const vurdering = /^\/admin\/(rounds|clients|samtalar|seminars)\/(?!new$)./.test(path);
   return (
     <div className="skal" data-nav={focus ? 'fokus' : wide && collapsed ? 'closed' : 'open'}>
       <a
@@ -237,7 +235,12 @@ function Shell({ name }: { name: string | null }) {
           open={menu}
           onClose={() => setMenu(false)}
           onCollapse={toggleMenu}
-          onSearch={() => setPalette(true)}
+          rail={wide && collapsed}
+          onSearch={() => {
+            setMenu(false);
+            setPalette(true);
+          }}
+          onNew={make}
           onLogout={() => {
             void logout();
           }}
@@ -245,18 +248,6 @@ function Shell({ name }: { name: string | null }) {
       )}
       {menu && !focus && <div className="slor" onClick={() => setMenu(false)} />}
       <div className="hovud">
-        {!focus && (
-          <Topbar
-            section={section?.label ?? 'Sida finst ikkje'}
-            wide={wide}
-            open={wide ? !collapsed : menu}
-            canBack={canBack}
-            onBack={back}
-            onMenu={toggleMenu}
-            vurdering={vurdering}
-          />
-        )}
-        {vurdering && !focus && <VurderingBrytar className="vurdering-smal" />}
         <main
           className={page.wide ? 'side side-vid' : 'side'}
           id="innhald"
@@ -264,25 +255,30 @@ function Shell({ name }: { name: string | null }) {
           ref={main}
         >
           {page.heading && (
-            <div className="sidetittel rom-utsyn">
-              {section && <Utsyn key={section.icon} kind={section.icon} />}
+            <div className="sidetittel">
               <div>
                 <h1>{page.heading.title}</h1>
                 {page.heading.intro && <p>{page.heading.intro}</p>}
               </div>
             </div>
           )}
-          <Suspense
-            fallback={
-              <p className="under" role="status">
-                Hentar sida …
-              </p>
-            }
-          >
-            {page.element}
-          </Suspense>
+          <NewProvider value={make}>
+            <Suspense
+              fallback={
+                <p className="under" role="status">
+                  Hentar sida …
+                </p>
+              }
+            >
+              {page.element}
+            </Suspense>
+          </NewProvider>
         </main>
       </div>
+      {!focus && (
+        <Botnlinje path={path} go={follow} open={menu} onNew={make} onMenu={() => setMenu(!menu)} />
+      )}
+      {making && <Nytt path={path} onClose={() => setMaking(false)} />}
       <Palette open={palette} onClose={() => setPalette(false)} go={goTo} />
     </div>
   );

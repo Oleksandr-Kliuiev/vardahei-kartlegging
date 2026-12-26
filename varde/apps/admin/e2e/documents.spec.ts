@@ -3,11 +3,23 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { login, menu } from './support.js';
 
+/** The documents of a client lie under «Funn», among what the findings come from. */
+async function dokument(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Kundesider' })
+    .getByRole('link', { name: /^Funn/ })
+    .click();
+  await page
+    .getByRole('region', { name: 'Kjelder' })
+    .getByRole('link', { name: /^Dokument/ })
+    .click();
+}
+
 async function approveExcerpt(page: Page) {
-  const dialog = page.getByRole('dialog', { name: 'Lag høgdepunkt' });
+  const dialog = page.getByRole('dialog', { name: 'Lag funn' });
   await dialog.getByLabel('Område').selectOption('backup');
   await dialog.getByLabel('Nivå').selectOption('bor');
-  await dialog.getByRole('button', { name: 'Lag høgdepunkt' }).click();
+  await dialog.getByRole('button', { name: 'Lag funn' }).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -33,10 +45,7 @@ test('from a new client to an approved PDF, without private source material', as
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.setViewportSize({ width: 320, height: 650 });
-  const tab = page
-    .getByRole('navigation', { name: 'Kundesider' })
-    .getByRole('link', { name: 'Dokument', exact: true });
-  await tab.click();
+  await dokument(page);
   await expect(page.getByText('Ingen dokument enno')).toBeVisible();
   const pick = page.locator('.dok-last input[type=file]');
   const file = { name: 'Internfil.pdf', mimeType: 'application/pdf', buffer };
@@ -60,7 +69,7 @@ test('from a new client to an approved PDF, without private source material', as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.dok-forslag button').filter({ hasText: 'Samandrag' }).click();
   await approveExcerpt(page);
-  await expect(page.locator('.dok-liste')).toContainText('1 høgdepunkt');
+  await expect(page.locator('.dok-liste')).toContainText('1 funn');
   await expect(page.locator('.dok-forslag')).not.toContainText('Samandrag');
   await expect(page.locator('.dok-merkte')).toContainText('Samandrag');
   await reader.focus();
@@ -68,9 +77,9 @@ test('from a new client to an approved PDF, without private source material', as
   // Select the first word using keys supported on macOS and Linux (End can scroll on macOS).
   for (let i = 0; i < 'Samandrag'.length; i++) await reader.press('Shift+ArrowRight');
   await expect(page.locator('#dok-omfang')).toContainText('9 av');
-  await page.getByRole('button', { name: 'Lag høgdepunkt' }).click();
+  await page.getByRole('button', { name: 'Lag funn' }).click();
   await approveExcerpt(page);
-  await expect(page.locator('.dok-liste')).toContainText('2 høgdepunkt');
+  await expect(page.locator('.dok-liste')).toContainText('2 funn');
   await expect(page.locator('#dok-omfang')).toContainText('merkt frå før');
   await expect(page.locator('.dok-merkt')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -78,7 +87,7 @@ test('from a new client to an approved PDF, without private source material', as
   await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
   await page.reload();
   await expect(reader).toHaveValue(/Intern provenote/);
-  await expect(page.locator('.dok-liste')).toContainText('2 høgdepunkt');
+  await expect(page.locator('.dok-liste')).toContainText('2 funn');
   await expect(page.locator('.dok-liste')).toContainText(/\d{2}\.\d{2}\.\d{4}/);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({
@@ -113,7 +122,7 @@ test('from a new client to an approved PDF, without private source material', as
   const flat = text.replace(/\s+/g, ' ');
   expect(flat).toContain('Rapporten byggjer på eitt dokument frå den tekniske kartlegginga.');
   expect(flat).toContain('Grunnlaget for rapporten Eitt dokument frå den tekniske kartlegginga.');
-  expect(flat).not.toContain('Ingen høgdepunkt');
+  expect(flat).not.toContain('Ingen funn');
   expect(text).toContain('Prøv å hente tilbake filer');
   expect(text).toContain('Planlegg neste kontroll');
   expect(text).toContain('Kontroller kopien.');
@@ -129,17 +138,17 @@ test('from a new client to an approved PDF, without private source material', as
   await expect(history).toContainText('Ingen endringar');
   await page
     .getByRole('navigation', { name: 'Kundesider' })
-    .getByRole('link', { name: 'Oversikt' })
+    .getByRole('link', { name: 'Status' })
     .click();
-  await page.getByRole('link', { name: 'Sjekk sendinga' }).click();
+  await page.getByRole('link', { name: /^Følg opp kunderapporten/ }).click();
   await expect(ready).toBeFocused();
   await ready.getByRole('button', { name: 'Merk som sendt' }).click();
   await expect(ready.locator('.klar-sendt')).toContainText('Sendt');
   await expect(ready.locator('.klar-sendt')).toContainText('Versjon 1');
-  await tab.click();
+  await dokument(page);
   await page.getByRole('button', { name: 'Slett dokument' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('2 høgdepunkt');
+  await expect(dialog).toContainText('2 funn');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Slett dokument' }).click();
@@ -173,10 +182,7 @@ test('search, keep an exact source link and return to the right report item afte
   await page.getByLabel('Kundenamn', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Opprett kunde', exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  const tab = page
-    .getByRole('navigation', { name: 'Kundesider' })
-    .getByRole('link', { name: 'Dokument', exact: true });
-  await tab.click();
+  await dokument(page);
   await page.setViewportSize({ width: 320, height: 690 });
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const input = page.locator('.dok-last input[type=file]');
@@ -222,7 +228,7 @@ test('search, keep an exact source link and return to the right report item afte
     (el: HTMLTextAreaElement, [at, end]) => el.setSelectionRange(at!, end!),
     [last, last + quote.length],
   );
-  await page.getByRole('button', { name: 'Lag høgdepunkt' }).click();
+  await page.getByRole('button', { name: 'Lag funn' }).click();
   await approveExcerpt(page);
   await expect(page.locator('#dok-omfang')).toContainText('merkt frå før');
   const link = page.url();

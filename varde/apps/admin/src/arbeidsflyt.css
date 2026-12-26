@@ -57,8 +57,6 @@
 .side .tabell-wrap tbody tr { transition:background var(--t-quick); }
 .side .tabell-wrap tbody tr:hover { background:var(--surface-hover); }
 .side .tabell-wrap th { color:var(--ink-muted); font-weight:650; }
-.side .tidslinje li::before { transform-origin:top; animation:tidsline var(--t-move) var(--ease-sti) backwards; }
-.side .tidslinje li:hover .tid-prikk { box-shadow:0 0 0 4px var(--accent-soft-2); }
 .side .tid-prikk { transition:box-shadow var(--t-base); }
 @keyframes tidsline { from { scale: 1 0; } }
 @keyframes stadfest { from { opacity:.4; scale:.76; } }
@@ -103,12 +101,11 @@
 .sm-kunderad:has(.rad-profil) .sm-rundnamn > span:not(.rad-profil) { margin-left:41px; }
 @media screen {
   .side .sm-sjaa, .side .sm-intern { border-radius:var(--r-lg); }
-  .innsikt-kol .kort:focus-within, .bygg .kort:focus-within { border-color:var(--accent); }
-  .innsikt-kol .kort, .bygg .kort { transition:border-color var(--t-quick); }
-  .side .hp-liste > li + li { padding-top:12px; border-top:1px solid var(--line); }
+  .bygg .kort:focus-within { border-color:var(--accent); }
+  .bygg .kort { transition:border-color var(--t-quick); }
   .side .ark-ramme, .side .rapport-forhand { border-radius:var(--r-lg); }
   .side .ark-topp { background:var(--accent-soft); }
   .side .rapport-kontroll .sjekk li { transition:background var(--t-base),color var(--t-base); }
   .side .rapport-kontroll .sjekk .icon { animation:stadfest var(--t-spring) var(--ease-fjor); }
-  .side .bygg .kort-hovud h2, .side .innsikt-kol .kort-hovud h2 { letter-spacing:-.02em; }
+  .side .bygg .kort-hovud h2 { letter-spacing:-.02em; }
 }

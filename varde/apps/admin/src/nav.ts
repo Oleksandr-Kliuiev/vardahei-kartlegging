@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { hasPageOnly } from './draft-session.js';
 
 /** Forms somebody has written in, each with its part of the page. */
@@ -157,6 +157,28 @@ export function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
 }
 
 /** The tab title of a page with its own heading (a round, a client): «<name> – Varde». */
+/** A form asked for in the address («?ny=…», from «Nytt»): it opens also on the page that is on the screen
+ * already, once for each time it is asked for. `keep`: the page itself takes the question out of the address. */
+export function useAskedFor(open: (params: URLSearchParams) => void, keep = false) {
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    const { search, pathname } = window.location;
+    const params = new URLSearchParams(search);
+    if (!params.has('ny')) {
+      seen.current = null;
+      return;
+    }
+    if (seen.current === search) return;
+    seen.current = search;
+    open(params);
+    if (keep) return;
+    params.delete('ny');
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, '', pathname + (rest ? `?${rest}` : ''));
+    seen.current = null;
+  });
+}
+
 export function useTitle(text: string | undefined) {
   useEffect(() => {
     if (text) document.title = `${text} – Varde`;

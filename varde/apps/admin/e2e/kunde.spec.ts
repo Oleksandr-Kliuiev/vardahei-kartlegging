@@ -79,40 +79,42 @@ test('contacts on request with a log entry; a finding taken up at a seminar, the
   await expect(contacts).not.toContainText(email);
 
   // The findings of the closed round, each open until someone follows it up.
+  const tabs = page.getByRole('navigation', { name: 'Kundesider' });
+  await tabs.getByRole('link', { name: /^Funn/ }).click();
   const funn = page.getByRole('region', { name: 'Funn' });
   await expect(funn).toContainText(kunde.name);
   await expect(funn.locator('.oppfolging')).toHaveCount(2);
-  await expect(funn.locator('.oppfolging .chip')).toHaveText(['Open', 'Open']);
-  const mfa = funn.locator('.funn li').filter({ hasText: 'MFA' });
-  await mfa.getByRole('button', { name: /^Endre status for funnet: 2 av 6 .*MFA/ }).click();
+  await expect(funn.locator('.oppfolging .chip')).toHaveCount(0);
+  const mfa = funn.locator('.funn-rad').filter({ hasText: 'MFA' });
+  await mfa.getByRole('button', { name: /^Seminar for funnet: 2 av 6 .*MFA/ }).click();
   const choice = mfa.getByRole('combobox', { name: /^Status for funnet: 2 av 6 .*MFA/ });
   await expect(mfa.getByRole('button', { name: 'Lagre', exact: true })).toBeDisabled();
   await choice.selectOption({ label: 'I seminar: ZZ Phishing for kunden (12.11.2099)' });
   await mfa.getByRole('button', { name: 'Lagre', exact: true }).click();
   await expect(page.getByText('Status for funnet er lagra.')).toBeVisible();
-  await expect(mfa.locator('.chip')).toHaveText('I seminar');
+  await expect(mfa.locator('.oppfolging .chip')).toHaveText('I seminar');
   await expect(mfa.getByText(/^Endra av .+ \d\d\.\d\d\.\d{4}$/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('kunde-funn.png'), fullPage: true });
 
   // Read again from the server; the link opens the seminar where the finding is taken up.
   await page.reload();
-  const again = page.getByRole('region', { name: 'Funn' }).locator('.funn li').filter({
+  const again = page.getByRole('region', { name: 'Funn' }).locator('.funn-rad').filter({
     hasText: 'MFA',
   });
-  await expect(again.locator('.chip')).toHaveText('I seminar');
+  await expect(again.locator('.oppfolging .chip')).toHaveText('I seminar');
   await again.getByRole('link', { name: 'ZZ Phishing for kunden · 12.11.2099' }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/seminars/${seminar}$`));
   await expect(page.locator('.sem-tittel')).toHaveText('ZZ Phishing for kunden');
 
   // Done: the finding keeps the seminar it was taken up at.
   await page.goBack();
-  const done = page.getByRole('region', { name: 'Funn' }).locator('.funn li').filter({
+  const done = page.getByRole('region', { name: 'Funn' }).locator('.funn-rad').filter({
     hasText: 'MFA',
   });
   await done.getByRole('button', { name: /^Endre status for funnet: 2 av 6 .*MFA/ }).click();
   await done.getByRole('combobox').selectOption({ label: 'Ferdig' });
   await done.getByRole('button', { name: 'Lagre', exact: true }).click();
-  await expect(done.locator('.chip')).toHaveText('Ferdig');
+  await expect(done.locator('.oppfolging .chip')).toHaveText('Ferdig');
   await expect(
     done.getByRole('link', { name: 'ZZ Phishing for kunden · 12.11.2099' }),
   ).toBeVisible();
@@ -130,21 +132,20 @@ test('contacts on request with a log entry; a finding taken up at a seminar, the
 
   // The page on a phone: no sideways scroll, also with the editor open.
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto(`/admin/clients/${kunde.client}`);
+  await page.goto(`/admin/clients/${kunde.client}/funn`);
   await page
     .getByRole('region', { name: 'Funn' })
     .getByRole('button', { name: /^Endre status for funnet: 2 av 6 .*MFA/ })
     .click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // One column on a phone: the follow-up sits under the suggestion, not in a sliver beside it.
+  // One column on a phone: the follow-up sits under the words of the finding, not in a sliver beside them.
   const phone = page
     .getByRole('region', { name: 'Funn' })
-    .locator('.funn li')
+    .locator('.funn-rad')
     .filter({ hasText: 'MFA' });
-  const tiltak = (await phone.locator('.tiltak').boundingBox())!;
+  const words = (await phone.locator('.funn-tekst > b').boundingBox())!;
   const oppfolging = (await phone.locator('.oppfolging').boundingBox())!;
-  expect(Math.abs(oppfolging.x - tiltak.x)).toBeLessThanOrEqual(1);
-  expect(oppfolging.y).toBeGreaterThan(tiltak.y);
-  expect(tiltak.width).toBeGreaterThan(200);
+  expect(Math.abs(oppfolging.x - words.x)).toBeLessThanOrEqual(1);
+  expect(oppfolging.y).toBeGreaterThan(words.y);
   await page.screenshot({ path: info.outputPath('kunde-telefon.png') });
 });

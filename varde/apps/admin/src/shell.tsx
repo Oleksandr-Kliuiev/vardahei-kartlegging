@@ -1,5 +1,6 @@
-// Admin frame (Vardestien): sidebar with sections, live status and the signed-in person; top line with
-// breadcrumbs and theme; ⌘K palette to jump anywhere; toasts. Pages keep their own content.
+// Admin frame (Vardestien; the portal concept of 23.12): the menu with search, «Nytt», the places and the
+// person's own choices; a bottom bar on a phone; ⌘K palette to jump anywhere; toasts. There is no top line:
+// a page starts with its own heading.
 import {
   Fragment,
   createContext,
@@ -12,9 +13,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { MotionChoice, ThemeSwitch } from './motion-choice.js';
 import { animate, ease } from '@varde/ui/motion';
-import { VurderingBrytar } from './sprak-val.js';
+import { Profil } from './profil.js';
 import { Icon, type IconName } from './icons.js';
 import logo from './logo.png';
 import { useInterviewRounds } from './samtale-models.js';
@@ -110,6 +110,12 @@ export function sectionOf(path: string): Section | undefined {
   );
 }
 
+/* ---------- «Nytt» ---------- */
+/** Opens «Nytt» from a page: on a client's page it is for that client. */
+const NewContext = createContext<() => void>(() => undefined);
+export const NewProvider = NewContext.Provider;
+export const useNew = () => useContext(NewContext);
+
 /* ---------- Toasts ---------- */
 /** An optional action on a toast, for example «Angre» after a deletion; such toasts stay longer. */
 export interface ToastAction {
@@ -185,7 +191,9 @@ export function Sidebar({
   open,
   onClose,
   onCollapse,
+  rail,
   onSearch,
+  onNew,
   onLogout,
 }: {
   path: string;
@@ -195,9 +203,12 @@ export function Sidebar({
   open: boolean;
   /** Closes the drawer on a narrow screen; the menu button is covered by the drawer then. */
   onClose: () => void;
-  /** Hides the sidebar on a wide screen; the button to bring it back is in the top line then. */
+  /** Makes the sidebar a rail of icons on a wide screen, and wide again. */
   onCollapse: () => void;
+  rail: boolean;
   onSearch: () => void;
+  /** «Nytt»: one place to start anything. */
+  onNew: () => void;
   onLogout: () => void;
 }) {
   const nav = useRef<HTMLElement>(null),
@@ -231,12 +242,6 @@ export function Sidebar({
     watch.observe(row);
     return () => watch.disconnect();
   }, [path]);
-  const initials = (name ?? 'V')
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
   return (
     <aside className="sidemeny" id="sidemeny" data-open={open ? 'true' : 'false'}>
       <div className="sidemeny-topp">
@@ -253,8 +258,9 @@ export function Sidebar({
         <button
           type="button"
           className="ikonknapp sidemeny-skjul"
-          aria-label="Skjul menyen"
-          title="Skjul menyen"
+          aria-label={rail ? 'Vis heile menyen' : 'Gjer menyen smal'}
+          title={rail ? 'Vis heile menyen' : 'Gjer menyen smal'}
+          aria-pressed={rail}
           onClick={onCollapse}
         >
           <Icon name="sidepanel" />
@@ -268,13 +274,17 @@ export function Sidebar({
           <Icon name="lukk" />
         </button>
       </div>
-      <div className="produkt">
-        <span className="produkt-sub">Kartlegging · seminar · oppfølging</span>
-      </div>
-      <button type="button" className="sok" onClick={onSearch}>
+      <button type="button" className="sok" title="Søk eller hopp til … (⌘K)" onClick={onSearch}>
         <Icon name="sok" small />
-        <span>Søk eller hopp til …</span>
+        <span className="sok-lang">Søk eller hopp til …</span>
+        <span className="sok-kort" aria-hidden="true">
+          Søk
+        </span>
         <kbd>⌘K</kbd>
+      </button>
+      <button type="button" className="btn nytt-knapp" title="Nytt" onClick={onNew}>
+        <Icon name="pluss" small />
+        <span>Nytt</span>
       </button>
       <nav className="nav" aria-label="Hovudmeny" ref={nav}>
         <span className="nav-tommel" ref={thumb} aria-hidden="true" />
@@ -285,6 +295,7 @@ export function Sidebar({
             )}
             <a
               href={s.url}
+              title={rail ? s.label : undefined}
               aria-current={sectionOf(path) === s ? 'page' : undefined}
               onClick={(e) => go(e, s.url)}
             >
@@ -295,93 +306,59 @@ export function Sidebar({
         ))}
       </nav>
       <div className="sidemeny-fot">
-        <div className="sanntid" role="status">
-          <span className={connected ? 'live-dot' : 'live-dot av'} aria-hidden="true" />
-          <span>{connected ? 'Oppdatert i sanntid' : 'Koplar til sanntid …'}</span>
-        </div>
-        <div className="meg">
-          <span className="avatar" aria-hidden="true">
-            {initials}
-          </span>
-          <span className="meg-namn">{name ?? 'Du er logga inn'}</span>
-          <button
-            type="button"
-            className="ikonknapp"
-            aria-label="Logg ut"
-            title="Logg ut"
-            onClick={onLogout}
-          >
-            <Icon name="loggut" small />
-          </button>
-        </div>
+        <Profil name={name} connected={connected} onLogout={onLogout} />
       </div>
     </aside>
   );
 }
 
-/* ---------- Top line ---------- */
-export function Topbar({
-  section,
-  wide,
+/* ---------- Bottom bar on a phone ---------- */
+/** The three places used most, «Nytt» in the middle under the thumb, and the whole menu. */
+export function Botnlinje({
+  path,
+  go,
   open,
-  canBack,
-  onBack,
+  onNew,
   onMenu,
-  vurdering = false,
 }: {
-  section: string;
-  /** A wide screen has the sidebar next to the page; a narrow one has a drawer. */
-  wide: boolean;
-  /** The sidebar is shown (wide) or the drawer is open (narrow). */
+  path: string;
+  go: (event: MouseEvent<HTMLAnchorElement>, to: string) => void;
   open: boolean;
-  canBack: boolean;
-  onBack: () => void;
+  onNew: () => void;
   onMenu: () => void;
-  /** The page shows assessments: the person's «Vis vurdering som» sits next to the theme (2.27). */
-  vurdering?: boolean;
 }) {
-  const [shadow, setShadow] = useState(false);
-  useEffect(() => {
-    const scroll = () => setShadow(window.scrollY > 8);
-    window.addEventListener('scroll', scroll, { passive: true });
-    return () => window.removeEventListener('scroll', scroll);
-  }, []);
+  const place = (url: string) => {
+    const s = SECTIONS.find((x) => x.url === url)!;
+    return (
+      <a
+        href={s.url}
+        aria-current={sectionOf(path) === s ? 'page' : undefined}
+        onClick={(e) => go(e, s.url)}
+      >
+        <Icon name={s.icon} />
+        <span>{s.label}</span>
+      </a>
+    );
+  };
   return (
-    <header className={shadow ? 'topplinje skuggar' : 'topplinje'}>
-      {(!wide || !open) && (
-        <button
-          type="button"
-          className="ikonknapp menyknapp"
-          aria-label={open ? 'Lukk menyen' : 'Opne menyen'}
-          title={open ? 'Lukk menyen' : 'Opne menyen'}
-          aria-expanded={open}
-          aria-controls="sidemeny"
-          onClick={onMenu}
-        >
-          <Icon name={wide ? 'sidepanel' : 'meny'} />
-        </button>
-      )}
+    <nav className="botnlinje" aria-label="Snarvegar">
+      {place('/admin')}
+      {place('/admin/clients')}
+      <button type="button" className="botn-ny" aria-label="Nytt" onClick={onNew}>
+        <Icon name="pluss" />
+      </button>
+      {place('/admin/rounds')}
       <button
         type="button"
-        className="ikonknapp tilbakeknapp"
-        aria-label="Tilbake"
-        title="Tilbake"
-        disabled={!canBack}
-        onClick={onBack}
+        aria-label={open ? 'Lukk menyen' : 'Opne menyen'}
+        aria-expanded={open}
+        aria-controls="sidemeny"
+        onClick={onMenu}
       >
-        <Icon name="tilbake" />
+        <Icon name="meny" />
+        <span aria-hidden="true">Meny</span>
       </button>
-      <div className="smular">
-        <span>Varde</span>
-        <span aria-hidden="true">/</span>
-        <b>{section}</b>
-      </div>
-      <div className="topp-hogre">
-        {vurdering && <VurderingBrytar />}
-        <MotionChoice />
-        <ThemeSwitch />
-      </div>
-    </header>
+    </nav>
   );
 }
 

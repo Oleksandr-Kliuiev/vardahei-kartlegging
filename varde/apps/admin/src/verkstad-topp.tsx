@@ -126,7 +126,7 @@ export function Topp(p: {
         <h1>{p.title}</h1>
         <button
           type="button"
-          className={`${p.readOnly ? 'chip ok' : 'chip warn'} vk-chipknapp`}
+          className={`${p.readOnly ? 'chip ok' : 'chip accent'} vk-chipknapp`}
           title="Sjå versjonane"
           onClick={p.onVersions}
         >

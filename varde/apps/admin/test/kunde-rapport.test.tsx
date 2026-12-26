@@ -229,10 +229,10 @@ describe('the builder', () => {
   const pdf = (div: HTMLElement) =>
     [...div.querySelectorAll('button')].find((b) => b.textContent?.includes('Lagre som PDF'))!;
 
-  it('shows the empty state with a way back to «Innsikt»', async () => {
+  it('shows the empty state with a way back to «Funn»', async () => {
     data = report([]);
     const div = await open();
-    expect(div.textContent).toContain('Ingen høgdepunkt er valde enno.');
+    expect(div.textContent).toContain('Ingen funn er valde enno.');
     expect(div.querySelector('a')?.getAttribute('href')).toBe(`/admin/clients/${C}/innsikt`);
   });
 
@@ -241,7 +241,7 @@ describe('the builder', () => {
     const div = await open();
     const areas = [...div.querySelectorAll('.omr-tittel')].map((h) => h.textContent);
     expect(areas).toEqual(['Innlogging og tilgangar', 'Backup og beredskap']);
-    expect(div.textContent).toContain('3 høgdepunkt er med i rapporten');
+    expect(div.textContent).toContain('3 funn er med i rapporten');
     expect(div.textContent).toContain('Alle har kommentar');
     expect(div.querySelector('[aria-label="Førehandsvising av rapporten"]')?.textContent).toContain(
       'IT-status for Daco',

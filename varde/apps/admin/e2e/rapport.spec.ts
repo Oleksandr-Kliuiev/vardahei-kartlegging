@@ -82,35 +82,30 @@ test('builds the report from three highlights, approves it and prints only the s
   await put('N2', 'answer', 'Hemmeleg svar frå leiaren');
   await api(`/api/admin/interviews/${talk}/done`);
 
-  // «Innsikt»: mark a theme, a finding and the rated answer.
-  await page.goto(`/admin/clients/${kunde.client}/innsikt`);
-  const rundar = page.getByRole('region', { name: 'Rundar' });
-  const samtalar = page.getByRole('region', { name: 'Samtalar' });
+  // «Funn»: a theme, a finding and the rated answer go into the report.
+  await page.goto(`/admin/clients/${kunde.client}/funn`);
+  const rows = page.getByRole('region', { name: 'Funn', exact: true }).locator('.funn-rad');
+  const calm = page.locator('details.funn-meir').filter({ hasText: 'Tema og det som er i orden' });
+  await calm.locator('summary').click();
+  const report = { name: /^Rapport: / };
   const toggles = [
-    rundar
-      .locator('.hp-liste')
-      .first()
-      .getByRole('button', { name: /^Høgdepunkt: / })
+    calm.getByRole('button', report).first(),
+    rows.filter({ hasText: 'MFA' }).getByRole('button', report),
+    rows
+      .filter({ hasText: `Rapport samtalar ${s.mark}` })
+      .getByRole('button', report)
       .first(),
-    rundar
-      .locator('.hp-liste')
-      .nth(1)
-      .getByRole('button', { name: /^Høgdepunkt: / })
-      .first(),
-    samtalar.getByRole('button', { name: /^Høgdepunkt: / }).first(),
   ];
   for (const b of toggles) {
     if ((await b.getAttribute('aria-pressed')) === 'false') await b.click();
     await expect(b).toHaveAttribute('aria-pressed', 'true');
   }
   const tabs = page.getByRole('navigation', { name: 'Kundesider' });
-  await expect(tabs.getByRole('link', { name: /^Samla kunderapport/ })).toContainText('3');
 
-  // «Bygg rapporten» leads to the tab «Rapport».
-  await page
-    .getByRole('complementary', { name: 'Høgdepunkt' })
-    .getByRole('link', { name: 'Bygg rapporten' })
-    .click();
+  // «Til kunden» leads to the builder.
+  await tabs.getByRole('link', { name: /^Til kunden/ }).click();
+  await expect(page.locator('.dok-liste li').first()).toContainText('3 funn er valde');
+  await page.getByRole('link', { name: /^Skriv og les: samla kunderapport/ }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/clients/${kunde.client}/rapport$`));
   const cards = page.locator('article.bk');
   await expect(cards).toHaveCount(3);
@@ -136,7 +131,7 @@ test('builds the report from three highlights, approves it and prints only the s
   await findings.uncheck();
   await positives.uncheck();
   await expect(klar).not.toContainText('Alle har kommentar');
-  await klar.getByRole('button', { name: 'Vel minst eitt høgdepunkt' }).click();
+  await klar.getByRole('button', { name: 'Vel minst eitt funn' }).click();
   await expect(page.locator('input[id^="seksjon-"]:focus')).toHaveCount(1);
   await findings.check();
   await positives.check();
@@ -204,22 +199,24 @@ test('builds the report from three highlights, approves it and prints only the s
   await expect(page.getByText(/Førre versjon send/)).toBeVisible();
   await expect(klar.locator('.klar-sendt')).toHaveCount(0);
 
-  // On «Innsikt», taking away a highlight with a comment asks first; «Behald» keeps it.
-  await tabs.getByRole('link', { name: 'Innsikt' }).click();
-  await toggles[2]!.click();
-  const dialog = page.getByRole('dialog', { name: 'Ta bort høgdepunktet frå rapporten?' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Behald' }).click();
-  await expect(toggles[2]!).toHaveAttribute('aria-pressed', 'true');
-  for (const b of toggles) {
+  // Taken out of the report, what is written stays, until somebody deletes it; «Behald» keeps it.
+  await tabs.getByRole('link', { name: /^Funn/ }).click();
+  await calm.locator('summary').click();
+  for (const [n, b] of toggles.entries()) {
     await b.click();
-    await page
-      .getByRole('dialog', { name: 'Ta bort høgdepunktet frå rapporten?' })
-      .getByRole('button', { name: 'Slett for godt' })
-      .click();
     await expect(b).toHaveAttribute('aria-pressed', 'false');
+    const remove = b.locator('xpath=ancestor::li').getByRole('button', { name: /^Slett: / });
+    const dialog = page.getByRole('dialog', { name: 'Slette punktet?' });
+    await remove.click();
+    await expect(dialog).toContainText('kommentar');
+    if (n === 0) {
+      await dialog.getByRole('button', { name: 'Behald' }).click();
+      await expect(remove).toBeVisible();
+      await remove.click();
+    }
+    await dialog.getByRole('button', { name: 'Slett' }).click();
+    await expect(remove).toHaveCount(0);
   }
-  await expect(tabs.getByRole('link', { name: /^Samla kunderapport/ })).toHaveText(
-    'Samla kunderapport',
-  );
+  await tabs.getByRole('link', { name: /^Til kunden/ }).click();
+  await expect(page.locator('.dok-liste li').first()).toContainText('Ingen funn er valde enno');
 });

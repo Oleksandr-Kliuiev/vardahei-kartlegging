@@ -44,6 +44,16 @@ export const fetcher = vi.fn((url: string, init?: RequestInit) => {
     '/api/admin/seminars': { seminars: [], contacts_to_review: 0 },
     '/api/admin/clients/c1/interview-actions': { rows: server.chosen },
     '/api/admin/clients/c1/interviews': [],
+    '/api/admin/clients/c1/findings': {
+      client: { id: 'c1', name: 'Daco' },
+      k: 3,
+      rounds: [],
+      round_pending: null,
+      interview: null,
+      interview_pending: null,
+      documents: 0,
+      rows: [],
+    },
   };
   return Promise.resolve(new Response(JSON.stringify(reads[url] ?? {})));
 });

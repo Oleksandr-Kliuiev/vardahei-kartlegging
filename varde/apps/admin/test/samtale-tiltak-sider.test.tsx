@@ -208,7 +208,7 @@ describe('the actions of the conversations under «Funn» on the client page', (
 
   it('on the client page the status control of the findings saves to the action', async () => {
     server.chosen = [chosen({})];
-    view = mount(<KundePage id="c1" />, true);
+    view = mount(<KundePage id="c1" tab="funn" />, true);
     await settle();
     await settle();
     const edit = view.div.querySelector<HTMLButtonElement>(

@@ -39,8 +39,8 @@ export type Slot = 'before' | 'after';
 
 export const ROUND_STATE: Record<string, [string, string]> = {
   draft: ['Ikkje opna', 'chip'],
-  open: ['Open', 'chip ok'],
-  closed: ['Avslutta', 'chip warn'],
+  open: ['Open', 'chip accent'],
+  closed: ['Avslutta', 'chip'],
   archived: ['Arkivert', 'chip'],
 };
 
@@ -91,10 +91,10 @@ export function openUntil(step: RoundStep): string | null {
 /** The state of the live poll in a few words: made, started, open now or done. */
 export function liveState(questions: { state: string }[] | null): [string, string] {
   if (questions === null) return ['Ikkje laga', 'chip'];
-  if (questions.some((q) => q.state === 'open')) return ['Ope no', 'chip ok'];
+  if (questions.some((q) => q.state === 'open')) return ['Ope no', 'chip accent'];
   if (questions.every((q) => q.state === 'waiting')) return ['Ikkje starta', 'chip'];
-  if (questions.every((q) => q.state === 'released')) return ['Ferdig', 'chip warn'];
-  return ['I gang', 'chip ok'];
+  if (questions.every((q) => q.state === 'released')) return ['Ferdig', 'chip ok'];
+  return ['I gang', 'chip accent'];
 }
 
 /** «Før og etter» (3.9, GET /api/admin/seminars/:id/before-after): class aggregate from privacy. */
