@@ -1,11 +1,16 @@
-// Task 0.5: Varde roles, isolation of the database, read-only backup, protected audit journal.
+// Task 0.5: Varde roles, isolation of the database, read-only backup, protected audit journal. Since 1.1 the tables
+// belong to varde_migrator and the journals only grow; every attack on them, the way there for a server that was set
+// up before, and the way back: infra/sql/test/split-owner.test.sh.
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readDbBudget } from '../src/config/db-budget.js';
+import { databaseUrl, prisma } from './support/prisma-cli.js';
 import {
   createVardeDb,
   dropVardeDb,
   pgDump,
+  psql,
+  sqlFile,
   sqlState,
   superClient,
   type VardeDb,
@@ -86,13 +91,14 @@ describe('Varde roles and database (0.5)', () => {
     try {
       const r = await su.query<{ rolname: string; rolconnlimit: number; reads_all: boolean }>(
         `SELECT rolname, rolconnlimit, pg_has_role(oid, 'pg_read_all_data', 'MEMBER') AS reads_all
-           FROM pg_roles WHERE rolname IN ('varde_app', 'varde_backup', 'varde_audit_owner')
+           FROM pg_roles WHERE rolname IN ('varde_migrator', 'varde_app', 'varde_backup', 'varde_audit_owner')
           ORDER BY rolname`,
       );
       const byName = Object.fromEntries(r.rows.map((row) => [row.rolname, row]));
       expect(byName.varde_app?.rolconnlimit).toBe(readDbBudget().role_connection_limit);
       expect(byName.varde_backup?.rolconnlimit).toBe(3);
-      expect(r.rows.map((row) => row.reads_all)).toEqual([false, false, false]);
+      expect(byName.varde_migrator?.rolconnlimit).toBe(3);
+      expect(r.rows.map((row) => row.reads_all)).toEqual([false, false, false, false]);
     } finally {
       await su.end();
     }
@@ -115,8 +121,8 @@ describe('Varde roles and database (0.5)', () => {
     expect(await journalCount('varde_app')).toBe(before + 1);
   });
 
-  it('(6) pg_dump -Fc as varde_backup covers a schema varde_app creates later', async () => {
-    await withClient(db.appUrl, async (c) => {
+  it('(6) pg_dump -Fc as varde_backup covers a schema a migration creates later', async () => {
+    await withClient(db.migratorUrl, async (c) => {
       await c.query('CREATE SCHEMA q');
       await c.query('CREATE TABLE q.t (id serial PRIMARY KEY, v text)');
       await c.query('CREATE SEQUENCE q.s');
@@ -144,5 +150,39 @@ describe('Varde roles and database (0.5)', () => {
     await withClient(db.appUrl, (c) => c.query('SELECT varde_audit.prune()'));
     expect(await journalCount('old_marker')).toBe(0);
     expect(await journalCount('new_marker')).toBe(1);
+  });
+
+  it('(8) after the migrations each role has the rights it needs and none more', () => {
+    const migrate = prisma(['migrate', 'deploy'], db.migratorUrl);
+    expect(migrate.status, migrate.output).toBe(0);
+    const check = psql(databaseUrl(), DB, sqlFile('varde-roles-check.sql'));
+    expect(check.status, check.output).toBe(0);
+  });
+
+  it('(9) varde_app adds to the journals and cannot change, delete or empty them', async () => {
+    await withClient(db.appUrl, async (c) => {
+      await c.query(
+        `INSERT INTO audit_log (who, what, at) VALUES
+           ('t', 'old', now() - interval '13 months'), ('t', 'fresh', now())`,
+      );
+      for (const table of [
+        'audit_log',
+        'deletion_request',
+        'deletion_tombstone',
+        'participant_tombstone',
+      ])
+        for (const sql of [
+          `UPDATE ${table} SET id = id`,
+          `DELETE FROM ${table}`,
+          `TRUNCATE ${table} CASCADE`,
+          `ALTER TABLE ${table} DISABLE TRIGGER USER`,
+        ])
+          expect(await sqlState(() => c.query(sql)), sql).toBe('42501');
+      // Twelve months back, through the one function that may.
+      const pruned = await c.query<{ n: string }>('SELECT audit_log_prune() AS n');
+      expect(Number(pruned.rows[0]?.n)).toBe(1);
+      const left = await c.query<{ what: string }>("SELECT what FROM audit_log WHERE who = 't'");
+      expect(left.rows).toEqual([{ what: 'fresh' }]);
+    });
   });
 });

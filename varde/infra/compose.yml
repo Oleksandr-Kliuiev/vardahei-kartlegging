@@ -53,6 +53,28 @@ services:
     security_opt: ['no-new-privileges:true']
     pids_limit: 256
 
+  # Migrations (IMPROVEMENT-PLAN 1.1): not started by `up -d`; deploy.sh runs
+  #   docker compose -f /opt/varde/compose.yml run --rm -T migrate
+  # The owner of the tables signs in only here. The application never sees migrate.env.
+  migrate:
+    image: varde-api:${VARDE_SHA:-unset}
+    profiles: [migrate]
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+    env_file:
+      - path: /etc/varde/migrate.env
+        required: false
+    networks: [atlas_internal]
+    healthcheck: { disable: true }
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    mem_limit: 512m
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+
   # Backup (IMPROVEMENT-PLAN 0.1, infra/backup/): not started by `up -d`; systemd runs
   #   docker compose -f /opt/varde/compose.yml --profile backup run --rm -T backup /kit/backup.sh nightly|ledger
   # CMD (not ENTRYPOINT) is backup.sh nightly, so `run --rm backup psql …` runs psql. The image holds only

@@ -12,7 +12,7 @@ overrides:
   pg-boss@10.4.2>cron-parser: 5.10.7
 
 patchedDependencies:
-  pg-boss@10.4.2: 75b6e2f149dcad5b95dbeed636c2699433c4f9b3ce227a52daf10a1e2d92063c
+  pg-boss@10.4.2: 50a48b51f4a081f579f7c6b10c10dbd20782797a04c80d5d2e55d5fbdb6cc052
 
 importers:
 
@@ -147,7 +147,7 @@ importers:
         version: 8.23.1
       pg-boss:
         specifier: 10.4.2
-        version: 10.4.2(patch_hash=75b6e2f149dcad5b95dbeed636c2699433c4f9b3ce227a52daf10a1e2d92063c)
+        version: 10.4.2(patch_hash=50a48b51f4a081f579f7c6b10c10dbd20782797a04c80d5d2e55d5fbdb6cc052)
       prisma:
         specifier: 6.19.3
         version: 6.19.3(typescript@5.9.3)
@@ -5115,7 +5115,7 @@ snapshots:
 
   perfect-debounce@1.0.0: {}
 
-  pg-boss@10.4.2(patch_hash=75b6e2f149dcad5b95dbeed636c2699433c4f9b3ce227a52daf10a1e2d92063c):
+  pg-boss@10.4.2(patch_hash=50a48b51f4a081f579f7c6b10c10dbd20782797a04c80d5d2e55d5fbdb6cc052):
     dependencies:
       cron-parser: 5.10.7
       pg: 8.23.1

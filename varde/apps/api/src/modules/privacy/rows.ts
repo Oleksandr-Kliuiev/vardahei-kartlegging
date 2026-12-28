@@ -1,5 +1,5 @@
 // Class `rows` (0.15, ADR-025): rows of the common part for the three admins. Admin session
-// only; AuditLog is written first and the read happens in the same transaction — a failed
+// only; AuditLog is written first, with the number of rows, and the read happens in the same transaction — a failed
 // AuditLog means no rows, a failed read leaves no AuditLog (rollback). `respondent_key` only in
 // mode initials. Views on rows (per employee, Master_Analyse export) are 404 in anonymous
 // rounds; their real implementation is 1.27b / 1.30b.
@@ -21,8 +21,14 @@ export type RowsView = 'rows' | 'per_employee' | 'master_analyse_export';
 
 /** The part of PrismaService that `rows` needs (tests wrap it to inject failures). */
 export interface RowsDb {
-  $transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
+  $transaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    options?: { isolationLevel?: Prisma.TransactionIsolationLevel },
+  ): Promise<T>;
 }
+
+/** The number in AuditLog and the rows read after it are of one moment: an answer that comes in between is in neither. */
+export const ONE_SNAPSHOT = { isolationLevel: 'RepeatableRead' } as const;
 
 export interface RowsContext {
   db: RowsDb;
@@ -67,23 +73,22 @@ export async function rows(
     ...(query.client === undefined ? {} : { client: query.client }),
   };
   return ctx.db.$transaction(async (tx) => {
-    const entry = await tx.auditLog.create({
+    const wanted = { ...scope, part: 'common' as const };
+    // How many first: a row of the journal is never changed once it is written (1.1).
+    const count = await ctx.source.count(wanted, tx);
+    await tx.auditLog.create({
       data: {
         who,
         what: view === 'master_analyse_export' ? 'exports.master_analyse' : ROWS_AUDIT,
         target: `round:${query.round}`,
-        details: { ...scope, view },
+        details: { ...scope, view, count },
       },
     });
     const mode = await ctx.source.roundMode(query.round, tx);
-    const read = await ctx.source.read({ ...scope, part: 'common' }, tx);
+    const read = await ctx.source.read(wanted, tx);
     const out = read.filter((r) => r.part === 'common').map((r) => toRow(r, mode));
-    await tx.auditLog.update({
-      where: { id: entry.id },
-      data: { details: { ...scope, view, count: out.length } },
-    });
     return { ...scope, mode, rows: out };
-  });
+  }, ONE_SNAPSHOT);
 }
 
 /** A view that exists only in identified rounds; 404 in anonymous ones (before any read). */

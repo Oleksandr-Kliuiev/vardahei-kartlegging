@@ -45,17 +45,19 @@ if [ -n "$owner" ]; then
     echo "ok   created role $owner (NOLOGIN SUPERUSER), owner of the login event trigger on the source"
   fi
 fi
-# bootstrap.sh has already created varde_audit with the login trigger; the copy brings its own (with the
-# journal rows), so the empty ones go first. Default privileges and the public grants are the same in both.
-q "DROP EVENT TRIGGER IF EXISTS varde_login; DROP SCHEMA IF EXISTS varde_audit CASCADE;"
-pg_restore_stdin --exit-on-error --single-transaction < "$W/varde.dump"
+# bootstrap.sh has already created varde_audit with the login trigger, and pgboss; the copy brings its own (the first
+# with the journal rows, the second empty), so these go first. Default privileges and the public grants are the same in both.
+q "DROP EVENT TRIGGER IF EXISTS varde_login; DROP SCHEMA IF EXISTS varde_audit, pgboss CASCADE;"
+# Nothing inside pgboss: it belongs to the application, and what it can put there (a function in a CHECK, a trigger) would run
+# here as a superuser. The queue makes its tables again at the next start; jobs of the moment of the copy are gone.
+pg_restore_stdin --exit-on-error --single-transaction -N pgboss < "$W/varde.dump"
 rm -f "$W/varde.dump"
 echo "ok   restored nightly $(jq -r .created_at "$IN/meta.json") into ${PGDATABASE:-varde} (image $(jq -r .image "$IN/meta.json"), migration $(jq -r .last_migration "$IN/meta.json"))"
 
 pg_psql -At -v ON_ERROR_STOP=1 < "$HERE/counts.sql" > "$W/counts.tsv"
 jq -R -n '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}' < "$W/counts.tsv" > "$W/counts.json"
 diff_out="$(jq -n --slurpfile a "$IN/meta.json" --slurpfile b "$W/counts.json" -r '
-  ($a[0].counts) as $m | ($b[0]) as $r | ($m | keys)[] | select($m[.] != $r[.]) | "\(.): copy \($m[.]), restored \($r[.] // "none")"')"
+  ($a[0].counts) as $m | ($b[0]) as $r | ($m | keys)[] | select(startswith("pgboss.") | not) | select($m[.] != $r[.]) | "\(.): copy \($m[.]), restored \($r[.] // "none")"')"
 [ -z "$diff_out" ] || die "row counts differ:"$'\n'"$diff_out"
 echo "ok   row counts as in meta.json"
 

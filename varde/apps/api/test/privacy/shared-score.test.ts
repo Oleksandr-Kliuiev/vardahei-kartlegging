@@ -46,6 +46,7 @@ function privacyOf(rows: readonly ResponseRow[]) {
     roundMode: () => Promise.resolve('none'),
     read: (q) =>
       Promise.resolve(rows.filter((r) => q.client === undefined || r.client === q.client)),
+    count: () => Promise.resolve(rows.length),
   };
   const prisma = {
     auditLog: { create: () => Promise.resolve({}) },

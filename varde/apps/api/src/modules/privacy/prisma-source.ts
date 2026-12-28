@@ -11,6 +11,14 @@ import { NotFoundError, type ResponseRow, type RoundMode } from './types.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
+const rowsOf = (query: SourceQuery): Prisma.ResponseWhereInput => ({
+  ...(query.part === undefined ? {} : { part: query.part }),
+  round_client: {
+    round_id: query.round,
+    ...(query.client === undefined ? {} : { client: { slug: query.client } }),
+  },
+});
+
 export class PrismaResponseSource implements ResponseSource {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -21,17 +29,16 @@ export class PrismaResponseSource implements ResponseSource {
     return r.identification === 'initials' ? 'initials' : 'none';
   }
 
+  count(query: SourceQuery, tx?: Prisma.TransactionClient): Promise<number> {
+    const db: Db = tx ?? this.prisma;
+    return db.response.count({ where: rowsOf(query) });
+  }
+
   async read(query: SourceQuery, tx?: Prisma.TransactionClient): Promise<ResponseRow[]> {
     const db: Db = tx ?? this.prisma;
     const mode = await this.roundMode(query.round, tx);
     const found = await db.response.findMany({
-      where: {
-        ...(query.part === undefined ? {} : { part: query.part }),
-        round_client: {
-          round_id: query.round,
-          ...(query.client === undefined ? {} : { client: { slug: query.client } }),
-        },
-      },
+      where: rowsOf(query),
       select: {
         submission_id: true,
         source_id: true,

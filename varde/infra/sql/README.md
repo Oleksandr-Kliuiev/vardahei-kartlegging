@@ -2,7 +2,7 @@
 
 **Все superuser-шаги к `varde` — только через unix-socket внутри контейнера: `docker exec … psql` без `-h`.** `docker inspect` контейнеров Atlas и чтение их env запрещены; содержимое `/etc/varde/*.env` не выводится.
 
-Файлы: `varde-roles.sql` (роли и база, уровень инстанса), `varde-db.sql` (права backup, схема `varde_audit`, login-триггер, `prune()`), `bootstrap.sh` (оба файла + env-файлы), `varde-teardown.sql` (откат до появления данных), `pg_hba.varde.conf` (три строки изоляции). На VPS каталог лежит в `/opt/varde/sql/` (rsync `varde/infra/` → `/opt/varde/`, `infra/README.md`).
+Файлы: `varde-roles.sql` (роли и база, уровень инстанса), `varde-db.sql` (права backup, схема `varde_audit`, login-триггер, `prune()`), `bootstrap.sh` (оба файла + env-файлы), `varde-teardown.sql` (откат до появления данных), `split-owner.sh` с `varde-split-owner.sql` и `varde-join-owner.sql` (раздел (е)), `varde-roles-check.sql` (кто что может; ничего не меняет), `pg_hba.varde.conf` (три строки изоляции). На VPS каталог лежит в `/opt/varde/sql/` (rsync `varde/infra/` → `/opt/varde/`, `infra/README.md`).
 
 Superuser-сессия в примерах:
 
@@ -20,14 +20,14 @@ SU -d postgres -tAc 'select 1'          # должно вернуть 1
 SU -d postgres -tAc "select distinct usename, rolsuper from pg_stat_activity join pg_roles on rolname = usename where backend_type = 'client backend' and pid <> pg_backend_pid()"
 # действующий pg_hba (может быть не $PGDATA/pg_hba.conf)
 SU -d postgres -tAc 'show hba_file'
-# запас соединений под 20 (varde_app) + 3 (varde_backup)
+# запас соединений под 20 (varde_app) + 3 (varde_migrator) + 3 (varde_backup)
 SU -d postgres -tAc 'show max_connections'
 SU -d postgres -tAc 'select count(*) from pg_stat_activity'
 # версия сервера: login event trigger требует 17
 SU -d postgres -tAc 'show server_version'
 ```
 
-Если `max_connections − count` меньше 23 с запасом — остановиться: кодер снижает `role_connection_limit` в `config/db-budget.json` коммитом до bootstrap. Всё — в evidence.
+Если `max_connections − count` меньше 26 с запасом — остановиться: кодер снижает `role_connection_limit` в `config/db-budget.json` коммитом до bootstrap. Всё — в evidence.
 
 ## (б) bootstrap
 
@@ -35,11 +35,11 @@ SU -d postgres -tAc 'show server_version'
 ssh -T vardahei-vps
 install -d -m 0700 -o root -g root /etc/varde
 bash /opt/varde/sql/bootstrap.sh            # → bootstrap ok
-stat -c '%a %U' /etc/varde/app.env /etc/varde/backup.env   # → 600 root (оба)
-cut -d= -f1 /etc/varde/app.env /etc/varde/backup.env       # только имена ключей
+stat -c '%a %U' /etc/varde/app.env /etc/varde/backup.env /etc/varde/migrate.env   # → 600 root (все три)
+cut -d= -f1 /etc/varde/app.env /etc/varde/backup.env /etc/varde/migrate.env       # только имена ключей
 ```
 
-Что делает: preflight (роль `varde_app`/`varde_backup` уже есть → exit 2 `run varde-teardown.sql first`, файлы не трогаются); `role_connection_limit` из `/opt/varde/config/db-budget.json` (через `node:22-alpine`, `jq` не нужен); пароли `openssl rand -hex 32` и `SESSION_SECRET` (`openssl rand -hex 48`, только если его ещё нет) — в памяти; `varde-roles.sql` в базе `postgres`, `varde-db.sql` в базе `varde`; только после успеха обоих — `DATABASE_URL` (без `connection_limit`) и `SESSION_SECRET` в `app.env`, `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` в `backup.env`; остальные ключи не трогаются. Печатает только `bootstrap ok` или `bootstrap failed: <шаг>`.
+Что делает: preflight (роль `varde_migrator`/`varde_app`/`varde_backup` уже есть → exit 2 `run varde-teardown.sql first`, файлы не трогаются); `role_connection_limit` из `/opt/varde/config/db-budget.json` (через `node:22-alpine`, `jq` не нужен); пароли `openssl rand -hex 32` и `SESSION_SECRET` (`openssl rand -hex 48`, только если его ещё нет) — в памяти; `varde-roles.sql` в базе `postgres`, `varde-db.sql` в базе `varde`; только после успеха обоих — `DATABASE_URL` (без `connection_limit`) и `SESSION_SECRET` в `app.env`, `DATABASE_URL` владельца таблиц в `migrate.env` (его получает только `migrate deploy`), `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` в `backup.env`; остальные ключи не трогаются. Печатает только `bootstrap ok` или `bootstrap failed: <шаг>`.
 
 Сбой после `varde-roles.sql` (роли созданы, файлы не записаны) → откат ниже → повтор.
 
@@ -106,12 +106,37 @@ SU -d varde -tAc "select count(*) from varde_audit.connection_log where role_nam
 - Отключить триггер: `SU -d varde -c 'ALTER EVENT TRIGGER varde_login DISABLE'` (включить — `ENABLE`); аварийно для одной сессии — `PGOPTIONS='-c event_triggers=false'` у superuser.
 - Если event trigger не создаётся (сервер по факту < 17): `ALTER ROLE varde_app SET log_connections = on; ALTER ROLE varde_backup SET log_connections = on;` — записи в `docker logs atlas-db-1`; evidence называет действующий вариант.
 
+## (е) Владелец таблиц отдельно от приложения (план 1.1)
+
+До 1.1 приложение владело базой и всеми таблицами: оно могло отключить триггеры неизменяемости и переписать AuditLog. Теперь владелец — `varde_migrator`, он входит только на время `migrate deploy`. `varde_app` читает и пишет строки; в `audit_log` и журнал удалений (`deletion_request`, `deletion_tombstone`, `participant_tombstone`) только добавляет, список миграций не видит. AuditLog старше 12 месяцев удаляет функция `audit_log_prune()`, срок записан в ней. Схема `pgboss` остаётся за приложением: очередь сама создаёт в ней таблицы.
+
+Новый сервер получает это от `bootstrap.sh`. Сервер, настроенный раньше, переводится один раз:
+
+```bash
+bash /opt/varde/sql/split-owner.sh        # → pg_hba: … / database: … / /etc/varde/migrate.env written / split ok
+SU -d varde < /opt/varde/sql/varde-roles-check.sql   # DO — права верные; иначе ERROR и строка о каждом лишнем или недостающем
+curl -s https://varde.vardahei.tech/health/ready     # → {"status":"ok"}
+```
+
+Сначала выкатка, потом перевод; обратный порядок тоже работает. Журналы закрывает миграция `20261228120000_append_only_journals`: если её ещё нет, скрипт говорит `the journals are not closed yet`, прежняя версия работает дальше, а журналы закроет ближайшая выкатка. В обратном порядке между миграцией и переключением версии несколько секунд не открываются списки с именами и ответами по людям.
+
+Приложение не останавливается. Каждая таблица блокируется на мгновение. Если её держит транзакция приложения, скрипт уступает и пробует снова, до восьми раз. Смена владельца, права и их проверка идут одной транзакцией: либо всё, либо ничего. Оборванный запуск можно просто повторить. В `pg_hba.conf` скрипт дописывает новую роль в две строки Varde, копия файла остаётся рядом (`.bak-<UTC>`). Пока перевод не сделан, `deploy.sh` выполняет миграции по-старому и пишет предупреждение.
+
+- Назад к одной роли: `bash /opt/varde/sql/split-owner.sh --undo`. Если рядом лежит отставленная база `varde_old_…`, роль остаётся без права входа.
+- Откат версии через `rollback.sh <прежний sha12> 20261228120000_append_only_journals` работает и после перевода: `down.sql` возвращает прежней версии право менять AuditLog. После новой выкатки миграция снова его забирает.
+- `down.sql` выполняет superuser. Если он когда-нибудь создаст таблицу, её нужно отдать: `ALTER TABLE … OWNER TO varde_migrator`.
+- После любого восстановления базы из копии `split-owner.sh` запускается снова: старая копия приносит прежних владельцев (`infra/README.md` §3.1, шаг 5).
+- Схема `pgboss` из копии не восстанавливается. Она принадлежит приложению, и код, оставленный в ней, выполнился бы от имени superuser. Очередь создаёт таблицы заново при запуске.
+- Остаётся за рамками: superuser сервера может всё (ADR-021). Приложение может добавить в журнал ложную строку и может помешать снять копию (об этом скажет упавший бэкап).
+
+Тест на двух настоящих серверах PostgreSQL, старом и новом: `infra/sql/test/split-owner.test.sh`.
+
 ## Откат bootstrap (только до появления данных Varde)
 
 ```bash
 docker compose -f /opt/varde/compose.yml stop app 2>/dev/null || true   # открытые сессии мешают DROP DATABASE
 SU -d postgres < /opt/varde/sql/varde-teardown.sql
-sed -i '/^DATABASE_URL=/d' /etc/varde/app.env
+sed -i '/^DATABASE_URL=/d' /etc/varde/app.env /etc/varde/migrate.env
 sed -i '/^PG\(HOST\|PORT\|USER\|PASSWORD\|DATABASE\)=/d' /etc/varde/backup.env
 ```
 

@@ -7,4 +7,4 @@
 \set dbname varde
 \endif
 DROP DATABASE :"dbname";
-DROP ROLE varde_app, varde_backup, varde_audit_owner;
+DROP ROLE IF EXISTS varde_migrator, varde_app, varde_backup, varde_audit_owner;

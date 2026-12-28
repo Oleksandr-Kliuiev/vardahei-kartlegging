@@ -135,7 +135,7 @@ echo x > "$T/root/$(since 0)/.dump.partial" # one that may still be running
 echo x > "$T/root/$(ago 2)/varde-pre.dump"
 echo x > "$T/root/$(ago 3)/varde-pre.dump.age"
 echo x > "$T/root/deploy-20200101-0000/varde-pre.dump" # plain, from before 0.6
-mkdir "$T/root/deploy-20200102-0000" "$T/root/deploy-20200103-0000" "$T/root/deploy-20200105-0000" "$T/root/deploy-2026-by-hand" "$T/elsewhere"
+mkdir "$T/root/deploy-20200102-0000" "$T/root/deploy-20200103-0000" "$T/root/deploy-20200105-0000" "$T/root/deploy-2026-by-hand" "$T/elsewhere" # 0103: empty
 echo x > "$T/root/deploy-20200102-0000/varde-pre.dump"
 echo notes > "$T/root/deploy-20200102-0000/notes.txt"
 mkdir "$T/root/deploy-20200105-0000/varde-pre.dump.age"
@@ -145,13 +145,21 @@ echo x > "$T/elsewhere/varde-pre.dump"
 ln -s "$T/elsewhere" "$T/root/deploy-20200106-0000"
 if run; then ok "copy with old copies around"; else bad "copy with old copies: $(cat "$T/out")"; fi
 NEW="$(sed -n 's/^dir: //p' "$T/out")"
-want="$(printf '%s\n' "$T/root/$(since 0)" "$T/root/$(since 1)" "$T/root/$(ago 2)" "$NEW" "$T/root/deploy-20200102-0000" "$T/root/deploy-20200103-0000" \
+want="$(printf '%s\n' "$T/root/$(since 0)" "$T/root/$(since 1)" "$T/root/$(ago 2)" "$NEW" "$T/root/deploy-20200102-0000" \
   "$T/root/deploy-20200104-0000" "$T/root/deploy-20200105-0000" "$T/root/deploy-20200106-0000" "$T/root/deploy-2026-by-hand" | sort)"
 if [ "$(copies)" = "$want" ]; then ok "three newest copies stay, the fourth and the old plain one go"; else bad "left: $(copies)"; fi
 if grep -qxF "copy $(ago 3) removed (more than 3 copies)" "$T/out" && grep -qxF "copy $(since 4) removed (more than 3 copies)" "$T/out" && grep -qxF 'copy deploy-20200107-000000-aB3xYz removed (older than 7 days)' "$T/out" && grep -qxF 'copy deploy-20200101-0000 removed (older than 7 days)' "$T/out"; then ok "each removal says why"; else bad "removal lines: $(cat "$T/out")"; fi
-if grep -qxF 'copy deploy-20200102-0000 stays (older than 7 days): not just one copy file in it' "$T/out" && grep -q '^copy deploy-20200103-0000 stays' "$T/out" && grep -q '^copy deploy-20200105-0000 stays' "$T/out"; then ok "a directory with more than one copy file stays, and says so"; else bad "stays lines: $(cat "$T/out")"; fi
-if grep -qxF "unfinished copy $(ago 5) removed" "$T/out" && [ -f "$T/root/$(since 0)/.dump.partial" ]; then ok "what a killed run left goes after a day, not at once"; else bad "unfinished: $(cat "$T/out")"; fi
+if grep -qxF 'copy deploy-20200102-0000 stays (older than 7 days): not just one copy file in it' "$T/out" && grep -q '^copy deploy-20200105-0000 stays' "$T/out"; then ok "a directory with more than one copy file stays, and says so"; else bad "stays lines: $(cat "$T/out")"; fi
+if grep -qxF "unfinished copy $(ago 5) removed" "$T/out" && grep -qxF "unfinished copy deploy-20200103-0000 removed" "$T/out" && [ -f "$T/root/$(since 0)/.dump.partial" ]; then ok "what a killed run left goes after a day, not at once"; else bad "unfinished: $(cat "$T/out")"; fi
 if [ -f "$T/elsewhere/varde-pre.dump" ] && [ -f "$T/root/deploy-2026-by-hand/varde-pre.dump" ] && [ -f "$T/root/deploy-20200102-0000/notes.txt" ]; then ok "links, other names and other files untouched"; else bad "touched: $(find "$T/root" "$T/elsewhere")"; fi
+fresh
+hours() { echo "deploy-$(stamp $((NOW - $1 * 3600)))07-aB3xYz"; } # hours <hours>
+mkdir "$T/root/$(hours 5)" "$T/root/$(hours 6)" "$T/root/$(hours 7)" "$T/root/$(hours 30)" "$T/root/$(hours 50)"
+echo notes > "$T/root/$(hours 6)/notes.txt"
+: > "$T/root/$(hours 7)/varde-pre.dump"
+echo x > "$T/root/$(hours 30)/varde-pre.dump"
+echo x > "$T/root/$(hours 50)/varde-pre.dump"
+if run && [ "$(copies | wc -l | tr -d ' ')" = 6 ] && ! grep -q 'removed' "$T/out"; then ok "a directory without a copy in it takes no copy's place"; else bad "empty directories counted: $(copies) $(cat "$T/out")"; fi
 fresh
 mkdir "$T/root/$(ago 8)"
 echo x > "$T/root/$(ago 8)/varde-pre.dump.age"

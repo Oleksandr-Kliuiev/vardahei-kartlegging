@@ -1,3 +1,19 @@
+diff --git a/src/plans.js b/src/plans.js
+--- a/src/plans.js
++++ b/src/plans.js
+@@ -96,8 +96,11 @@ function create (schema, version) {
+ }
+ 
+ function createSchema (schema) {
++  // CREATE SCHEMA asks for CREATE on the database also when the schema is there; varde_app has it not (1.1).
+   return `
+-    CREATE SCHEMA IF NOT EXISTS ${schema}
++    DO $$ BEGIN
++      IF to_regnamespace('${schema}') IS NULL THEN CREATE SCHEMA ${schema}; END IF;
++    END $$
+   `
+ }
+ 
 diff --git a/src/timekeeper.js b/src/timekeeper.js
 index 13ec8a7..07285ea 100644
 --- a/src/timekeeper.js

@@ -1,5 +1,6 @@
 // e2e stack: mock Entra and a built API in a child CommonJS process (Node 22) on
-// Postgres from DATABASE_URL (migrated), with a client certificate generated for this run.
+// Postgres from DATABASE_URL (migrated), with a client certificate generated for this run. With
+// VARDE_E2E_APP_DATABASE_URL the server signs in with that one: varde_app, as in production (infra/sql/test/role-db.sh).
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -96,6 +97,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       stdio: ['ignore', 'inherit', 'inherit'],
       env: {
         ...process.env,
+        DATABASE_URL: process.env.VARDE_E2E_APP_DATABASE_URL ?? process.env.DATABASE_URL,
         PORT: String(API_PORT),
         ENTRA_TENANT_ID: mock.tenant,
         ENTRA_CLIENT_ID: mock.clientId,

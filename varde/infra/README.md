@@ -68,7 +68,7 @@ ssh -T vardahei-vps 'docker compose -f /opt/varde/compose.yml config --images'  
 2. Миграции — перед `up -d`, каждым деплоем:
 
 ```bash
-docker compose -f /opt/varde/compose.yml run --rm -T app node node_modules/prisma/build/index.js migrate deploy
+docker compose -f /opt/varde/compose.yml run --rm -T migrate   # входит как varde_migrator, владелец таблиц (sql/README.md (е))
 # → All migrations have been successfully applied. / No pending migrations to apply.
 docker compose -f /opt/varde/compose.yml up -d
 docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) через ~30 с
@@ -82,7 +82,7 @@ docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) ч�
 
 Пока ключей нет, в `recipients.txt` стоит заглушка из §1: копия остаётся открытой (`varde-pre.dump`), скрипт об этом предупреждает и выкатку не останавливает. Во всех остальных случаях — меньше трёх разных ключей, постквантовый ключ, лишняя строка, нет образа — выкатка останавливается до любых изменений и до того, как дамп попал на диск.
 
-Срок. После удачной копии остаются три новейших каталога `deploy-*` не старше 7 дней. Остальные скрипт удаляет, но только каталог, где лежит один файл копии (`varde-pre.dump.age` или `varde-pre.dump`), и пишет строку о каждом. Недописанную копию оборванного запуска он убирает через сутки. Каталог с чем-то ещё остаётся, скрипт пишет и о нём. Срок проверяется только при выкатке: если выкаток нет, последние копии лежат дольше 7 дней.
+Срок. После удачной копии остаются три новейших каталога `deploy-*` не старше 7 дней. Остальные скрипт удаляет, но только каталог, где лежит один файл копии (`varde-pre.dump.age` или `varde-pre.dump`), и пишет строку о каждом. Недописанную копию оборванного запуска он убирает через сутки. Каталог с чем-то ещё остаётся и в счёт трёх не идёт, о старом скрипт пишет. Каждая попытка выкатки снимает свою копию: если выкатка не удаётся несколько раз подряд, копию от первой попытки сохраните, переименовав каталог (`mv /root/deploy-… /root/keep-…`). Срок проверяется только при выкатке: если выкаток нет, последние копии лежат дольше 7 дней.
 
 Открыть копию может только держатель одного из трёх приватных ключей (Oleksandr, Asbjørn, Bjarte). Ключ лежит на его устройстве и на VPS не попадает, у хостинг-оператора ключа нет. Поэтому восстановление из копии идёт вместе с держателем ключа. Обычно копия не нужна: откат — `rollback.sh` (раздел «Откат деплоя»). Копия — для случая, когда данные испорчены и `down.sql` не помогает. Так же устроен `RESTORE.nn.md` §5 для ночной копии. Шаги 2–4 (без ssh) проверяет `infra/backup/test/backup.test.sh` на настоящих age и PostgreSQL.
 
@@ -101,11 +101,12 @@ docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) ч�
    # FROM pg_stat_activity WHERE datname = 'varde' AND pid <> pg_backend_pid()"
    SU() { docker exec -i atlas-db-1 sh -c 'exec psql -X -q -U "${POSTGRES_USER:-postgres}" -v ON_ERROR_STOP=1 "$@"' psql "$@"; }
    SU -d postgres -c "ALTER DATABASE varde RENAME TO $OLD"
-   SU -d postgres -c "CREATE DATABASE varde OWNER varde_app" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" \
-     -c "GRANT CONNECT ON DATABASE varde TO varde_app, varde_backup"
+   # роли varde_migrator на сервере ещё нет (split-owner.sh не запускался): сначала SU -d postgres -c "CREATE ROLE varde_migrator"
+   SU -d postgres -c "CREATE DATABASE varde OWNER varde_migrator" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" \
+     -c "GRANT CONNECT ON DATABASE varde TO varde_migrator, varde_app, varde_backup"
    SU -d varde < /opt/varde/sql/varde-db.sql
-   # копия приносит свой журнал подключений и login-триггер, пустые из varde-db.sql убираются
-   SU -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit CASCADE"
+   # копия приносит свой журнал подключений, login-триггер и схему pgboss, пустые из varde-db.sql убираются
+   SU -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit, pgboss CASCADE"
    ```
 
 3. Держатель ключа — сам, на своём устройстве с `ssh vardahei-vps` и ключом `~/varde-age.key` из §9.1. Сначала сверка, потом восстановление. Открытый дамп идёт через ssh прямо в `pg_restore` и на диск не пишется нигде. Каждый проход качает копию целиком, а она растёт с банком документов (723 МБ файлов дают дамп 864 МБ, план 0.6).
@@ -115,10 +116,12 @@ docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) ч�
    ssh vardahei-vps "cat $D/varde-pre.dump.age" | age -d -i ~/varde-age.key | shasum -a 256 | cut -c1-16
    # → тот же префикс, что в строке sha256 вывода deploy.sh; другой — стоп
    ssh vardahei-vps "cat $D/varde-pre.dump.age" | age -d -i ~/varde-age.key |
-     ssh -T vardahei-vps "docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U \"\${POSTGRES_USER:-postgres}\" -d varde --exit-on-error --single-transaction'"
+     ssh -T vardahei-vps "docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U \"\${POSTGRES_USER:-postgres}\" -d varde --exit-on-error --single-transaction -N pgboss'"
    ```
 
-   Восстановление идёт одной транзакцией: при ошибке база остаётся пустой, команду можно повторить. Ключ не из `recipients.txt` копию не откроет (`no identity matched any of the recipients`).
+   Копия, снятая до появления ключей (`varde-pre.dump`), не зашифрована. Тогда шаг делает оператор на VPS: `sha256sum $D/varde-pre.dump | cut -c1-16` для сверки, затем `docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U "${POSTGRES_USER:-postgres}" -d varde --exit-on-error --single-transaction -N pgboss' < $D/varde-pre.dump`.
+
+   `-N pgboss` обязателен: в этой схеме хозяин — приложение, и его код выполнился бы здесь от имени superuser. Очередь создаст таблицы заново. Восстановление идёт одной транзакцией: при ошибке база остаётся пустой, команду можно повторить. Ключ не из `recipients.txt` копию не откроет (`no identity matched any of the recipients`).
 
 4. Оператор, на VPS: журнал удалений из старой базы, иначе удалённое после копии вернётся (ADR-017). `OLD` — имя из шага 2:
 
@@ -131,8 +134,9 @@ docker compose -f /opt/varde/compose.yml ps    # varde-app  Up … (healthy) ч�
    rm -rf "$L"
    ```
 
-5. Оператор, с Mac: версия, при которой снята копия (`previous` в выводе `deploy.sh`), без миграций — `bash infra/ops/rollback.sh <прежний sha12>`. Затем на VPS удаления и сроки, как `RESTORE.nn.md` §4, шаг 6: `docker exec varde-app node dist/cli.js ledger apply-db` и `docker exec varde-app node dist/cli.js retention run`. Проверка: ответов и снимков столько же, сколько в строках `responses:` и `snapshots:` копии (`SU -d varde -tAc 'select count(*) from response'`), `/health` — прежняя версия. Таймеры бэкапа, если их останавливали, — снова `systemctl start`.
-6. `$OLD` удалить после проверки, но не позже чем через 7 дней: в ней персональные данные (`SU -d postgres -c "DROP DATABASE $OLD"`). Сама копия остаётся и уходит по сроку выше.
+5. Оператор, на VPS: владелец таблиц и пароль для миграций — `bash /opt/varde/sql/split-owner.sh` → `split ok`, всегда, какой бы старой ни была копия (`sql/README.md` (е)). Если дальше запускается версия старше 28.12.2026, ей для первого запуска пустой очереди нужно право `SU -d varde -c "GRANT CREATE ON DATABASE varde TO varde_app"`. Его забирают сразу в шаге 6.
+6. Оператор, с Mac: версия, при которой снята копия (`previous` в выводе `deploy.sh`), без миграций — `bash infra/ops/rollback.sh <прежний sha12>`. Дождаться `/health/ready` → `{"status":"ok"}` и, если в шаге 5 давали право, сразу забрать: `SU -d varde -c "REVOKE CREATE ON DATABASE varde FROM varde_app"`. С ним приложение могло бы завести свою схему, а её код выполнился бы от имени superuser при следующем восстановлении. Затем на VPS удаления и сроки, как `RESTORE.nn.md` §4, шаг 6: `docker exec varde-app node dist/cli.js ledger apply-db` и `docker exec varde-app node dist/cli.js retention run`. Проверка: ответов и снимков столько же, сколько в строках `responses:` и `snapshots:` копии (`SU -d varde -tAc 'select count(*) from response'`), `/health` — прежняя версия. Таймеры бэкапа, если их останавливали, — снова `systemctl start`.
+7. `$OLD` удалить после проверки, но не позже чем через 7 дней: в ней персональные данные (`SU -d postgres -c "DROP DATABASE $OLD"`). Сама копия остаётся и уходит по сроку выше.
 
 ## 4. Проверки без DNS (0.6)
 

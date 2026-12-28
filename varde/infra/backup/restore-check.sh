@@ -50,14 +50,15 @@ export PGHOST="$W/sock" PGPORT="$PORT" PGUSER=postgres PGDATABASE=varde
 # and change its count; a superuser can switch event triggers off per session.
 export PGOPTIONS="-c event_triggers=off"
 createdb -T template0 varde
-pg_restore --no-owner --no-acl --exit-on-error -d varde "$W/varde.dump"
+# Nothing inside pgboss, as in restore.sh: this server runs beside the private key.
+pg_restore --no-owner --no-acl --exit-on-error -N pgboss -d varde "$W/varde.dump"
 echo "ok   pg_restore into a throwaway PostgreSQL $(postgres --version | awk '{print $3}') (server of the copy: $(jq -r .server_version "$IN/meta.json"))"
 
 psql -X -At -v ON_ERROR_STOP=1 -f "$HERE/counts.sql" > "$W/counts.tsv"
 jq -R -n '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}' < "$W/counts.tsv" > "$W/counts.json"
 diff_out="$(jq -n --slurpfile a "$IN/meta.json" --slurpfile b "$W/counts.json" -r '
   ($a[0].counts) as $m | ($b[0]) as $r
-  | (($m | keys) + ($r | keys) | unique)[]
+  | (($m | keys) + ($r | keys) | unique)[] | select(startswith("pgboss.") | not)
   | select($m[.] != $r[.]) | "\(.): copy \($m[.] // "none"), restored \($r[.] // "none")"')"
 [ -z "$diff_out" ] || die "row counts differ:"$'\n'"$diff_out"
 echo "ok   $(jq 'length' "$W/counts.json") tables, row counts as in meta.json (responses: $(jq '."public.response" // "n/a"' "$W/counts.json"))"

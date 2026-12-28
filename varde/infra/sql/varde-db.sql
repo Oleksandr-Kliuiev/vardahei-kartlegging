@@ -5,15 +5,28 @@
 -- of the instance (Vardahei) are in the trusted circle of ADR-021 by name.
 \set ON_ERROR_STOP on
 
--- Read-only backup role: every schema and table varde_app creates (public, pgboss from 0.9,
--- any future one). No IN SCHEMA on purpose.
-GRANT USAGE ON SCHEMA public TO varde_backup;
+-- Everything in public belongs to varde_migrator, which signs in only for `migrate deploy` (plan 1.1). The running
+-- application, varde_app, reads and writes rows and nothing else: it cannot alter a table, switch off a trigger
+-- or give itself a right. What a migration creates gets these grants by itself; the journals take UPDATE and
+-- DELETE back in their own migration (20261228120000_append_only_journals). No IN SCHEMA on purpose.
+-- The same lines stand in varde-split-owner.sql for the database that was set up before 1.1.
+GRANT USAGE ON SCHEMA public TO varde_app, varde_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO varde_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT USAGE, SELECT ON SEQUENCES TO varde_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT USAGE ON SCHEMAS TO varde_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT SELECT ON TABLES TO varde_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT SELECT ON SEQUENCES TO varde_backup;
+ALTER DEFAULT PRIVILEGES FOR ROLE varde_migrator GRANT USAGE ON SCHEMAS TO varde_backup;
+
+-- The job queue makes a table per queue while it runs, so pgboss alone belongs to the application.
+CREATE SCHEMA pgboss AUTHORIZATION varde_app;
+GRANT USAGE ON SCHEMA pgboss TO varde_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE varde_app GRANT SELECT ON TABLES TO varde_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE varde_app GRANT SELECT ON SEQUENCES TO varde_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE varde_app GRANT USAGE ON SCHEMAS TO varde_backup;
 
--- Connection journal (ADR-021 "trusted subjects"). Owned by varde_audit_owner: the database
--- owner varde_app owns public, not varde_audit, and cannot drop or rewrite the journal.
+-- Connection journal (ADR-021 "trusted subjects"). Owned by varde_audit_owner: neither the database
+-- owner varde_migrator nor varde_app can drop or rewrite the journal.
 CREATE SCHEMA varde_audit AUTHORIZATION varde_audit_owner;
 REVOKE ALL ON SCHEMA varde_audit FROM PUBLIC;
 GRANT USAGE ON SCHEMA varde_audit TO varde_backup;

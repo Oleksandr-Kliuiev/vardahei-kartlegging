@@ -17,7 +17,7 @@ let app: NestFastifyApplication;
 
 beforeAll(async () => {
   db = await createVardeDb(DB);
-  const migrate = prismaCli(['migrate', 'deploy'], db.appUrl);
+  const migrate = prismaCli(['migrate', 'deploy'], db.migratorUrl);
   if (migrate.status !== 0) throw new Error(migrate.output);
   // The former switch of the stand: must have no effect any more.
   process.env.VARDE_STUB_SUBMIT = '1';

@@ -5,7 +5,7 @@
 // assistant and Atlas never see them; counts carry no names. Via `PrivacyService.participants`.
 import type { Prisma } from '@prisma/client';
 import { auditWho } from '../auth/audit-who.js';
-import type { RowsDb } from './rows.js';
+import { ONE_SNAPSHOT, type RowsDb } from './rows.js';
 import type { DeletionPreview } from '../retention/deletion-preview.js';
 import { type PrivacySession, UnauthorizedError } from './types.js';
 
@@ -244,11 +244,13 @@ export class ParticipantStore {
   ): Promise<ParticipantRow[]> {
     const who = auditWho(requireSession(session), true);
     return db.$transaction(async (tx) => {
-      const entry = await tx.auditLog.create({
-        data: { who, what: PARTICIPANTS_AUDIT, target: `seminar:${seminar}`, details: {} },
+      const where = { seminar_id: seminar };
+      const count = await tx.registration.count({ where });
+      await tx.auditLog.create({
+        data: { who, what: PARTICIPANTS_AUDIT, target: `seminar:${seminar}`, details: { count } },
       });
       const rows = await tx.registration.findMany({
-        where: { seminar_id: seminar },
+        where,
         orderBy: { created_at: 'asc' },
         select: {
           id: true,
@@ -267,10 +269,6 @@ export class ParticipantStore {
           },
         },
       });
-      await tx.auditLog.update({
-        where: { id: entry.id },
-        data: { details: { count: rows.length } },
-      });
       return rows.map((r) => ({
         registration: r.id,
         contact: r.contact.id,
@@ -283,7 +281,7 @@ export class ParticipantStore {
         registered_at: r.created_at.toISOString(),
         invite: r.contact.invite_consent_version !== null,
       }));
-    });
+    }, ONE_SNAPSHOT);
   }
 
   /** How many contacts wait for the yearly check (no names). */
@@ -295,11 +293,13 @@ export class ParticipantStore {
   reviewList(db: RowsDb, session: PrivacySession | null | undefined): Promise<ContactReviewRow[]> {
     const who = auditWho(requireSession(session), true);
     return db.$transaction(async (tx) => {
-      const entry = await tx.auditLog.create({
-        data: { who, what: PARTICIPANTS_AUDIT, target: 'contacts:review', details: {} },
+      const where = { review_flagged_at: { not: null } };
+      const count = await tx.contact.count({ where });
+      await tx.auditLog.create({
+        data: { who, what: PARTICIPANTS_AUDIT, target: 'contacts:review', details: { count } },
       });
       const rows = await tx.contact.findMany({
-        where: { review_flagged_at: { not: null } },
+        where,
         orderBy: { last_confirmed_at: 'asc' },
         select: {
           id: true,
@@ -311,10 +311,6 @@ export class ParticipantStore {
           _count: { select: { registrations: true } },
         },
       });
-      await tx.auditLog.update({
-        where: { id: entry.id },
-        data: { details: { count: rows.length } },
-      });
       return rows.map((c) => ({
         id: c.id,
         name: c.name,
@@ -324,7 +320,7 @@ export class ParticipantStore {
         flagged_at: (c.review_flagged_at ?? c.last_confirmed_at).toISOString(),
         registrations: c._count.registrations,
       }));
-    });
+    }, ONE_SNAPSHOT);
   }
 
   /** How many contacts belong to a client, and how many of them wait for the yearly check. */
@@ -345,11 +341,13 @@ export class ParticipantStore {
   ): Promise<ClientContactRow[]> {
     const who = auditWho(requireSession(session), true);
     return db.$transaction(async (tx) => {
-      const entry = await tx.auditLog.create({
-        data: { who, what: PARTICIPANTS_AUDIT, target: `client:${client}`, details: {} },
+      const where = { client_id: client };
+      const count = await tx.contact.count({ where });
+      await tx.auditLog.create({
+        data: { who, what: PARTICIPANTS_AUDIT, target: `client:${client}`, details: { count } },
       });
       const rows = await tx.contact.findMany({
-        where: { client_id: client },
+        where,
         orderBy: [{ name: 'asc' }, { email: 'asc' }],
         select: {
           id: true,
@@ -365,10 +363,6 @@ export class ParticipantStore {
           },
         },
       });
-      await tx.auditLog.update({
-        where: { id: entry.id },
-        data: { details: { count: rows.length } },
-      });
       return rows.map((c) => ({
         id: c.id,
         name: c.name,
@@ -383,7 +377,7 @@ export class ParticipantStore {
           starts_at: r.seminar.starts_at.toISOString(),
         })),
       }));
-    });
+    }, ONE_SNAPSHOT);
   }
 
   /** «Fjern påmelding»: one registration of one seminar goes (AuditLog). A contact left with no

@@ -4,8 +4,9 @@
 #   1. preflight: Varde roles must not exist yet (exit 2: run varde-teardown.sql first)
 #   2. generates role passwords (and SESSION_SECRET once) in memory only
 #   3. varde-roles.sql (database postgres) and varde-db.sql (database varde) via psql on stdin
-#   4. only after both succeed: writes DATABASE_URL, SESSION_SECRET to app.env and the PG*
-#      keys to backup.env (0600); other keys of both files are kept
+#   4. only after both succeed: writes DATABASE_URL, SESSION_SECRET to app.env, the PG* keys to
+#      backup.env and the DATABASE_URL of the owner of the tables to migrate.env, which only
+#      `migrate deploy` gets (0600); other keys of these files are kept
 # Prints only "bootstrap ok" or the name of the failed step. Passwords never reach argv,
 # stdout, shell history or logs (printf is a builtin; psql output is discarded).
 #
@@ -14,6 +15,7 @@
 #                      atlas-db-1 (docker exec … psql -U "${POSTGRES_USER:-postgres}", no -h)
 #   VARDE_CONFIG_DIR   directory with db-budget.json (/opt/varde/config)
 #   VARDE_APP_ENV      /etc/varde/app.env       VARDE_BACKUP_ENV  /etc/varde/backup.env
+#   VARDE_MIGRATE_ENV  /etc/varde/migrate.env
 #   VARDE_DB_HOST      host in the URLs (atlas-db-1)   VARDE_DB_PORT  5432
 #   VARDE_DBNAME       varde
 set -euo pipefail
@@ -23,6 +25,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 config_dir=${VARDE_CONFIG_DIR:-/opt/varde/config}
 app_env=${VARDE_APP_ENV:-/etc/varde/app.env}
 backup_env=${VARDE_BACKUP_ENV:-/etc/varde/backup.env}
+migrate_env=${VARDE_MIGRATE_ENV:-/etc/varde/migrate.env}
 db_host=${VARDE_DB_HOST:-atlas-db-1}
 db_port=${VARDE_DB_PORT:-5432}
 dbname=${VARDE_DBNAME:-varde}
@@ -55,7 +58,7 @@ set_key() {
 
 step=preflight
 existing=$(printf '\\t on\n\\a\nselect rolname from pg_roles where rolname in (%s);\n' \
-  "'varde_app','varde_backup'" | psql_su postgres 2>/dev/null)
+  "'varde_migrator','varde_app','varde_backup'" | psql_su postgres 2>/dev/null)
 if [[ -n "$existing" ]]; then
   echo "bootstrap stopped: Varde roles already exist; run varde-teardown.sql first" >&2
   exit 2
@@ -68,6 +71,7 @@ role_limit=$(docker run --rm -q -v "$config_dir:/c:ro" node:22-alpine \
 
 step=generate
 app_pw=$(openssl rand -hex 32)
+migrator_pw=$(openssl rand -hex 32)
 backup_pw=$(openssl rand -hex 32)
 session_secret=''
 if ! { [[ -f "$app_env" ]] && grep -q '^SESSION_SECRET=.' "$app_env"; }; then
@@ -76,7 +80,7 @@ fi
 
 step=varde-roles.sql
 {
-  printf '\\set app_pw %s\n\\set backup_pw %s\n' "$app_pw" "$backup_pw"
+  printf '\\set app_pw %s\n\\set migrator_pw %s\n\\set backup_pw %s\n' "$app_pw" "$migrator_pw" "$backup_pw"
   printf '\\set role_limit %s\n\\set dbname %s\n' "$role_limit" "$dbname"
   cat "$here/varde-roles.sql"
 } | psql_su postgres > /dev/null 2>&1
@@ -87,6 +91,9 @@ psql_su "$dbname" < "$here/varde-db.sql" > /dev/null 2>&1
 step=app.env
 set_key "$app_env" DATABASE_URL "postgresql://varde_app:${app_pw}@${db_host}:${db_port}/${dbname}"
 if [[ -n "$session_secret" ]]; then set_key "$app_env" SESSION_SECRET "$session_secret"; fi
+
+step=migrate.env
+set_key "$migrate_env" DATABASE_URL "postgresql://varde_migrator:${migrator_pw}@${db_host}:${db_port}/${dbname}"
 
 step=backup.env
 set_key "$backup_env" PGHOST "$db_host"

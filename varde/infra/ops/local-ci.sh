@@ -118,6 +118,7 @@ step "image health" bash -c '
   test "$body" = "{\"status\":\"ok\",\"version\":\"ci\",\"db\":\"ok\"}"' _ "$IMG_DB_FROM_CONTAINER" _ "${DOCKER_HOST_NET[@]}"
 step "break-glass env" env VARDE_IMAGE=varde-api:ci bash infra/test/break-glass-env.test.sh
 step "compose config" bash infra/test/compose-config.test.sh
+step "compose migrate" env VARDE_IMAGE=varde-api:ci bash infra/test/compose-migrate.test.sh
 step "backup roundtrip" bash infra/backup/test/backup.test.sh
 step "caddy log+edge" bash -c 'bash infra/caddy/test/caddy-log.test.sh && bash infra/caddy/test/caddy-edge.test.sh'
 step "metrics sampler" bash tools/metrics/test/vps-sample.test.sh
@@ -128,7 +129,7 @@ export DATABASE_URL="$URL/varde_e2e"
 step "e2e db:migrate" pnpm --filter @varde/api db:migrate
 step "e2e api build" pnpm --filter "@varde/api..." build
 step "playwright install" pnpm --filter @varde/admin exec playwright install chromium webkit
-step "admin e2e" pnpm --filter @varde/admin e2e
+step "admin e2e" bash infra/sql/test/role-db.sh varde_e2e_admin pnpm --filter @varde/admin e2e
 mkdb varde_e2e_mobile
 step "mobile webkit" env DATABASE_URL="$URL/varde_e2e_mobile" pnpm --filter @varde/admin exec playwright test --config playwright.compat.config.ts --project=iphone --project=ipad
 step "runner e2e" env DATABASE_URL="$URL/varde_e2e_runner" pnpm --filter @varde/runner exec playwright test

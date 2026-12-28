@@ -1,5 +1,7 @@
 // Task 0.19: varde/config/retention.json loads; every class of ADR-017 (including the technical
 // tables of stage 0) is present; responses have no timer; the backup window adds up.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfigJson } from '../src/config/config-dir.js';
 import { readRetentionConfig, RetentionConfig } from '../src/modules/retention/retention.config.js';
@@ -48,6 +50,23 @@ describe('retention config (0.19)', () => {
       recycle_bin_days: 93,
       effective_max_days: 128,
     });
+  });
+
+  it('audit_log: the months of the config are the months fixed in the database (1.1)', () => {
+    // The application may not choose what goes, so the number stands in audit_log_prune(); the newest one counts.
+    const dir = join(__dirname, '..', 'prisma', 'migrations');
+    const fixed = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => readFileSync(join(dir, d.name, 'migration.sql'), 'utf8'))
+      .flatMap((sql) =>
+        [
+          ...sql.matchAll(
+            /DELETE FROM public\.audit_log WHERE at < now\(\) - interval '(\d+) months'/g,
+          ),
+        ].map((m) => Number(m[1])),
+      )
+      .at(-1);
+    expect(fixed).toBe(readRetentionConfig().classes.audit_log.ttl_months);
   });
 
   it('has every class of ADR-017, including the technical tables of stage 0', () => {

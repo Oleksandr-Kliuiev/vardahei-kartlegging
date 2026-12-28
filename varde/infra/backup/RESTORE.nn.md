@@ -75,10 +75,19 @@ Dette steget gjer Oleksandr eller den som driv serveren (hosting-operatøren), i
      varde-backup:pg17-1 /kit/restore.sh /in /key /ledger
    ```
 
-   Skriptet nektar å skrive over ein database som allereie har data. Alt skjer i éin transaksjon: viss noko går gale, er databasen som før, og du kan prøve på nytt. Den private nøkkelen er berre på serveren medan kommandoen køyrer. Han vert ikkje kopiert dit.
+   Skriptet nektar å skrive over ein database som allereie har data. Alt skjer i éin transaksjon: viss noko går gale, er databasen som før, og du kan prøve på nytt. Den private nøkkelen er berre på serveren medan kommandoen køyrer. Han vert ikkje kopiert dit. Køen til appen (`pgboss`) er ikkje med i gjenopprettinga: appen lagar han på nytt når han startar.
+
+   Køyr så `bash /opt/varde/sql/split-owner.sh`. Skriptet gjer `varde_migrator` til eigar av tabellane, òg når kopien er gammal. Det siste svaret skal vere `split ok`. Heiter PostgreSQL-containeren noko anna enn `atlas-db-1`, set du `VARDE_DB_CONTAINER=<namn> VARDE_DB_HOST=<namn>` framfor kommandoen.
 4. Last inn programmet frå kopien. Versjonen står i `meta.json` som `image`:
    `gunzip -c images/varde-api-<image>.tar.gz | docker load`. Skriv versjonen i `/opt/varde/.env` (`VARDE_SHA=<image>`) og i `/opt/varde/VERSION`.
 5. Start appen: `docker compose -f /opt/varde/compose.yml up -d app`.
+
+   Er versjonen i `meta.json` eldre enn 28.12.2026, treng han eit ekstra løyve første gongen han startar. Gje det rett før du startar appen, og ta det attende så snart `https://varde.vardahei.tech/health/ready` svarar `"status":"ok"`:
+
+   ```bash
+   docker exec atlas-db-1 sh -c 'psql -U "${POSTGRES_USER:-postgres}" -d varde -c "GRANT CREATE ON DATABASE varde TO varde_app"'
+   docker exec atlas-db-1 sh -c 'psql -U "${POSTGRES_USER:-postgres}" -d varde -c "REVOKE CREATE ON DATABASE varde FROM varde_app"'
+   ```
 6. Fjern det som er sletta, og det som har gått ut på tid:
 
    ```bash
@@ -86,7 +95,7 @@ Dette steget gjer Oleksandr eller den som driv serveren (hosting-operatøren), i
    docker exec varde-app node dist/cli.js retention run
    ```
 
-7. Kontroller: `curl -s https://varde.vardahei.tech/health` skal vise `"status":"ok"` og versjonen frå `meta.json`. Logg inn i admin og sjå at rundane og svartala stemmer.
+7. Kontroller: `curl -s https://varde.vardahei.tech/health` skal vise `"status":"ok"` og versjonen frå `meta.json`. `/health/ready` skal òg svare `"status":"ok"`: då går køen. Logg inn i admin og sjå at rundane og svartala stemmer.
 8. Start tryggingskopieringa att med `systemctl start varde-backup.timer varde-ledger.timer varde-ledger.path`.
 
 ## 5. Gjenopprett på same server (til dømes etter ei mislukka migrering)
@@ -100,9 +109,9 @@ Rett før kvar utrulling tek serveren òg ein kopi, `/root/deploy-<tid>-<teikn>/
 3. Lag ein ny, tom database:
 
    ```sql
-   CREATE DATABASE varde OWNER varde_app;
+   CREATE DATABASE varde OWNER varde_migrator;
    REVOKE CONNECT ON DATABASE varde FROM PUBLIC;
-   GRANT CONNECT ON DATABASE varde TO varde_app, varde_backup;
+   GRANT CONNECT ON DATABASE varde TO varde_migrator, varde_app, varde_backup;
    ```
 
    Køyr så `infra/sql/varde-db.sql` i den nye databasen.

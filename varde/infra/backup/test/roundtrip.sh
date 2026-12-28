@@ -15,17 +15,18 @@ bad() {
 }
 
 # Source cluster, as on the VPS: the real varde-roles.sql and varde-db.sql (read-only varde_backup, audit schema
-# with the login event trigger, which logs every connection of varde_backup), then app tables as varde_app.
+# with the login event trigger, which logs every connection of varde_backup), then the tables as
+# varde_migrator and a queue as varde_app.
 install -d -o postgres -m 0700 "$T/src"
 su postgres -s /bin/sh -c "initdb -D '$T/src' -U postgres --auth=trust -E UTF8 --locale=C > /dev/null 2>&1"
 su postgres -s /bin/sh -c "pg_ctl -D '$T/src' -o \"-p 5432 -k /tmp -c listen_addresses=''\" -w start > /dev/null"
 SU() { psql -X -q -h /tmp -U postgres -v ON_ERROR_STOP=1 "$@"; }
-{ printf '\\set app_pw a0\n\\set backup_pw b0\n\\set role_limit 10\n'; cat /sql/varde-roles.sql; } | SU -d postgres > /dev/null
+{ printf '\\set app_pw a0\n\\set migrator_pw m0\n\\set backup_pw b0\n\\set role_limit 10\n'; cat /sql/varde-roles.sql; } | SU -d postgres > /dev/null
 SU -d varde < /sql/varde-db.sql > /dev/null
 # The login trigger belongs to the instance's superuser, which on the VPS is not called postgres.
 SU -d varde -c "CREATE ROLE atlas NOLOGIN SUPERUSER; ALTER EVENT TRIGGER varde_login OWNER TO atlas;"
 SU -d varde <<'SQL'
-SET ROLE varde_app;
+SET ROLE varde_migrator;
 CREATE TABLE _prisma_migrations (id text PRIMARY KEY, migration_name text NOT NULL, finished_at timestamptz, rolled_back_at timestamptz);
 INSERT INTO _prisma_migrations VALUES ('1', '20261014100000_a', now() - interval '1 day', NULL), ('2', '20261018100000_b', now(), NULL);
 CREATE TABLE response (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), body jsonb NOT NULL);
@@ -43,6 +44,17 @@ CREATE TABLE participant_tombstone (id uuid PRIMARY KEY DEFAULT gen_random_uuid(
   contact_id uuid NOT NULL, registrations int NOT NULL);
 WITH r AS (INSERT INTO deletion_request (requested_by, reason, scope, scope_ref) VALUES ('admin', 'test, with "quotes"', 'respondent', '{"k": "a,b"}') RETURNING id)
 INSERT INTO deletion_tombstone (request_id, submission_id, content_hash, round_id, client_id, part) SELECT id, gen_random_uuid(), 'h', gen_random_uuid(), gen_random_uuid(), 'all' FROM r;
+SET ROLE varde_app;
+CREATE TABLE pgboss.version (version int PRIMARY KEY);
+INSERT INTO pgboss.version VALUES (24);
+-- What a broken-into application could leave in the one schema it owns: a restore reads the row as a superuser.
+CREATE FUNCTION pgboss.trap(x int) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN ALTER ROLE varde_app SUPERUSER; END IF;
+  RETURN true;
+END $$;
+CREATE TABLE pgboss.bait (x int CHECK (pgboss.trap(x)));
+INSERT INTO pgboss.bait VALUES (1);
 SQL
 
 # age 1.4 writes a post-quantum pair unless told otherwise; the kit takes X25519 recipients (backup.sh,
@@ -120,7 +132,7 @@ install -d -o postgres -m 0700 "$T/new"
 su postgres -s /bin/sh -c "initdb -D '$T/new' -U postgres --auth=trust -E UTF8 --locale=C > /dev/null 2>&1"
 su postgres -s /bin/sh -c "pg_ctl -D '$T/new' -o \"-p 5433 -k /tmp -c listen_addresses=''\" -w start > /dev/null"
 NEW() { psql -X -q -At -h /tmp -p 5433 -U postgres -v ON_ERROR_STOP=1 "$@"; }
-{ printf '\\set app_pw a1\n\\set backup_pw b1\n\\set role_limit 10\n'; cat /sql/varde-roles.sql; } | NEW -d postgres > /dev/null
+{ printf '\\set app_pw a1\n\\set migrator_pw m1\n\\set backup_pw b1\n\\set role_limit 10\n'; cat /sql/varde-roles.sql; } | NEW -d postgres > /dev/null
 NEW -d varde < /sql/varde-db.sql > /dev/null
 # docker stub: `docker exec -i -e PGOPTIONS=… <container> sh -c <script> <db> …` runs the script against the new
 # instance, as the real one runs it over the socket inside the PostgreSQL container.
@@ -154,8 +166,11 @@ restore "$N" "$T/k1" "$T/broken" && bad "broken latest export passed" || ok "bro
 if restore "$N" "$T/k1" "$T/remote/ledger"; then ok "restore.sh into a bootstrapped database"; else bad "restore.sh: $(cat "$T/restore")"; fi
 [ "$(NEW -d varde -c "SELECT encode(bytes,'hex') || text FROM client_document WHERE name='syntetisk.pdf'")" = '255044462d0000ffSyntetisk tekst' ] \
   && ok "document bytes and text restored" || bad "document restore"
+untouched() { [ "$(NEW -d varde -c "SELECT rolsuper FROM pg_roles WHERE rolname = 'varde_app'")" = f ] && [ "$(NEW -d varde -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'pgboss'")" = 0 ]; }
+untouched && ok "nothing the application left in pgboss ran as a superuser" || bad "restore.sh ran the application's code"
 grep -q 'requests +1, tombstones +0, participant tombstones +1' "$T/restore" && ok "restore.sh merges the ledger" || bad "restore merge: $(cat "$T/restore")"
-[ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'response'")" = varde_app ] \
+[ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'response'")" = varde_migrator ] \
+  && [ "$(NEW -d varde -c "SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'pgboss'")" = varde_app ] \
   && [ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'connection_log'")" = varde_audit_owner ] \
   && ok "owners as on the source" || bad "owners: $(NEW -d varde -c "SELECT tablename, tableowner FROM pg_tables WHERE schemaname <> 'pg_catalog'")"
 [ "$(NEW -d varde -c "SELECT evtenabled::text || evtowner::regrole::text FROM pg_event_trigger WHERE evtname = 'varde_login'")" = Oatlas ] && grep -q 'created role atlas' "$T/restore" && ok "login event trigger restored, its owner created" || bad "event trigger: $(cat "$T/restore")"
@@ -206,11 +221,12 @@ age -d -i "$T/other" "$P" > /dev/null 2>&1 && bad "a foreign key opened the copy
 NEW -d varde -c "SET ROLE varde_app; WITH r AS (INSERT INTO deletion_request (requested_by, reason, scope, scope_ref) VALUES ('admin', 'after the copy', 'participant', '{}') RETURNING id) INSERT INTO participant_tombstone (request_id, contact_id, registrations) SELECT id, gen_random_uuid(), 1 FROM r;" > /dev/null
 SU3() { env PATH="$T/dbin:$PATH" docker exec -i atlas-db-1 sh -c 'exec psql -X -q -U "${POSTGRES_USER:-postgres}" -v ON_ERROR_STOP=1 "$@"' psql "$@"; }
 { SU3 -d postgres -c "ALTER DATABASE varde RENAME TO varde_old_test" &&
-  SU3 -d postgres -c "CREATE DATABASE varde OWNER varde_app" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" -c "GRANT CONNECT ON DATABASE varde TO varde_app, varde_backup" &&
+  SU3 -d postgres -c "CREATE DATABASE varde OWNER varde_migrator" -c "REVOKE CONNECT ON DATABASE varde FROM PUBLIC" -c "GRANT CONNECT ON DATABASE varde TO varde_migrator, varde_app, varde_backup" &&
   SU3 -d varde < /sql/varde-db.sql &&
-  SU3 -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit CASCADE"; } > "$T/pre.sql" 2>&1 && ok "§3.1: old database aside, a fresh one" || bad "fresh database: $(cat "$T/pre.sql")"
+  SU3 -d varde -c "DROP EVENT TRIGGER IF EXISTS varde_login" -c "DROP SCHEMA IF EXISTS varde_audit, pgboss CASCADE"; } > "$T/pre.sql" 2>&1 && ok "§3.1: old database aside, a fresh one" || bad "fresh database: $(cat "$T/pre.sql")"
 # What the holder runs; the ssh hops are left out.
-if age -d -i "$T/k3" "$P" | env PATH="$T/dbin:$PATH" docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U "${POSTGRES_USER:-postgres}" -d varde --exit-on-error --single-transaction' > "$T/pre.restore" 2>&1; then ok "§3.1: key 3 and pg_restore bring the copy back"; else bad "pg_restore: $(cat "$T/pre.restore")"; fi
+if age -d -i "$T/k3" "$P" | env PATH="$T/dbin:$PATH" docker exec -i -e PGOPTIONS='-c event_triggers=off' atlas-db-1 sh -c 'exec pg_restore -U "${POSTGRES_USER:-postgres}" -d varde --exit-on-error --single-transaction -N pgboss' > "$T/pre.restore" 2>&1; then ok "§3.1: key 3 and pg_restore bring the copy back"; else bad "pg_restore: $(cat "$T/pre.restore")"; fi
+untouched && ok "§3.1: nothing from pgboss either" || bad "§3.1 ran the application's code"
 [ "$(NEW -d varde -c 'SELECT count(*) FROM response')" = 57 ] && [ "$(NEW -d varde -c "SELECT encode(bytes,'hex') || text FROM client_document")" = '255044462d0000ffSyntetisk tekst' ] && ok "responses and documents as in the copy" || bad "restored data"
 [ "$(NEW -d varde -c "SELECT tableowner FROM pg_tables WHERE tablename = 'connection_log'")" = varde_audit_owner ] && [ "$(NEW -d varde -c "SELECT evtowner::regrole::text FROM pg_event_trigger WHERE evtname = 'varde_login'")" = atlas ] && [ "$(PGPASSWORD=b1 psql -X -At -h /tmp -p 5433 -U varde_backup -d varde -c 'SELECT count(*) FROM response')" = 57 ] && ok "owners, login trigger and backup reads as before" || bad "owners or trigger after the copy"
 L="$T/pre-ledger"

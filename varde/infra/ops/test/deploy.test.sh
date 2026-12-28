@@ -32,7 +32,7 @@ cat > "$T/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 echo "docker $*" >> "$STUB_LOG"
 case "$*" in
-  *"migrate deploy"*) echo "Applying migration x"; [ "${STUB_MIGRATE_FAIL:-0}" = 1 ] && { echo "Error: P3009 migrate found failed migrations" >&2; exit 7; }; echo "All migrations have been successfully applied." ;;
+  *"migrate deploy" | *"run --rm -T migrate") echo "Applying migration x"; [ "${STUB_MIGRATE_FAIL:-0}" = 1 ] && { echo "Error: P3009 migrate found failed migrations" >&2; exit 7; }; echo "All migrations have been successfully applied." ;;
   *"ps --format"*) echo "${STUB_PS:-Up 5 seconds (healthy)}" ;;
   "exec atlas-db-1 sh -c pg_dump"*) [ "${STUB_DUMP_FAIL:-0}" = 1 ] && exit 13; echo "PGDMP" ;;
   "exec -i atlas-db-1 pg_restore"*) [ "${STUB_RESTORE_FAIL:-0}" = 1 ] && exit 14; grep -qx PGDMP ;;
@@ -68,7 +68,7 @@ new_remote() {
   : > "$T/log"
 }
 run_deploy() {
-  env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION="$SHA" VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" \
+  env PATH="$T/bin:$PATH" STUB_LOG="$T/log" STUB_VERSION="$SHA" VARDE_ROOT="$T/repo/varde" VARDE_REMOTE_DIR="$T/opt" VARDE_MIGRATE_ENV="$T/opt/migrate.env" \
     BACKUP_ROOT="$T/backups" VARDE_BACKUP_RECIPIENTS="$T/recipients" VARDE_WAIT_TRIES=2 VARDE_WAIT_SLEEP=0 "$@" bash "$OPS/deploy.sh" "${DEPLOY_SHA:-$SHA}" > "$T/out" 2>&1
 }
 
@@ -77,6 +77,7 @@ new_remote
 if run_deploy && grep -q "VARDE_SHA=$SHA" "$T/opt/.env" && [ "$(cat "$T/opt/VERSION")" = "$SHA" ]; then ok "deploy writes the new version"; else bad "green deploy"; cat "$T/out"; fi
 m=$(grep -n 'migrate deploy' "$T/log" | head -1 | cut -d: -f1); u=$(grep -n 'up -d' "$T/log" | head -1 | cut -d: -f1)
 if [ -n "$m" ] && [ -n "$u" ] && [ "$m" -lt "$u" ]; then ok "migrate runs before up -d"; else bad "order migrate/up"; fi
+if grep -q 'run --rm -T app node .*migrate deploy$' "$T/log" && grep -q 'WARNING: the application still owns the tables' "$T/out"; then ok "before the split the app migrates, and it is said"; else bad "migration before the split"; fi
 if grep -q -- "--exclude ops/" "$T/log"; then ok "ops/ is not copied to the VPS"; else bad "rsync excludes ops/"; fi
 if ls "$T/backups"/deploy-*/varde-pre.dump >/dev/null 2>&1; then ok "backup made before the deploy"; else bad "backup"; fi
 first="$(find "$T/backups" -name varde-pre.dump)"
@@ -106,6 +107,16 @@ new_remote
 printf 'age1%058d\n' 1 2 > "$T/recipients"
 if run_deploy; then bad "deploy without a copy"; else ok "a refused copy stops the deploy"; fi
 if grep -q 'has 2 age keys, 3 needed' "$T/out" && ! grep -qE '^rsync|migrate deploy|up -d' "$T/log" && [ "$(cat "$T/opt/VERSION")" = prev1234abcd ] && [ -z "$(ls "$T/backups")" ]; then ok "nothing changed without a copy"; else bad "changed without a copy"; cat "$T/out" "$T/log"; fi
+
+# 1c. after infra/sql/split-owner.sh the owner of the tables runs the migrations, and only it (1.1)
+new_remote
+echo 'DATABASE_URL=x' > "$T/opt/migrate.env"
+if run_deploy && grep -q 'run --rm -T migrate$' "$T/log" && ! grep -qE 'run --rm -T app|migrate deploy' "$T/log" && ! grep -q 'still owns the tables' "$T/out"; then ok "after the split the service migrate runs them"; else bad "migration after the split"; cat "$T/out" "$T/log"; fi
+m=$(grep -n 'run --rm -T migrate' "$T/log" | head -1 | cut -d: -f1); u=$(grep -n 'up -d' "$T/log" | head -1 | cut -d: -f1)
+if [ -n "$m" ] && [ -n "$u" ] && [ "$m" -lt "$u" ]; then ok "and before up -d"; else bad "order after the split"; fi
+new_remote
+echo 'DATABASE_URL=x' > "$T/opt/migrate.env"
+if ! run_deploy STUB_MIGRATE_FAIL=1 && ! grep -q 'up -d' "$T/log" && [ "$(cat "$T/opt/VERSION")" = prev1234abcd ]; then ok "its failure stops the deploy too"; else bad "failed migration after the split"; fi
 
 # 2. the old bug: the migration fails -> deploy stops, nothing is switched
 new_remote

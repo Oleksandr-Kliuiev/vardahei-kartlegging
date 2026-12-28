@@ -77,13 +77,18 @@ export class FixtureSource implements ResponseSource {
   read(query: SourceQuery, tx?: Prisma.TransactionClient): Promise<ResponseRow[]> {
     this.reads.push(tx);
     if (this.failRead) return Promise.reject(new Error('read failed'));
-    const all = this.rounds.get(query.round)?.rows ?? [];
-    return Promise.resolve(
-      all.filter(
-        (r) =>
-          (query.client === undefined || r.client === query.client) &&
-          (query.part === undefined || r.part === query.part),
-      ),
+    return Promise.resolve(this.matching(query));
+  }
+
+  count(query: SourceQuery): Promise<number> {
+    return Promise.resolve(this.matching(query).length);
+  }
+
+  private matching(query: SourceQuery): ResponseRow[] {
+    return (this.rounds.get(query.round)?.rows ?? []).filter(
+      (r) =>
+        (query.client === undefined || r.client === query.client) &&
+        (query.part === undefined || r.part === query.part),
     );
   }
 }

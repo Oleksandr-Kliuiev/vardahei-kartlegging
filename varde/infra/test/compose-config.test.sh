@@ -3,7 +3,7 @@
 # backup have their bind mounts in the long form without create_host_path, backup has no entrypoint.
 set -euo pipefail
 infra=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-json=$(docker compose -f "$infra/compose.yml" --env-file "$infra/ci.env" --profile backup config --format json)
+json=$(docker compose -f "$infra/compose.yml" --env-file "$infra/ci.env" --profile backup --profile migrate config --format json)
 printf '%s' "$json" | node -e '
 const c = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const fail = (m) => { console.error("compose test FAILED: " + m); process.exit(1); };
@@ -30,6 +30,15 @@ if (JSON.stringify(app.cap_drop) !== JSON.stringify(["ALL"]) || (app.cap_add || 
 if (JSON.stringify(app.security_opt) !== JSON.stringify(["no-new-privileges:true"])) fail("app no-new-privileges");
 if (!(app.tmpfs || []).some((t) => t.startsWith("/tmp:") && t.includes("noexec") && t.includes("size="))) fail("app /tmp");
 if (!app.pids_limit || Number(app.mem_limit) !== 768 * 1024 * 1024) fail("app limits");
+// 1.1: the owner of the tables signs in only in `migrate`; the application has no way to its address.
+const migrate = c.services.migrate;
+if (!migrate) fail("service migrate expected");
+if (migrate.image !== app.image) fail("migrate runs the image of the app");
+if (JSON.stringify(migrate.profiles) !== JSON.stringify(["migrate"])) fail("migrate profile");
+if (JSON.stringify(migrate.command) !== JSON.stringify(["node", "node_modules/prisma/build/index.js", "migrate", "deploy"])) fail("migrate command");
+if (JSON.stringify(Object.keys(migrate.networks)) !== JSON.stringify(["atlas_internal"])) fail("migrate networks");
+if ((migrate.volumes || []).length || (migrate.ports || []).length) fail("migrate has no volumes and no ports");
+if (migrate.read_only !== true || JSON.stringify(migrate.cap_drop) !== JSON.stringify(["ALL"]) || JSON.stringify(migrate.security_opt) !== JSON.stringify(["no-new-privileges:true"])) fail("migrate limits");
 if (backup.entrypoint != null) fail("backup must not set entrypoint");
 if (JSON.stringify(backup.profiles) !== JSON.stringify(["backup"])) fail("backup profile");
 if (JSON.stringify(backup.networks ? Object.keys(backup.networks) : []) !== JSON.stringify(["atlas_internal"])) fail("backup networks");
@@ -46,4 +55,6 @@ for (const b of bb) if (b.bind && b.bind.create_host_path === true) fail("create
 # The source states it explicitly for every app bind (a missing directory is a loud error).
 [[ $(grep -c 'create_host_path: false' "$infra/compose.yml") -ge 4 ]] || { echo "compose test FAILED: create_host_path: false not explicit" >&2; exit 1; }
 if grep -Eq '^\s+- /[^:]+:/' "$infra/compose.yml"; then echo "compose test FAILED: short bind syntax" >&2; exit 1; fi
+[[ $(grep -c 'migrate.env' "$infra/compose.yml") -eq 2 ]] || { echo "compose test FAILED: migrate.env belongs to the service migrate only" >&2; exit 1; }
+sed -n '/^  app:/,/^  migrate:/p' "$infra/compose.yml" | grep -q 'path: /etc/varde/migrate.env' && { echo "compose test FAILED: the app gets migrate.env" >&2; exit 1; }
 echo "compose ok"

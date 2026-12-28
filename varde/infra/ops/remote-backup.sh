@@ -38,22 +38,24 @@ finish() {
 q() { docker exec atlas-db-1 sh -c "exec psql -X -U \"\${POSTGRES_USER:-postgres}\" -d varde -tAc \"$1\""; }
 # stamp <epoch>: UTC as in the directory names (GNU date on the VPS, BSD date where the tests run on a Mac).
 stamp() { date -u -d "@$1" +%Y%m%d-%H%M 2> /dev/null || date -u -r "$1" +%Y%m%d-%H%M; }
-# kind <dir>: `copy` when its only entry is a copy file, `unfinished` when it holds only what a killed run left.
+# kind <dir>: `copy` when its only entry is a copy file, `unfinished` when it holds only what a killed run left (or
+# nothing: killed right after mktemp, or between the two steps of a removal).
 kind() {
   local f all
   all="$(ls -A -- "$1")" || return 1
-  [ -n "$all" ] || return 1
+  if [ -z "$all" ]; then echo unfinished; return; fi
   while IFS= read -r f; do
     if [ ! -f "$1/$f" ] || [ -L "$1/$f" ]; then return 1; fi
   done <<< "$all"
   case "$all" in
-    varde-pre.dump.age | varde-pre.dump) echo copy ;;
+    varde-pre.dump.age | varde-pre.dump) if [ -s "$1/$all" ]; then echo copy; else return 1; fi ;;
     .dump.partial | .dump.partial.age | .dump.partial$'\n'.dump.partial.age) echo unfinished ;;
     *) return 1 ;;
   esac
 }
 # prune: newest first, a copy stays while fewer than KEEP stay and it is not older than KEEP_DAYS days; the copy
-# just made always stays. Only after a good copy, and it never fails the run: the copy is made by now.
+# just made always stays. Only a directory with a copy in it counts towards the KEEP. Only after a good copy, and it
+# never fails the run: the copy is made by now.
 prune() {
   local all cutoff yesterday d i what kept=0 name at why
   # deploy-<UTC to the minute> before 21.12, deploy-<UTC to the second>-<six characters> since.
@@ -76,14 +78,14 @@ prune() {
       fi
       continue
     fi
+    if [ "$what" = other ]; then
+      if [[ "$at" < "$cutoff" ]]; then echo "copy $name stays (older than $KEEP_DAYS days): not just one copy file in it"; fi
+      continue
+    fi
     why=""
     if [[ "$at" < "$cutoff" ]]; then why="older than $KEEP_DAYS days"; elif [ "$kept" -ge "$KEEP" ]; then why="more than $KEEP copies"; fi
     if [ "$d" = "$W" ] || [ -z "$why" ]; then
       kept=$((kept + 1))
-      continue
-    fi
-    if [ "$what" = other ]; then
-      echo "copy $name stays ($why): not just one copy file in it"
       continue
     fi
     if rm -f -- "$d/varde-pre.dump.age" "$d/varde-pre.dump" && rmdir -- "$d"; then echo "copy $name removed ($why)"; else echo "WARNING: copy $name was not removed"; fi

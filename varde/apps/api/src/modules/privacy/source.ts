@@ -17,4 +17,6 @@ export interface SourceQuery {
 export interface ResponseSource {
   roundMode(round: string, tx?: Prisma.TransactionClient): Promise<RoundMode>;
   read(query: SourceQuery, tx?: Prisma.TransactionClient): Promise<ResponseRow[]>;
+  /** How many rows `read` gives for the same query: AuditLog says it before anything is read. */
+  count(query: SourceQuery, tx?: Prisma.TransactionClient): Promise<number>;
 }

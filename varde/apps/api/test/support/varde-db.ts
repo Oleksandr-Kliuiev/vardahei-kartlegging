@@ -11,7 +11,12 @@ import { API_DIR, databaseUrl, withDatabase } from './prisma-cli.js';
 
 export const PG_IMAGE = 'postgres:17.12-bookworm';
 export const SQL_DIR = join(API_DIR, '..', '..', 'infra', 'sql');
-export const VARDE_ROLES = ['varde_app', 'varde_backup', 'varde_audit_owner'] as const;
+export const VARDE_ROLES = [
+  'varde_migrator',
+  'varde_app',
+  'varde_backup',
+  'varde_audit_owner',
+] as const;
 
 export interface RunResult {
   status: number | null;
@@ -72,6 +77,8 @@ export function sqlFile(name: string): string {
 export interface VardeDb {
   dbname: string;
   superUrl: string;
+  /** The owner of the tables: `migrate deploy` only (1.1). */
+  migratorUrl: string;
   appUrl: string;
   backupUrl: string;
 }
@@ -91,12 +98,12 @@ export async function superClient(db?: string): Promise<pg.Client> {
   return client;
 }
 
-/** Leftovers of an interrupted run: databases owned by varde_app and the Varde roles. */
+/** Leftovers of an interrupted run: databases of the Varde roles, and the roles. */
 export async function resetVardeRoles(): Promise<void> {
   const su = await superClient();
   try {
     const owned = await su.query<{ datname: string }>(
-      `SELECT datname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname = 'varde_app'`,
+      `SELECT datname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname IN ('varde_migrator', 'varde_app')`,
     );
     for (const { datname } of owned.rows) {
       await su.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
@@ -112,9 +119,10 @@ export async function createVardeDb(dbname: string): Promise<VardeDb> {
   await resetVardeRoles();
   const superUrl = databaseUrl();
   const appPw = randomBytes(32).toString('hex');
+  const migratorPw = randomBytes(32).toString('hex');
   const backupPw = randomBytes(32).toString('hex');
   const limit = readDbBudget().role_connection_limit;
-  const vars = `\\set app_pw ${appPw}\n\\set backup_pw ${backupPw}\n\\set role_limit ${limit}\n\\set dbname ${dbname}\n`;
+  const vars = `\\set app_pw ${appPw}\n\\set migrator_pw ${migratorPw}\n\\set backup_pw ${backupPw}\n\\set role_limit ${limit}\n\\set dbname ${dbname}\n`;
   const roles = psql(superUrl, 'postgres', vars + sqlFile('varde-roles.sql'));
   if (roles.status !== 0) throw new Error(`varde-roles.sql failed:\n${roles.output}`);
   const db = psql(superUrl, dbname, sqlFile('varde-db.sql'));
@@ -123,6 +131,7 @@ export async function createVardeDb(dbname: string): Promise<VardeDb> {
   return {
     dbname,
     superUrl: base,
+    migratorUrl: roleUrl(base, 'varde_migrator', migratorPw),
     appUrl: roleUrl(base, 'varde_app', appPw),
     backupUrl: roleUrl(base, 'varde_backup', backupPw),
   };

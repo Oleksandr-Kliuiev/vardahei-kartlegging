@@ -31,8 +31,8 @@ deferred_block() {
   echo "[$n/$total] $1: deferred 13.10 ($2)"
 }
 
-block "database isolation, read-only backup, audit journal" bash -c \
-  "$(declare -f integration); integration test/db-roles.test.ts && bash infra/sql/test/bootstrap.test.sh"
+block "database isolation, read-only backup, audit journal, owner of the tables (1.1)" bash -c \
+  "$(declare -f integration); integration test/db-roles.test.ts && bash infra/sql/test/bootstrap.test.sh && bash infra/sql/test/split-owner.test.sh"
 block "no query in logs (api and Caddy error log)" bash -c \
   "$(declare -f unit); unit test/log-no-query.test.ts && bash infra/caddy/test/caddy-log.test.sh"
 block "break-glass (socket only, window, AuditLog, hash through env_file)" bash -c \

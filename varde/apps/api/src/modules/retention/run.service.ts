@@ -33,8 +33,6 @@ export class RetentionRun {
   ) {}
   async run(dryRun = false, now = new Date()): Promise<RetentionResult> {
     const config = readRetentionConfig().classes;
-    const monthsAgo = new Date(now);
-    monthsAgo.setUTCMonth(monthsAgo.getUTCMonth() - config.audit_log.ttl_months);
     const yearAgo = new Date(now);
     yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
     const seminarsEnded = new Date(
@@ -47,7 +45,8 @@ export class RetentionRun {
             at: { lt: new Date(now.getTime() - config.progress_event.ttl_hours * 3600_000) },
           },
         });
-        const audit = await tx.auditLog.deleteMany({ where: { at: { lt: monthsAgo } } });
+        // The application cannot delete rows of its own journals: the database does, twelve months back (1.1).
+        const audit = await tx.$queryRaw<{ count: bigint }[]>`SELECT audit_log_prune() AS count`;
         const sessions = await tx.adminSession.deleteMany({
           where: {
             expires_at: {
@@ -61,7 +60,7 @@ export class RetentionRun {
         const review = await this.privacy.participants.flagReviews(tx, yearAgo, now);
         const counts = {
           progress_event: progress.count,
-          audit_log: audit.count,
+          audit_log: Number(audit[0]?.count ?? 0),
           admin_session: sessions.count,
           connection_log: Number(pruned[0]?.count ?? 0),
           registration,

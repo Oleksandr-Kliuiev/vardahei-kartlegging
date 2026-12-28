@@ -8,6 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
 SHA="${1:?usage: deploy.sh <sha12>}"
+MIGRATE_ENV="${VARDE_MIGRATE_ENV:-/etc/varde/migrate.env}"
 ROOT="${VARDE_ROOT:-$(cd "$HERE/../.." && pwd)}"
 cd "$ROOT"
 [ "$(git rev-parse --short=12 HEAD)" = "$SHA" ] || die "HEAD is not $SHA"
@@ -34,7 +35,16 @@ rsync -a tools/metrics/ "$HOST:$REMOTE_DIR/metrics/"
 # VARDE_SHA in the environment overrides .env for these two commands only
 remote "VARDE_SHA=$SHA $COMPOSE config --images"
 echo "== migrations"
-if ! remote "VARDE_SHA=$SHA $COMPOSE run --rm -T app node node_modules/prisma/build/index.js migrate deploy </dev/null"; then
+# The owner of the tables signs in for this command only (plan 1.1). A server where sql/split-owner.sh has not been
+# run has no such role: there the application still owns them and runs its own migrations.
+tables="$(remote "if [ -f $MIGRATE_ENV ]; then echo owner; else echo app; fi")" # a lost connection stops here
+if [ "$tables" = owner ]; then
+  migrate="run --rm -T migrate"
+else
+  echo "== WARNING: the application still owns the tables: sql/split-owner.sh has not been run (infra/sql/README.md)"
+  migrate="run --rm -T app node node_modules/prisma/build/index.js migrate deploy"
+fi
+if ! remote "VARDE_SHA=$SHA $COMPOSE $migrate </dev/null"; then
   die "migration failed; $PREV is still running and .env/VERSION are unchanged. Copy of the data: see 'dir:' above (restoring it: README §3.1). Rollback of a half-applied migration: rollback.sh $PREV <migration>"
 fi
 echo "== switching to $SHA"

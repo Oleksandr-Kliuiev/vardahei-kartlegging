@@ -52,6 +52,7 @@ async function releasedRound(input: readonly ResponseRow[], status = 'closed') {
     roundMode: () => Promise.resolve('none'),
     read: (q: SourceQuery) =>
       Promise.resolve(rows.filter((r) => q.client === undefined || r.client === q.client)),
+    count: () => Promise.resolve(rows.length),
   };
   const prisma = {
     round: { findUnique: () => Promise.resolve({ id: round, status }) },
