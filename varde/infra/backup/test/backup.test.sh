@@ -5,4 +5,4 @@
 set -euo pipefail
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 docker build -q -t varde-backup:test "$kit" > /dev/null
-docker run --rm -v "$kit:/kit:ro" -v "$kit/../sql:/sql:ro" varde-backup:test bash /kit/test/roundtrip.sh
+docker run --rm -v "$kit:/kit:ro" -v "$kit/../sql:/sql:ro" -v "$kit/../ops:/ops:ro" varde-backup:test bash /kit/test/roundtrip.sh

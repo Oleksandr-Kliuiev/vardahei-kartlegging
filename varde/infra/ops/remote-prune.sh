@@ -2,7 +2,7 @@
 # Runs ON THE VPS after a healthy deploy (ssh -T host 'bash -s -- <dir> <keep> <sha12> …' < remote-prune.sh):
 # images of versions nobody goes back to leave the disk. What stays: the versions named here (the running one
 # and the one before it) and the newest <keep>. Any other version can be built again from its commit.
-# Copies of the data (deploy-*) are never touched here: deleting them is the owner's decision (plan 0.6).
+# Copies of the data (deploy-*) are never touched here: remote-backup.sh keeps three of them (plan 0.6).
 set -euo pipefail
 DIR="${1:?usage: remote-prune.sh <dir> <keep> <sha12> …}"
 KEEP="${2:?}"

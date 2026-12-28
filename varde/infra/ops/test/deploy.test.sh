@@ -2,7 +2,7 @@
 # Tests of ship-image.sh / deploy.sh / rollback.sh without a VPS: `ssh` is a stub that runs the remote command string
 # locally in bash (so `set -euo pipefail` and pipes behave as on the VPS), against a temp REMOTE_DIR,
 # with stub `docker`, `rsync` and `curl`. The test that matters: a failing migration stops the deploy
-# and leaves .env/VERSION of the running version untouched.
+# and leaves .env/VERSION of the running version untouched. The copy itself: remote-backup.test.sh.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OPS="$(cd "$HERE/.." && pwd)"
@@ -36,7 +36,7 @@ case "$*" in
   *"ps --format"*) echo "${STUB_PS:-Up 5 seconds (healthy)}" ;;
   "exec atlas-db-1 sh -c pg_dump"*) [ "${STUB_DUMP_FAIL:-0}" = 1 ] && exit 13; echo "PGDMP" ;;
   "exec -i atlas-db-1 pg_restore"*) [ "${STUB_RESTORE_FAIL:-0}" = 1 ] && exit 14; grep -qx PGDMP ;;
-  *"age -R /recipients"*) [ "${STUB_AGE_FAIL:-0}" = 1 ] && exit 15; grep -qx PGDMP && echo ciphertext ;;
+  *"age -R /recipients"*) [ "${STUB_AGE_FAIL:-0}" = 1 ] && exit 15; grep -qx PGDMP && { echo age-encryption.org/v1; for _ in 1 2 3; do printf '%s\n' '-> X25519 stub' c3R1Ygo; done; echo '--- stubmac'; echo ciphertext; } ;;
   "exec atlas-db-1"*) echo 3 ;;
   "image inspect varde-api:${STUB_MISSING:-none} "*) echo "No such image" >&2; exit 1 ;;
   "images varde-api"*) printf '%s\n' ${STUB_TAGS:-} ;;
@@ -97,9 +97,15 @@ printf 'age1%058d\n' 1 2 3 > "$T/recipients"
 if ! run_deploy STUB_AGE_FAIL=1 && [ -z "$(find "$T/backups" -type f)" ]; then
   ok "encryption failure stops the deploy without a plaintext fallback"
 else bad "age failure"; fi
-if run_deploy && grep -qx ciphertext "$T/backups"/deploy-*/varde-pre.dump.age && [ "$(find "$T/backups" -type f | wc -l)" -eq 1 ]; then
+if run_deploy && grep -qxF -- '-> X25519 stub' "$T/backups"/deploy-*/varde-pre.dump.age && ! grep -rq PGDMP "$T/backups" && [ "$(find "$T/backups" -type f | wc -l)" -eq 1 ]; then
   ok "configured age recipients leave only the encrypted backup"
 else bad "encrypted backup"; fi
+
+# 1b. no copy, no deploy: a refused copy (two keys only) stops before rsync, migrations and the switch
+new_remote
+printf 'age1%058d\n' 1 2 > "$T/recipients"
+if run_deploy; then bad "deploy without a copy"; else ok "a refused copy stops the deploy"; fi
+if grep -q 'has 2 age keys, 3 needed' "$T/out" && ! grep -qE '^rsync|migrate deploy|up -d' "$T/log" && [ "$(cat "$T/opt/VERSION")" = prev1234abcd ] && [ -z "$(ls "$T/backups")" ]; then ok "nothing changed without a copy"; else bad "changed without a copy"; cat "$T/out" "$T/log"; fi
 
 # 2. the old bug: the migration fails -> deploy stops, nothing is switched
 new_remote
