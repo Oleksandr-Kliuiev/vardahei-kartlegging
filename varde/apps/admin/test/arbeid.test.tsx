@@ -31,6 +31,8 @@ const copied: string[] = [];
 const print = vi.fn();
 let gate: ReturnType<typeof pending> | null;
 let respondents = 9;
+/** Requests without an answer yet, but for the one a test holds at the gate. */
+let asking = 0;
 let view: ReturnType<typeof mount> | undefined;
 const reportOf = (id: string, lang: string): Partial<ClientReport> => ({
   client: { name: rounds.flatMap((r) => r.round_clients).find((c) => c.id === id)!.client.name },
@@ -112,12 +114,16 @@ beforeEach(() => {
   });
   print.mockClear();
   vi.stubGlobal('print', print);
-  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+  const answer = async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (method !== 'GET') {
       const body = init?.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : {};
       sent.push({ path, method, body });
-      if (gate) await gate.wait;
+      if (gate) {
+        asking--;
+        await gate.wait;
+        asking++;
+      }
       if (refuse) return new Response(JSON.stringify({ message: refuse }), { status: 409 });
       const moved = /round-clients\/(\w+)\/deadline$/.exec(path)?.[1];
       for (const c of rounds.flatMap((r) => r.round_clients))
@@ -158,6 +164,10 @@ beforeEach(() => {
           }
         : reads[path];
     return new Response(JSON.stringify(body ?? {}));
+  };
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+    asking++;
+    return answer(path, init).finally(() => asking--);
   });
 });
 afterEach(() => {
@@ -204,14 +214,22 @@ async function start(own: Act | Job, where = '/admin') {
   await vi.waitFor(async () => {
     await settle();
     if ('job' in it) expect(dialog()).not.toBeNull();
-  });
+  }, SLOW);
+  await quiet();
   return { go: (w: string) => view!.rerender(page(w)) };
 }
 const dialog = () => view!.div.querySelector<HTMLElement>('[role="dialog"]');
+const SLOW = { timeout: 10_000 };
+/** Every answer is there: a busy machine shows the panel before them, with «kunden» for the name (CI, 26.12). */
+const quiet = () =>
+  vi.waitFor(async () => {
+    for (let i = 0; i < 2; i++) await settle();
+    expect(asking).toBe(0);
+  }, SLOW);
 const press = async (b: Element | null) => {
   if (!b) throw new Error('missing');
   act(() => (b as HTMLElement).click());
-  for (let i = 0; i < 2; i++) await settle();
+  await quiet();
 };
 const name = () => dialog()?.querySelector('h2')?.textContent;
 const type = (el: Element | null, value: string) =>
