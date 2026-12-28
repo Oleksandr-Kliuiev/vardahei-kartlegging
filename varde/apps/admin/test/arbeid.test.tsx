@@ -211,21 +211,19 @@ async function start(own: Act | Job, where = '/admin') {
   view = mount(page(where), true);
   await press(view.div.querySelector('.ting .btn'));
   // The panels are a file of their own.
-  await vi.waitFor(async () => {
-    await settle();
-    if ('job' in it) expect(dialog()).not.toBeNull();
-  }, SLOW);
-  await quiet();
+  await quiet(() => !('job' in it) || dialog() !== null);
   return { go: (w: string) => view!.rerender(page(w)) };
 }
 const dialog = () => view!.div.querySelector<HTMLElement>('[role="dialog"]');
-const SLOW = { timeout: 10_000 };
-/** Every answer is there: a busy machine shows the panel before them, with «kunden» for the name (CI, 26.12). */
-const quiet = () =>
-  vi.waitFor(async () => {
-    for (let i = 0; i < 2; i++) await settle();
-    expect(asking).toBe(0);
-  }, SLOW);
+/** Every answer is there: a busy machine shows the panel before them, with «kunden» for the name (CI, 26.12). By the
+ * real clock: `vi.waitFor` moves the one these tests set on a little with every look. */
+async function quiet(there = () => true) {
+  const ready = () => there() && asking === 0;
+  const end = performance.now() + 10_000;
+  for (let still = 0; still < 2 && performance.now() < end; still = ready() ? still + 1 : 0)
+    await settle();
+  expect(ready()).toBe(true);
+}
 const press = async (b: Element | null) => {
   if (!b) throw new Error('missing');
   act(() => (b as HTMLElement).click());

@@ -18,5 +18,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['test/**/*.test.{ts,tsx}'],
+    // The first test of a file also loads its panel: on a busy machine that took more than the default five seconds,
+    // and a test that is cut off goes on in the background and takes the rest of its file along.
+    testTimeout: 20_000,
   },
 });

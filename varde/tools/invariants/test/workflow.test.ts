@@ -37,7 +37,7 @@ describe('.github/workflows/varde.yml', () => {
   });
 
   it('has a timeout on every job', () => {
-    const minutes: Record<string, number> = { integration: 60, e2e: 30, changes: 5 };
+    const minutes: Record<string, number> = { integration: 90, e2e: 30, changes: 5 };
     for (const [name, job] of Object.entries(workflow.jobs))
       expect(job['timeout-minutes'], name).toBe(minutes[name] ?? 15);
   });
