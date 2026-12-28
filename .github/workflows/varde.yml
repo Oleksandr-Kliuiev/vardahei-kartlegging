@@ -72,7 +72,8 @@ jobs:
     needs: [check, changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 43 to 60 min on a runner (28.12): at 60 a good run could be cut off.
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:17.12-bookworm

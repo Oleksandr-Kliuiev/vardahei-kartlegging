@@ -419,7 +419,8 @@ it('client scope removes all surveys, both parts and free text, without another 
   );
   expect(n.common).toBeGreaterThan(0);
   expect(n.leader).toBeGreaterThan(0);
-  expect(await count()).toBe(before - n.total);
+  // Answers only: `total` also counts reports, conversations and plans, which other tests may have left at this client.
+  expect(await count()).toBe(before - n.common - n.leader);
   expect(
     await withPg(async (c) =>
       Number(
