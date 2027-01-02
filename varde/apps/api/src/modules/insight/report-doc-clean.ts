@@ -3,6 +3,8 @@
 // can draw: no address but a web page, a letter or a phone, no picture but those of this report.
 import { BadRequestException } from '@nestjs/common';
 import type { DocMark, DocNode } from '@varde/schema/report-doc';
+import { reinGraf } from '@varde/schema/report-graf';
+import { FLETT } from '@varde/schema/report-mal';
 
 const LIMIT = { nodes: 8000, depth: 14, text: 300_000 };
 const KEY = /^[\w./:-]{1,120}$/;
@@ -58,11 +60,26 @@ const NODES: Record<string, Record<string, Check>> = {
   kom: { key },
   bilete: { key, just, bilete: item, alt: words(500), breidd: whole(10, 100) },
   fot: { key },
+  // 2.45: a chart (its numbers are read by report-graf.ts), columns side by side, and a front page.
+  graf: { key, just, breidd: one(50, 75, 100) },
+  kolonnar: { key },
+  kolonne: {},
+  framside: { key, bakgrunn: one('fjord', 'blaa', 'kvit') },
   table: { key },
   tableRow: {},
   tableHeader: { colspan: whole(1, 12), rowspan: whole(1, 200), colwidth: widths, farge },
   tableCell: { colspan: whole(1, 12), rowspan: whole(1, 200), colwidth: widths, farge },
 };
+/** A slide, at the top of a presentation and nowhere else (2.47); and the places of a template (2.46). */
+const SLIDE: Record<string, Check> = {
+  key,
+  oppsett: one('tittel', 'kapittel', 'innhald'),
+  bakgrunn: one('kvit', 'lys', 'blaa', 'fjord'),
+  tett: one(true),
+  notat: words(4000),
+};
+const PLACE: Record<string, Check> = { kva: one(...FLETT), maks: whole(1, 12) };
+const SLIDES = 80;
 const MARKS: Record<string, Record<string, Check>> = {
   bold: {},
   italic: {},
@@ -86,7 +103,11 @@ const known = (checks: Record<string, Check>, attrs: unknown) => {
   );
 };
 
-export function cleanDoc(input: unknown): DocNode {
+/** `mal`: a template, with places for what the report says. `slides`: a presentation. */
+export function cleanDoc(
+  input: unknown,
+  { mal = false, slides = false }: { mal?: boolean; slides?: boolean } = {},
+): DocNode {
   let nodes = 0;
   let length = 0;
   const marks = (list: unknown): DocMark[] =>
@@ -112,11 +133,15 @@ export function cleanDoc(input: unknown): DocNode {
       const kept = marks(n.marks);
       return { type: 'text', text: value || ' ', ...(kept.length ? { marks: kept } : {}) };
     }
-    const checks =
+    const block =
       typeof n.type === 'string' && Object.hasOwn(NODES, n.type) ? NODES[n.type] : undefined;
-    if (!checks) throw bad();
+    const top = slides && depth === 1;
+    const checks = top ? SLIDE : n.type === 'flett' && mal ? PLACE : block;
+    if (!checks || (top && n.type !== 'lysbilete')) throw bad();
     const attrs = known(checks, n.attrs);
     if (n.type === 'bilete' && !attrs.bilete) throw bad();
+    if (n.type === 'graf')
+      Object.assign(attrs, reinGraf((n.attrs ?? {}) as Record<string, unknown>));
     const content = Array.isArray(n.content) ? n.content.map((c) => clean(c, depth + 1)) : [];
     return {
       type: n.type as string,
@@ -126,6 +151,7 @@ export function cleanDoc(input: unknown): DocNode {
   };
   const doc = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   if (doc.type !== 'doc' || !Array.isArray(doc.content)) throw bad();
+  if (slides && (!doc.content.length || doc.content.length > SLIDES)) throw bad();
   return { type: 'doc', content: doc.content.map((c) => clean(c, 1)) };
 }
 

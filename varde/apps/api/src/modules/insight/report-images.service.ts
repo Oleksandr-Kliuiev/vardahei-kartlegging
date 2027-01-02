@@ -16,7 +16,8 @@ import { type Actor } from './insight.service.js';
 import { ReportStore } from './report-store.js';
 
 const MAX = 4 * 1024 * 1024;
-const MANY = 60;
+/** Of the report and the presentations together. */
+const MANY = 100;
 const starts = (b: Buffer, bytes: readonly number[], at = 0) =>
   bytes.every((x, i) => b[at + i] === x);
 export function formatOf(b: Buffer): 'png' | 'jpeg' | 'webp' | null {
@@ -64,7 +65,9 @@ export class ReportImages {
         (await tx.clientReportImage.count({ where: { report_id: report.id, unused_at: null } })) >=
         MANY
       )
-        throw new ConflictException('Rapporten har så mange bilete han kan ha.');
+        throw new ConflictException(
+          'Kunden har så mange bilete som det er plass til. Ta ut nokre først.',
+        );
       const image = await tx.clientReportImage.create({
         data: { report_id: report.id, format, bytes, created_by: actor.name },
         select: { id: true },

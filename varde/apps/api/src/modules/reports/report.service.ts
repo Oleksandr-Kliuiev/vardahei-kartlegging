@@ -71,9 +71,9 @@ export class ReportService {
     return ruleIn(this.prisma, round, defs, rule);
   }
 
-  /** The latest earlier closed round of the same template family with this client released; an
+  /** The earlier closed rounds of the same template family with this client released, newest first; an
    * ordinary round or the imported round 1, never a survey after a seminar or a live poll. */
-  async previous(round: Round, family: string, client: { id: string; slug: string }) {
+  private async *earlier(round: Round, family: string, client: { id: string; slug: string }) {
     const candidates = await this.prisma.round.findMany({
       where: {
         id: { not: round.id },
@@ -87,9 +87,32 @@ export class ReportService {
     });
     for (const r of candidates) {
       const side = await this.side(r, client.slug);
-      if (side.cells.length > 0) return side;
+      if (side.cells.length > 0) yield side;
     }
+  }
+  /** The latest of them. */
+  async previous(round: Round, family: string, client: { id: string; slug: string }) {
+    for await (const side of this.earlier(round, family, client)) return side;
     return undefined;
+  }
+  /** This round and those before it that measure the same, oldest first (2.45): each against this one, as the report
+   * compares two; one that cannot be compared is not a point on the line. */
+  async trend(
+    round: Round,
+    family: string,
+    client: { id: string; slug: string },
+    content: TemplateContent,
+    most = 8,
+  ) {
+    const now = await this.side(round, client.slug);
+    const own = scoreStats(now.cells, scoreDefs(now.defs));
+    const points = [{ name: round.name, closed: day(round.closed_at), ...own }];
+    for await (const before of this.earlier(round, family, client)) {
+      const was = this.comparison(now, before, content);
+      if (was) points.unshift({ name: was.round.name, closed: was.round.closed, ...was.before });
+      if (points.length >= most) break;
+    }
+    return points.map(({ name, closed, mean, critical }) => ({ name, closed, mean, critical }));
   }
 
   /** The saved aggregate Findings of the release `now` reads, one per rule (the version in force

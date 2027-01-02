@@ -85,7 +85,7 @@ select.vt-stil { display: inline-block; width: 136px; padding: 0 28px 0 10px; bo
 .handtak-knapp:hover, .handtak-knapp[aria-expanded='true'] { background: #e6edf2; color: #15171a; }
 .slepp-line { position: absolute; left: 44px; right: 32px; z-index: 3; height: 3px; border-radius: 2px; background: var(--blaa-500); pointer-events: none; }
 .dreg-blokk, .dreg-blokk * { cursor: grabbing !important; user-select: none; }
-@media (min-width: 901px) { .redaktor .kr-ark { padding-inline: 58px 44px; } }
+@media (min-width: 901px) { .redaktor .kr-ark { padding-inline: 58px 44px; } .redaktor .kr-ark > .d-framside:first-child { margin-left: -58px; padding-left: 58px; } .redaktor .kr-ark > .d-framside:first-child::before { left: 58px; } }
 @media (max-width: 900px), (pointer: coarse) { .handtak { display: none; } }
 
 /* Beside the sheet. What is in the report scrolls by itself, so it is in reach from every page of the sheet; the way out
@@ -166,7 +166,7 @@ button.ri-tekst:hover { background: var(--surface-hover); }
 /* A small laptop: what is seldom used is left to the keys, and the choices speak for themselves */
 @media (max-width: 1340px) and (min-width: 1261px) {
   /* «Fleire val» is the arrow beside the finding in the panel, which is marked. */
-  .vt-sjeldan, .vt-namn, .vt-rad.to > .vt-fleire, .er-punkt > .vt-opphav > span { display: none; }
+  .vt-sjeldan, .vt-namn, .vt-ordet, .vt-rad.to > .vt-fleire, .er-punkt > .vt-opphav > span { display: none; }
 }
 @media (max-width: 1260px) {
   .rapport-bygg { grid-template-columns: minmax(0, 1fr); gap: 12px; }

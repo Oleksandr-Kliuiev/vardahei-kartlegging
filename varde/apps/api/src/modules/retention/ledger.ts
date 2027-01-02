@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PrivacyService } from '../privacy/privacy.service.js';
+import { applyDeckLedger } from '../insight/deck-retention.js';
 import { applyDocumentLedger } from '../insight/documents-retention.js';
 import { applyHighlightLedger } from '../insight/insight-retention.js';
 import { dropFindings } from '../insight/report-doc-tidy.js';
@@ -36,6 +37,7 @@ export class DeletionLedger {
       (await applyReportLedger(tx)) +
       (await applyHighlightLedger(tx)) +
       (await applyDocumentLedger(tx)) +
+      (await applyDeckLedger(tx)) +
       (await applyPlanLedger(tx))
     );
   }

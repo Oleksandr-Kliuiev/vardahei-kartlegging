@@ -1,0 +1,50 @@
+/* A chart (2.45) on paper and on a slide. The colours are checked as a set, in the order they are given (dataviz:
+   lightness, chroma, colour-blindness beside each other); yellow is under 3:1 on white, so every value stands beside
+   its mark. A dark slide has steps of its own. Nothing here follows the theme of the portal: paper is paper. */
+.graf {
+  --g-blaa: #1a72a0; --g-oransje: #db6b25; --g-gron: #2a9d78; --g-lyng: #7b5a9f; --g-gul: #e2ad12; --g-raud: #b8322c; --g-graa: #a3a9ae;
+  --g-ink: #242729; --g-sterk: #15171a; --g-svak: #5f6266; --g-rute: #e4e7ea; --g-akse: #aeb4b9; --g-spor: #edf0f2; --g-papir: #fff;
+  display: block; margin: 0; break-inside: avoid;
+}
+.graf > p { margin: 0; }
+.graf-tittel { font-size: 13.5px; line-height: 1.35; font-weight: 700; color: var(--g-sterk); }
+.graf-merknad { font-size: 12px; line-height: 1.4; color: var(--g-svak); }
+.graf > p + svg, .graf > p + svg + svg { margin-top: 10px; }
+.graf svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font); }
+/* Drawn for a whole width and for a column: one of them is seen. */
+.graf .graf-smal, .d-kolonne .graf .graf-brei { display: none; }
+.d-kolonne .graf .graf-smal { display: block; }
+.graf[data-breidd='75'] { width: 75%; }
+.graf[data-breidd='50'] { width: 50%; }
+.graf[data-breidd='50'] svg.graf-brei { display: none; }
+.graf[data-breidd='50'] svg.graf-smal { display: block; }
+.graf[data-just='midt'] { margin-inline: auto; }
+.graf[data-just='hogre'] { margin-inline-start: auto; }
+
+.graf .g-t { fill: var(--g-ink); }
+.graf .g-s { fill: var(--g-svak); }
+.graf .g-v { fill: var(--g-sterk); font-weight: 700; font-variant-numeric: tabular-nums; }
+.graf .g-stor { fill: var(--g-sterk); font-weight: 760; letter-spacing: -.02em; }
+.graf .g-i { fill: #fff; font-weight: 700; }
+.graf .g-mork { fill: #15171a; }
+.graf .g-rute { stroke: var(--g-rute); fill: none; }
+.graf .g-akse { stroke: var(--g-akse); fill: none; }
+.graf .g-spor { fill: var(--g-spor); }
+.graf .g-punkt { stroke: var(--g-papir); stroke-width: 2; }
+.graf .g-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.graf .g-flate { fill-opacity: .1; }
+.graf .g-blaa { fill: var(--g-blaa); } .graf .g-oransje { fill: var(--g-oransje); } .graf .g-gron { fill: var(--g-gron); } .graf .g-lyng { fill: var(--g-lyng); }
+.graf .g-gul { fill: var(--g-gul); } .graf .g-raud { fill: var(--g-raud); } .graf .g-graa { fill: var(--g-graa); }
+.graf .g-l-blaa { stroke: var(--g-blaa); } .graf .g-l-oransje { stroke: var(--g-oransje); } .graf .g-l-gron { stroke: var(--g-gron); } .graf .g-l-lyng { stroke: var(--g-lyng); }
+.graf .g-l-gul { stroke: var(--g-gul); } .graf .g-l-raud { stroke: var(--g-raud); } .graf .g-l-graa { stroke: var(--g-graa); }
+
+/* Nothing to draw: said where it is edited, and not there on paper. */
+.graf-tom { padding: 22px 16px; border: 1px dashed #aeb4b9; border-radius: 8px; text-align: center; font-size: 13px; color: #5f6266; }
+.graf > .graf-tittel + .graf-tom { margin-top: 8px; }
+
+@media screen and (max-width: 640px) {
+  .kr-ark .graf { width: auto; }
+  .kr-ark .graf .graf-brei { display: none; }
+  .kr-ark .graf .graf-smal { display: block; }
+}
+@media print { .graf:has(.graf-tom) { display: none; } }

@@ -2,7 +2,8 @@
 // when here, a table its rows, a picture its width; everything can be moved and deleted. It is always there, so nothing
 // jumps when the cursor goes from one to another, and it says whether the text is saved.
 import { useState } from 'react';
-import type { ChainedCommands, Editor } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
+import { BlokkEigne, harEigne } from './blokk-eigne.js';
 import { Icon, type IconName } from './icons.js';
 import { NIVA_REKKJE } from './innsikt-models.js';
 import { Nedtrekk } from './nedtrekk.js';
@@ -20,7 +21,6 @@ import {
 import { OmradeVal } from './omrade-val.js';
 import type { Key, RapportLagring, SaveState } from './rapport-lagring.js';
 import { DUES, NAAR, type ReportItem, sortAreas } from './rapport-models.js';
-import { FARGAR } from './rapport-skjema.js';
 import { useSprak } from './sprak-val.js';
 import { ALT } from './tast.js';
 
@@ -54,8 +54,6 @@ export function opphav(
   const mine = keys.filter((k) => own.includes(k));
   return mine.length ? () => onReset(mine) : null;
 }
-type Work = (c: ChainedCommands) => ChainedCommands;
-
 /** «Lagra» while all is well; what is wrong stands under the tools (kunde-rapport.tsx). */
 export function Lagra({ state }: { state: SaveState }) {
   return (
@@ -83,6 +81,9 @@ const TITTEL: Record<string, string> = {
   talboksane: 'Talboks',
   lista: 'Liste',
   'heile delen': 'Heile delen',
+  grafen: 'Graf',
+  kolonnane: 'Kolonnar',
+  framsida: 'Framside',
 };
 
 function PunktVal({ item, val, back }: { item: ReportItem; val: ArkVal; back: boolean }) {
@@ -182,84 +183,19 @@ function PunktVal({ item, val, back }: { item: ReportItem; val: ArkVal; back: bo
   );
 }
 
-function Spesielt({ editor, val, back }: { editor: Editor; val: ArkVal; back: boolean }) {
-  const on = (name: string) => editor.isActive(name);
-  const run = (work: Work) => () => work(editor.chain().focus()).run();
-  const text = (name: string, work: Work, icon?: IconName) => (
-    <button
-      key={name}
-      type="button"
-      className="btn sm"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={run(work)}
-    >
-      {icon && <Icon name={icon} small />}
-      {name}
-    </button>
-  );
-  const color = (name: 'boks' | 'talboks') => {
-    const now = editor.getAttributes(name)['farge'] as string;
-    return (
-      <span className="palett-fargar" role="group" aria-label="Farge på boksen">
-        {FARGAR.map(([k, word]) => (
-          <button
-            key={k}
-            type="button"
-            className="fargeprove marker"
-            data-farge={k}
-            aria-label={word}
-            title={word}
-            aria-pressed={now === k}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={run((c) => c.updateAttributes(name, { farge: k }))}
-          />
-        ))}
-      </span>
-    );
-  };
-  if (on('bilete')) return <BileteVal editor={editor} />;
-  if (on('table'))
-    return (
-      <>
-        {text('Rad', (c) => c.addRowAfter(), 'pluss')}
-        {text('Kolonne', (c) => c.addColumnAfter(), 'pluss')}
-        {text('Slett rad', (c) => c.deleteRow())}
-        {text('Slett kolonne', (c) => c.deleteColumn())}
-        <Nedtrekk label="Meir om tabellen" className="btn sm" knapp="Meir">
-          {(close) =>
-            (
-              [
-                ['Ny rad over', (c) => c.addRowBefore()],
-                ['Ny kolonne til venstre', (c) => c.addColumnBefore()],
-                ['Overskriftsrad av eller på', (c) => c.toggleHeaderRow()],
-                ['Slå saman eller del celler', (c) => c.mergeOrSplit()],
-              ] satisfies [string, Work][]
-            ).map(([name, work]) => (
-              <button
-                key={name}
-                type="button"
-                className="btn"
-                onClick={() => {
-                  close();
-                  run(work)();
-                }}
-              >
-                {name}
-              </button>
-            ))
-          }
-        </Nedtrekk>
-      </>
-    );
-  if (on('talboks'))
-    return (
-      <>
-        {color('talboks')}
-        {text('Ny boks', (c) => c.command(nyBoks), 'pluss')}
-        {text('Slett éin', (c) => c.command(slettBoks))}
-      </>
-    );
-  if (on('boks')) return color('boks');
+/** What there is to choose about a block of this kind; else about the finding. */
+function Spesielt({
+  editor,
+  val,
+  back,
+  onGraf,
+}: {
+  editor: Editor;
+  val: ArkVal;
+  back: boolean;
+  onGraf: () => void;
+}) {
+  if (harEigne(editor)) return <BlokkEigne editor={editor} onGraf={onGraf} />;
   const item = val.items.find((i) => i.id === punktNo(editor.state));
   return item ? <PunktVal key={item.id} item={item} val={val} back={back} /> : null;
 }
@@ -270,6 +206,7 @@ export function Mengd({
   onReset,
   val,
   state,
+  onGraf,
 }: {
   editor: Editor;
   /** The blocks that say something else than Varde would. */
@@ -277,6 +214,7 @@ export function Mengd({
   onReset: (keys: string[]) => void;
   val: ArkVal;
   state: SaveState;
+  onGraf: () => void;
 }) {
   const b = blokkNo(editor.state);
   if (!vald(editor.state) || !b)
@@ -321,7 +259,7 @@ export function Mengd({
         {act(`Flytt ${what} ned`, 'nedover', () => flyttSteg(editor.state, b, 1), `${ALT}↓`)}
         {act(slettOrd(b), 'slett', () => slepp(slett(editor.state, b)))}
       </span>
-      <Spesielt editor={editor} val={val} back={!!back} />
+      <Spesielt editor={editor} val={val} back={!!back} onGraf={onGraf} />
       {back && (
         <button
           type="button"
@@ -337,66 +275,5 @@ export function Mengd({
       )}
       <Lagra state={state} />
     </div>
-  );
-}
-
-type Command = Parameters<ChainedCommands['command']>[0];
-const boksAt = ({ state }: { state: Editor['state'] }) => {
-  const at = state.selection.$from;
-  for (let d = at.depth; d > 0; d--)
-    if (at.node(d).type.name === 'talboks')
-      return { from: at.before(d), to: at.after(d), node: at.node(d), row: at.node(d - 1) };
-  return null;
-};
-const nyBoks: Command = ({ state, tr, dispatch }) => {
-  const b = boksAt({ state });
-  if (!b || b.row.childCount >= 5) return false;
-  if (dispatch) tr.insert(b.to, b.node.type.create({ farge: 'graa' }, b.node.content));
-  return true;
-};
-const slettBoks: Command = ({ state, tr, dispatch }) => {
-  const b = boksAt({ state });
-  if (!b) return false;
-  // The last one goes with the row it stands in.
-  if (dispatch)
-    tr.delete(b.row.childCount > 1 ? b.from : b.from - 1, b.row.childCount > 1 ? b.to : b.to + 1);
-  return true;
-};
-
-const BREIDD = [
-  [25, 'Liten'],
-  [50, 'Halv'],
-  [75, 'Stor'],
-  [100, 'Heil'],
-] as const;
-function BileteVal({ editor }: { editor: Editor }) {
-  const { breidd, alt } = editor.getAttributes('bilete') as { breidd: number; alt: string | null };
-  const set = (attrs: object) => editor.commands.updateAttributes('bilete', attrs);
-  return (
-    <>
-      <span className="seg" role="group" aria-label="Breidd på biletet">
-        {BREIDD.map(([w, name]) => (
-          <button
-            key={w}
-            type="button"
-            aria-pressed={breidd === w}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => set({ breidd: w })}
-          >
-            {name}
-          </button>
-        ))}
-      </span>
-      <label className="vt-alt">
-        Kva biletet viser
-        <input
-          type="text"
-          maxLength={300}
-          placeholder="For dei som ikkje ser det"
-          value={alt ?? ''}
-          onChange={(e) => set({ alt: e.target.value || null })}
-        />
-      </label>
-    </>
   );
 }

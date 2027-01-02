@@ -5,6 +5,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { type ClientReport, Prisma } from '@prisma/client';
 import { type DocNode, drop, find, itemOf, merge, plain } from '@varde/schema/report-doc';
+import { delarAv, harKjelde, type Material, medGrafar } from '@varde/schema/report-mal';
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EventsService } from '../events/events.service.js';
@@ -32,10 +33,12 @@ import { cleanDoc, picturesOf } from './report-doc-clean.js';
 import { areaHeading, docOf, dueHeading, type Said, saidOf } from './report-doc-compose.js';
 import { tidyImages } from './report-doc-tidy.js';
 import { type Level, LEVELS } from './insight-input.js';
+import { slideParts, wordsOf } from './report-material.js';
 import { AREAS, NAAR, NO_DUE, SECTIONS, type Section } from './report-input.js';
 import type { Sheet } from './report-sheet.js';
 import type { Resolved } from './report-sources.js';
 import {
+  ALL_ON,
   type Client,
   ended,
   type Reader,
@@ -135,8 +138,9 @@ export class ReportDocuments {
     const sheet = await this.store.sheet(client, reader, report, rows, resolved, at);
     const auto = docOf(sheet);
     const shown = this.shown(report, rows, resolved);
+    const fill = await this.fill(client, reader, report, rows, resolved, [state?.doc, kept?.doc]);
     const live = (s: Pick<State, 'doc' | 'base'>) =>
-      nowOf({ base: shown(s.base), doc: shown(s.doc) }, auto);
+      fill(nowOf({ base: shown(s.base), doc: shown(s.doc) }, auto));
     const all = (doc: DocNode, base: DocNode) => ({
       doc: state ? whole(shown, doc, state.doc) : doc,
       base: state ? whole(shown, base, state.base) : base,
@@ -157,6 +161,20 @@ export class ReportDocuments {
     };
   }
 
+  /** Puts the numbers of today into the charts of the portal (2.45). They are only read when there is such a chart. */
+  private async fill(
+    client: Client,
+    reader: Reader,
+    report: ClientReport,
+    rows: readonly Row[],
+    resolved: Resolves,
+    docs: readonly (DocNode | undefined)[],
+  ): Promise<(doc: DocNode) => DocNode> {
+    if (!docs.some((d) => d && harKjelde(d))) return (doc) => doc;
+    const charts = await this.store.charts(client, reader, report, rows, resolved);
+    return (doc) => medGrafar(doc, charts);
+  }
+
   /** What the editor needs besides the document. */
   facts(c: Current) {
     return {
@@ -174,6 +192,25 @@ export class ReportDocuments {
     const { report, rows } = await this.store.load(client);
     const reader = this.store.sources.reader(client);
     return { client, report, rows, reader, resolved: await this.store.resolveAll(reader, rows) };
+  }
+
+  /** What a template is filled with for this client (2.46): the report with every part on, whatever is ticked, with what
+   * somebody has written in it; the charts; and the same parts as they are said on a slide. Changes nothing. */
+  async material(id: string): Promise<Material> {
+    const { client, report, rows, reader, resolved } = await this.open(id);
+    const all = { ...report, ...ALL_ON };
+    const sheet = await this.store.sheet(client, reader, all, rows, resolved, new Date());
+    const auto = docOf(sheet);
+    const shown = this.shown(all, rows, resolved);
+    const state = stateOf(report.doc);
+    const doc = state ? nowOf({ base: shown(state.base), doc: shown(state.doc) }, auto) : auto;
+    return {
+      ord: wordsOf(client.name, new Date()),
+      grafar: await this.store.charts(client, reader, report, rows, resolved),
+      // What somebody has deleted from the report is there to be put in again.
+      rapport: { ...delarAv(auto), ...delarAv(doc) },
+      presentasjon: slideParts(sheet, doc),
+    };
   }
 
   /** The document as somebody has it now. */
@@ -222,7 +259,8 @@ export class ReportDocuments {
     // What this edit brings back, by «Angre» or by a part that is written in again, comes as it was left.
     const given = followed(doc, before.state, before.all.base);
     const mine = merge(before.doc, given, shown(before.all.doc)).doc;
-    const next = nowOf({ base: shown(before.all.base), doc: shown(mine) }, auto);
+    const fill = await this.fill(client, reader, fresh, rows, resolved, [mine]);
+    const next = fill(nowOf({ base: shown(before.all.base), doc: shown(mine) }, auto));
     return this.write(tx, fresh, next, auto, before, shown, actor);
   }
 
@@ -389,7 +427,8 @@ export class ReportDocuments {
         const now = await tx.clientReport.findUniqueOrThrow({ where: { id: report.id } });
         const c = await this.current(client, reader, now, rows, resolved);
         if (!c.saved) return;
-        const next = nowOf(c, c.auto);
+        const fill = await this.fill(client, reader, now, rows, resolved, [c.doc]);
+        const next = fill(nowOf(c, c.auto));
         await this.write(tx, now, next, c.auto, c, this.shown(now, rows, resolved), actor);
       },
       { timeout: 20_000 },

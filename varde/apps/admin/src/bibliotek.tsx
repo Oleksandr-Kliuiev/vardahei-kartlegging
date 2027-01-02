@@ -1,5 +1,5 @@
 // «Skjema og lister» (2.36, the portal concept of 23.12): everything that is made once and used again — surveys,
-// guides for conversations, check lists, and the rules and measures behind the findings. One heading for the four,
+// guides for conversations, check lists, the rules and measures behind the findings, and (2.46) templates of reports. One heading for all,
 // with the button of the one on the screen; each has its own address.
 import type { ReactNode } from 'react';
 import { useTitle } from './nav.js';
@@ -11,6 +11,7 @@ export const DELAR = [
   ['/admin/surveys/guidar', 'Samtaleguidar'],
   ['/admin/surveys/sjekklister', 'Sjekklister'],
   ['/admin/surveys/funn', 'Funn og tiltak'],
+  ['/admin/surveys/malar', 'Rapportmalar'],
 ] as const;
 
 export function Bibliotek({

@@ -14,6 +14,7 @@ type Answers = {
   reports?: number;
   report_exports?: number;
   documents?: number;
+  decks?: number;
   tech_reviews?: number;
   plan_actions?: number;
   activities?: number;
@@ -36,6 +37,7 @@ export function answersText(c: Answers, wholeClient: boolean) {
   if (!wholeClient) return `${common} og ${leader}`;
   const parts = [common, leader, `${c.interviews} ${c.interviews === 1 ? 'samtale' : 'samtalar'}`];
   if (c.documents) parts.push(c.documents + ' dokument');
+  if (c.decks) parts.push(c.decks + (c.decks === 1 ? ' presentasjon' : ' presentasjonar'));
   if (c.tech_reviews)
     parts.push(
       c.tech_reviews + (c.tech_reviews === 1 ? ' teknisk gjennomgang' : ' tekniske gjennomgangar'),

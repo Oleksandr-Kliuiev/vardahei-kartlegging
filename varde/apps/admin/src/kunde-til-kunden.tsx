@@ -2,7 +2,7 @@
 // the client, in one place and with one state. A row per document: the report of each closed round, the
 // referat of each finished conversation, and «Samla kunderapport» last; what is not sent first, newest
 // first. Varde sends nothing itself: «Sendt» is the mark set by hand on the document's own page.
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useArbeid } from './arbeid.js';
 import type { Job } from './idag-saker.js';
@@ -13,6 +13,7 @@ import { shortDay } from './innsikt-models.js';
 import { type Round, unsentReports } from './models.js';
 import { follow } from './nav.js';
 import { longDate } from './overview.js';
+import { pageOnDemand } from './on-demand.js';
 import { progressQuery } from './progress-page.js';
 import { type Report, useReport } from './rapport-models.js';
 import { type ClientInterview, rated, useClientInterviews } from './samtale-models.js';
@@ -20,6 +21,11 @@ import { useOpplegg } from './opplegg-models.js';
 import { usePlan, useReviews } from './tiltak-models.js';
 import './idag.css';
 import './kunde-til-kunden.css';
+
+// Small pictures of slides are drawn by the editor's own schema, which is as large as the rest of the page.
+const KundePresentasjonar = pageOnDemand(
+  async () => (await import('./kunde-presentasjonar.js')).KundePresentasjonar,
+);
 
 /** A conversation as GET /clients/:id/interviews gives it since 2.29: with the referat's sent mark. */
 type MedReferat = ClientInterview & { referat_sent_at?: string | null };
@@ -360,6 +366,9 @@ export function TilKunden(props: DeliveryProps) {
           fullført.
         </p>
       )}
+      <Suspense fallback={<p role="status">Hentar presentasjonane …</p>}>
+        <KundePresentasjonar client={client} />
+      </Suspense>
     </section>
   );
 }

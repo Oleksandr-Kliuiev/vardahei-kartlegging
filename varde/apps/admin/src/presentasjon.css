@@ -1,0 +1,91 @@
+/* The editor of a presentation (2.47): the strip of slides, the slide, and what stands around them. The slide itself is
+   in lysbilete.css, the tools in kunde-rapport.css. */
+.pres { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pres-topp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pres-topp > .rom-tilbake { margin: 0; flex: 1 1 100%; }
+.pres-tittel { flex: 1 1 280px; max-width: 600px; min-width: 0; min-height: var(--hogd); padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink-strong); font: inherit; font-size: 21px; font-weight: 720; letter-spacing: -.01em; box-shadow: none; text-overflow: ellipsis; }
+.pres-tittel:focus { border-color: var(--accent); }
+.pres-gjer { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pres-gjer .vt-lagra { margin: 0 4px 0 0; }
+.pres-om { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pres-om label { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); }
+.pres-om input { flex: 1 1 260px; max-width: 720px; font-weight: 400; }
+.pres .verktoylinje { margin-bottom: 0; }
+.mal-ark .kr-ark { max-width: 860px; margin-inline: auto; }
+.pres-blokk { padding-left: 8px; border-left: 1px solid var(--line); }
+.vt-rad.to > .btn[aria-pressed='true'] { background: var(--accent-soft-2); color: var(--accent-text); border-color: transparent; }
+
+.pres-rom { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pres-side { position: sticky; top: 118px; display: grid; gap: 10px; }
+.pres-nytt { width: 100%; }
+.stripe { list-style: none; margin: 0; padding: 4px 4px 4px 0; display: grid; gap: 10px; max-height: max(240px, calc(100vh - 318px)); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 22px; mask-image: linear-gradient(0deg, transparent, #000 22px); }
+.stripe > li { scroll-margin: 26px; position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; }
+.stripe-nr { padding-top: 2px; font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.stripe .no > .stripe-nr { color: var(--accent-text); font-weight: 700; }
+.stripe-lys { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; box-shadow: 0 0 0 1px var(--line-strong); }
+.stripe-lys .ls { border-radius: 6px; box-shadow: none; }
+.stripe-lys .ls-flate::after { content: none; }
+.stripe-lys:hover { box-shadow: 0 0 0 2px var(--blaa-400); }
+.stripe .no > .stripe-lys { box-shadow: 0 0 0 3px var(--accent); }
+.stripe-lys:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.stripe-varsel { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--warning-bg); color: var(--warning-fg); box-shadow: 0 0 0 1px var(--warning-line); }
+.ikonknapp.stripe-meny { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-width: 0; min-height: 0; border-radius: 8px; background: rgb(255 255 255 / .94); color: #263f52; box-shadow: var(--shadow-1); opacity: 0; }
+.stripe > li:is(:hover, :focus-within) > .stripe-meny, .stripe .no > .stripe-meny, .stripe-meny[aria-expanded='true'] { opacity: 1; }
+.stripe > .dreg { opacity: .45; }
+.stripe > .for::before, .stripe > .etter::after { content: ''; position: absolute; left: 22px; right: 0; height: 4px; border-radius: 2px; background: var(--accent); }
+.stripe > .for::before { top: -7px; }
+.stripe > .etter::after { bottom: -7px; }
+
+/* The slide as large as the window has room for, all of it seen at once */
+.pres-flate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; }
+.pres-flate > * { width: 100%; max-width: max(460px, calc((100vh - 330px) * 16 / 9)); }
+.ls-arbeid { position: relative; border-radius: 10px; box-shadow: var(--shadow-3); }
+.ls-arbeid > .ProseMirror { position: relative; outline: none; }
+/* The others lie behind it, unseen: they are still measured. */
+.ls-arbeid .ls { border-radius: 10px; }
+.ls-arbeid .ls:not(.er-no) { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
+.ls-arbeid > .ProseMirror-focused .ls.er-no { box-shadow: 0 0 0 2px var(--accent); }
+.ls-arbeid .ls-flate ::selection { background: rgb(100 171 209 / .55); }
+.ls-arbeid .er-tom[data-hint]::before { content: attr(data-hint); float: left; height: 0; opacity: .55; font-weight: inherit; pointer-events: none; }
+.ls-arbeid .d-bilete.er-tom figcaption::before { content: 'Bilettekst'; opacity: .6; }
+.ls-arbeid .d-bilete figcaption:empty { display: block; }
+.ls-arbeid .ProseMirror-selectednode { outline: 3px solid var(--blaa-400); outline-offset: 5px; border-radius: 4px; }
+.ls-arbeid .d-kolonne { border-radius: 6px; outline: 1px dashed transparent; outline-offset: 8px; }
+.ls-arbeid .d-kolonnar:hover > .d-kolonne { outline-color: color-mix(in srgb, var(--l-svak) 45%, transparent); }
+.ls-arbeid .d-slepp { background: var(--blaa-500); }
+.ls-arbeid .tableWrapper { overflow: visible; }
+.ls-arbeid .selectedCell { background: rgb(100 171 209 / .25); }
+.ls-arbeid .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--blaa-400); pointer-events: none; }
+.ls-arbeid :is(th, td) { position: relative; }
+
+.pres-full { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; padding: 10px 14px; border: 1px solid var(--warning-line); border-radius: var(--r-md); background: var(--surface); font-size: 14px; }
+.pres-full > .icon { flex: none; color: var(--warning-fg); }
+.pres-full > span { flex: 1 1 240px; }
+.pres-notat { display: grid; gap: 4px; }
+.pres-notat > span { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.pres-notat textarea { width: 100%; min-height: 60px; field-sizing: content; max-height: 200px; }
+
+@media (max-width: 1000px) {
+  .pres-rom { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pres-side { position: static; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .pres-nytt { width: auto; }
+  .stripe { grid-auto-flow: column; grid-auto-columns: 132px; max-height: none; overflow: auto hidden; padding: 4px 26px 8px 4px; mask-image: linear-gradient(270deg, transparent, #000 26px); }
+  .stripe > li { grid-template-columns: minmax(0, 1fr); }
+  .stripe-nr { display: none; }
+  .stripe > :is(.for, .etter)::before, .stripe > :is(.for, .etter)::after { left: -7px; right: auto; top: 0; bottom: 0; width: 4px; height: auto; }
+  .stripe > .etter::after { left: auto; right: -7px; }
+  .pres-flate > * { max-width: none; }
+}
+@media (max-width: 640px) {
+  .pres-side { grid-template-columns: minmax(0, 1fr); }
+  .pres-nytt { width: 100%; }
+  .pres-tittel { font-size: 18px; }
+  .pres-gjer { width: 100%; }
+  /* The tick says it; the words come when something is wrong. */
+  .pres-gjer > .vt-lagra.saved > span { display: none; }
+  .pres-gjer > .btn { padding-inline: 12px; }
+  .pres-gjer > .meny { margin-left: auto; }
+}
+@media (pointer: coarse) { .ikonknapp.stripe-meny { width: 40px; height: 40px; opacity: 1; } .stripe { grid-auto-columns: 156px; } }
+.pres-nye { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-selected); font-size: 14px; }
+.pres-nye > .icon { flex: none; color: var(--accent-text); }

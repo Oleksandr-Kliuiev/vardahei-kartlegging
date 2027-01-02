@@ -99,7 +99,7 @@ const boks = (key: string, name: string, figure: string, notes: string[] = [], c
   ]);
 const SCALE = 'Poenga går frå 0 til 100. Høgare er betre: 100 betyr at alle svara er i orden.';
 
-function figures(sheet: Sheet): DocNode[] {
+export function figures(sheet: Sheet): DocNode[] {
   const { tal } = sheet;
   if (!tal) return [];
   const notes = [
@@ -175,7 +175,7 @@ const BECAME: readonly [string, readonly string[]][] = [
   ['Ikkje sikkert', ['uvisst']],
   ['Ikkje målt på nytt', ['ukjent']],
 ];
-function since(sheet: Sheet): DocNode[] {
+export function since(sheet: Sheet): DocNode[] {
   const e = sheet.endring;
   if (!e) return [];
   const where = [...new Set(e.points.flatMap((q) => (q.where ? [q.where] : [])))];

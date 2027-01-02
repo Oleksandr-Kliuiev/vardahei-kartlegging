@@ -12,6 +12,7 @@ import {
 import { DeletionPreview, stalePreview } from './deletion-preview.js';
 import { requestLedgerExport } from './ledger-signal.js';
 import { auditWho } from '../auth/audit-who.js';
+import { forgetDecks } from '../insight/deck-retention.js';
 import { forgetDocuments } from '../insight/documents-retention.js';
 import { lockDocuments } from '../insight/documents.service.js';
 import { forgetHighlights } from '../insight/insight-retention.js';
@@ -30,6 +31,7 @@ export type ClientCounts = DeleteCounts & {
   reports: number;
   report_exports: number;
   documents?: number;
+  decks?: number;
   tech_reviews?: number;
   plan_actions?: number;
   activities?: number;
@@ -110,6 +112,7 @@ export class ForgetService {
         (result.reports ||
           result.highlights ||
           result.documents ||
+          result.decks ||
           result.tech_reviews ||
           result.plan_actions ||
           result.activities)
@@ -137,11 +140,13 @@ export class ForgetService {
     const report = await forgetReport(...args);
     const highlights = await forgetHighlights(...args);
     const documents = await forgetDocuments(...args);
+    const decks = await forgetDecks(...args);
     const plan = await forgetPlan(...args);
     return {
       ...responses,
       ...report,
       ...(documents ? { documents } : {}),
+      ...(decks ? { decks } : {}),
       ...(plan.total ? plan.counts : {}),
       interviews,
       highlights,
@@ -150,6 +155,7 @@ export class ForgetService {
         interviews +
         highlights +
         documents +
+        decks +
         plan.total +
         report.reports +
         report.report_items +

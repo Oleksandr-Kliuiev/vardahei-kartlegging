@@ -1,12 +1,15 @@
 // What the report is made of (2.43), as the editor knows it: the blocks the server writes (report-doc-compose.ts in
 // the API) and those a person puts in. The same schema draws the sheet that is edited, the one that is printed and
 // a version that is kept, so all three look alike. No style attributes: the page allows none, and the styles are in
-// rapport-dokument.css.
+// rapport-dokument.css. A presentation (2.47) is the same blocks on slides, and a template (2.46) has places among them.
 import { Extension, Mark, mergeAttributes, Node, type AnyExtension } from '@tiptap/core';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import type { DOMOutputSpec } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
+import type { Grafar } from '@varde/schema/report-graf';
+import { FLETT, type Flett } from '@varde/schema/report-mal';
 import type { DocNode } from '@varde/schema/report-doc';
+import { GrafNode } from './graf-node.js';
 import logo from './logo.png';
 
 export const FARGAR = [
@@ -183,18 +186,22 @@ const Lenkje = Mark.create({
 });
 
 /** What a block is about. It is never copied by a new line: what comes after a block is somebody's own. */
-const Nokkel = Extension.create({
+const Nokkel = Extension.create<{ meir: string[] }>({
   name: 'nokkel',
-  addGlobalAttributes: () => [
-    {
-      types: [
-        ...['paragraph', 'heading', 'bulletList', 'orderedList', 'horizontalRule', 'table'],
-        ...['logo', 'tal', 'talboks', 'rad', 'radv', 'radh', 'funn', 'kom', 'boks', 'bilete'],
-        ...['sideskift', 'fot'],
-      ],
-      attributes: { key: { ...data('key'), keepOnSplit: false } },
-    },
-  ],
+  addOptions: () => ({ meir: [] }),
+  addGlobalAttributes() {
+    return [
+      {
+        types: [
+          ...this.options.meir,
+          ...['paragraph', 'heading', 'bulletList', 'orderedList', 'horizontalRule', 'table'],
+          ...['logo', 'tal', 'talboks', 'rad', 'radv', 'radh', 'funn', 'kom', 'boks', 'bilete'],
+          ...['sideskift', 'fot', 'graf', 'kolonnar', 'framside'],
+        ],
+        attributes: { key: { ...data('key'), keepOnSplit: false } },
+      },
+    ];
+  },
 });
 
 /** Drawn columns are shares of the page: a table somebody has pulled wide still fits the paper. */
@@ -220,9 +227,92 @@ const Tabell = Table.extend({
   },
 });
 
+/** One slide. What is said about it to whoever holds the presentation goes along and is never drawn. */
+const Lysbilete = Node.create({
+  name: 'lysbilete',
+  group: 'lysbilete',
+  content: 'block+',
+  isolating: true,
+  defining: true,
+  selectable: false,
+  addAttributes: () => ({
+    oppsett: data('oppsett', 'innhald'),
+    bakgrunn: data('bakgrunn', 'kvit'),
+    tett: {
+      default: null,
+      parseHTML: (el: HTMLElement) => (el.hasAttribute('data-tett') ? true : null),
+      renderHTML: (attrs: { tett?: boolean | null }) => (attrs.tett ? { 'data-tett': '' } : {}),
+    },
+    notat: { default: null, rendered: false },
+  }),
+  parseHTML: () => [{ tag: 'section[data-del="lysbilete"]', contentElement: '.ls-flate' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'section',
+    mergeAttributes({ 'data-del': 'lysbilete', class: 'ls' }, HTMLAttributes),
+    ['div', { class: 'ls-flate' }, 0],
+  ],
+});
+
+export const FLETT_NAMN: Record<Flett, readonly [name: string, about: string]> = {
+  hovud: ['Logo og tittel', 'Logoen, tittelen på rapporten og månaden.'],
+  samandrag: ['Samandrag', 'Det viktigaste i nokre setningar.'],
+  tal: ['Nøkkeltal', 'Samla vurdering, svar og tal på funn.'],
+  endring: ['Sidan førre rapport', 'Kva som er retta, og kva som står att.'],
+  tiltak: ['Prioriterte tiltak', 'Det vi tilrår, sortert etter når.'],
+  funn: ['Funn og kommentarar', 'Dei alvorlegaste først.'],
+  bra: ['Dette fungerer bra', 'Det som er i orden.'],
+  uvisst: ['Ikkje kontrollert', 'Det som står att å sjekke.'],
+  vidare: ['Vegen vidare', 'Neste steg og kontakt.'],
+  grunnlag: ['Grunnlaget for rapporten', 'Kva rapporten byggjer på.'],
+  fot: ['Botnlinja', 'Siste linja i rapporten.'],
+};
+/** A place in a template: what stands here comes from the client's report. */
+const FlettNode = Node.create({
+  name: 'flett',
+  group: 'block',
+  atom: true,
+  addAttributes: () => ({ kva: data('kva', 'samandrag'), maks: data('maks', null, true) }),
+  parseHTML: () => [{ tag: 'div[data-del="flett"]' }],
+  renderHTML: ({ node, HTMLAttributes }) => {
+    const { kva, maks } = node.attrs as { kva: Flett; maks: number | null };
+    const [name, about] = FLETT_NAMN[FLETT.includes(kva) ? kva : 'samandrag'];
+    return [
+      'div',
+      mergeAttributes({ 'data-del': 'flett', class: 'd-flett' }, HTMLAttributes),
+      ['b', {}, name],
+      ['span', {}, maks ? `${about} Høgst ${maks}.` : about],
+    ];
+  },
+});
+
 const FIGUR = '(paragraph | bulletList | orderedList)+';
-export const utvidingar = (client: string): AnyExtension[] => [
+const SPALTE = `(heading | ${FLYT.slice(1, -1)} | graf | boks | tal | rad | funn`;
+export type Ark = 'rapport' | 'presentasjon';
+/** `mal`: a template, with places among the blocks, and the numbers its charts are shown with. */
+export const utvidingar = (
+  client: string,
+  ark: Ark = 'rapport',
+  mal: Grafar | null = null,
+): AnyExtension[] => [
+  ...(ark === 'presentasjon'
+    ? [Node.create({ name: 'doc', topNode: true, content: 'lysbilete+' }), Lysbilete]
+    : []),
+  ...(mal ? [FlettNode] : []),
+  GrafNode.configure({ eksempel: mal }),
+  block('kolonnar', { content: 'kolonne{2,3}', css: 'd-kolonnar' }),
+  block('kolonne', {
+    content: `${SPALTE}${mal ? ' | flett' : ''})+`,
+    css: 'd-kolonne',
+    group: '',
+    inside: true,
+  }),
+  block('framside', {
+    content: '(heading | paragraph)+',
+    css: 'd-framside',
+    attrs: { bakgrunn: data('bakgrunn', 'fjord') },
+  }),
   StarterKit.configure({
+    ...(ark === 'presentasjon' ? { document: false } : {}),
     blockquote: false,
     code: false,
     codeBlock: false,
@@ -263,7 +353,7 @@ export const utvidingar = (client: string): AnyExtension[] => [
   farga('farge', 'span'),
   farga('marker', 'mark'),
   Lenkje,
-  Nokkel,
+  Nokkel.configure({ meir: ark === 'presentasjon' ? ['lysbilete'] : [] }),
 ];
 
 /** What the editor gives: a document in the shape the server keeps. */

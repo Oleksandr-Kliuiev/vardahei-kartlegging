@@ -5,9 +5,11 @@
 // the Master_Analyse export) compare with the first ordinary round, while «Før og etter» of the
 // seminar still compares with the post_seminar round.
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PREVIOUS_TYPES } from '../../src/modules/dashboard/dashboard-context.js';
 import { MetricsService } from '../../src/modules/metrics/metrics.service.js';
+import { RoundInsight } from '../../src/modules/reports/round-insight.js';
 import {
   answer,
   cleanupRounds,
@@ -122,5 +124,22 @@ describe('the previous round is ordinary or imported (decision 16.10)', () => {
     expect(v.rounds.before.id).toBe(first);
     // F12 options ja, delvis, nei, usikker: all three said «nei» after the seminar.
     expect(v.questions.find((q) => q.id === 'F12')?.after?.shares).toEqual([0, 0, 1, 0]);
+  });
+});
+
+describe('the line over time of a client (2.45)', () => {
+  const trend = (round: string, of = client) => t.app.get(RoundInsight).trend(round, of);
+  it('has the ordinary rounds of the survey only, oldest first, with the numbers the report compares', async () => {
+    const points = await trend(next);
+    expect(points.map((p) => p.name.replace(`${t.mark} `, ''))).toEqual(['forste', 'neste']);
+    const report = await t.app.get(RoundInsight).block(next, client);
+    const block = report.status === 'ok' ? report.block : null;
+    expect(points.map((p) => p.mean)).toEqual([block!.change!.before, block!.change!.now]);
+    expect(points[1]!.critical).toBe(block!.zone.critical);
+    // From an earlier round, nothing later is seen.
+    expect((await trend(first)).map((p) => p.mean)).toEqual([points[0]!.mean]);
+  });
+  it('is nothing for a client that was not in the round', async () => {
+    expect(await trend(next, { id: randomUUID(), slug: 'ingen' })).toEqual([]);
   });
 });

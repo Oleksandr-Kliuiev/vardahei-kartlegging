@@ -54,6 +54,9 @@ const NAMN: Record<string, string> = {
   boks: 'boksen',
   tal: 'talboksane',
   bilete: 'biletet',
+  graf: 'grafen',
+  kolonnar: 'kolonnane',
+  framside: 'framsida',
   horizontalRule: 'streken',
   sideskift: 'sideskiftet',
   logo: 'logoen',
@@ -129,7 +132,7 @@ export function slettHeile(state: EditorState): Transaction | null {
   const { from, to, empty } = state.selection;
   const hit: [number, string][] = [];
   state.doc.forEach((n, pos) => {
-    if (!['funn', 'rad', 'boks', 'tal'].includes(n.type.name)) return;
+    if (!['funn', 'rad', 'boks', 'tal', 'kolonnar', 'framside'].includes(n.type.name)) return;
     let [a, z] = [-1, -1];
     n.descendants((c, at) => {
       if (!c.isText) return;

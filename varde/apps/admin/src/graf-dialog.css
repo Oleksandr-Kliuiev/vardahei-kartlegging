@@ -1,0 +1,65 @@
+/* The window where a chart is made (2.45): what it shows to the left, the chart itself to the right. */
+.gd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.gd-val, .gd-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.gd-kjelder { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.gd-kjelder label { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--r-md); cursor: pointer; }
+.gd-kjelder label:hover:not(.utan) { background: var(--surface-hover); }
+.gd-kjelder label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.gd-kjelder label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.gd-kjelder input { width: 18px; height: 18px; margin: 2px 0 0; }
+.gd-kjelder b { display: block; font-size: 14px; font-weight: 650; color: var(--ink-strong); }
+.gd-kjelder small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.gd-kjelder .utan { cursor: default; }
+.gd-kjelder .utan b { color: var(--ink-muted); font-weight: 600; }
+
+.gd-former { display: flex; flex-wrap: wrap; gap: 6px; }
+.gd-former button { display: grid; place-items: center; width: 44px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); cursor: pointer; }
+.gd-former button:hover { background: var(--surface-hover); }
+.gd-former button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft-2); color: var(--accent-text); }
+/* Paper, whatever the theme: the chart is seen as it is printed. */
+.gd-vis { display: grid; align-items: center; min-height: 260px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+.gd-vis .graf svg.graf-brei { display: none; }
+.gd-vis .graf svg.graf-smal { display: block; }
+.gd-vis > .under { margin: 0; text-align: center; color: #5f6266; }
+.gd-felt { display: flex; flex-wrap: wrap; gap: 12px; }
+.gd-felt > label, .gd-ein { display: grid; gap: 4px; flex: 1 1 100%; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.gd-felt > .gd-kort { flex: 1 1 90px; }
+.gd-felt > .gd-ein { flex: 0 0 auto; }
+.gd-felt :is(input, select) { width: 100%; min-width: 0; font-weight: 400; }
+
+.gd-ark { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.gd-rull { max-height: 380px; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.gd-rull table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; }
+.gd-rull thead th:first-child { width: 36%; }
+.gd-rull[data-serier='4'] table { min-width: 560px; } .gd-rull[data-serier='5'] table { min-width: 660px; } .gd-rull[data-serier='6'] table { min-width: 760px; }
+.gd-rull { --rute: color-mix(in oklab, var(--line-strong) 92%, var(--surface)); }
+.gd-rull :is(th, td) { padding: 0; border-bottom: 1px solid var(--rute); border-right: 1px solid var(--rute); text-align: left; }
+.gd-rull tr > :last-child { width: 38px; border-right: 0; }
+.gd-rull tbody tr:last-child > * { border-bottom: 0; }
+.gd-rull thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.gd-rull thead th:first-child { padding-inline: 10px; }
+.gd-serie, .gd-celle { display: flex; align-items: center; }
+.gd-rull input { flex: 1; width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 0; background: none; font-size: 14px; box-shadow: none; }
+.gd-rull input:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.gd-rull input[aria-invalid='true'] { background: var(--danger-bg); color: var(--danger-fg); }
+.gd-rull thead input { font-weight: 600; }
+.gd-rull .gd-tal { text-align: right; font-variant-numeric: tabular-nums; }
+.gd-rull .ikonknapp { flex: none; width: 34px; height: 34px; min-height: 0; color: var(--ink-muted); }
+.gd-meir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gd-meir .under { font-size: 13px; }
+
+.gd-farge { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-left: 4px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.gd-farge:hover, .gd-farge[aria-expanded='true'] { background: var(--surface-hover); border-color: var(--line); }
+.gd-ein .gd-farge { width: 44px; height: var(--hogd); margin: 0; border-color: var(--line-strong); }
+.gd-prikk { display: block; width: 16px; height: 16px; border-radius: 5px; }
+.gd-prikk.g-blaa { background: #1a72a0; } .gd-prikk.g-oransje { background: #db6b25; } .gd-prikk.g-gron { background: #2a9d78; } .gd-prikk.g-lyng { background: #7b5a9f; }
+.gd-prikk.g-gul { background: #e2ad12; } .gd-prikk.g-raud { background: #b8322c; } .gd-prikk.g-graa { background: #a3a9ae; }
+.gd-palett { display: flex; gap: 2px; padding: 2px; }
+.gd-palett button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.gd-palett button:hover { background: var(--surface-hover); }
+.gd-palett button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+
+@media (max-width: 860px) { .gd { grid-template-columns: minmax(0, 1fr); } }
+/* On a phone the names of the series keep their room, and the sheet is pulled sideways. */
+@media (max-width: 640px) { .gd-rull[data-serier='2'] table { min-width: 440px; } .gd-rull[data-serier='3'] table { min-width: 560px; } .gd-rull[data-serier='4'] table { min-width: 680px; } .gd-rull[data-serier='5'] table { min-width: 800px; } .gd-rull[data-serier='6'] table { min-width: 920px; } }
+@media (max-width: 640px), (pointer: coarse) { .gd-rull input, .gd-felt :is(input, select) { min-height: 44px; font-size: 16px; } .gd-former button { height: 44px; } .gd-palett button, .gd-rull .ikonknapp { width: 44px; height: 44px; } .gd-rull tr > :last-child { width: 46px; } }

@@ -1,0 +1,53 @@
+/* Templates (2.46): the window where one is chosen, and small pictures of documents. */
+.mv { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+.mv-liste { display: grid; gap: 16px; }
+.mv-gruppe { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.mv-gruppe legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+.mv-gruppe label { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 10px; padding: 9px 10px; border: 1px solid transparent; border-radius: var(--r-md); cursor: pointer; }
+.mv-gruppe label:hover { background: var(--surface-hover); }
+.mv-gruppe label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.mv-gruppe label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mv-gruppe input { width: 18px; height: 18px; margin: 2px 0 0; }
+.mv-gruppe b { display: block; font-size: 14.5px; font-weight: 650; color: var(--ink-strong); overflow-wrap: anywhere; }
+.mv-gruppe small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-muted); }
+.mv-vis { display: grid; gap: 10px; min-width: 0; }
+.mv-vis > .under { margin: 0; font-size: 13.5px; }
+.mv-flate { height: min(560px, 62vh); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunken); }
+.mv-flate:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* A sheet is set for 794 px of width; the page scales it to its place (mal-bilete.tsx). */
+.ark-lite { width: 100%; overflow: hidden; }
+.ark-lite > .kr-ark > .d-framside:first-child { margin: -56px -60px 32px; padding-inline: 60px; }
+.ark-lite > .kr-ark > .d-framside::before { left: 60px; }
+.ark-lite > .kr-ark { width: 794px; min-height: 0; padding: 56px 60px; border-radius: 0; }
+.ls-alle { display: grid; gap: 14px; }
+.ls-alle > .ls, .ls-ein > .ls { box-shadow: var(--shadow-2); }
+
+.ml-felt { display: grid; gap: 6px; }
+.ml-felt > label { font-size: 13.5px; font-weight: 650; color: var(--ink-strong); }
+.ml-felt > input { width: 100%; }
+.ml-tekst { display: grid; gap: 8px; font-size: 13.5px; }
+.ml-tekst ul { max-height: 190px; overflow: auto; margin: 0; padding: 10px 14px 10px 28px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); display: grid; gap: 4px; }
+.ml-tekst li { overflow-wrap: anywhere; }
+
+/* The library: a picture over the words of each */
+.mal-nett { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.mal-kort { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1), var(--edge); }
+.mal-bilete { display: block; width: 100%; padding: 14px 14px 0; border: 0; border-bottom: 1px solid var(--line); background: var(--bg-sunken); cursor: pointer; text-align: start; }
+.mal-bilete > * { display: block; overflow: hidden; border-radius: 4px 4px 0 0; }
+.mal-bilete.rapport > * { height: 190px; }
+.mal-bilete.presentasjon { padding-bottom: 14px; }
+.mal-bilete.presentasjon > * { border-radius: 4px; }
+.mal-bilete:hover { background: var(--surface-hover); }
+.mal-bilete:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mal-om { display: grid; align-content: start; gap: 4px; padding: 14px 16px 6px; }
+.mal-om h3 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.mal-om p { margin: 0; font-size: 13.5px; color: var(--ink-muted); }
+.mal-gjer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px 14px; }
+.mal-gjer .ikonknapp { margin-left: auto; }
+.mal-del { margin: 0 0 12px; font-size: 18px; }
+
+@media (max-width: 860px) {
+  .mv { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .mv-flate { height: 300px; padding: 10px; }
+}

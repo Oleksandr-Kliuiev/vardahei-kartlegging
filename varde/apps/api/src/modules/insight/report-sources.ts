@@ -195,7 +195,11 @@ export class ReportSources {
       (stands ??= this.rounds
         .latestOfEach(client)
         .then((all) => assessment(all) ?? all[0] ?? null));
-    return { block, resolve, assessed, sprak };
+    const trend = async () => {
+      const now = await assessed();
+      return now ? this.rounds.trend(now.id, client) : [];
+    };
+    return { block, resolve, assessed, sprak, trend };
   }
 
   /** A finding the client may be told about: of this client, in a review that is done (2.30). A review that

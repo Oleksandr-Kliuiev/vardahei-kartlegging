@@ -334,7 +334,7 @@ function Shell({ name }: { name: string | null }) {
 /** What a page is a view of: a client, the library, the settings. */
 const homeOf = (path: string) =>
   /^\/admin\/clients\/[0-9a-f-]{36}/i.exec(path)?.[0] ??
-  (/^\/admin\/surveys(\/(guidar|sjekklister|funn|papirkorg))?$/.test(path)
+  (/^\/admin\/surveys(\/(guidar|sjekklister|funn|malar|papirkorg))?$/.test(path)
     ? '/admin/surveys'
     : path.startsWith('/admin/settings')
       ? '/admin/settings'

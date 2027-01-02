@@ -3,6 +3,7 @@
 // theirs from then on, and the rest goes on following the sources. That is a merge of three: what the server wrote
 // last (`base`), what stands here (`mine`) and what the server would write now (`theirs`), block by block, by the
 // block's key. The server and the editor use the same merge, so this file has no dependencies.
+import { grafTekst } from './report-graf.js';
 
 export interface DocMark {
   type: string;
@@ -48,6 +49,7 @@ export function plain(n: DocNode | undefined): string {
   if (!n) return '';
   if (n.type === 'text') return n.text ?? '';
   if (n.type === 'hardBreak') return '\n';
+  if (n.type === 'graf') return grafTekst(n.attrs);
   const inside = n.content ?? [];
   if (inside.length && inside.every((c) => c.type === 'text' || c.type === 'hardBreak'))
     return inside.map(plain).join('');

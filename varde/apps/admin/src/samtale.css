@@ -274,6 +274,9 @@ h3.sm-label { margin-bottom: 6px; }
 /* The start dialog (concept): in the middle of the screen over a veil; also «Endre» of a conversation. */
 .sm-dlg-slor { scroll-padding-bottom: 96px; position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; display: grid; place-items: start center; padding: max(48px, 10vh) 16px 24px; background: color-mix(in oklab, var(--graa-950) 42%, transparent); }
 .sm-dlg { --dlg: clamp(16px, 3vw, 28px); width: min(540px, 100%); padding: var(--dlg); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-3); animation: skaler-inn var(--t-base) var(--ease-inn); }
+.sm-dlg.brei { width: min(1040px, 100%); }
+/* A notice from before stands clear of the buttons of a wide window. */
+@media (min-width: 861px) { body:has(.sm-dlg.brei) .toasts { right: auto; left: 16px; } }
 .sm-dlg:focus-visible { outline: none; }
 .sm-dlg form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .sm-dlg h2 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }

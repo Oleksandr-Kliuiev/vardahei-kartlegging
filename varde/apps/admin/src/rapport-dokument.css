@@ -91,6 +91,26 @@
 .d-bilete figcaption { margin-top: 4px; font-size: 12px; color: var(--ark-svak); }
 .kr-ark > .d-bilete { margin-top: 12px; }
 
+/* Columns side by side, and a chart among the text (2.45) */
+.d-kolonnar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+.kr-ark > :is(.d-kolonnar, .graf) { margin-top: 18px; }
+.kr-ark > :is(h3, h4) + :is(.d-kolonnar, .graf) { margin-top: 10px; }
+.kr-ark .d-kolonne > * + * { margin-top: 8px; }
+
+/* The front page (2.46): on paper a page of its own, on the screen as much of one as is comfortable */
+.d-framside { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 560px; margin: -40px -44px 32px; padding: 64px 52px 60px; border-radius: 6px 6px 0 0; overflow: hidden; background: #fff; }
+/* As the first block it lies to the edges of the sheet, whatever room the editor has made in the margin. */
+.kr-ark > .d-framside:first-child { margin: -40px -44px 32px; }
+.d-framside::before { content: ''; position: absolute; left: 52px; top: 52px; width: 150px; height: 30px; background: url('./logo.png') 0 50% / contain no-repeat; }
+.kr-ark .d-framside h2 { font-size: 44px; line-height: 1.06; max-width: 88%; text-wrap: balance; }
+.kr-ark .d-framside :is(p, h3, h4) { margin-top: 12px; }
+.kr-ark .d-framside .d-stor { font-size: 21px; font-weight: 500; }
+.d-framside:is([data-bakgrunn='fjord'], [data-bakgrunn='blaa']) { color: #d8e7f0; background: linear-gradient(160deg, #0d2c40, #1b5675); }
+.kr-ark .d-framside:is([data-bakgrunn='fjord'], [data-bakgrunn='blaa']) :is(h2, h3, h4, b, strong) { color: #fff; }
+.d-framside:is([data-bakgrunn='fjord'], [data-bakgrunn='blaa'])::before { filter: brightness(0) invert(1); }
+.d-framside[data-bakgrunn='fjord'] { background: linear-gradient(0deg, rgb(8 34 49 / .96) 4%, rgb(8 34 49 / .74) 34%, rgb(8 34 49 / .1) 66%, rgb(8 34 49 / .42)), url('./fjord-lysbilete.svg') 62% 50% / cover; }
+.d-framside[data-bakgrunn='kvit'] { border-bottom: 3px solid var(--ark-blaa); }
+
 .d-farge[data-farge='graa'] { color: #5f6266; } .d-farge[data-farge='blaa'] { color: #1b6284; } .d-farge[data-farge='gron'] { color: #17683f; }
 .d-farge[data-farge='gul'] { color: #7a4d08; } .d-farge[data-farge='oransje'] { color: #9a430d; } .d-farge[data-farge='raud'] { color: #a3262a; } .d-farge[data-farge='lyng'] { color: #624581; }
 .d-marker { padding-inline: 2px; border-radius: 3px; color: inherit; background: #fdeeb0; }
@@ -107,7 +127,11 @@
 
 @media screen and (max-width: 640px) {
   .kr-ark { padding: 24px 18px; min-height: 0; }
-  .a-boksar { grid-auto-flow: row; }
+  .a-boksar, .d-kolonnar { grid-auto-flow: row; }
+  .d-framside { min-height: 380px; padding: 48px 24px 32px; }
+  .kr-ark > .d-framside:first-child { margin: -24px -18px 24px; }
+  .d-framside::before { left: 24px; top: 28px; width: 120px; height: 24px; }
+  .kr-ark .d-framside h2 { font-size: 32px; }
   .a-rad { grid-template-columns: minmax(0, 1fr); }
   .a-tabell thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .a-tabell, .a-tabell tbody, .a-tabell tr, .a-tabell td { display: block; }
@@ -119,6 +143,7 @@
 /* Print and PDF: only the sheet, A4, light. */
 .rapport-utskrift { display: none; }
 @page { size: A4; margin: 15mm 16mm 16mm; }
+@page kr-framside { size: A4; margin: 0; @bottom-right { content: none; } }
 @page kr-ark { @bottom-right { content: "Side " counter(page) " av " counter(pages); font-family: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", sans-serif; font-size: 8.5pt; color: #5d6063; } }
 @media print {
   /* A dark theme colours the margins of the paper too. */
@@ -131,7 +156,13 @@
   .rapport-utskrift:empty::before { content: 'Rapporten er ikkje klargjord. Bruk «Lagre som PDF» på sida.'; font: 14px var(--font); color: #242729; }
   .kr-ark { page: kr-ark; }
   .rapport-utskrift .kr-ark { box-shadow: none; padding: 0; min-height: 0; border-radius: 0; }
-  .rapport-utskrift :is(.a-rad, .a-funn, .a-boksar, .d-boks, .d-bilete, tr, li) { break-inside: avoid; }
+  .rapport-utskrift :is(.a-rad, .a-funn, .a-boksar, .d-boks, .d-bilete, .graf, .d-kolonnar, tr, li) { break-inside: avoid; }
+  /* The front page goes to the edge of the paper, without the margins and the page number of the rest. */
+  .rapport-utskrift .d-framside { page: kr-framside; width: 210mm; height: 296.5mm; min-height: 0; padding: 30mm 20mm 24mm; border-radius: 0; break-after: page; break-inside: avoid; }
+  .rapport-utskrift .kr-ark > .d-framside:first-child, .rapport-utskrift .d-framside { margin: 0; }
+  .rapport-utskrift .d-framside::before { left: 20mm; top: 20mm; width: 52mm; height: 10.4mm; }
+  .rapport-utskrift .kr-ark .d-framside h2 { font-size: 42pt; }
+  .rapport-utskrift .kr-ark .d-framside .d-stor { font-size: 17pt; }
   .rapport-utskrift :is(h2, h3, h4, .d-gruppe) { break-after: avoid; }
   /* The foot never stands alone on a page of its own. */
   .rapport-utskrift .a-fot { break-before: avoid; break-inside: avoid; }

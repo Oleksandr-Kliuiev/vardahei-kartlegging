@@ -8,3 +8,18 @@
   .til-kunden-liste .ting:has(> .chip) { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .til-kunden-liste .ting > .chip { grid-column: 3; }
 }
+
+/* The presentations of the client (2.47) */
+.kp { margin-top: 28px; }
+.kp-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.kp-topp h2 { margin: 0; font-size: 18px; }
+.kp > .under { margin: 0; }
+.kp-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 16px; }
+.kp-liste a { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: var(--shadow-1); transition: border-color var(--t-base), box-shadow var(--t-base); }
+.kp-liste a:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
+.kp-liste a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.kp-liste .ls { box-shadow: none; }
+.kp-liste .ls-flate::after { content: none; }
+.kp-om { display: grid; gap: 2px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.kp-om b { font-size: 15px; color: var(--ink-strong); overflow-wrap: anywhere; }
+.kp-om small { font-size: 13px; color: var(--ink-muted); }

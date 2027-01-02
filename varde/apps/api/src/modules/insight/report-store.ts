@@ -14,6 +14,8 @@ import type { SinceView } from './report-since.js';
 import { ReportSince } from './report-since.service.js';
 import { readPoints } from '../plans/tech-checks.js';
 import { osloDay } from '../reports/report-parts.js';
+import type { Grafar } from '@varde/schema/report-graf';
+import { composeCharts } from './report-charts.js';
 
 export type Tx = Prisma.TransactionClient;
 export type Client = { id: string; slug: string; name: string };
@@ -58,6 +60,9 @@ export const ORIGIN = {
 const TECH_DUE: Record<string, Due> = { hog: 'no', middels: 'tre', lag: 'seks' };
 export const sectionsOf = (r: ClientReport) =>
   Object.fromEntries(SECTIONS.map((s) => [s, r[s]])) as Record<Section, boolean>;
+
+/** The report with every part in it, whatever is ticked: what a chart and a template are made from. */
+export const ALL_ON = Object.fromEntries(SECTIONS.map((s) => [s, true])) as Record<Section, true>;
 
 const reviewOf = ({ review: r }: TechSource) => ({
   id: r.id,
@@ -236,6 +241,40 @@ export class ReportStore {
       since,
       next: await this.next(client.id),
     });
+  }
+
+  private readonly drawn = new WeakMap<object, Promise<Grafar>>();
+  /** What the charts of the portal show of this client now (2.45), from the sheet with every part on. Read once per
+   * request and set of rows, and only when somebody has such a chart or asks for one. */
+  charts(
+    client: Client,
+    reader: Reader,
+    report: ClientReport,
+    rows: readonly Row[],
+    resolved: ReadonlyMap<string, Resolved>,
+  ): Promise<Grafar> {
+    const known = this.drawn.get(rows);
+    if (known) return known;
+    const read = (async () => {
+      const [sheet, now, trend, plan] = await Promise.all([
+        this.sheet(client, reader, { ...report, ...ALL_ON }, rows, resolved, new Date()),
+        reader.assessed(),
+        reader.trend(),
+        this.prisma.planAction.groupBy({
+          by: ['status'],
+          where: { client_id: client.id },
+          _count: { _all: true },
+        }),
+      ]);
+      return composeCharts({
+        sheet,
+        themes: now?.themes ?? [],
+        trend,
+        plan: Object.fromEntries(plan.map((p) => [p.status, p._count._all])),
+      });
+    })();
+    this.drawn.set(rows, read);
+    return read;
   }
 
   /** What comes after the report (2.42): whether the measures are followed up in a plan, and the next meeting. No
