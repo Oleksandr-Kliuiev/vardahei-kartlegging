@@ -86,7 +86,8 @@ echo x > "$T/remote/images/varde-api-aaaaaaaaaaaa.tar.gz"
 echo x > "$T/remote/nightly/29990101T000000Z/varde.dump.age"
 
 if run_backup bash "$KIT/backup.sh" nightly; then ok "nightly backup runs"; else bad "nightly backup: $(cat "$T/out")"; fi
-N="$(find "$T/remote/nightly" -name meta.json -path '*/2026*' -o -name meta.json -path '*/20[3-9]*' | grep -v 2999 | head -1 | xargs dirname)"
+# The copy of this run, whatever year it is: neither of the two made above for the rotation.
+N="$(find "$T/remote/nightly" -name meta.json ! -path '*/20200101T*' ! -path '*/29990101T*' | head -1 | xargs dirname)"
 [ -n "$N" ] && [ -f "$N/varde.dump.age" ] && [ -f "$N/canary.age" ] && [ -f "$N/kit.tar.gz" ] && ok "nightly dir has dump, canary, kit, meta" || bad "nightly dir: $(ls -R "$T/remote")"
 [ "$(jq -r '.counts."public.response"' "$N/meta.json")" = 57 ] && ok "meta counts 57 responses" || bad "meta: $(cat "$N/meta.json")"
 [ "$(jq -r '.counts."public.client_document"' "$N/meta.json")" = 1 ] && ok "document counted in snapshot" || bad "document count"
