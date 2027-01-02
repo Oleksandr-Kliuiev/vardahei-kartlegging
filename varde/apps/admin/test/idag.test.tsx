@@ -11,7 +11,9 @@ import type { Progress, Round } from '../src/models.js';
 import { coverage } from '../src/opne-rundar.js';
 import { daysTo } from '../src/overview.js';
 import type { SurveySummary } from '../src/survey-models.js';
-import { button, mount, pending, settle } from './support.js';
+import { button, mount, pending, settle, i2026 } from './support.js';
+
+i2026();
 
 it.each(['contacts', 'archive', 'error'])(
   'shows no false empty queue while waiting for %s',
