@@ -31,7 +31,8 @@ export type Slag =
   | 'tabell'
   | 'boks'
   | 'tal'
-  | 'rad'
+  | 'kolonnar'
+  | 'framside'
   | 'strek'
   | 'sideskift';
 export const SLAG: readonly [Slag, string, IconName, () => Json][] = [
@@ -49,25 +50,35 @@ export const SLAG: readonly [Slag, string, IconName, () => Json][] = [
   ['boks', 'Tekstboks', 'boks', () => ({ type: 'boks', attrs: { farge: 'blaa' }, content: [p()] })],
   ['tal', 'Talboksar', 'tal', () => ({ type: 'tal', content: [boks(), boks()] })],
   [
-    'rad',
+    'kolonnar',
     'To kolonnar',
     'kolonnar',
     () => ({
-      type: 'rad',
+      type: 'kolonnar',
       content: [
-        { type: 'radv', content: [p()] },
-        { type: 'radh', content: [p()] },
+        { type: 'kolonne', content: [p()] },
+        { type: 'kolonne', content: [p()] },
       ],
     }),
   ],
   ['strek', 'Strek', 'strek', () => ({ type: 'horizontalRule' })],
   ['sideskift', 'Sideskift', 'sideskift', () => ({ type: 'sideskift' })],
+  [
+    'framside',
+    'Framside',
+    'framside',
+    () => ({
+      type: 'framside',
+      attrs: { bakgrunn: 'fjord' },
+      content: [{ type: 'heading', attrs: { level: 1 } }, p('stor')],
+    }),
+  ],
 ];
 
-/** After block `index`; without one, after the block the cursor is in. */
+/** After block `index`; without one, after the block the cursor is in. A front page is always the first one. */
 export function setInnSlag(editor: Editor, slag: Slag, index?: number) {
   const make = SLAG.find(([k]) => k === slag)![3];
-  put(editor, editor.schema.nodeFromJSON(make()), index);
+  put(editor, editor.schema.nodeFromJSON(make()), slag === 'framside' ? -1 : index);
 }
 export function put(editor: Editor, node: Node, index?: number) {
   const at = index ?? blokkNo(editor.state)?.last ?? editor.state.doc.childCount;

@@ -27,6 +27,16 @@
       "source": "./src/report-doc.ts",
       "default": "./dist/report-doc.js"
     },
+    "./report-graf": {
+      "types": "./src/report-graf.ts",
+      "source": "./src/report-graf.ts",
+      "default": "./dist/report-graf.js"
+    },
+    "./report-mal": {
+      "types": "./src/report-mal.ts",
+      "source": "./src/report-mal.ts",
+      "default": "./dist/report-mal.js"
+    },
     "./metrics/populations": {
       "types": "./src/metrics/populations.ts",
       "source": "./src/metrics/populations.ts",

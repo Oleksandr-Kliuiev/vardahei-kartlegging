@@ -187,6 +187,21 @@ export class RoundInsight {
     return { status: 'ok', block: await this.compose(r, client, side) };
   }
 
+  /** How the client stood in this round and in the comparable ones before it, oldest first (2.45). */
+  async trend(roundId: string, client: Client) {
+    const r = await this.prisma.round.findFirst({
+      where: {
+        id: roundId,
+        status: { in: CLOSED },
+        round_clients: { some: { client_id: client.id } },
+      },
+      include: { template_version: { include: { template: true } } },
+    });
+    if (!r?.template_version) return [];
+    const { content, template } = r.template_version;
+    return this.reports.trend(r, template.key, client, content as unknown as TemplateContent);
+  }
+
   /** The round a saved finding belongs to, when it is this client's; its numbers stay where they are. */
   async roundOfFinding(client: string, finding: string): Promise<string | null> {
     const row = await this.prisma.finding.findUnique({

@@ -18,6 +18,7 @@ import { ErrorMessage } from './queries.js';
 import { type Dokument, useDok } from './rapport-dok-lagring.js';
 import { bileteKlare, RapportDokument } from './rapport-dokument.js';
 import { Historikk } from './rapport-historikk.js';
+import { RapportMal } from './rapport-mal.js';
 import { RapportInnhald, uteAv } from './rapport-innhald.js';
 import { Klar } from './rapport-klar.js';
 import { Lagra } from './rapport-mengd.js';
@@ -86,7 +87,10 @@ export function KundeRapport({
   // The report and «Funn» (the tab's count, what is in it) read the same rows.
   const refresh = () => queries.invalidateQueries({ queryKey: innsiktKey(client) });
   store.onSaved = () => void refresh();
-  dok.onSaved = () => void refresh();
+  dok.onSaved = () => {
+    byter.current = false;
+    void refresh();
+  };
   // Deleted on the sheet, a finding goes with its measure: said, for on a phone nothing else shows it.
   /** One notice with a way back at a time. «Angre» is of the last step: it goes as soon as somebody writes on. */
   const notice = useRef<{ away: () => void; undo: boolean; items: readonly string[] } | null>(null);
@@ -105,7 +109,10 @@ export function KundeRapport({
     notice.current = null;
   };
   dok.onTaken = (ids) => gone(data?.items.filter((i) => ids.includes(i.id)) ?? []);
+  /** A template puts the parts in and out by itself: it says so once, and not part by part. */
+  const byter = useRef(false);
   dok.onParts = (parts) => {
+    if (byter.current) return;
     const names = SECTIONS.filter(([s]) => parts.includes(s)).map(([, name]) => `«${name}»`);
     const text =
       names.length > 2 ? `${names.length} delar er tekne` : `${names.join(' og ')} er teken`;
@@ -284,14 +291,9 @@ export function KundeRapport({
       show(made.item, true);
     }).finally(() => setMaking(false));
   };
+  const undo = () => void editor.current?.chain().focus().undo().run();
   /** What was written goes, and is a step away: nobody has to be asked first. */
-  const original = () =>
-    tell(
-      'Den opphavlege teksten er henta.',
-      'Angre',
-      () => void editor.current?.chain().focus().undo().run(),
-      { undo: true },
-    );
+  const original = () => tell('Den opphavlege teksten er henta.', 'Angre', undo, { undo: true });
   /** A suggestion where nothing is written; else the finding as Varde writes it. */
   const draft = (id: string) => {
     setWriting((s) => new Set(s).add(id));
@@ -446,6 +448,18 @@ export function KundeRapport({
             onPunkt={own}
             onReset={reset}
             onError={toast}
+            mal={
+              <RapportMal
+                client={client}
+                name={data.client.name}
+                editor={editor}
+                before={flush}
+                onUsed={(name) => {
+                  byter.current = true;
+                  tell(`Rapporten følgjer malen «${name}».`, 'Angre', undo, { undo: true });
+                }}
+              />
+            }
           >
             {/* Read out only when something is wrong: a save follows every pause in the writing. */}
             <div role="status" className="ark-feil">

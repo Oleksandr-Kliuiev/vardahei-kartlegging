@@ -18,7 +18,8 @@ import { Handtak } from './rapport-handtak.js';
 import type { SaveState } from './rapport-lagring.js';
 import { lapp } from './rapport-lapp.js';
 import type { ArkVal } from './rapport-mengd.js';
-import { setInnBilete, setInnSlag } from './rapport-sett-inn.js';
+import { useGrafRute } from './graf-rute.js';
+import { put, setInnBilete, setInnSlag } from './rapport-sett-inn.js';
 import { json, utvidingar } from './rapport-skjema.js';
 import { type SettInn, Verktoy } from './rapport-verktoy.js';
 
@@ -84,6 +85,7 @@ export function Redaktor({
   onPunkt,
   onReset,
   onError,
+  mal,
   children,
 }: {
   client: string;
@@ -101,6 +103,8 @@ export function Redaktor({
   onPunkt: () => void;
   onReset: (keys: string[]) => void;
   onError: (message: string) => void;
+  /** The button of the templates, among the tools. */
+  mal?: ReactNode;
   /** Between the tools and the sheet: when the text is not saved. */
   children?: ReactNode;
 }) {
@@ -112,12 +116,19 @@ export function Redaktor({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [broken, setBroken] = useState(false);
   const failed = useRef(onError);
+  const graf = useGrafRute({
+    editor,
+    client,
+    onPut: (node, index) => editor && put(editor, node, index),
+  });
+  const endre = useRef(graf.endre);
   const stood = useRef(onItem);
   const wrote = useRef(onEdit);
   useLayoutEffect(() => {
     failed.current = onError;
     stood.current = onItem;
     wrote.current = onEdit;
+    endre.current = graf.endre;
   });
   useEffect(() => {
     const add = (made: Editor, f: File) =>
@@ -157,6 +168,12 @@ export function Redaktor({
               else if (bottom > under) window.scrollBy(0, bottom - under);
             });
           return false;
+        },
+        // The first press has chosen it.
+        handleDoubleClickOn: (_, __, node) => {
+          if (node.type.name !== 'graf') return false;
+          requestAnimationFrame(() => endre.current());
+          return true;
         },
         handlePaste: (_, e) => {
           const f = picture(e.clipboardData?.files);
@@ -222,6 +239,8 @@ export function Redaktor({
       where.current = index;
       file.current?.click();
     },
+    onGraf: () => graf.ny(index),
+    onEndreGraf: graf.endre,
     onPunkt,
   });
   const own = store.facts?.own ?? [];
@@ -233,9 +252,18 @@ export function Redaktor({
         </p>
       )}
       {editor && (
-        <Verktoy editor={editor} own={own} onReset={onReset} val={val} state={state} {...inn()} />
+        <Verktoy
+          editor={editor}
+          own={own}
+          onReset={onReset}
+          val={val}
+          state={state}
+          mal={mal}
+          {...inn()}
+        />
       )}
       {children}
+      {graf.rute}
       <div className="ark-plass" ref={plass}>
         <div ref={host} />
         {editor && (

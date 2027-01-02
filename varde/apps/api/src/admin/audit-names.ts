@@ -5,7 +5,13 @@ import { conversationNames } from '../modules/interviews/interview-names.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { versionFacts, withTitle } from '../modules/surveys/version-facts.js';
 
-const KINDS = ['seminar', 'template_version', 'survey_template', 'check_list'] as const;
+const KINDS = [
+  'seminar',
+  'template_version',
+  'survey_template',
+  'check_list',
+  'report_template',
+] as const;
 type Kind = (typeof KINDS)[number];
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -67,6 +73,13 @@ export async function targetNames(
         select: { id: true, name: true },
       });
       for (const r of rows) put('check_list', r.id, r.name);
+    },
+    report_template: async () => {
+      const rows = await prisma.reportTemplate.findMany({
+        where: of('report_template'),
+        select: { id: true, name: true },
+      });
+      for (const r of rows) put('report_template', r.id, r.name);
     },
   };
   const [talks] = await Promise.all([

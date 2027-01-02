@@ -13,7 +13,9 @@ import {
 import { KundePage } from '../src/kunde-page.js';
 import { type FindingFollowUp, statusBody } from '../src/oppfolging.js';
 import { moved } from '../src/routes.js';
-import { button, mount, pending, settle } from './support.js';
+import { button, mount, pending, settle, i2026 } from './support.js';
+
+i2026();
 
 const C = '11111111-1111-4111-8111-111111111111';
 const R = '22222222-2222-4222-8222-222222222222';

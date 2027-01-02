@@ -157,6 +157,7 @@ model Client {
   highlights        ClientHighlight[]
   documents         ClientDocument[]
   report            ClientReport?
+  decks             ClientDeck[]
   tech_reviews      TechReview[]
   plan              ClientPlan?
   plan_actions      PlanAction[]
@@ -848,6 +849,43 @@ model ClientReportImage {
 
   @@index([report_id])
   @@map("client_report_image")
+}
+
+/// A presentation for a client (2.47, data class `innsikt`): slides somebody edits, as JSON of the editor
+/// (report-deck.service.ts). The numbers on it stay as they were until somebody fetches new ones. Its pictures are those
+/// of the client's report.
+model ClientDeck {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id  String   @db.Uuid
+  client     Client   @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  title      String
+  doc        Json
+  rev        Int      @default(0)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String
+
+  @@index([client_id])
+  @@map("client_deck")
+}
+
+/// A template in the library (2.46): a report or a presentation with places in it instead of a client
+/// (packages/schema/src/report-mal.ts). Those that come with Varde are in the code (report-templates.ts), not here.
+/// `kind` ∈ {rapport, presentasjon} (CHECK).
+model ReportTemplate {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       String
+  name       String
+  about      String   @default("")
+  doc        Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String
+
+  @@unique([kind, name])
+  @@map("report_template")
 }
 
 /// A version saved as PDF. Version zero is a pre-history export without a fingerprint. `sheet` is what the client

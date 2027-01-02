@@ -44,8 +44,8 @@ export async function dropFindings<T>(
   return out;
 }
 
-/** A picture that is taken out can be had again with «Angre» for a week; then it goes. One that a version, or the
- * report before this one, shows stays with it. */
+/** A picture that is taken out can be had again with «Angre» for a week; then it goes. One that a version, the
+ * report before this one or a presentation of the client shows stays with it. */
 export async function tidyImages(tx: Raw, report: string) {
   await tx.$queryRaw`
     WITH shown AS (
@@ -55,6 +55,9 @@ export async function tidyImages(tx: Raw, report: string) {
       ) OR EXISTS (
         SELECT 1 FROM client_report_export e WHERE e.report_id = i.report_id
           AND e.sheet::text LIKE '%' || i.id || '%'
+      ) OR EXISTS (
+        SELECT 1 FROM client_deck d JOIN client_report r ON r.client_id = d.client_id
+        WHERE r.id = i.report_id AND d.doc::text LIKE '%' || i.id || '%'
       ) AS used
       FROM client_report_image i WHERE i.report_id = ${report}::uuid
     )

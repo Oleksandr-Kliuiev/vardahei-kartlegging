@@ -7,7 +7,9 @@ import { KundeTiltaksplan } from '../src/kunde-tiltaksplan.js';
 import { KvaKjem } from '../src/kva-kjem.js';
 import { PlanArk } from '../src/tiltaksplan-ark.js';
 import type { Plan, PlanAction, PlanOverview, PlanSheet } from '../src/tiltak-models.js';
-import { button, mount, pending, settle } from './support.js';
+import { button, mount, pending, settle, i2026 } from './support.js';
+
+i2026();
 
 const counts = { hog: 1, middels: 1, lag: 0 };
 const progress = {

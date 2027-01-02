@@ -39,6 +39,7 @@ const VIEWS: Hit[] = [
   place('Oversikt over samtalar', 'Rundar', '/admin/samtalar/oversikt', 'graf'),
   place('Samtaleguidar', 'Skjema og lister', '/admin/surveys/guidar', 'prat'),
   place('Sjekklister', 'Skjema og lister', '/admin/surveys/sjekklister', 'teknisk'),
+  place('Rapportmalar', 'Skjema og lister', '/admin/surveys/malar', 'mal'),
   place(
     'Funn og tiltak',
     'Skjema og lister',

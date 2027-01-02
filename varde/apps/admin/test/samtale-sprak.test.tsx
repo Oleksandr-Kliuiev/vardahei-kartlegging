@@ -9,7 +9,9 @@ import { OppsummeringPage } from '../src/samtale-oppsummering.js';
 import { OversiktPage } from '../src/samtale-oversikt.js';
 import { SamtaleRundePage } from '../src/samtale-runde-page.js';
 import { ratingWord, talText } from '../src/samtale-tal.js';
-import { button, mount, settle } from './support.js';
+import { button, mount, settle, i2026 } from './support.js';
+
+i2026();
 
 const res = (body: unknown) => new Response(JSON.stringify(body));
 /** The server: the portal's words and the person's choice, a PUT of a new choice, and fixed reads. */

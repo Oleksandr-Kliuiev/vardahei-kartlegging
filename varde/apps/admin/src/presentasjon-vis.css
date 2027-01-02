@@ -1,0 +1,30 @@
+/* The presentation on the whole screen (2.47). */
+.vising { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #06141d; outline: none; }
+.vising.still { cursor: none; }
+.vising-flate { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; cursor: inherit; }
+.vising-flate > .ls { position: absolute; inset: 0; opacity: 0; transition: opacity var(--t-move) var(--ease-sti); }
+.vising-flate > .ls.framme { opacity: 1; z-index: 1; }
+.vising.med-notat .vising-flate { width: min(100vw, calc((100vh - 150px) * 16 / 9)); align-self: start; }
+.vising-notat { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; margin: 0; padding: 20px max(28px, 8vw) 20px; overflow: auto; background: #0b2230; color: #e3eef5; font-size: 19px; line-height: 1.5; white-space: pre-line; }
+.vising-rad { position: absolute; z-index: 2; left: 50%; bottom: 20px; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: var(--r-full); background: rgb(6 20 29 / .84); color: #e3eef5; transform: translateX(-50%); transition: opacity var(--t-base); }
+.vising.med-notat .vising-rad { bottom: 166px; }
+.vising-rad span { min-width: 74px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.vising-rad button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.vising-rad button:hover:enabled, .vising-rad button[aria-pressed='true'] { background: rgb(255 255 255 / .16); }
+.vising-rad button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.vising-rad button:disabled { opacity: .35; cursor: default; }
+.vising.still .vising-rad:not(:focus-within) { opacity: 0; }
+
+/* A chart grows as its slide comes: bars from their line, a line from its start, a ring round. */
+@media (prefers-reduced-motion: no-preference) {
+  .framme .g-bort { animation: graf-bort calc(700ms * var(--motion-scale)) var(--ease-inn) backwards; transform-origin: left center; transform-box: fill-box; }
+  .framme .g-opp { animation: graf-opp calc(700ms * var(--motion-scale)) var(--ease-inn) backwards; transform-origin: center bottom; transform-box: fill-box; }
+  .framme .g-line { stroke-dasharray: 1; animation: graf-line calc(1100ms * var(--motion-scale)) var(--ease-sti) backwards; }
+  .framme :is(.g-punkt, .g-v, .g-i, .g-flate) { animation: graf-syn calc(420ms * var(--motion-scale)) calc(480ms * var(--motion-scale)) ease-out backwards; }
+  .framme .g-del { animation: graf-del calc(620ms * var(--motion-scale)) var(--ease-inn) backwards; }
+}
+@keyframes graf-bort { from { transform: scaleX(0); } }
+@keyframes graf-opp { from { transform: scaleY(0); } }
+@keyframes graf-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes graf-syn { from { opacity: 0; } }
+@keyframes graf-del { from { opacity: 0; transform: scale(.94); transform-box: view-box; } }

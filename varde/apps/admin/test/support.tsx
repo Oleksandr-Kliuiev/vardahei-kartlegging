@@ -1,4 +1,5 @@
 import { act, type ReactNode } from 'react';
+import { afterAll, beforeAll, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '../src/App.js';
@@ -18,6 +19,13 @@ export class TestStream extends EventTarget {
   changed(topic: string) {
     this.dispatchEvent(new MessageEvent('changed', { data: JSON.stringify({ topic }) }));
   }
+}
+
+/** The days of these tests are of 2026, and a day of another year is written with its year: on 1 January 2027 they all
+ * failed. Only the calendar stands still; timers run as they do. */
+export function i2026(now = '2026-12-28T09:00:00Z') {
+  beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) }));
+  afterAll(() => void vi.useRealTimers());
 }
 
 export function mount(element: ReactNode, provider = false) {

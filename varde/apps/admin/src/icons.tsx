@@ -188,6 +188,34 @@ const P = {
     <rect key="a" x="3.5" y="5" width="10" height="14" rx="2" />,
     <rect key="b" x="16" y="5" width="4.5" height="14" rx="1.5" />,
   ],
+  // Charts, slides and templates (2.45–2.47)
+  g_soyle: [<path key="a" d="M4 4v16M4 7h12M4 12h8M4 17h14" />],
+  g_kolonne: [<path key="a" d="M3 20h18M7 20v-7M12 20V6M17 20v-10" />],
+  g_stabla: [
+    <rect key="a" x="3.5" y="5" width="17" height="5" rx="1.5" />,
+    <rect key="b" x="3.5" y="14" width="17" height="5" rx="1.5" />,
+    <path key="c" d="M11 5v5M15 14v5" />,
+  ],
+  g_linje: [<path key="a" d="M4 4v16h16" />, <path key="b" d="M7.5 14.5l4-4 3 2.5L20 7" />],
+  g_ring: [
+    <circle key="a" cx="12" cy="12" r="8.5" />,
+    <circle key="b" cx="12" cy="12" r="3.8" />,
+    <path key="c" d="M12 3.5v4.7M15.3 14l4 2.4" />,
+  ],
+  g_maalar: [<path key="a" d="M3.5 17a8.5 8.5 0 0117 0" />, <path key="b" d="M12 17l4-5" />],
+  lysbilete: [
+    <rect key="a" x="3" y="4.5" width="18" height="12.5" rx="2" />,
+    <path key="b" d="M12 17v3.5M8 20.5h8M7.5 9h6M7.5 12.5h9" />,
+  ],
+  mal: [
+    <rect key="a" x="3.5" y="3.5" width="17" height="17" rx="2.5" />,
+    <path key="b" d="M3.5 9h17M9.5 9v11.5" />,
+  ],
+  framside: [
+    <rect key="a" x="5" y="3" width="14" height="18" rx="2" />,
+    <path key="b" d="M5 16.5l4-4 3 2.5 3-4 4 4.5M9 7h6" />,
+  ],
+  fullskjerm: [<path key="a" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />],
   strek: [<path key="a" d="M4 12h16" />],
   sideskift: [<path key="a" d="M6 3v5h12V3M6 21v-5h12v5M3 12h3M9 12h2M13 12h2M18 12h3" />],
   tal: [<path key="a" d="M9 4L7 20M17 4l-2 16M4 9h16M4 15h16" />],

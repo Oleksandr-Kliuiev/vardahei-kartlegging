@@ -57,6 +57,8 @@ export function Dialog(p: {
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
   footer: ReactNode;
+  /** Something is chosen or seen in it beside what is written: as wide as a page is comfortable. */
+  wide?: boolean;
 }) {
   const id = useId();
   const { busy = false, onClose } = p;
@@ -84,7 +86,7 @@ export function Dialog(p: {
       }}
     >
       <div
-        className="sm-dlg"
+        className={p.wide ? 'sm-dlg brei' : 'sm-dlg'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

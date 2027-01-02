@@ -40,12 +40,18 @@ const SurveysPage = pageOnDemand(async () => (await import('./surveys-page.js'))
 const SjekklisterPage = pageOnDemand(
   async () => (await import('./sjekklister-page.js')).SjekklisterPage,
 );
+const MalarPage = pageOnDemand(async () => (await import('./malar-page.js')).MalarPage);
+const MalPage = pageOnDemand(async () => (await import('./mal-page.js')).MalPage);
+const PresentasjonPage = pageOnDemand(
+  async () => (await import('./presentasjon-page.js')).PresentasjonPage,
+);
 const VerkstadPage = pageOnDemand(async () => (await import('./verkstad-page.js')).VerkstadPage);
 const SettingsPage = pageOnDemand(async () => (await import('./settings-page.js')).SettingsPage);
 const VurderingPage = pageOnDemand(async () => (await import('./vurdering-page.js')).VurderingPage);
 
 const AHEAD: readonly (readonly [RegExp, { load: () => Promise<unknown> }])[] = [
   [/^\/admin\/clients$/, KundarPage],
+  [/^\/admin\/clients\/[^/]+\/presentasjon\//, PresentasjonPage],
   [/^\/admin\/clients\/./, KundePage],
   [/^\/admin\/rounds$/, RundarPage],
   [/^\/admin\/rounds\/./, RundePage],
@@ -54,6 +60,8 @@ const AHEAD: readonly (readonly [RegExp, { load: () => Promise<unknown> }])[] = 
   [/^\/admin\/surveys(\/guidar)?$/, SurveysPage],
   [/^\/admin\/surveys\/sjekklister$/, SjekklisterPage],
   [/^\/admin\/surveys\/funn$/, FindingsPage],
+  [/^\/admin\/surveys\/malar$/, MalarPage],
+  [/^\/admin\/surveys\/malar\/./, MalPage],
   [/^\/admin\/surveys\/[0-9a-f-]{36}$/i, VerkstadPage],
   [/^\/admin\/settings$/, SettingsPage],
 ];
@@ -197,6 +205,9 @@ export function resolve(path: string, search: string): Page {
     return page(<SurveysPage key="papirkorg" view="papirkorg" />, null);
   if (path === '/admin/surveys/sjekklister') return page(<SjekklisterPage />, null);
   if (path === '/admin/surveys/funn') return page(<FindingsPage />, null);
+  if (path === '/admin/surveys/malar') return page(<MalarPage />, null);
+  const mal = match(path, `/admin/surveys/malar/${ID}`)?.[1];
+  if (mal) return { element: <MalPage key={mal} id={mal} />, heading: null, wide: true };
   // The server and what the workshop keeps for a version know its id in small letters, whatever the address.
   const workshop = match(path, `/admin/surveys/${ID}`)?.[1]?.toLowerCase();
   if (workshop)
@@ -218,6 +229,14 @@ export function resolve(path: string, search: string): Page {
       null,
     );
   if (path === '/admin/clients') return page(<KundarPage />, null);
+  // A presentation (2.47) fills the page: the client's tabs are one press back.
+  const deck = match(path, `/admin/clients/${ID}/presentasjon/${ID}`);
+  if (deck)
+    return {
+      element: <PresentasjonPage key={deck[2]} client={deck[1]!} id={deck[2]!} />,
+      heading: null,
+      wide: true,
+    };
   // Deep links to the client's overview, findings, conversations, reviews, report, plan and documents.
   const client = match(
     path,

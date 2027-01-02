@@ -10,7 +10,7 @@ import { KundeRapport } from '../src/kunde-rapport.js';
 import { RapportLagring } from '../src/rapport-lagring.js';
 import { type Report, type ReportItem, sjekk, useReport } from '../src/rapport-models.js';
 import { teikn } from '../src/rapport-dokument.js';
-import { heil } from '../src/rapport-verktoy.js';
+import { heil } from '../src/tekst-verktoy.js';
 import { Toasts } from '../src/shell.js';
 import { eksempel } from './rapport-dok-eksempel.js';
 import { funna, item, rad, rapport } from './rapport-felles.js';
